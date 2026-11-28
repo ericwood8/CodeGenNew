@@ -5,10 +5,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_Subscription_v1.tt
     // Generates: Pages/Subscription.razor   (the template writes its own path with an @@@FILE marker)
-    // The subscription page of a Blazor app that signs in (Auth=true, ApiAuth, SubscriptionTable with TenantTable): the plan, the status, the period end and, for each plan limit, what the plan allows and what the
-    // tenant has (GET api/subscription). BlazorMenu puts the page in the menu for the administrator role. A save refused with 402 shows the API's sentence (ApiSupport reads the problem detail).
+    // The subscription page of a signed-in app: plan, status, period end and plan limits against use. A save refused with 402 shows the API's message.
     // Full notes: Docs/TemplateNotes/API_Subscriptions_v1.md
     // ==========================================================================================
     if (SubscriptionFeature.HasPage(Database, Project))

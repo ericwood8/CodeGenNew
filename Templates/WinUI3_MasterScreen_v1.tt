@@ -32,13 +32,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // WinUI3_MasterScreen_v1.tt
     // Generates: Views/<Table>ListPage.xaml and .xaml.cs, ViewModels/<Table>ListViewModel.cs, Views/PaginationBar
-    // A page listing the table's rows: sortable headers, search bar, paging, Add New and Edit / Clone / Delete per row, resolving foreign keys to the
-    // parent's display column. A plain Grid of TextBlocks (WinUI3 has no built-in DataGrid) with the same widths as the header. Opens <Table>DetailDialog
-    // (WinUI3_DetailScreen) or <Table>DetailMasterDialog (WinUI3_DetailMasterScreen) for Add and Edit.
-    // A table with a NOT NULL Name and a NOT NULL IsActive column reads through its repository's SearchAsync, which pages the whole list in memory (CS_Repo); its search bar has an Active only check box
-    // besides the text boxes, and it has no Clone button.
+    // The desktop list page of a table: sorting, search, paging and Add / Edit / Clone / Delete.
     // Full notes: Docs/TemplateNotes/WinUI3_MasterScreen_v1.md
     // ==========================================================================================
 

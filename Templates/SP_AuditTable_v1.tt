@@ -8,16 +8,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // SP_AuditTable_v1.tt
     // Generates: <TableName>_Audit.sql   (SQL Server, PostgreSQL, MySQL and SQLite; the script of the table's own database)
-    // A history of every change to a table: a <Table>_History table that holds one row per update and delete (the row as it was before, who and when) and the trigger that fills it.
-    // The history table has the table's columns, with no key, default or foreign key of their own, behind four of its own: AuditId (its key), AuditAction ('U' for an update, 'D' for a delete),
-    // AuditDate (UTC) and AuditUser (the database login or user; SQLite has none, so NULL). An insert is not recorded: the live row is the record of it.
-    // The script can be run again: the table is created only when it is missing and the trigger is replaced. A column of a type a trigger cannot read (SQL Server text, ntext, image,
-    // timestamp) and a computed column are left out. The history table does not follow later changes to the table: add the column to both.
-    // A trigger runs inside the statement that fired it: a history table that cannot be written rolls the change back. Review the script, try it on a copy and run it yourself;
-    // codegen never applies it. For a table with audit columns (a creation column such as CreateDate or CreateUser and a change column such as ModifiedDate or ModifiedBy); any other table
-    // is refused. Not for a table also in the TemporalTables setting.
+    // A history table and trigger recording each update and delete of a table with audit columns. It does not follow later column changes: add a new column to both.
+    // A trigger that cannot write rolls the change back, so try the script on a copy and run it yourself.
     // Full notes: Docs/TemplateNotes/SP_AuditTable_v1.md
     // ==========================================================================================
 

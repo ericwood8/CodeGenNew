@@ -3,15 +3,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // API_EssentialCrudApi_v1.tt
     // Generates: Apis/CrudApi.cs   (no table, no database: an essentials group)
-    // CrudApi<TEntity, TRepo>, the base of the per-table API classes API_Crud writes: it registers the five standard endpoints (list or one page of the list, get by id, create, update, delete,
-    // clone for a table that can be cloned, and find by name for a table with a Name) and holds the one set of answers (201 with a Location, 400 when the id in the route and in the body disagree, 404, 400 for a row that is
-    // in use). A generated class names its repository, its key and the column that lists newest first, and nothing else. NameActiveCrudApi<TEntity, TRepo> is the same for a table
-    // with a Name and an IsActive column (its repository is a NameActiveRepo): the list, the active list, find by name, and the 409 problem for a duplicate name. Needs BaseApi (API_EssentialApiBase), the generic repository
-    // (CS_EssentialBase), the NameActive group for NameActiveCrudApi and, when ApiValidation is on, ValidationFilter (API_EssentialProgram).
-    // With Dtos=true, CrudApi gets an input and an output type (CrudApi<TEntity, TRepo, TInput, TOutput> for an int key): the create and update bodies bind the input, an update copies it onto the row that is
-    // there (so the columns it leaves out keep their values), and every answer is the output type. CrudApi<TEntity, TRepo> keeps taking and answering the entity.
+    // CrudApi, the base of the per-table API classes: the standard endpoints and one set of answers, so a table's class only names its repository, key and newest-first column.
+    // NameActiveCrudApi adds the duplicate-name rule. With Dtos=true the bodies are input and output types, and an update keeps the columns the input leaves out.
     // Full notes: Docs/TemplateNotes/API_EssentialCrudApi_v1.md
     // ==========================================================================================
     // what the project's settings change in these classes is CrudApiOptions' (Core); this template is their text

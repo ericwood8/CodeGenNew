@@ -6,10 +6,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_JunctionTest_v1.tt
     // Generates: <Table>JunctionPageTests.cs   (the output folder is the Blazor test project, OutputBlazorTests)
-    // bUnit tests of the two-list page BLZ_Junction writes for a many-to-many junction table, over FakeApi: the drop-down lists the anchor rows, choosing one fills Available and Selected, a row picked in
-    // Available moves to Selected with a POST to .../link, and Remove all unlinks the selected rows with a POST to .../unlink; a refused link, a failed unlink and a failing lookup or list show their sentence. Writes nothing unless the project sets BlazorTests=true.
+    // bUnit tests of the two-list page of a many-to-many junction table: moving, removing and the refusal messages. Writes nothing unless BlazorTests=true.
     // Full notes: Docs/TemplateNotes/BLZ_Test_v1.md
     // ==========================================================================================
     if (!Project.BlazorTests)

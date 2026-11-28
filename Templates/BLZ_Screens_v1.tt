@@ -7,13 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_Screens_v1.tt
     // Generates: Layout/NavMenu.razor, Pages/Home.razor and Services/ApiClients.cs   (the paths are written by the template; point the output folder at the Blazor app's folder)
-    // The two lists a Blazor shell takes from the database: the menu (one link per screen, in the order of the project's Screens setting, which MainLayout shows) and the registration of every
-    // table's API client (Program.cs calls AddApiClients()); Home sends the address / to the first screen (the dashboard with Dashboard=true, which also adds its menu link and client). The pages themselves are BLZ_Page's.
-    // With OData=true each table served as OData also gets the entry of its OData page (BLZ_ODataPage) after the REST ones, with the route <table>-odata and the label "<Table> (OData)", and its
-    // OData client is registered; ODataScreens=Replace leaves the menu as it is (the OData page has the REST page's route).
-    // With Auth=true the menu shows only to a signed-in person and leaves out the screens of tables whose reads ReadRoles / TableReadRoles limit to other roles; Home opens the first screen the role may read.
+    // The menu, the home page and the registration of every table's API client, in the order of the Screens setting.
     // Full notes: Docs/TemplateNotes/BLZ_Screens_v1.md
     // ==========================================================================================
 

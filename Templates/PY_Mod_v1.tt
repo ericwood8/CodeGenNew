@@ -7,10 +7,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // PY_Mod_v1.tt
     // Generates: app/models/__init__.py, app/schemas/__init__.py, app/routes/__init__.py and, with ApiValidation=true, app/validation/__init__.py   (whole-database; the paths are written by the template)
-    // The package lists of the API: the models are all imported (so SQLAlchemy knows every table), and routes.routers is the list of every table's router, which main.py includes. A new table is a
-    // regenerate; main.py lists nothing. With Dashboard=true the list also holds the dashboard router (PY_Dashboard). The tables are those that have an API (a single int, uniqueidentifier or text key, not a name/active table, not an enum).
+    // Imports every model and lists every router for main.py, so a new table only needs a regenerate.
+    // Full notes: Docs/TemplateNotes/PY_Mod_v1.md
     // Full notes: Docs/TemplateNotes/PY_Routes_v1.md
     // ==========================================================================================
 

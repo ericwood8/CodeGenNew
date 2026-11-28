@@ -9,11 +9,8 @@
 <#@ import namespace="static CodeGenNew.Core.TemplateHelpers" #>
 <#
     // ==========================================================================================
-    // PY_Validate_v1.tt
     // Generates: app/validation/<table>.py   (the template writes its own path with an @@@FILE marker; the output folder is the Python API's folder)
-    // The rules the schema states for a row, as a function: required text, the longest length, the values a CHECK list or an enum allows, an email, phone or URL shape by the column's name, and
-    // the range a CHECK or the column's name gives a number. The rules are ColumnRules (Core), the same list CS_Validator, RS_Validate and the TypeScript validators follow. Written for a project
-    // with ApiValidation=true; the create and update routes answer 400 with every problem in the ASP.NET validation-problem form. No package is needed.
+    // The rules the schema states for a row, the same list the other stacks follow (ApiValidation=true). Add your business rules separately.
     // Full notes: Docs/TemplateNotes/PY_Validate_v1.md
     // ==========================================================================================
 

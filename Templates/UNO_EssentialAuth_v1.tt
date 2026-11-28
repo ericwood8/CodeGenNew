@@ -3,15 +3,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // UNO_EssentialAuth_v1.tt
     // Generates: Services/AuthSession.cs, Views/LoginPage.xaml and Views/LoginPage.xaml.cs   (written once and kept; a replacing run refreshes them; Auth=true ticks the group)
-    // The sign-in of the Uno app. The API half is ApiAuth=true (the Jwt group): POST /api/auth/login answers { token, expiresUtc, user: { name, role, ownerId } }.
-    //   Services/AuthSession.cs   AuthSession (the token and user, kept in memory so the sign-in ends with the app; Login, Logout, HasRole), LoginException and AuthHandler (sends
-    //                             Authorization: Bearer <token> with every call and signs the person out when the API answers 401);
-    //   Views/LoginPage.xaml(.cs) the sign-in page, with the messages "The user name or password is not right.", "Too many tries. Wait a minute and try again." and "Could not sign in right now.".
-    // MainPage.xaml(.cs) (the App group), MainPage.Screens.cs and Services/ApiClients.cs (UNO_Screens) are written for Auth=true to show the page until someone is signed in and to leave out
-    // the screens the role may not read. With TenantTable and TenantMembership the sign-in also has a Tenant box (the key of a tenant the person belongs to; empty: the first one) and the message
-    // of TenantWords.SignInRefused for a 403. Full notes: Docs/TemplateNotes/UNO_EssentialAuth_v1.md
+    // The sign-in of the Uno app (Auth=true): the session in memory (it ends with the app), the handler that sends the token and the login page. Users and password hashing stay in the API.
+    // Full notes: Docs/TemplateNotes/UNO_EssentialAuth_v1.md
     // ==========================================================================================
     string servicesNamespace = UnoNames.ServicesNamespace(Project);
     string viewNamespace = Project.ViewNamespace ?? Project.AppNamespace + ".Views";

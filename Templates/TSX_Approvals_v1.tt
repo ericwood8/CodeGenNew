@@ -14,11 +14,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // TSX_Approvals_v1.tt
     // Generates: api/approvalsApi.ts, pages/ApprovalsPage.tsx, pages/ApprovalPanel.tsx, pages/approvals.css and the tests of both pages in pages/__tests__
-    // The approvals page of a React front end, for the tables of RowApprovals (API_Approvals): for each table the requests waiting for the signed-in approver with a note and Approve / Reject,
-    // and a row's request, withdrawal and history by its number. The API's own sentences are shown as they come. TSX_Screens adds the menu entry. The words are ApprovalWords in Core.
-    // ApprovalPanel is the same on a saved row's edit form: its latest request, Request while none waits and Withdraw while one does. TSX_Page and TSX_DetailMasterPage draw it for a table of RowApprovals.
+    // The approvals page and a row's approval panel of a React app (RowApprovals). The API's own messages are shown as they come.
     // Full notes: Docs/TemplateNotes/API_Approvals_v1.md
     // ==========================================================================================
 

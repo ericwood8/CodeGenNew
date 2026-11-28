@@ -8,16 +8,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // PY_Csv_v1.tt
     // Generates: app/routes/csv_files.py   (whole-database; the path is written by the template)
-    // The Python counterpart of API_Csv, with the same routes and rules and no package: GET /api/<table>/export.csv writes every row (a header line of the column names, RFC 4180 quoting, UTF-8) and
-    // POST /api/<table>/import reads a CSV request body (text/csv) and adds its rows. Written for every table that has an API of its own. With ApiAuth the routes of a table in OwnedTables are for the
-    // administrator role only, and so is the import into a table with a ChangeGates or GuardedColumns rule (an import saves rows without the routes' checks). The import is all or nothing: a row
-    // that does not convert (a number, a date, a yes / no, a missing required value, a text longer than its column) or that the table's validate refuses (ApiValidation=true) is reported by
-    // its row number, and then nothing is saved; a 400 lists the problems. Identity and computed columns are not read. A text cell that starts with = + - or @ is exported with a leading
-    // apostrophe, so a spreadsheet does not run it, and the apostrophe is dropped again on import. At most 10000 rows an import. The user table's password hash is never exported.
-    // A table in LogTables is only read (LogTablePlan): its export takes from and to (the first and the last day, both included) on the timestamp, lists newest first and stops at MAX_ROWS, and it has no import route.
-    // PY_Mod puts this router before the tables' routers (a table's /{id} route would read export.csv as a key). For a project that sets ApiCsv=true. Full notes: Docs/TemplateNotes/PY_Csv_v1.md
+    // The Python counterpart of API_Csv: all or nothing import and formula-safe export. An import skips the routes' checks, so gated or guarded tables are for the administrator. Log tables are export only.
+    // Full notes: Docs/TemplateNotes/PY_Csv_v1.md
     // ==========================================================================================
 
     var tables = Database.CrudApiTables(Project).Where(t => !TenantPlan.NoApiCsv(t, Project)).Select(t => PythonTable.Of(t, Project)).OrderBy(t => t.Module, StringComparer.Ordinal).ToList();

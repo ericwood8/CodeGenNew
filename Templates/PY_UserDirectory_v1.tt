@@ -7,14 +7,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // PY_UserDirectory_v1.tt
     // Generates: app/users.py   (the template writes its own path with an @@@FILE marker; the output folder is the Python API's folder)
-    // The people who sign in, kept in one of the project's own tables (UserTable=Employee, UserNameColumn, PasswordHashColumn, UserOwnerColumn, UserRoleColumn, UserAdminColumn), for the Python
-    // API's sign-in (app/auth.py, the Jwt group): find_user looks a sign-in name up, set_password writes a hash (the same pbkdf2-sha256 text the ASP.NET API writes), and the command
-    // python -m app.users set-password <name> reads the new password from the environment variable NEW_PASSWORD (at least 8 characters, never on the command line) and exits 0 (done),
-    // 1 (no such user) or 2 (usage). A row with no hash cannot sign in. A yes/no UserRoleColumn gives two roles (UserRoleWhenTrue, UserRoleWhenFalse); a text one is the role itself; a true
-    // UserAdminColumn makes the person the AuthAdminRole. The table is described here with SQLAlchemy's lightweight table(), so it does not matter whether a model of it was generated.
-    // Needs ApiAuth=true and UserTable. Which names and columns are acceptable is decided by UserTable.Resolve.
+    // Sign-in people kept in your own table (UserTable). Set a password with: python -m app.users set-password <name>, the new password in NEW_PASSWORD, never on the command line. A row with no hash cannot sign in.
+    // Full notes: Docs/TemplateNotes/PY_UserDirectory_v1.md
     // ==========================================================================================
     var (plan, problem) = UserTable.Resolve(Database, Project);
     if (problem != null)

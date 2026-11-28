@@ -2,7 +2,7 @@ using CodeGenNew.Core;
 
 namespace CodeGenNew.TemplateEngine;
 
-/// <summary> One discovered .tt file (Docs/ARCHITECTURE.md section 5). </summary>
+/// <summary> One discovered .tt file (Docs/ARCHITECTURE.md). </summary>
 public class TemplateInfo
 {
     public required string FilePath { get; init; }

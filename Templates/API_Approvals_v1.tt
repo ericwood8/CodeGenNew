@@ -18,12 +18,9 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // API_Approvals_v1.tt
     // Generates: Approvals.cs   (see OutputName in API_Approvals_v1.tt.config)
-    // The approval of single rows (RowApprovals): for each table POST request, approve, reject and withdraw, GET toapprove and GET {id}/approvals, over a <Table>Approval side table with one row per request
-    // cycle. The requester and the approver are people of the user table; an approver is an administrator or a person whose role flag is set, never the person who made the request (four eyes). A decision is
-    // one guarded UPDATE of the Pending row in a transaction. ApprovalHooks.Validate (no side effects) and ApprovalHooks.OnDecided (in the decision's transaction) are the project's own rules. A ChangeGates
-    // rule with the clause approval is exempt once the row's latest request is approved. Needs ApiAuth=true, UserTable and the side tables (SP_ApprovalTable writes their create script).
+    // Approval of single rows (RowApprovals): request, approve, reject and withdraw routes over a <Table>Approval side table (SP_ApprovalTable writes its script). The requester cannot approve their own request.
+    // ApprovalHooks.Validate (no side effects) and ApprovalHooks.OnDecided (in the decision's transaction) are the project's own rules. Needs ApiAuth=true and UserTable.
     // Full notes: Docs/TemplateNotes/API_Approvals_v1.md
     // ==========================================================================================
 

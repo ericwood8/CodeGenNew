@@ -30,11 +30,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // UNO_SingleRowScreen_v1.tt
     // Generates: Views/<Table>Page.xaml and .xaml.cs
-    // The Uno Platform twin of WinUI3_SingleRowScreen: the screen of a table the application keeps one row of (the SingleRowTables setting: a company's settings, a posting account): the one row as a form on the page itself,
-    // with Save and Reload, no list, no Delete, and no second row. An empty table shows a blank form, and the first Save adds the row. The fields, tabs and the view model are the
-    // ones UNO_DetailScreen writes for the dialog (<Table>DetailViewModel), so a change to a field rule reaches both. The row is read and saved through the table's API client.
+    // The form page of a table that holds one row (SingleRowTables): no list and no Delete. It shares the dialog's view model, so a field rule changes both.
     // Full notes: Docs/TemplateNotes/UNO_SingleRowScreen_v1.md
     // ==========================================================================================
 

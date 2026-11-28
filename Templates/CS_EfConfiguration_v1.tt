@@ -14,13 +14,8 @@
     string configurationNamespace = (Project.ContextNamespace ?? "MyApp.Common.Data") + ".Configurations";
 
     // ==========================================================================================
-    // CS_EfConfiguration_v1.tt
     // Generates: <TableName>Configuration.cs   (see OutputName in CS_EfConfiguration_v1.tt.config)
-    // One IEntityTypeConfiguration<Entity> per table, in place of fluent code in OnModelCreating: the table name, the key (a composite one too), and for each column what the database says that the
-    // class does not state by its type: the column name (when NamingStyle gave the property another), the column type where it has to be said (money, a PostgreSQL timestamp or jsonb), the text
-    // length, the decimal precision, required, store-generated (identity, computed) and the row version. Then the table's indexes (name, columns, unique), apart from the primary key's.
-    // The entity class (CS_Entity) keeps its attributes; the two say the same, so a hand edit in this file is the one to make. With EfConfigurations=true the plan writes these files and the
-    // context (CS_DbContext) applies them with ApplyConfigurationsFromAssembly; add configuration of your own as another IEntityTypeConfiguration in the same assembly.
+    // One EF Core configuration class per table (EfConfigurations=true). It says what the entity's attributes say, so make a mapping edit here, or add your own IEntityTypeConfiguration.
     // Full notes: Docs/TemplateNotes/CS_EfConfiguration_v1.md
     // ==========================================================================================
 

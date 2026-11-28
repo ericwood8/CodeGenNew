@@ -18,13 +18,9 @@
     string contextType = Project.ContextName ?? "MyAppContext";
 
     // ==========================================================================================
-    // CS_CqrsHandlers_v1.tt
     // Generates: Application/Abstractions.cs, Application/<Table>Handlers.cs per table and Application/ApplicationRegistration.cs   (the paths are written by the template)
-    // Commands and queries without a package: Create, Update and Delete commands, a Get-by-id query and a paged list query (search boxes, sort, page) per table, each with its handler,
-    // behind two small interfaces (ICommandHandler, IQueryHandler). The command handlers use the table's repository; the list handler queries the context directly, so it works in either
-    // access mode. With ApiValidation=true the Create and Update handlers run the table's FluentValidation validator first (ValidationException). AddApplicationHandlers() registers every
-    // handler; an endpoint (or a mediator of your own) asks for the handler it needs. For the tables with an API of their own, an int key and no Name + IsActive pair, as the repositories are.
-    // Opinionated, so it is only in a plan that names it in PlanAlso. Full notes: Docs/TemplateNotes/CS_CqrsHandlers_v1.md
+    // Commands, queries and handlers per table without a mediator package. Opinionated, so only a plan that names it in PlanAlso runs it.
+    // Full notes: Docs/TemplateNotes/CS_CqrsHandlers_v1.md
     // ==========================================================================================
 
 

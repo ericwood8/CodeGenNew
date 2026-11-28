@@ -3,21 +3,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // TS_EssentialCrud_v1.tt
     // Generates: src/app/services/crud.service.ts, crud.service.spec.ts, api-error.ts, api-error.spec.ts, notifier.ts and src/app/components/crud-screen.ts, crud-screen.spec.ts, currency-input.ts (the money box directive)   (no table, no database: an essentials group; the folders are the project's ServicesFolder and ComponentsFolder)
-    // The base files the generated Angular services (TS_Service) and screens (TS_Component) are short classes on:
-    //   CrudService<T, K>        the five calls every table's API answers (getAll, getById, create, update, delete), getLookup (id and name only, for drop-downs), clone, and searchPage (GET <route>/search with the page, the filters and the sort);
-    //   NamedCrudService<T, K>   adds findByName for a table whose rows have a Name (the name is URL-encoded);
-    //   NameActiveCrudService<T, K>  adds getAllActive for a table with a Name and an IsActive column (GET <route>/active);
-    //   apiMessage(error, fallback)  the API's own words for a refusal (RFC 9457 problem details: detail, or the field errors joined), or the fallback;
-    //   Notifier                 error / info / confirm: the browser's dialogs, or ngx-toastr toasts when the project sets Toasts=ngx-toastr (confirm stays a dialog);
-    //   CrudScreen<T, K>         a list-and-form screen: the rows, the open row (always a copy), the edit dialog, add / edit / submit / delete / clone / cancel, the way back to the page that
-    //                            opened a row (?edit=<id>&back=<page>), and one set of messages for what the API refuses, in the API's own words when it gives them;
-    //   PagedCrudScreen<T, K>    adds what a server-paged grid needs: the page, one box per searchable column, the sort (kept between visits), the arrows and the Clear sort menu;
-    //   NameActiveCrudScreen<T, K>  adds what a Name and IsActive table needs on the unpaged list: a name box and an "active only" check box that narrow the rows on the page (visibleRows).
-    // A screen names its service, what a row is called, its key property and a new row, and overrides only what is its own (prepare, prepareEdit, start, opened).
-    // The specs test the bases once (the request of each call, the answers shown, paging, sorting) instead of every screen; they are written once and kept with the bases.
-    // Needs grid-sort.ts (TS_GridSort) and Angular Material's paginator (the paged grid's page event).
+    // The base classes every generated service and screen is a short class on, tested once here instead of per screen. A screen overrides only what is its own (prepare, prepareEdit, start, opened).
+    // Needs grid-sort.ts (TS_GridSort) and Angular Material's paginator.
     // Full notes: Docs/TemplateNotes/TS_EssentialCrud_v1.md
     // ==========================================================================================
     string servicesFolder = Project.ServicesFolder;

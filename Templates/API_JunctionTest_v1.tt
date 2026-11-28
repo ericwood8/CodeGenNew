@@ -6,12 +6,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // API_JunctionTest_v1.tt
     // Generates: <TableName>JunctionApiTests.cs   (see OutputName in API_JunctionTest_v1.tt.config; goes to the test project, OutputApiTests)
-    // An MSTest class for the junction routes API_Junction writes (GET <route>/junction/{anchorId}, POST .../link and .../unlink), run in process over a scratch database like API_Test: the list names
-    // every row of the target with whether it is linked, a link and an unlink move that flag, repeating either changes nothing more, a target that is not there cannot be linked, and with ApiAuth a call
-    // without a token is a 401 and a role the table's write rule does not list is a 403. The two rows to link are the first rows of the two sides' APIs, or rows added with the sides' own test bodies.
-    // Writes for a many-to-many junction table whose two sides both have an API; the project must set ApiTests=true. The fixture and the project file come from the Tests essentials group.
+    // In-process tests of the link and unlink routes API_Junction writes, over a scratch database: the linked flag moves, repeating changes nothing and the write roles hold. Needs ApiTests=true.
     // Full notes: Docs/TemplateNotes/API_Test_v1.md
     // ==========================================================================================
 

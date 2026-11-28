@@ -69,7 +69,7 @@ public class TableModel
     /// <summary> WriteFor a table with no key: why none was found and what to do about it; for one whose key stands in for a declared primary key: why a KeyColumns entry was not used. Null otherwise. </summary>
     public string? KeyAdvice { get; init; }
 
-    /// <summary> See PrimaryKeyShape and TemplateConfig.RequiresSingleKey (Docs/Reference.md section 3) --
+    /// <summary> See PrimaryKeyShape and TemplateConfig.RequiresSingleKey (Docs/Reference.md) --
     /// several templates need more than just HasPrimaryKey. </summary>
     /// <summary> What the database says about the table (SQL Server <c>MS_Description</c>, PostgreSQL <c>COMMENT ON TABLE</c>, MySQL <c>COMMENT</c>); null when it says nothing. </summary>
     public string? Description { get; init; }
@@ -86,7 +86,7 @@ public class TableModel
         PrimaryKeyShape == PrimaryKeyShape.SingleInt && !IsNameActiveTable && project.NoRepository(TableName, LookupShape) != true && !project.IsApprovalSide(TableName) && !project.IsSubscriptionManaged(TableName) && !FeatureFlagTables.IsFeatureTable(project, TableName) && !FeatureFlagTables.IsPlanLinkTable(project, TableName) && !TokenPlan.IsListed(TableName, project) && !UsagePlan.IsListed(TableName, project) && !UsagePlan.IsRollupTable(TableName, project);
 
     /// <summary> True when API_Crud writes an API for a table whose single key is a uniqueidentifier or text (<c>CrudApi&lt;TEntity, TRepo, TKey&gt;</c>), under the same exclusions as <see cref="HasCrudApi"/>.
-    /// Only the ASP.NET API handles these tables so far; the other stacks (<see cref="HasCrudApi"/> is false for them) are moved to <see cref="KeyType"/> one at a time (spec item 103). </summary>
+    /// <see cref="HasCrudApi"/> is false for these tables. </summary>
     public bool HasKeyedCrudApi(ProjectSettings project) =>
         PrimaryKeyShape is PrimaryKeyShape.SingleUniqueIdentifier or PrimaryKeyShape.SingleText && !IsNameActiveTable && project.NoRepository(TableName, LookupShape) != true && !project.IsSubscriptionManaged(TableName) && !FeatureFlagTables.IsFeatureTable(project, TableName) && !TokenPlan.IsListed(TableName, project) && !UsagePlan.IsListed(TableName, project) && !UsagePlan.IsRollupTable(TableName, project);
 
@@ -129,7 +129,7 @@ public class TableModel
 
     /// <summary> A NOT NULL text column called exactly "Name" plus a NOT NULL bit column called exactly "IsActive" (<see cref="RequiredNameColumn"/> and <see cref="IsActiveColumn"/>): the one shape test the
     /// API, entity and repository templates and the WinUI3 CRUD-screen family share. Such a table's repository is a NameActiveRepo, not a GenericRepo -- see
-    /// TemplateConfig.RequiresNotNameActiveTable (Docs/Reference.md section 3) for which templates that rules out and why. Exact-name match, not a SpecialLogicColumns.config pattern rule. </summary>
+    /// TemplateConfig.RequiresNotNameActiveTable (Docs/Reference.md) for which templates that rules out and why. Exact-name match, not a SpecialLogicColumns.config pattern rule. </summary>
     public bool IsNameActiveTable => _isNameActiveTable ??= HasNameActiveShape(Columns);
 
     /// <summary> Whether these columns are those of a name / active table (see <see cref="IsNameActiveTable"/>): lets a template ask the question of a child table, whose columns it holds but not its model. </summary>
@@ -277,7 +277,7 @@ public class TableModel
     /// The first eight searchable text columns, in table order, are used. </summary>
     public const int MaxSearchFields = 8;
 
-    // Special-logic, table-level (see Docs/Reference.md section 5). Populated from SpecialLogicColumns.config.
+    // Special-logic, table-level (see Docs/Reference.md). Populated from SpecialLogicColumns.config.
     public bool HasActiveInactivePair { get; init; }
     public ColumnModel? ActiveColumn { get; init; }
     public ColumnModel? InactiveDateColumn { get; init; }

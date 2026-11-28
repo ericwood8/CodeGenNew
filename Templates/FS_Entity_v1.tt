@@ -16,15 +16,9 @@
     string fsharpNamespace = Project.FSharpNamespace ?? "MyApp.Domain";
 
     // ==========================================================================================
-    // FS_Entity_v1.tt
     // Generates: <TableName>.fs   (see OutputName in FS_Entity_v1.tt.config)
-    // An immutable F# record, one field per column: a column that can be NULL is an option (no nulls anywhere), and a module of the same name with two functions that answer with a
-    // Result instead of throwing:
-    //   validate : record -> Result<record, string list>       lengths, text that may not be empty, whole-number and decimal limits (a CHECK range of the database counts), all problems at once
-    //   ofStrings : Map<string, string> -> Result<record, string list>   builds a record from text (a form, a CSV line, a query string) keyed by column name, then validates it
-    // It needs the Rop module that FS_Rop writes once into the same project (Result helpers and the text parsers). The record is not a table row's class for a database library: it is the
-    // domain value a row becomes, and it has no knowledge of how it is stored. Compile order in the project file: Rop.fs first, then the records.
-    // Does not write a data-access layer, a business rule beyond the column's own limits, or a record for a column type with no F# mapping (it is an obj).
+    // An immutable F# record of a table with validate and ofStrings, both answering a Result. A domain value, not a database class.
+    // Needs Rop.fs (FS_Rop), which comes first in the compile order.
     // Full notes: Docs/TemplateNotes/FS_Entity_v1.md
     // ==========================================================================================
 

@@ -204,12 +204,8 @@ public class <#= entity #>SearchApi<T> : BaseApi<T> where T : class
 #>
         };
 
-        // Set<T>().FromSqlRaw(...), NOT Database.SqlQueryRaw<T>(...): SqlQueryRaw<T> builds an ad hoc EF
-        // model for T on the fly and that model rejects any navigation property T has ("Navigations are not
-        // supported when using 'SqlQuery'") - it throws for any table with a foreign key, found live running
-        // this exact generated code (via CS_Repo.tt's identical SearchAsync) against a table with a parent
-        // lookup (2026-09-28). FromSqlRaw uses the real, already-validated entity model (navigations and
-        // all), so it works whether or not T has any.
+        // Keep Set<T>().FromSqlRaw: Database.SqlQueryRaw<T> builds its own model of T and throws for an entity
+        // with a navigation property ("Navigations are not supported when using 'SqlQuery'").
         var items = await context.Set<<#= entity #>>()
             .FromSqlRaw(
                 "<#= call.SearchSql #>",

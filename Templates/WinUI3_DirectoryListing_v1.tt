@@ -27,13 +27,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // WinUI3_DirectoryListing_v1.tt
     // Generates: Views/<Name>ListPage.xaml and .xaml.cs, ViewModels/<Name>ListViewModel.cs, ViewModels/<Name>FileRow.cs   (no table, no database)
-    // A master list whose rows are the files of one folder instead of the rows of a table: name, size and modified date, sortable headers, a filter box,
-    // Add File... (a file picker copies the file in), Open (the file's own program), Rename, Delete (the button arms, a second click deletes), Open Folder.
-    // The folder, the pattern and the class stem come from the project settings ListingFolder, ListingPattern and ListingName; the page is created with
-    // new <Name>ListPage() and shown in the main window's content area like the table screens. Needs the CommunityToolkit.Mvvm package.
-    // WinUI3Grid=TableView draws the files in a WinUI.TableView (the app project then needs the WinUI.TableView package, see WinUI3_EssentialProject); the view model still sorts.
+    // A list page over the files of a folder (ListingFolder, ListingPattern, ListingName) with add, open, rename and delete.
     // ==========================================================================================
 
     string title = Regex.Replace(listingName, "(?<=[a-z0-9])(?=[A-Z])", " ").Pluralize();

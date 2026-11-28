@@ -3,12 +3,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // WinUI3_EssentialControls_v1.tt
     // Generates: ViewModels/ViewModelBase.cs, ViewModels/GridSortStore.cs, Views/BusyOverlay.xaml and .xaml.cs, Views/PaginationBar.xaml and .xaml.cs, Views/CurrencyNumberFormatter.cs   (no table, no database: an essentials group)
-    // The base class of every generated view model (the error sentence and the busy flag), the busy overlay that shows it, and the controls and helpers every generated list page and dialog shares: the pager under a grid (Previous, Next, rows per page), the store that remembers each grid's sort between runs
-    // (GridSorts.json in the local application data folder), and the formatter a currency number box uses (it also reads a plain number). The table templates use them and no longer write them,
-    // so run this group once before generating screens.
-    // Needs the project settings AppNamespace, ViewNamespace, ViewModelNamespace, ViewsFolder and ViewModelsFolder (defaults derive from ProjectName).
+    // The view model base, pager, sort store and currency formatter every generated page shares. Run this group once before generating screens.
     // Full notes: Docs/TemplateNotes/WinUI3_EssentialControls_v1.md
     // ==========================================================================================
     string appNamespace = Project.AppNamespace;

@@ -12,13 +12,8 @@
     string dtoNamespace = Project.DtoNamespace ?? "MyApp.Dtos";
 
     // ==========================================================================================
-    // CS_DataShapesTest_v1.tt
     // Generates: <TableName>DataShapesTests.cs   (see OutputName in CS_DataShapesTest_v1.tt.config; point the output folder at the test project, OutputApiTests)
-    // An MSTest class that needs no database, for the two ADO.NET shapes of a table. <Table>Contract (CS_DataContractDto): the DataContractSerializer round trip, and the constructors from a DataRow,
-    // from a data reader and the copy constructor, each checked column by column, with and without NULLs. <Table>DataTable and <Table>Row (CS_TypedDataRow): every typed property reads back what it
-    // was given, a NULL column answers Is<Column>Null and throws StrongTypingException when read, and a cloned table makes rows that work.
-    // Run it by hand or from the menu beside the two templates for the same table (neither is in a whole-project plan); the classes it tests must exist, so run them first.
-    // Does not test a DataSet, a relation or an adapter (none is written).
+    // Tests without a database for the DataContract class and the typed DataTable of a table. Run CS_DataContractDto and CS_TypedDataRow first; neither these nor this test is in a whole-project plan.
     // Full notes: Docs/TemplateNotes/CS_DataShapesTest_v1.md
     // ==========================================================================================
 

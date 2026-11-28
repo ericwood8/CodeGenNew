@@ -3,11 +3,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // UNO_EssentialApp_v1.tt
     // Generates: App.xaml, App.xaml.cs, MainPage.xaml and MainPage.xaml.cs   (no table, no database: an essentials group)
-    // The Uno application class (the control resources and OnLaunched, which opens the main page) and the main page: a NavigationView with a content area, the one HttpClient the API clients
-    // share (its address is the API_BASE_URL environment variable, else http://localhost:<ApiPort>) and the selection handler. The menu entries, FirstScreen and ShowPage come from
-    // MainPage.Screens.cs, the other half of this partial class (UNO_Screens writes it from the project's Screens setting). Namespace: the project's AppNamespace.
+    // The application class and main page with the menu and the one HttpClient (API_BASE_URL, else ApiPort). The screens come from MainPage.Screens.cs (UNO_Screens).
     // ==========================================================================================
     string appNamespace = Project.AppNamespace;
     string servicesNamespace = UnoNames.ServicesNamespace(Project);

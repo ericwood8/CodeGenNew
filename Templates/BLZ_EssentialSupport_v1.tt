@@ -3,10 +3,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_EssentialSupport_v1.tt
     // Generates: Services/ApiSupport.cs and Components/CurrencyInput.razor   (no table, no database: an essentials group; the output folder is the Blazor app's own folder)
-    // What every generated client and page shares: ApiException (the HTTP status of a failed call and a sentence for the screen), PagedResult<T> (the search endpoint's answer) and the helpers the
-    // clients use to read a response and the pages use to copy a row for editing, and CurrencyInput (the money box of a form).
+    // What every generated client and page shares: ApiException, PagedResult<T>, the response helpers and the money box.
     // ==========================================================================================
     string ns = BlazorNames.Namespace(Project);
 #>

@@ -472,7 +472,7 @@ public class ColumnModel
         || (IsAuditColumn && Array.Exists(StampNameStarts, s => Name.StartsWithIgnoreCase(s)));
 
     /// <summary> Matches SpecialLogicColumns.config category "InactiveReasonColumn" -- e.g.
-    /// InactiveReasonNoteText. Excluded from Insert parameters and left NULL (see Docs/Reference.md section 5). </summary>
+    /// InactiveReasonNoteText. Excluded from Insert parameters and left NULL (see Docs/Reference.md). </summary>
     public bool IsInactiveReasonColumn { get; init; }
 
     /// <summary> The name says the flag is negative: an "Inactive" column (IsInactive, InactiveFlag) is set to 1 to turn a row off, where an "Active" column is set to 1 to keep it on. </summary>
@@ -483,12 +483,9 @@ public class ColumnModel
     /// newly inserted row is never born with admin rights. </summary>
     public bool IsAdminFlagColumn { get; init; }
 
-    /// <summary> Matches SpecialLogicColumns.config category "FilePathColumn" -- e.g. LogoFile, PhotoPath,
-    /// AttachmentFileName. Not yet consumed by any shipped template; forward-looking for a screen template
-    /// where a matching column should render as a file picker + "open file" button instead of a plain
-    /// text box. </summary>
+    /// <summary> A column that holds a file's path (SpecialLogicColumns.config category "FilePathColumn"). No shipped template reads it; a template of your own can. </summary>
     public bool IsFilePathColumn { get; init; }
 
-    /// <summary> Hungarian-prefixed SQL parameter name, e.g. "@pstrDescription", "@plngID". See Docs/Reference.md section 7. </summary>
+    /// <summary> Hungarian-prefixed SQL parameter name, e.g. "@pstrDescription", "@plngID". See Docs/Reference.md. </summary>
     public string ParameterName => _parameterName ??= Name.ToSqlParameterName(SqlType);
 }

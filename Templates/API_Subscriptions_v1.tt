@@ -18,11 +18,9 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // API_Subscriptions_v1.tt
     // Generates: Subscriptions.cs   (see OutputName in API_Subscriptions_v1.tt.config)
-    // Plans, subscriptions and entitlements for a SaaS API (SubscriptionTable, with TenantTable and ApiAuth): a check that pauses a tenant's writes (402) while its subscription is not trialing or active, plan
-    // limits on creates (PlanLimitTable, PlanLimits: 402 when the tenant already has what its plan allows), GET /api/subscription for the tenant's administrator, PUT /api/subscription/{tenantId} for a platform
-    // administrator, and SubscriptionGateway.ApplyAsync for the owner's payment-gateway webhook handler. Only ids and statuses are held; no card data.
+    // Plans, subscriptions and limits for a SaaS API (SubscriptionTable, with TenantTable and ApiAuth): an inactive subscription pauses the tenant's writes (402).
+    // Call SubscriptionGateway.ApplyAsync from your own payment webhook. No card data is held.
     // Full notes: Docs/TemplateNotes/API_Subscriptions_v1.md
     // ==========================================================================================
 

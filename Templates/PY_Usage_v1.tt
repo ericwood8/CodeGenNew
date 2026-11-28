@@ -18,10 +18,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // PY_Usage_v1.tt
     // Generates: app/routes/usage.py   (whole-database; the path is written by the template)
-    // The Python counterpart of API_Usage: the usage ledger tables (UsageTables, with ApiAuth and TenantTable): GET (an administrator reads the events of their tenant summed per month and kind), POST (a
-    // platform administrator records an event for a tenant), record_usage (the only writer of an event) and used_this_month (what the plan limits of UsageLimits read). The table gets no ordinary API or screen.
+    // The Python counterpart of API_Usage: record events through record_usage only; used_this_month serves plan limits.
     // Full notes: Docs/TemplateNotes/API_Usage_v1.md
     // ==========================================================================================
 

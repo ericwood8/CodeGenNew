@@ -3,13 +3,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // WinUI3_EssentialMainWindow_v1.tt
     // Generates: MainWindow.xaml and MainWindow.xaml.cs   (no table, no database: an essentials group)
-    // The main window: a NavigationView (its hamburger button opens and closes the menu) with a content area, the shared database context, and the selection handler.
-    // The menu entries, FirstScreen and ShowPage come from MainWindow.Screens.cs, the other half of this partial class (WinUI3_Screens writes it from the project's Screens setting).
-    // With Auth=true, a UserTable and ApiAuth (WinUI3_Auth writes DesktopSignIn and LoginView) the window shows the sign-in first, then the menu, the person's name and Sign out in the pane footer; with
-    // TenantTable the context gets the tenant scope the person signed in to, and with TenantMembership the footer shows the tenant (a drop-down for a person in several; a switch makes the screens again).
-    // Needs the project settings AppNamespace, ViewNamespace and ContextName (defaults derive from ProjectName).
+    // The main window with the menu and shared context. The screens come from MainWindow.Screens.cs (WinUI3_Screens). With Auth=true it shows the sign-in first.
     // ==========================================================================================
     string appNamespace = Project.AppNamespace;
     string viewNamespace = Project.ViewNamespace ?? appNamespace + ".Views";

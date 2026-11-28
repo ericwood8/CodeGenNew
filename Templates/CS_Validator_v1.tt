@@ -16,14 +16,9 @@
     string validatorNamespace = Project.ValidatorNamespace ?? "MyApp.Validators";
 
     // ==========================================================================================
-    // CS_Validator_v1.tt
     // Generates: <TableName>Validator.cs   (see OutputName in CS_Validator_v1.tt.config)
-    // A FluentValidation validator for the table's entity: AbstractValidator<Entity> with a rule per column that the schema says something about. Text that cannot be NULL must not be empty; text has
-    // its maximum length; a whole number keeps to the range its name suggests or its CHECK constraint states; a decimal keeps to its CHECK range (a strict bound stays strict); a column with a CHECK
-    // list allows only those values; a text column named like an email address, a phone number or a URL is checked for that shape (unless the project lists it in PlainTextColumns), a latitude or longitude for its degrees, a column in NonNegativeColumns for 0 or more and a date in NotFutureDateColumns for not later than today. Identity, computed,
-    // audit and modified columns get no rule (the database or the repository sets them).
-    // The consumer is yours: register the validators (services.AddValidatorsFromAssemblyContaining<...>()) and call them from an endpoint filter, the repository or a form; unlike the
-    // [Required] / [StringLength] attributes of CS_Validation, nothing runs them for you. Needs the FluentValidation package, and the entity class (CS_Entity), so a primary key.
+    // A FluentValidation validator of the table, with a rule for each thing the schema says. Add your business rules in another validator.
+    // Nothing runs it for you: register the validators and call them from a filter, repository or form.
     // Full notes: Docs/TemplateNotes/CS_Validator_v1.md
     // ==========================================================================================
 

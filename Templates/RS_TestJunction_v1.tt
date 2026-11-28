@@ -7,12 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_TestJunction_v1.tt
     // Generates: tests/api/<table>_junction.rs   (per many-to-many junction table whose two sides have a REST API; the output folder is the Rust crate's folder)
-    // Integration tests of the junction routes RS_Junction writes (GET <route>/junction/{anchorId}, POST .../link and .../unlink), run in process over a scratch database like RS_Test: the list names
-    // every row of the target with its display columns and whether it is linked, a link and an unlink move that flag, repeating either is a 200 that changes nothing more, a row that is not there
-    // cannot be linked, and with ApiAuth a call without a token is a 401 and a role the table's rules do not list is a 403. The two rows to link are the first rows of the two sides' APIs, or rows
-    // added with their own bodies (test_bodies.rs). Written only for a project with RustTests=true; tests/api/main.rs (RS_TestBodies) lists the modules.
+    // Tests of the link and unlink routes of a many-to-many junction table (RustTests=true).
     // Full notes: Docs/TemplateNotes/RS_Test_v1.md
     // ==========================================================================================
     if (Project.RustTests)

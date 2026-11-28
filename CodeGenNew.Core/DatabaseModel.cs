@@ -14,7 +14,6 @@ public class DatabaseModel
     public required string DatabaseName { get; init; }
     public required string SchemaName { get; init; }
     public SqlDialect Dialect { get; init; } = SqlDialect.SqlServer;
-    /// <summary> The database is PostgreSQL. </summary>
     public bool IsPostgreSql => Dialect == SqlDialect.PostgreSql;
     public required List<TableModel> Tables { get; init; }
 

@@ -18,11 +18,9 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // API_Inbound_v1.tt
     // Generates: Inbound.cs   (see OutputName in API_Inbound_v1.tt.config)
-    // The routes of the inbound event landing tables (InboundTables): for each table POST receive and POST receive/{source} (open to anyone; a signature instead of a login, a replay window, a size limit, an event id applied once,
-    // the raw body kept as text with a received-on stamp), GET unprocessed (the oldest unprocessed events) and POST {id}/processed (a signed-in worker marks one processed). The table itself is a read-only list, so rows are never
-    // edited by hand. Needs InboundSecret (the environment variable that holds the shared secret) at run time.
+    // The routes of inbound event landing tables (InboundTables). Receiving needs no login: a signature (the secret named by InboundSecret), a replay window, a size limit and an event id applied once protect it.
+    // The table has no other write route.
     // Full notes: Docs/TemplateNotes/API_Inbound_v1.md
     // ==========================================================================================
 

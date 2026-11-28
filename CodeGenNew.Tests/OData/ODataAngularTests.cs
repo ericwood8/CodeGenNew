@@ -5,7 +5,7 @@ using CodeGenNew.Core.Api;
 
 namespace CodeGenNew.Tests.OData;
 
-/// <summary> The Angular half of item 114: the OData service of a table, the screen over it (TS_ODataComponent is TS_Component run as its OData form), the routes, the proxy and the essentials. </summary>
+/// <summary> OData in Angular: the OData service of a table, the screen over it (TS_ODataComponent is TS_Component run as its OData form), the routes, the proxy and the essentials. </summary>
 [TestClass]
 public class ODataAngularTests
 {

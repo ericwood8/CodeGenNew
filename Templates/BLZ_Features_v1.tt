@@ -5,11 +5,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_Features_v1.tt
     // Generates: Services/FeatureFlags.cs and Pages/Features.razor   (the template writes its own paths with @@@FILE markers)
-    // Feature flags in a Blazor app that signs in (Auth=true, ApiAuth, FeatureTables): FeatureFlags reads every flag as the signed-in person sees it (GET api/features) once after sign-in and again when the session
-    // changes (a switch of tenant); BlazorMenu hides the screens FeatureScreens names while their flag is off. With a tenant column on the override table the page for the administrator of a tenant switches a flag
-    // for the tenant (PUT api/features/{name}).
+    // Feature flags of a signed-in Blazor app (FeatureTables): read after sign-in, screens named by FeatureScreens hidden while their flag is off, and a page where a tenant's administrator switches them.
     // Full notes: Docs/TemplateNotes/API_Features_v1.md
     // ==========================================================================================
     string ns = BlazorNames.Namespace(Project);

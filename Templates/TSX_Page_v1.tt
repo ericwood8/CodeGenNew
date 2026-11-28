@@ -22,14 +22,9 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // TSX_Page_v1.tt
     // Generates: pages/<Table>Page.tsx plus its test file (the paths are written by the template; point the output folder at the React src folder)
-    // The React counterpart of TS_Component, as one function component: a grid with Edit, Clone and Delete, Add New, a search bar with a box per
-    // searchable column, paging, sortable headers, and a modal add/edit form with the same field, drop-down, date and number rules.
-    // Plain semantic HTML with no invented class names; styling comes from the app's own stylesheet. Does not write a detail grid (TSX_DetailMasterPage does).
-    // TSX_ODataPage is this template run with Variant=OData (its config says Base=TSX_Page_v1.tt): the same page over the table's OData api module (TSX_ODataApi) instead of the REST one, with several sorts
-    // (Shift-click adds a column), a filter row under the headers and a grid that reads only the columns it shows; the REST page is not touched.
-    // A Columns button above the grid shows or hides each column of the table (ChosenGridColumns in Core; the helpers are components/gridColumns.tsx, TSX_GridColumns): the choice is kept in the browser, and an OData page asks only for the shown columns.
+    // One table's React page: grid with search, paging, sorting and a column chooser, and an add / edit dialog. Plain semantic HTML, so style it in your own stylesheet.
+    // Config variant OData (TSX_ODataPage) is the same page over OData.
     // Full notes: Docs/TemplateNotes/TSX_Page_v1.md
     // ==========================================================================================
 

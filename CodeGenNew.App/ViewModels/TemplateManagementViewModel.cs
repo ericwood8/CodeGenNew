@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CodeGenNew.App.ViewModels;
 
-/// <summary> Backs the Template Management screen (Docs/ARCHITECTURE.md section 7) -- a file-management
+/// <summary> Backs the Template Management screen (Docs/ARCHITECTURE.md) -- a file-management
 /// grid over Templates\*.tt, not an embedded editor; editing template content happens in whatever
 /// external editor the developer already uses. </summary>
 public partial class TemplateManagementViewModel : StatusMessageViewModel

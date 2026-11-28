@@ -19,11 +19,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // WinUI3_Content_v1.tt
     // Generates: Content.cs   (see OutputName in WinUI3_Content_v1.tt.config)
-    // The rules of the project's ContentTables for the desktop app, which reads the database itself and so never meets the API's: one static class per table, <Table>Content, with the same MakeSlug and PrepareAsync the API
-    // writes (ContentRulesWriter). The dialogs call PrepareAsync before a row is saved: the slug is made from the title when it is blank, kept when the title changes and numbered when it is taken, and a new row is a draft.
-    // The list page changes the status itself (Publish, Unpublish and Archive). Written only when the project lists a content table (the plan adds it).
+    // Content table rules for the desktop app: dialogs call PrepareAsync before a save so slugs and draft status match the API's.
     // Full notes: Docs/TemplateNotes/API_RowShapes_v1.md
     // ==========================================================================================
 

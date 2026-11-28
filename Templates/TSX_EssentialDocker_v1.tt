@@ -3,11 +3,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // TSX_EssentialDocker_v1.tt
     // Generates: Dockerfile, nginx.conf.template and .dockerignore   (no table, no database: an essentials group; the output folder is the React app's own folder)
-    // A container for the built React app: a Node stage runs npm install and npm run build, an nginx stage serves dist. The generated api modules call relative /api paths, so nginx forwards
-    // /api/ to the container named by the API_UPSTREAM environment variable (default api:<port the API Dockerfile exposes>), and any other path gets index.html for the router.
-    // Needs no package and no secret. Image tags are the ones current when this was written; change them there.
+    // A container for the built React app: nginx serves it and forwards /api/ to API_UPSTREAM. Update the image tags here.
+    // Full notes: Docs/TemplateNotes/TSX_EssentialDocker_v1.md
     // ==========================================================================================
     string fromBuild = new string('-', 2) + "from=build";   // a template line may not hold two hyphens in a row (see TemplateDashTests)
     // the variable nginx reads the API from: API_UPSTREAM holds host:port (an upstream block with keepalive); a variable the project names (DockerUpstreamVariable) holds a whole address such as https://host:8443

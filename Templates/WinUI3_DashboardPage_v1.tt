@@ -25,11 +25,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // WinUI3_DashboardPage_v1.tt
     // Generates: Views/DashboardWidgetViews.cs, Views/DashboardPage.cs and, with DashboardStrip=true, Views/DashboardStrip.cs
-    // The dashboard page of the desktop app, built in code from what DashboardData (CS_Dashboard) returns, so one file draws every kind of widget: cards, bar lists, a sparkline and a list of
-    // recent rows, with no chart package. Every chart has its numbers beside it as text. The page and the strip read the database through a context of their own, so a page still loading
-    // when the person moves on never shares a context with the next screen. WinUI3_Screens adds the menu entry and, for the strip, puts it above each table's list page.
+    // The desktop dashboard, built in code from DashboardData with no chart package. It uses its own context, so a page still loading never shares one with the next screen.
     // Full notes: Docs/TemplateNotes/WinUI3_DashboardPage_v1.md
     // ==========================================================================================
 

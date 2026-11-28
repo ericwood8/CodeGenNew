@@ -7,11 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // UNO_Screens_v1.tt
     // Generates: MainPage.Screens.cs and Services/ApiClients.cs   (the paths are written by the template; point the output folder at the Uno app's folder)
-    // The two lists an Uno shell takes from the database: the menu and the switch that shows a screen (one entry per screen, in the order of the project's Screens setting; the other half of
-    // the partial MainPage, whose XAML and hand-written part UNO_EssentialApp writes), and ApiClients, one API client per table over the app's one HttpClient. The pages themselves are
-    // UNO_MasterScreen's and UNO_DetailScreen's.
+    // The menu, the screen switch and one API client per table, in the order of the Screens setting.
     // Full notes: Docs/TemplateNotes/UNO_Screens_v1.md
     // ==========================================================================================
     string viewNamespace = Project.ViewNamespace ?? (Project.ProjectName is not null ? UnoNames.Namespace(Project) + ".Views" : "MyApp.Views");

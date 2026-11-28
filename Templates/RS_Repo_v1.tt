@@ -7,14 +7,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_Repo_v1.tt
     // Generates: src/repos/<table>.rs   (the template writes its own path with an @@@FILE marker; the output folder is the Rust crate's folder)
-    // The statements of a table and the functions that run them with sqlx: get all, get by key, insert, update, delete, clone (a cloneable table) and search (a table with a search endpoint).
-    // There is no routine in the database: every statement is fixed text written here for the database that was read (the quotes, the placeholders, the casts PostgreSQL needs for money and
-    // enums, RETURNING where the database has it and a second read where it has not, MySQL), and the search builds its WHERE from the filters the caller gave, binding every value.
-    // A sort name is looked up in a fixed list and never reaches the SQL; a filter value is escaped so % and _ are ordinary characters.
-    // With ApiAuth=true a table in OwnedTables (or hanging off one) also gets Scoped, the rows a caller may see, applied to get_all_scoped and to the search; the user table (UserTable) gets login_taken and
-    // other_administrators for the checks of its routes, and its password hash is never written by insert or update (RustTable leaves it out of both).
+    // A table's statements and the sqlx functions that run them. The SQL is fixed text for the database that was read: values are bound, sort names come from a fixed list and filter text is escaped.
+    // Owner scope and the user table's rules apply with ApiAuth=true.
     // Full notes: Docs/TemplateNotes/RS_Repo_v1.md
     // ==========================================================================================
 

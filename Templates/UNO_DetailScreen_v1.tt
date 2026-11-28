@@ -36,11 +36,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // UNO_DetailScreen_v1.tt
     // Generates: Views/<Table>DetailDialog.xaml and .xaml.cs, ViewModels/<Table>DetailViewModel.cs (and CurrencyNumberFormatter when a money column exists)
-    // The Uno Platform twin of WinUI3_DetailScreen: the same dialog (a field per column on tabs, drop-downs for foreign keys and listed values, a calendar picker,
-    // number boxes, currency boxes, validation, Save/Cancel), reading and writing through the generated API clients (UNO_Client) instead of an EF context. A table
-    // that has child tables gets UNO_DetailMasterScreen's dialog instead.
+    // The Uno add / edit dialog of a table, over the API clients. A table with child tables gets the detail-master dialog instead.
     // Full notes: Docs/TemplateNotes/UNO_DetailScreen_v1.md
     // ==========================================================================================
 

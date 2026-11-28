@@ -7,14 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // SP_TemporalTable_v1.tt
     // Generates: <TableName>_Temporal.sql   (SQL Server only)
-    // Makes SQL Server keep the history of a table itself: two hidden period columns (SysStartTime, SysEndTime) and SYSTEM_VERSIONING with a <Table>_History table that the database creates
-    // and fills; no trigger. The history can be read as it was at any moment (FOR SYSTEM_TIME AS OF) and survives with the table. Compare SP_AuditTable, which works on every database and
-    // also records who made the change.
-    // The script can be run again: it does nothing for a table that is already temporal. Needs a primary key; text, ntext and image columns are refused (a temporal table cannot hold them).
-    // The existing rows start their history at the moment the script runs. Review it, try it on a copy and run it yourself; codegen never applies it.
-    // Settings: TemporalTables (the tables that get it; others are refused). SP_AuditTable refuses such a table.
+    // Turns on SQL Server's own history for the TemporalTables (no trigger; compare SP_AuditTable, which also records who). Existing rows' history starts when it runs. Try it on a copy.
     // Full notes: Docs/TemplateNotes/SP_AuditTable_v1.md
     // ==========================================================================================
 

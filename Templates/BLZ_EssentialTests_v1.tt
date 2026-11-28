@@ -4,11 +4,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_EssentialTests_v1.tt
     // Generates: <ProjectName>.Blazor.Tests.csproj, FakeApi.cs and PageTestContext.cs   (no table, no database: an essentials group; the output folder is the test project's own folder, OutputBlazorTests)
-    // The project the per-table BLZ_Test classes live in. FakeApi stands in for the API (a list answers the rows it was given, a read by key the row, every write 204, and it remembers what was sent);
-    // PageTestContext is the bUnit context every test class derives from: the HttpClient over FakeApi, the app's clients, a loose JS runtime and, with Auth=true, the sign-in (SignIn(role)).
-    // Writes nothing unless the project sets BlazorTests=true. Settings: BlazorTests, OutputBlazorTests, OutputBlazor, Auth. Full notes: Docs/TemplateNotes/BLZ_Test_v1.md
+    // The bUnit test project: FakeApi stands in for the API and PageTestContext is the context every page test derives from (SignIn(role) with Auth=true). Writes nothing unless BlazorTests=true.
+    // Full notes: Docs/TemplateNotes/BLZ_Test_v1.md
     // ==========================================================================================
     if (Project.BlazorTests)
     {

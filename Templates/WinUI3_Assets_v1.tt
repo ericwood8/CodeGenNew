@@ -18,11 +18,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // WinUI3_Assets_v1.tt
     // Generates: Assets.cs   (see OutputName in WinUI3_Assets_v1.tt.config)
-    // The rules of the project's AssetTables for the desktop app, which reads the database itself and so never meets the API's routes: the store (IAssetStore, a local folder: AssetStoreFolder), the key rules and
-    // the limits (AssetMaxBytes, AssetAllowedTypes), and one static class per table, <Table>Assets, with PrepareAsync (a new row holds an unattached key, an edit keeps the stored key, type and size), UploadAsync and
-    // ExportAsync (the list page's Upload and Download buttons) and RememberFileAsync / AfterDeleteAsync (a delete removes the file once the row is gone). Written only when the project lists an asset table.
+    // Asset file rules and store for the desktop app (AssetTables), which never meets the API's routes.
     // Full notes: Docs/TemplateNotes/API_RowShapes_v1.md
     // ==========================================================================================
 

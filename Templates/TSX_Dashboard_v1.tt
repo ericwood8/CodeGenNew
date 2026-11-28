@@ -15,11 +15,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // TSX_Dashboard_v1.tt
     // Generates: api/dashboardApi.ts, components/DashboardWidgetView.tsx, components/dashboard.css, pages/DashboardPage.tsx and, with DashboardStrip=true, components/DashboardStrip.tsx, plus their tests under __tests__
-    // The dashboard page of a React front end, drawn from what GET /api/dashboard returns (API_Dashboard): cards, bar lists, a sparkline and a list of recent rows, all written by the
-    // template, so no chart package is added. Every chart has the same numbers beside it as text, and no meaning is carried by colour alone. TSX_Screens adds the menu entry and, for the
-    // strip, wraps each table's page. Each file has a Vitest test beside it (__tests__): the widget kinds, the page (cards first, empty, failure, Refresh) and the strip.
+    // The React dashboard drawn from GET /api/dashboard, with no chart package: every chart also shows its numbers as text and no meaning rests on colour alone.
     // Full notes: Docs/TemplateNotes/TSX_Dashboard_v1.md
     // ==========================================================================================
 

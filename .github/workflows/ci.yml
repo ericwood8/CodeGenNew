@@ -93,10 +93,9 @@ jobs:
       - name: Walk the ${{ matrix.stack }} Expense screen of the owner-scoped schema
         run: python Docs/Verification/Test-FrontEndPages.py --stack ${{ matrix.stack }} --schema owner_scoped
 
-  # The same walk in Firefox and WebKit (the browsers Playwright ships). A failing leg reports but does not fail the build until the stacks are clean in both (item 154).
+  # The same walk in Firefox and WebKit (the browsers Playwright ships).
   browser-walk-other:
     runs-on: ubuntu-latest
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:

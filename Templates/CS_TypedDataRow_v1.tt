@@ -13,12 +13,8 @@
     string dtoNamespace = Project.DtoNamespace ?? "MyApp.Dtos";
 
     // ==========================================================================================
-    // CS_TypedDataRow_v1.tt
     // Generates: <TableName>DataTable.cs   (see OutputName in CS_TypedDataRow_v1.tt.config)
-    // The ADO.NET typed-DataSet shape of one table, for code that still works with DataTable and DataRow: a <Table>DataTable (its columns, the key, a typed NewRow and Add) and a <Table>Row
-    // with one strongly-typed property per column and, for every column that can be NULL, an Is<Column>Null / Set<Column>Null pair. Reading a NULL column through its property throws a
-    // StrongTypingException, as the Visual Studio generator's classes do; test Is<Column>Null first. The column properties of a nullable column are the plain type, not T?.
-    // Does not write a DataSet that holds the tables, the relations between them, or an adapter.
+    // A typed DataTable and DataRow of one table for code that still uses them. Reading a NULL property throws: test Is<Column>Null first. No DataSet, relations or adapter.
     // Full notes: Docs/TemplateNotes/CS_TypedDataRow_v1.md
     // ==========================================================================================
 

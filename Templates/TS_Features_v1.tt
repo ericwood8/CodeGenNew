@@ -5,10 +5,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // TS_Features_v1.tt
     // Generates: <ServicesFolder>/features.service.ts and <ComponentsFolder>/features/features.component.ts, .html, .css and .spec.ts   (the template writes its own paths with @@@FILE markers)
-    // Feature flags in an Angular app that signs in (Auth=true, ApiAuth, FeatureTables with a tenant column on the override table): FeatureService reads every flag as the signed-in person sees it (once after
-    // sign-in and again on a switch of tenant; the shell hides the screens FeatureScreens names), and the screen for the administrator of a tenant switches a flag for the tenant (PUT api/features/{name}).
+    // Feature flags of a signed-in Angular app: screens named by FeatureScreens hidden while their flag is off, and a screen where a tenant's administrator switches them.
     // Full notes: Docs/TemplateNotes/API_Features_v1.md
     // ==========================================================================================
     string servicesFolder = Project.ServicesFolder;

@@ -7,10 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // MD_Dashboard_v1.tt
     // Generates: Dashboard.md   (one file for the whole database)
-    // The dashboard as a page to read before any screen exists: every widget DashboardPlan chose, with the schema fact that made it a candidate and the statement that fills it, then the
-    // candidates the caps left out. Reviewing this page is the way to change the choice: DashboardMeasures adds or replaces a widget, NoDashboardTables removes a table.
+    // The chosen dashboard widgets and why, to review before any screen exists. Change the choice with DashboardMeasures and NoDashboardTables.
     // Full notes: Docs/TemplateNotes/MD_Dashboard_v1.md
     // ==========================================================================================
 

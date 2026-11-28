@@ -5,10 +5,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // UNO_Usage_v1.tt
     // Generates: Views/<Table>SummaryPage.xaml and Views/<Table>SummaryPage.xaml.cs for every table of UsageTables   (the template writes its own paths with @@@FILE markers)
-    // The usage page of an Uno app that signs in (Auth=true, ApiAuth, UsageTables with TenantTable), for the administrator: the months and kinds the API adds up, with a filter on the kind.
-    // The text is UsageDesktopCode in Core. UNO_Screens lists the page.
+    // The administrator's usage page (UsageTables): events summed per month and kind.
     // Full notes: Docs/TemplateNotes/API_Usage_v1.md
     // ==========================================================================================
     string servicesNamespace = UnoNames.ServicesNamespace(Project);

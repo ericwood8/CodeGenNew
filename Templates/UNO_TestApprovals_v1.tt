@@ -6,10 +6,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // UNO_TestApprovals_v1.tt
     // Generates: ApprovalsClientTests.cs   (the output folder is the Uno test project, OutputUnoTests; the UNO_EssentialTests group writes the project around it)
-    // MSTest tests of ApprovalsClient (UNO_Approvals) over a stand-in for the API: the calls it makes for the requests waiting, the history, a request with its reason, an approval or rejection with its
-    // note and a withdrawal, and that a refused call throws with the status. Writes nothing unless the project sets DesktopTests=true and has RowApprovals.
+    // Tests of the approvals client over a stand-in API.
     // Full notes: Docs/TemplateNotes/UNO_Test_v1.md
     // ==========================================================================================
     var tables = ApprovalScreens.For(Database, Project);

@@ -7,11 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_Validate_v1.tt
     // Generates: src/validation/<table>.rs   (the template writes its own path with an @@@FILE marker; the output folder is the Rust crate's folder)
-    // The rules the schema states for a row, as a function: required text, the longest length, the values a CHECK list or an enum allows, an email, phone or URL shape by the column's name, and
-    // the range a CHECK or the column's name gives a number. The rules are ColumnRules (Core), the same list CS_Validator and the TypeScript validators follow. Written for a project with
-    // ApiValidation=true; the create and update handlers answer 400 with the problems in the ASP.NET validation-problem form. No crate is needed.
+    // The rules the schema states for a row, the same list the other stacks follow (ApiValidation=true). Add your business rules separately.
     // Full notes: Docs/TemplateNotes/RS_Validate_v1.md
     // ==========================================================================================
 

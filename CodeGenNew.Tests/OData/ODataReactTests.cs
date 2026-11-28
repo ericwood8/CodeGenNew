@@ -5,7 +5,7 @@ using CodeGenNew.Core.Api;
 
 namespace CodeGenNew.Tests.OData;
 
-/// <summary> The React half of item 114: the OData essentials, the api module of a table, the page over it (TSX_ODataPage is TSX_Page run as its OData form), the master-detail form, the routes and the proxy. </summary>
+/// <summary> OData in React: the OData essentials, the api module of a table, the page over it (TSX_ODataPage is TSX_Page run as its OData form), the master-detail form, the routes and the proxy. </summary>
 [TestClass]
 public class ODataReactTests
 {

@@ -21,15 +21,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // TS_DetailMasterComponent_v1.tt
     // Generates the four files of an Angular component in components/<table>-detail-master/ (the paths are written by the template, point the output folder at src/app)
-    // TS_Component's grid, search, paging and add/edit form, plus one read-only grid per child table under the form while a row is edited, sortable
-    // and clickable (a row opens its own screen). The Angular counterpart of WinUI3_DetailMasterScreen. Needs a table with at least one child foreign key.
-    // A child the project lists in EditableChildren (Department.DepartmentTeam) is an editable table inside the form instead, saved with the row in one request (see EditableChild in Core).
-    // TS_ODataDetailMasterComponent is this template run with Variant=OData (its config says Base=TS_DetailMasterComponent_v1.tt): the same screen over the table's OData service, with the names, the
-    // sort badges, the filter row and the slim grid of TS_Component's OData form (see there). The child grids read the child's OData entity set filtered by the parent's key when the project serves the
-    // child as OData (ODataPlan.ServesByName), else the child's REST route as before; a table with editable child lists has no OData screen (the OData routes do not save the lists).
-    // A Columns button above the grid shows or hides each column of the table (ChosenGridColumns in Core; the helpers are grid-columns.ts, TS_GridColumns): the choice is kept in the browser, and an OData screen asks only for the shown columns.
+    // TS_Component with a grid per child table under the form; a child in EditableChildren is edited in the form and saved with the row. Config variant OData is the same screen over OData.
     // Full notes: Docs/TemplateNotes/TS_DetailMasterComponent_v1.md
     // ==========================================================================================
 

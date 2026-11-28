@@ -5,10 +5,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // TS_Usage_v1.tt
     // Generates: <ComponentsFolder>/<table>-summary/<table>-summary.component.ts, .html, .css and .spec.ts for every table of UsageTables   (the template writes its own paths with @@@FILE markers)
-    // The usage screen of an Angular app that signs in (Auth=true, ApiAuth, UsageTables with TenantTable), for the administrator: the months and kinds the API adds up, with a filter on the kind.
-    // The text is UsageWebCode in Core. TS_Screens puts the screen in the menu.
+    // The administrator's usage screen (UsageTables): events summed per month and kind.
     // Full notes: Docs/TemplateNotes/API_Usage_v1.md
     // ==========================================================================================
     string componentsFolder = Project.ComponentsFolder;

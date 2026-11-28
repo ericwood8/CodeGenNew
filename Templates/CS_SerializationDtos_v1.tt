@@ -13,14 +13,8 @@
     string dtoNamespace = Project.DtoNamespace ?? "MyApp.Dtos";
 
     // ==========================================================================================
-    // CS_SerializationDtos_v1.tt
     // Generates: <TableName>SerializationDtos.cs   (see OutputName in CS_SerializationDtos_v1.tt.config)
-    // The same table's data class in three serialization contracts, side by side, so the one that suits can be kept and the others deleted:
-    //   <Table>Basic         a plain [Serializable] class (the runtime's default field-by-field contract)
-    //   <Table>Serializable  [Serializable] with a custom ISerializable contract: GetObjectData writes every column by name, the protected constructor reads them back
-    //   <Table>Xml           XmlSerializer attributes: the key columns as XML attributes, every other column an element, a computed column ignored
-    // New code serialises a plain class (CS_Dto) with JSON; these are for a format that is fixed by a partner or an old file. A property that cannot be NULL starts as "" / the type's default.
-    // Does not write the code that reads or writes the files, or a version number for the contract.
+    // One table's data class under three serialization contracts: keep the one that suits and delete the others. For a format fixed by a partner or an old file; new code uses CS_Dto with JSON.
     // Full notes: Docs/TemplateNotes/CS_SerializationDtos_v1.md
     // ==========================================================================================
 

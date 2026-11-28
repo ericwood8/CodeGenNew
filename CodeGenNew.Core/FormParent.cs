@@ -23,7 +23,6 @@ public sealed class FormParent
 
     public ForeignKeyModel ForeignKey { get; }
 
-    /// <summary> The parent table. </summary>
     public string Table => ForeignKey.ReferencedTable;
 
     /// <summary> The parent's name without an E_ or SY_ prefix; the web stacks name its type, service and api module from it. </summary>

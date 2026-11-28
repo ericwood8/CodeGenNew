@@ -5,13 +5,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_Assets_v1.tt
     // Generates: src/routes/asset_files.rs   (whole-database; the path is written by the template)
-    // The Rust counterpart of the asset part of API_RowShapes: for each table of AssetTables POST <route>/upload (a multipart form with a field named file; 400 with no file, 413 over AssetMaxBytes,
-    // 415 for a type outside AssetAllowedTypes) and GET <route>/{id}/download (the file as an attachment; 404 when the row or its file is missing), with the same sentences and problem types as the
-    // ASP.NET API (AssetWords and RustAssetWriter in Core). The file is kept by AssetStore (a local folder: AssetStoreFolder, or ASSET_STORE_FOLDER); call use_store() once to keep it elsewhere.
-    // The storage key is made by the server: RS_Routes gives a row made by the ordinary create an unattached key, makes an update keep the stored key, type and size, and removes the file after a delete.
-    // RS_Mod merges this router with the tables'; Cargo.toml gets axum's multipart feature.
+    // Upload and download of asset table files. Files go to AssetStore (a local folder); call use_store() once to keep them elsewhere. The server makes the storage key.
     // Full notes: Docs/TemplateNotes/API_RowShapes_v1.md
     // ==========================================================================================
     var tables = RustAssetWriter.Shapes(Database, Project);

@@ -8,14 +8,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_TestGates_v1.tt
     // Generates: tests/api/gate_routes.rs   (whole-database; the output folder is the Rust crate's folder)
-    // Integration tests of the checks RS_Gates writes for ChangeGates and GuardedColumns, run in process over a scratch database like RS_Test, one module for every table that has a rule.
-    // A guard: GET <route>/guards says true for the administrator and false for someone the user table does not know, a person who may not change the guarded column gets a 403 column-not-yours
-    // when the value changes and may save the row while it stays, the administrator's change is saved and stamps its time. A gate of a plain shape (the column moves to equal values, the condition and
-    // the exemption are terms joined by and that compare for equality): while the condition holds and the exemption does not, the move is a 409 change-not-allowed; while the exemption holds, or the
-    // condition does not, it is a 200; a rule with a start value refuses a new row that starts anywhere else. The values a condition reads in another table are set through that table's API and put back.
-    // A rule of another shape has no test here. Written only for a project with RustTests=true and a rule that fits the schema.
+    // Tests of the change gates and guarded columns. Only rules of a plain shape (terms joined by and, compared for equality) get a test.
     // Full notes: Docs/TemplateNotes/RS_Test_v1.md
     // ==========================================================================================
     if (RustTestBodies.HasGateTests(Database, Project))

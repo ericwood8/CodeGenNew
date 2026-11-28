@@ -19,10 +19,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // API_TestSubscriptions_v1.tt
     // Generates: SubscriptionApiTests.cs   (the test project; see OutputRoot in API_TestSubscriptions_v1.tt.config)
-    // The tests of plans, subscriptions and limits (SubscriptionTable): writes pause while the subscription is not active and reads go on, a tenant with no subscription, a create past a plan limit, a trial that ends
-    // at its period end, who changes a subscription and what the administrator sees. Each test makes a tenant and a plan of its own and removes them again. Writes nothing without SubscriptionTable, TenantTable, ApiAuth and ApiTests.
+    // Tests of plans, subscriptions and limits: paused writes, plan limits and trial expiry, each over a tenant and plan the test makes and removes.
     // Full notes: Docs/TemplateNotes/API_Subscriptions_v1.md
     // ==========================================================================================
 

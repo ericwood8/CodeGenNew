@@ -5,11 +5,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // UNO_People_v1.tt
     // Generates: Services/PeopleApi.cs, Views/MembersPage.xaml and Views/MembersPage.xaml.cs   (the template writes its own paths with @@@FILE markers)
-    // The people of an Uno app that signs in (Auth=true, ApiAuth, a UserTable): PeopleApi.ChangePasswordAsync (PUT api/auth/password, the call of the Set password box of the user table's form) and, with a
-    // TenantMembership, the members page where an administrator says who works in the current tenant and in which role (GET, POST, PUT and DELETE api/auth/members). UNO_Screens puts the page in the menu for
-    // the administrator role. Full notes: Docs/TemplateNotes/UNO_People_v1.md
+    // Set password, and the members page where a tenant's administrator manages who works in it.
+    // Full notes: Docs/TemplateNotes/UNO_People_v1.md
     // ==========================================================================================
     string servicesNamespace = UnoNames.ServicesNamespace(Project);
     string viewNamespace = Project.ViewNamespace ?? Project.AppNamespace + ".Views";

@@ -9,7 +9,7 @@ using CodeGenNew.Core.Settings;
 
 namespace CodeGenNew.Tests;
 
-/// <summary> The small findings of the comparison with a real server (item 105): a table in NoApiTables is left out of the front end's plan instead of failing the run, the container's API address variable,
+/// <summary> The small findings of the comparison with a real server: a table in NoApiTables is left out of the front end's plan instead of failing the run, the container's API address variable,
 /// and seed data for the tables that are not enums (CS_Seed, CS_SeedData, CSharpLiteral). </summary>
 [TestClass]
 public class SmallFindingsTests

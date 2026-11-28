@@ -4,13 +4,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // PY_EssentialApp_v1.tt
     // Generates: app/__init__.py, app/db.py, app/support.py and app/main.py   (no table, no database: an essentials group; the output folder is the Python API's own folder)
-    // The files every generated Python API needs, written once and kept (they are edited by hand afterwards). db.py: the declarative Base, the engine and the session, built from the project's
-    // DatabaseProvider, DatabaseServer, DatabaseName and DatabaseUser, or from DATABASE_URL; the password is never written: it is read from PGPASSWORD (PostgreSQL), MYSQL_PWD (MySQL) or
-    // DB_PASSWORD (SQL Server). support.py: ApiError, the validation problems in the ASP.NET problem form, Page (the search answer), the JSON form of a decimal, the LIKE escape, the lookup's key list and take, suggest_free
-    // (a free unique value for a clone) and the shape checks of the validators. main.py: the FastAPI app with every router (routes.routers), the error handlers and CORS for the front ends' dev servers.
-    // Settings: DatabaseProvider, DatabaseServer, DatabaseName, DatabaseUser, ProjectTitle, Stacks.
+    // The files every generated Python API needs, written once and kept: edit them freely. The database password is read from the environment, never written.
     // ==========================================================================================
     var dialect = Project.DatabaseDialect;
     bool mariaDb = Project.MariaDbSetting == true;

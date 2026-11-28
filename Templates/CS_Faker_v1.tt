@@ -16,14 +16,8 @@
     string fakerNamespace = Project.FakerNamespace ?? "MyApp.Fakers";
 
     // ==========================================================================================
-    // CS_Faker_v1.tt
     // Generates: <TableName>Faker.cs   (see OutputName in CS_Faker_v1.tt.config)
-    // A Bogus fake-data generator for the table's entity: <Table>Faker.Create(seed, maxForeignKey) is a Faker<Entity> and <Table>Faker.Generate(count, seed, maxForeignKey) the rows, for demos,
-    // tests and load. Every value respects what the schema says: text of a sensible kind for its name (an email, a phone number, a city, a company name) and never longer than the column; a choice
-    // from a CHECK list; a whole number inside the range its name or its CHECK states; a decimal inside its CHECK range and its precision; a date in the past five years. A column that can be
-    // NULL is NULL about one time in five. Identity, computed, audit and modified columns are left to the database or the repository; a foreign key is a random id from 1 to maxForeignKey, so
-    // pass ids that exist (or insert the parents first and use their count). The same seed gives the same rows.
-    // Needs the Bogus package and the entity class (CS_Entity), so a primary key.
+    // Bogus fake rows of a table that respect the schema (lengths, choices, ranges, nulls). The same seed gives the same rows; pass maxForeignKey so the parent ids exist.
     // Full notes: Docs/TemplateNotes/CS_Faker_v1.md
     // ==========================================================================================
 

@@ -14,14 +14,10 @@
     string contextType = Project.ContextName ?? "MyAppContext";
 
     // ==========================================================================================
-    // API_Csv_v1.tt
     // Generates: Csv.cs   (whole-database; the path is written by the template)
-    // CSV export and import for every table that has an API of its own, with no package: GET /api/<table>/export.csv writes every row (a header line of the property names, RFC 4180 quoting,
-    // UTF-8) and POST /api/<table>/import reads a CSV body (text/csv, or the first file of a multipart form) and adds its rows. With ApiAuth the routes of a table in OwnedTables are for the administrator role only, and so is the import into a table with a ChangeGates or GuardedColumns rule (an import saves rows without the API's checks). The import is all or nothing: a row that does not convert
-    // (a number, a date, a yes / no, a missing required value, a text longer than its column) or that the validator refuses (ApiValidation=true) is reported by its row number, and then nothing
-    // is saved; a 400 lists the problems. Identity and computed columns are not read. A text cell that starts with = + - or @ is exported with a leading apostrophe, so a spreadsheet does not run it,
-    // and the apostrophe is dropped again on import. At most 10000 rows an import. The API is the project's: add authorization to the endpoints yourself.
-    // Program.cs maps them with app.MapCsvEndpoints() when ApiCsv=true. Full notes: Docs/TemplateNotes/API_Csv_v1.md
+    // CSV export and import for every table with an API, with no package. An import is all or nothing and saves rows without the API's own checks, so a gated or guarded table is for the administrator only.
+    // Text that a spreadsheet would run as a formula is exported with a leading apostrophe. The API is the project's: add authorization to the endpoints yourself (Program.cs maps them when ApiCsv=true).
+    // Full notes: Docs/TemplateNotes/API_Csv_v1.md
     // ==========================================================================================
 
     var tables = Database.CrudApiTables(Project).OrderBy(t => t.TableName, StringComparer.OrdinalIgnoreCase).ToList();

@@ -10,12 +10,8 @@
 <#@ import namespace="static CodeGenNew.Core.TemplateHelpers" #>
 <#
     // ==========================================================================================
-    // MD_DataDictionary_v1.tt
     // Generates: <TableName>.md   (see OutputName in MD_DataDictionary_v1.tt.config)
-    // One Markdown page for one table, for people rather than programs: every column with its type, whether it can be NULL, its default, its key role (primary, foreign, unique), what the
-    // database limits it to (a CHECK range or a list of allowed values, a text length) and notes (identity, computed); then the foreign keys out of the table and the tables that point at it.
-    // Names are the ones the code uses (the project's naming style); a column the style renamed shows its database name in the notes. Run it for every table and the pages link to each other.
-    // Does not describe what the data means: the schema has no column descriptions to read, so add a sentence to the page by hand and keep the file out of the regenerated ones.
+    // One readable page per table: columns, limits and relations. The schema has no meaning to read, so add that by hand and keep the file out of the regenerated ones.
     // Full notes: Docs/TemplateNotes/MD_DataDictionary_v1.md
     // ==========================================================================================
 

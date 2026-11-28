@@ -3,17 +3,10 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_EssentialOData_v1.tt
     // Generates: Services/ODataSupport.cs and wwwroot/css/odata.css   (written once and kept; a replacing run refreshes them)
-    // The helpers of the Blazor OData pages (BLZ_ODataPage) and clients (BLZ_ODataClient):
-    //   ODataApiException  an ApiException that also holds the detail of the API's problem answer (the words of a 409), read by the OData calls;
-    //   ODataQuery         ODataString / Literal (a text becomes one quoted literal, a quote doubled, so it can never end the literal), Contains / ContainsAny, And, OrderBy, Query (every value
-    //                      URL-encoded, so a plus sign or an ampersand cannot change the query), RelativeLink (the server's next link) and the pieces of the filter row (Range, Equals);
-    //   ODataFilters       the filter row: the kinds of control, one field per column and what a person typed into it, turned into $filter conditions;
-    //   ODataTable         what a client knows about its table that the entity set does not say (key, search boxes, sortable headers, order without a sort);
-    //   ODataClient<T,K>   the calls of one table over GET /odata/<set>: the list, the page with $count, $top, $skip, $filter and $orderby, the key routes, and the REST route a clone goes through.
-    //   odata.css          the number that says the place of a column in a several-column sort, and the filter row (linked by wwwroot/index.html when OData=true).
-    // Needs Services/ApiSupport.cs (BLZ_EssentialSupport). Full notes: Docs/TemplateNotes/BLZ_EssentialOData_v1.md
+    // Helpers of the Blazor OData pages and clients: query building (every typed value becomes one quoted, URL-encoded literal, so it cannot change the query), the filter row and the client base.
+    // Written once and kept. Needs the Support group.
+    // Full notes: Docs/TemplateNotes/BLZ_EssentialOData_v1.md
     // ==========================================================================================
     string ns = BlazorNames.Namespace(Project);
 #>

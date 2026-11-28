@@ -22,10 +22,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // WinUI3_Usage_v1.tt
     // Generates: <ViewsFolder>/<Table>SummaryPage.xaml and <ViewsFolder>/<Table>SummaryPage.xaml.cs for every table of UsageTables   (the template writes its own paths with @@@FILE markers)
-    // The usage page of the WinUI3 app, for a project with the desktop sign-in and tenants: the app reads the database itself, so the page adds up the events (and the monthly totals of UsageRollup) of the tenant the
-    // person works in over the app's own context. Shown to the administrator by WinUI3_Screens. The text is UsageDesktopCode in Core.
+    // The administrator's usage page of the desktop app: events summed for the signed-in tenant.
     // Full notes: Docs/TemplateNotes/API_Usage_v1.md
     // ==========================================================================================
     foreach (var page in UsageScreens.DesktopPages(Database, Project))

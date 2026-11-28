@@ -17,13 +17,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // TSX_LogPage_v1.tt
     // Generates: pages/<Table>Page.tsx plus its test file (the paths are written by the template; point the output folder at the React src folder)
-    // The page of a log table (the project's LogTables setting: an insert-only ledger such as an error log or a session list). The rows are read, never changed: no Add New, Edit, Clone or Delete, and no
-    // form. The page opens on a filter row (a From and a To date, then the search box of each text column and a drop-down per parent) and lists newest first; the person pages through it, sorts by a header
-    // and chooses the columns like any list. It never reads the table whole: every call is one page. TSX_Page writes nothing for such a table, and the page has the name TSX_Page would give it, so the
-    // menu and the routes need no change. The API side is CrudApi's ReadOnly and the search's from and to parameters (LogTablePlan in Core). A View button on every row opens a read-only dialog with the
-    // whole row (the grid cuts a long text).
+    // The read-only page of a log table (LogTables): filters, newest first, paging and a View dialog. It never reads the whole table.
     // Full notes: Docs/TemplateNotes/TSX_LogPage_v1.md
     // ==========================================================================================
 

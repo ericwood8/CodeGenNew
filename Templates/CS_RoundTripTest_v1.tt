@@ -7,13 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // CS_RoundTripTest_v1.tt
     // Generates: <TableName>RoundTripTests.cs   (see OutputName in CS_RoundTripTest_v1.tt.config; goes to the test project, OutputApiTests)
-    // An MSTest class that needs no database and no running API. It builds the table's transfer class (CS_Dto) with a sample value in every column, writes it as JSON, reads it back and checks every
-    // column, then does the same with every optional column NULL; fills a DataTable with the same row and reads it through the reader constructor (Populate) the same two ways; changes one column that matters and checks IsIdentical sees it. With a primary key it also copies an entity (CS_Entity) to the
-    // transfer class and back with CS_Mapper and checks every column, and that a null in gives a null out.
-    // Runs for a project with ApiTests=true and Dtos=true. A table with a column of an unsupported type is refused. The project file comes from the Tests essentials group (API_EssentialTests).
-    // Does not test any rule of the database or the SQL the reader came from.
+    // Tests without a database that the transfer class and mapper keep every column, through JSON, a DataTable and the entity (ApiTests=true, Dtos=true).
     // Full notes: Docs/TemplateNotes/CS_RoundTripTest_v1.md
     // ==========================================================================================
 

@@ -35,10 +35,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // WinUI3_DetailScreen_v1.tt
     // Generates: Views/<Table>DetailDialog.xaml and .xaml.cs, ViewModels/<Table>DetailViewModel.cs (and CurrencyNumberFormatter when a money column exists)
-    // A ContentDialog for adding or editing one row: a field per column on tabs (Main, Billing & Shipping, Notes), drop-downs for foreign keys and listed
-    // values, a calendar picker for dates, number boxes limited by column name and type, currency boxes in the project's CurrencyCode, validation and Save/Cancel.
+    // The add / edit dialog of a table, with fields on tabs, drop-downs, date and number boxes and validation.
     // Full notes: Docs/TemplateNotes/WinUI3_DetailScreen_v1.md
     // ==========================================================================================
 

@@ -3,14 +3,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // TS_EssentialOData_v1.tt
     // Generates: src/app/services/odata-query.ts, odata-query.spec.ts, odata-crud.service.ts, odata-crud.service.spec.ts   (written once and kept; a replacing run refreshes them)
-    // The base of the OData services (TS_ODataService) and the helper that writes an OData query:
-    //   odata-query.ts           odataString / odataLiteral (a text becomes one quoted literal, a quote doubled, so it can never end the literal), containsText / containsAny, and, orderBy, queryString
-    //                            (every value URL-encoded by encodeURIComponent, so a plus sign or an ampersand cannot change the query), ODataPage and relativeLink (the server's next link, made relative to the app);
-    //   ODataCrudService<T, K>   a CrudService over GET /odata/<set>: getAll (follows the next links), getLookup ($select of the key, the display column and the active flag), searchPage ($count, $top, $skip,
-    //                            $filter, $orderby from the page, the search boxes and the sort) and clone (the table's REST route). The five other calls are the base's: the entity set takes the same key route and JSON.
-    // Needs services/crud.service.ts (TS_EssentialCrud). Full notes: Docs/TemplateNotes/TS_EssentialOData_v1.md
+    // The base of the OData services and the query builder (every typed value becomes one quoted, URL-encoded literal, so it cannot change the query).
+    // Full notes: Docs/TemplateNotes/TS_EssentialOData_v1.md
     // ==========================================================================================
     string servicesFolder = Project.ServicesFolder;
     string componentsFolder = Project.ComponentsFolder;

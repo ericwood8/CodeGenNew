@@ -5,11 +5,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_Approvals_v1.tt
     // Generates: Services/ApprovalsClient.cs, Pages/Approvals.razor and Components/ApprovalPanel.razor   (the paths are written by the template)
-    // ApprovalPanel is the same on a saved row's edit form: its latest request, Request while none waits and Withdraw while one does. BLZ_Page draws it for a table of RowApprovals.
-    // The approvals page of a Blazor app, for the tables of RowApprovals (API_Approvals): for each table the requests waiting for the signed-in approver with a note and Approve / Reject, and a row's
-    // request, withdrawal and history by its number. The API's own sentences are shown as they come. BLZ_Screens adds the menu entry and registers ApprovalsClient. The words are ApprovalWords in Core.
+    // The approvals page and a row's approval panel of a Blazor app (RowApprovals). The API's own messages are shown as they come.
     // Full notes: Docs/TemplateNotes/API_Approvals_v1.md
     // ==========================================================================================
 

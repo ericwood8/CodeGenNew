@@ -4,11 +4,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // TS_EssentialBuild_v1.tt
     // Generates: package.json, angular.json, tsconfig.json, tsconfig.app.json and tsconfig.spec.json   (no table, no database: an essentials group; the output folder is the Angular app's own folder)
-    // The build files of an Angular app as `ng new` writes them (standalone components), plus Angular Material, whose prebuilt theme is a style of the build, and the dev server's proxy start
-    // script. The package ranges, the builders and the test runner follow the project's AngularVersion (default 22) through one table, AngularVersions in Core: Angular 18 and 19 build with
-    // @angular-devkit/build-angular and test with Karma and Jasmine, 20 builds with @angular/build and still tests with Karma, 21 and 22 test with the Vitest unit-test builder.
+    // The build files of an Angular app. Package ranges, builders and the test runner follow AngularVersion through AngularVersions in Core.
     // Full notes: Docs/TemplateNotes/TS_EssentialBuild_v1.md
     // ==========================================================================================
     string dd = new string('-', 2);   // the command-line flags below start with two hyphens

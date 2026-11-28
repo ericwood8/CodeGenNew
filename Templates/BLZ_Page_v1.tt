@@ -11,17 +11,9 @@
 <#@ import namespace="static CodeGenNew.Core.TemplateHelpers" #>
 <#
     // ==========================================================================================
-    // BLZ_Page_v1.tt
     // Generates: Pages/<Table>Page.razor   (the path is written by the template; point the output folder at the Blazor app's folder)
-    // The Blazor counterpart of TSX_Page: a grid with Edit, Clone and Delete, Add New, a search bar with a box per searchable column, paging, sortable headers, and an add / edit form
-    // (EditForm with the Input components) with a drop-down for each foreign key that has a lookup. Calls the table's BLZ_Client. A foreign key to the table itself stays a plain box and a column
-    // with no input (binary) is left off the form; the form has the same tabs as the other front ends (Main, Billing & Shipping, Notes, Audit) when it has fields for more than one.
-    // BLZ_ODataPage is this template run with Variant=OData (its config says Base=BLZ_Page_v1.tt): the same page over the table's OData client (BLZ_ODataClient) instead of the REST one, with several sorts
-    // (Shift-click adds a column) and a filter row under the headers; the REST page is not touched, unless ODataScreens=Replace gives its route to the OData page.
-    // A table with a NOT NULL Name and a NOT NULL IsActive column (its API is the NameActiveCrudApi: the whole list, no search, no paging) gets a page that reads the whole list and narrows it with a name box and an
-    // Active only check box; it has no sort, no Columns list, no Clone and no OData page, and a duplicate name (409) is told in words. Only a table the Screens setting lists gets a page.
-    // With Auth=true every page asks for a signed-in person (and, for a table with ReadRoles, one of its roles); with WriteRoles the buttons that change rows show only to the roles that may.
-    // A Columns button above the grid shows or hides each column of the table (ChosenGridColumns in Core; the helpers are Services/GridColumns.cs, BLZ_GridColumns): the choice is kept in the browser, and an OData page asks only for the shown columns.
+    // One table's Blazor page: grid with search, paging, sorting and a column chooser, and an add / edit form with drop-downs for foreign keys. Config variant OData (BLZ_ODataPage) is the same page over the OData client.
+    // A Name and IsActive table gets a simpler page over the whole list. With Auth=true and WriteRoles the change buttons show only to roles that may use them.
     // Full notes: Docs/TemplateNotes/BLZ_Page_v1.md
     // ==========================================================================================
 

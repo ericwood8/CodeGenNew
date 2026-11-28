@@ -3,14 +3,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_EssentialAuth_v1.tt
     // Generates: src/auth.rs   (no table, no database: an essentials group, not ticked by default; ApiAuth=true in the project turns it on)
-    // The Rust half of the sign-in the other stacks have: POST /api/auth/login answers { token, expiresUtc, user: { name, role, ownerId } } (400 for a blank body, 401 for a wrong password,
-    // 429 after five wrong tries in a minute from one address), a middleware (require_user) that lib.rs puts on every router but the sign-in, the owner scope of the tables in OwnedTables
-    // (CurrentUser::scope: the administrator role sees every owner, anyone else only the owner id in the token) and the same password hash the ASP.NET API writes (pbkdf2-sha256, 600000 rounds),
-    // so one user table serves both. The token is a plain HS256 JWT made with hmac and sha2. The people who sign in are the one bootstrap administrator (Bootstrap__AdminUserName and
-    // Bootstrap__AdminPassword in the environment) or, with UserTable, the rows of that table (src/users.rs, RS_UserDirectory). The signing key is Jwt__Key (at least 32 characters, never a file).
-    // Settings: ApiAuth, AuthRoleClaim, AuthOwnerClaim, AuthAdminRole, UserTable, ProjectName.
+    // The Rust half of the sign-in, with the same token and password hash as the other APIs so one user table serves them all. The signing key is Jwt__Key from the environment, never a file.
     // ==========================================================================================
     string projectName = Project.ProjectName ?? "MyApp";
     bool table = Project.UserTable is not null;

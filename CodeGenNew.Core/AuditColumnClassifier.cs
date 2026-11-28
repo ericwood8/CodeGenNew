@@ -2,7 +2,7 @@
 namespace CodeGenNew.Core;
 
 /// <summary> Name-pattern match for audit/tracking columns, used to exclude them from DisplayColumnSelector
-/// (Docs/ARCHITECTURE.md section 4). </summary>
+/// (Docs/ARCHITECTURE.md). </summary>
 public static class AuditColumnClassifier
 {
     public static bool IsAuditColumn(this string columnName) =>

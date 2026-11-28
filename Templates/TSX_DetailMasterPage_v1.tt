@@ -22,14 +22,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // TSX_DetailMasterPage_v1.tt
     // Generates: pages/<Table>DetailMasterPage.tsx plus its test file (the paths are written by the template; point the output folder at the React src folder)
-    // TSX_Page's grid, search, paging and modal add/edit form, plus one read-only grid per child table under the form while a row is edited. A child the project lists in EditableChildren
-    // (Department.DepartmentTeam) is an editable table inside the form instead, saved with the row in one request (EditableChild in Core, the rule the API's create and update use too).
-    // The React counterpart of TS_DetailMasterComponent. Needs a table with at least one child foreign key.
-    // TSX_ODataDetailMasterPage is this template run with Variant=OData (its config says Base=TSX_DetailMasterPage_v1.tt): the same page over the table's OData api module, with the several sorts and the filter row of
-    // TSX_ODataPage; a child grid whose table is served as OData too reads its rows with $filter on the parent key instead of reading the whole table. A table with editable child lists is not served as OData.
-    // A Columns button above the grid shows or hides each column of the table (ChosenGridColumns in Core; the helpers are components/gridColumns.tsx, TSX_GridColumns): the choice is kept in the browser, and an OData page asks only for the shown columns.
+    // TSX_Page with a grid per child table under the form; a child in EditableChildren is edited in the form and saved with the row. Config variant OData is the same page over OData.
     // Full notes: Docs/TemplateNotes/TSX_DetailMasterPage_v1.md
     // ==========================================================================================
 

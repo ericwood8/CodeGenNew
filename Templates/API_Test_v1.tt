@@ -8,12 +8,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // API_Test_v1.tt
     // Generates: <TableName>ApiTests.cs   (see OutputName in API_Test_v1.tt.config; goes to the test project, OutputApiTests)
-    // An MSTest class that drives one table's API in process (WebApplicationFactory) against a scratch database: add a row, read it, change it, remove it and see a 404 afterwards; ask for a row
-    // that is not there; fetch a page of the search; and, with ApiValidation=true, send a value past a limit and see a 400. The bodies are made like API_Http's (one value for every column that
-    // cannot be NULL); text gets a unique ending so a unique index does not stop a second run, and a foreign key takes the key of the first row of the parent's API.
-    // Writes for the tables API_Crud writes an API for. The ApiFixture and the project file come from the Tests essentials group (API_EssentialTests).
+    // Drives one table's API in process against a scratch database: create, read, update, delete, a missing row and a search page. Needs the test project of the Tests essentials group.
+    // Add your own business rule tests in another file.
     // Full notes: Docs/TemplateNotes/API_Test_v1.md
     // ==========================================================================================
 

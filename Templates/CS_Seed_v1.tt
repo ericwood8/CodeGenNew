@@ -7,12 +7,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // CS_Seed_v1.tt
     // Generates: <TableName>Seed.cs   (see OutputName in CS_Seed_v1.tt.config)
-    // The rows a small table holds now, as a class that adds them to the table when it is empty (the rows are read when you generate, NeedsRowData): for a lookup table that is not an enum
-    // (a region, a currency), so a new database starts with them. The project's SeedTables names the tables, a parent before its children; CS_SeedData writes the class that runs them all.
-    // An identity key is left out and numbered by the database, in the order of the rows, so a table with another table pointing at its keys should hold keys 1, 2, 3 ... when it is read;
-    // the class says when it does not. Needs a table with rows, at most 1000 of them. Does not write the entity or the context.
+    // A class that adds a small table's current rows (read when you generate) to an empty table, so a new database starts with them. List the tables in SeedTables, parents first.
+    // Identity keys are numbered again by the database, so rows other tables point at should hold keys 1, 2, 3 ...; the class says when they do not.
     // Full notes: Docs/TemplateNotes/CS_Seed_v1.md
     // ==========================================================================================
     const int MaxRows = 1000;

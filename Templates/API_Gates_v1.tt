@@ -20,12 +20,9 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // API_Gates_v1.tt
     // Generates: Gates.cs   (see OutputName in API_Gates_v1.tt.config)
-    // The checks of the project's ChangeGates and GuardedColumns, one static class per table, called from that table's API (API_Crud) before a row is saved. A gate refuses a change
-    // of a column (409 change-not-allowed) while its condition holds unless its exemption does; a guard lets only a person whose user-table row has a yes/no column set (or an administrator)
-    // change a column (403 column-not-yours) and stamps who did it and when. GET <route>/guards answers which guarded columns the caller may change. Needs ApiAuth.
-    // Registered by API_Registration; written only when the project names a rule (the plan adds it). A rule that does not fit the schema stops the run with the reason.
+    // The project's ChangeGates and GuardedColumns, checked before a row is saved: a gate refuses a change while its condition holds, a guard lets only an allowed person change a column and stamps who did. Needs ApiAuth.
+    // A rule that does not fit the schema stops the run with the reason.
     // Full notes: Docs/TemplateNotes/API_Gates_v1.md
     // ==========================================================================================
 

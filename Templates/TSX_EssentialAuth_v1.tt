@@ -3,15 +3,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // TSX_EssentialAuth_v1.tt
     // Generates: src/api/auth.ts, src/pages/LoginPage.tsx, src/components/RequireAuth.tsx, src/components/auth.css and their tests   (no table, no database: an essentials group, not ticked by default; Auth=true in the project turns it on)
-    //   api/auth.ts              the session (token and user in sessionStorage, so the sign-in ends with the tab), login(), logout(), hasRole() and the useAuth() hook the components read it with;
-    //   pages/LoginPage.tsx      the sign-in page;
-    //   components/RequireAuth   sends a person who is not signed in to /login, and one whose role may not open the screen to the first screen they may open.
-    // The API answers POST api/auth/login with { token, expiresUtc, user: { name, role, ... } } (a 401 for a wrong password, a 429 for too many tries). The user table, password hashing and the first administrator
-    // stay in the API. With Auth=true the Support group's client.ts sends the token with every call and signs the person out on a 401, the Shell shows the user with Sign out and a screen carries the roles
-    // ReadRoles allows, and a page hides Add, Edit, Clone and Delete from a role WriteRoles does not list.
-    // Needs nothing but React and react-router-dom. Full notes: Docs/TemplateNotes/TSX_EssentialAuth_v1.md
+    // The sign-in of a React app (Auth=true): the session in sessionStorage (it ends with the tab), the login page and RequireAuth. Users and password hashing stay in the API.
+    // Full notes: Docs/TemplateNotes/TSX_EssentialAuth_v1.md
     // ==========================================================================================
     string apiFolder = Project.ApiFolder;
     string pagesFolder = Project.PagesFolder;

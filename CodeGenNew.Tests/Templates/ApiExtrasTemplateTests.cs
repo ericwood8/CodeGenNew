@@ -334,7 +334,7 @@ public class ApiExtrasTemplateTests
         Expect.Contains(with, "<PackageReference Include=\"Bogus\" Version=\"35.6.3\" />");
         Expect.Contains(with, "<Content Include=\"openapi.yaml\" CopyToOutputDirectory=\"PreserveNewest\" CopyToPublishDirectory=\"PreserveNewest\" />");
         Expect.Contains(with, "builder.Services.AddValidatorsFromAssemblyContaining<Program>();");
-        Expect.Contains(with, "app.RegisterGeneratedApis();\n\n// openapi.yaml (API_OpenApi) and a Swagger UI page over it at /docs.\napp.MapOpenApiDocs();");
+        Expect.Contains(with, "app.RegisterGeneratedApis();\n\n// openapi.yaml (beside the project file) and a Swagger UI page over it at /docs.\napp.MapOpenApiDocs();");
         Expect.Contains(with, "@@@FILE OpenApiDocs.cs@@@");
         Expect.Contains(with, "app.MapGet(\"/openapi.yaml\"");
         Expect.Contains(with, "SwaggerUIBundle({ url: '/openapi.yaml', dom_id: '#swagger' });");

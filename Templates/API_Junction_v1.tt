@@ -57,8 +57,8 @@ namespace <#= apiNamespace #>;
 <#= usingLines #>using Microsoft.EntityFrameworkCore;
 using static Microsoft.AspNetCore.Http.TypedResults;
 
-/// <summary> One row of <#= entity #>_List's result set. Display columns are plain strings - see
-/// <#= entity #>_List's CAST in SP_Junction.tt's output for why. </summary>
+/// <summary> One row of <#= entity #>_List's result set. Display columns are strings because
+/// <#= entity #>_List casts them to text: change the CAST there to get another type. </summary>
 public class <#= entity #>JunctionItem
 {
 <#

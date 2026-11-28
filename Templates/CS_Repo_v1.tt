@@ -26,11 +26,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // CS_Repo_v1.tt
     // Generates: <TableName>Repo.cs   (see OutputName in CS_Repo_v1.tt.config)
-    // The thin per-table repository over the project's shared GenericRepo / NameActiveRepo base (written by hand once): the base is chosen like
-    // CS_Entity chooses its base class, and the extra queries come only from what the columns say (GetByName, HasDuplicate<Column> for a unique
-    // column, SearchAsync calling <Table>_Search, CloneAsync for a cloneable table). Needs a primary key.
+    // The table's repository over the shared base, with the extra queries its columns call for (find by name, duplicate check, search, clone). Add your own queries in a partial or derived class.
     // Full notes: Docs/TemplateNotes/CS_Repo_v1.md
     // ==========================================================================================
 

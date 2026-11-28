@@ -5,11 +5,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_People_v1.tt
     // Generates: Services/PeopleApi.cs and Pages/Members.razor   (the template writes its own paths with @@@FILE markers)
-    // The people of a Blazor app that signs in (Auth=true, ApiAuth, a UserTable): PeopleApi.ChangePasswordAsync (PUT api/auth/password, the call of the Set password box of the user table's form) and, with a
-    // TenantMembership, the members page where an administrator says who works in the current tenant and in which role (GET, POST, PUT and DELETE api/auth/members). BlazorMenu puts the page in the menu for
-    // the administrator role. Full notes: Docs/TemplateNotes/BLZ_People_v1.md
+    // Set password, and the members page where a tenant's administrator manages who works in it (Auth=true, ApiAuth, UserTable).
+    // Full notes: Docs/TemplateNotes/BLZ_People_v1.md
     // ==========================================================================================
     string ns = BlazorNames.Namespace(Project);
     var people = PeoplePlan.For(Database, Project);

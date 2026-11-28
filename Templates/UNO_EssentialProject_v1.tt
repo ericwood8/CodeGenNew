@@ -4,14 +4,10 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // UNO_EssentialProject_v1.tt
     // Generates: <ProjectName>.Uno.csproj, global.json, Directory.Build.props, GlobalUsings.cs, app.manifest, Package.appxmanifest, Platforms/Desktop/Program.cs,
     // Platforms/WebAssembly/Program.cs, Platforms/WebAssembly/WasmScripts/AppManifest.js, Platforms/WebAssembly/LinkerConfig.xml and Properties/launchSettings.json
     // (no table, no database: an essentials group; the output folder is the Uno app's own folder)
-    // A single-project Uno Platform app (the Uno.Sdk) with the heads that build on a Windows machine without a phone SDK: net11.0-desktop (Skia: Windows, macOS and Linux),
-    // net11.0-browserwasm (WebAssembly, which needs the wasm-tools workload) and net11.0-windows (WinAppSDK). Add net11.0-android and net11.0-ios to TargetFrameworks to build the
-    // phone heads (their workloads and, for iOS, a Mac are needed). The app calls the generated API: the address is API_BASE_URL (else http://localhost:<ApiPort>, see MainPage.xaml.cs);
-    // the browser head is served on DevPort (default 5195), which API_EssentialProgram allows. Settings: ProjectName, ProjectTitle, AppNamespace, ApiPort, DevPort.
+    // A single-project Uno app with desktop, browser (needs the wasm-tools workload) and Windows heads. Add the Android and iOS target frameworks to build phone heads.
     // ==========================================================================================
     string projectName = Project.ProjectName ?? "MyApp";
     string appNamespace = Project.AppNamespace;

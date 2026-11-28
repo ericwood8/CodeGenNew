@@ -8,13 +8,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // PY_Gates_v1.tt
     // Generates: app/gates.py   (whole-database; the path is written by the template)
-    // The Python counterpart of API_Gates: the checks of the project's ChangeGates and GuardedColumns, one set of functions per table, called from that table's router (PY_Routes) before a row is
-    // saved. A gate refuses a change of a column (409 change-not-allowed) while its condition holds unless its exemption does; a guard lets only a person whose user-table row has a yes/no column
-    // set (or an administrator) change a column (403 column-not-yours) and stamps who did it and when. after_clone_<table> makes a copy start the way a new row does, and GET <route>/guards answers
-    // which guarded columns the caller may change (the router writes it). The rules, and the sentence of a rule that does not fit the schema, are GatePlan (Core), the one the ASP.NET API reads.
-    // Needs ApiAuth; written only when the project names a rule (the plan adds it). Full notes: Docs/TemplateNotes/PY_Gates_v1.md
+    // The Python counterpart of API_Gates: ChangeGates and GuardedColumns checked before a row is saved. Needs ApiAuth.
+    // Full notes: Docs/TemplateNotes/PY_Gates_v1.md
     // ==========================================================================================
 
     var plan = GatePlan.Resolve(Database, Project);

@@ -3,11 +3,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // FS_Rop_v1.tt
     // Generates: Rop.fs   (no table and no database: the helpers every FS_Entity record uses; written once per project)
-    // "Railway-oriented" helpers over F#'s own Result type: succeed / fail / either / bind, an applicative (<*>) that collects the errors of several checks instead of stopping at the first,
-    // and the Parse module that reads text into typed values (required, optional or defaulted fields of a Map keyed by column name). The namespace follows the project (FSharpNamespace, or
-    // ProjectName.Domain). Put Rop.fs before the generated records in the project's compile order.
+    // Result helpers and text parsers every FS_Entity record uses, written once. Put Rop.fs before the records in the compile order.
+    // Full notes: Docs/TemplateNotes/FS_Rop_v1.md
     // ==========================================================================================
     string fsharpNamespace = Project.FSharpNamespace ?? "MyApp.Domain";
 #>

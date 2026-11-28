@@ -10,14 +10,9 @@
 <#@ import namespace="static CodeGenNew.Core.TemplateHelpers" #>
 <#
     // ==========================================================================================
-    // API_OpenApi_v1.tt
     // Generates: openapi.yaml   (one OpenAPI 3.0 document for the whole database)
-    // The API this project's API templates write, described for tools: for every table API_Crud writes an API for, the paths get all / create (/api/<plural>), get / update / delete by id
-    // (/api/<plural>/{id}), clone (where the clone routine exists) and search (where API_Search writes one: one optional query parameter per searchable column, paging, sort); and a schema per
-    // table from its columns: JSON property names as ASP.NET Core sends them (camel case), type and format, nullable, maxLength, minimum / maximum from the name rules and the database's CHECK
-    // ranges, enum from a CHECK list, required for every column that cannot be NULL, and an optional property for each foreign key's parent (the navigation property the entity has).
-    // Feed it to Kiota, NSwag or openapi-generator for a client in another language, or to a Swagger UI.
-    // The routes follow the API templates by rule, not by reading the API: change one and this must be run again. Does not describe authentication, or a table the API templates skip.
+    // One OpenAPI document of the API these templates write, for client generators and Swagger UI. The routes follow the templates by rule, not by reading your API, so run it again after a change.
+    // Does not describe authentication.
     // Full notes: Docs/TemplateNotes/API_OpenApi_v1.md
     // ==========================================================================================
 

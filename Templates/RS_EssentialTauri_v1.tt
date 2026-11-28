@@ -4,14 +4,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_EssentialTauri_v1.tt
     // Generates: desktop/Cargo.toml, desktop/build.rs, desktop/tauri.conf.json, desktop/capabilities/default.json, desktop/src/main.rs   (no table, no database: an optional essentials group)
-    // A Tauri 2 desktop shell for the Rust API: a window that runs on Windows, macOS and Linux without WinUI 3. The shell depends on the API crate (the folder above it), starts the generated API
-    // inside the app on a free local port, serves the built React or Angular front end from the same port (so the front end's relative /api calls need no change and no setting) and opens a
-    // window on it. The database is reached the way the API reaches it (the environment, a .env file in the crate folder). Run it from desktop/ with `cargo run`; FRONTEND_DIR overrides the
-    // folder of the built front end. Packaging an installer (bundle.active) is not set up. A no-database template cannot know the front end's build output, so the default is the React dist
-    // folder (or Angular's dist/frontend/browser when the project's Stacks name Angular and not React) under the project's OutputReact / OutputAngular.
-    // Settings: RustCrateName, Stacks, OutputRust, OutputReact, OutputAngular, ProjectTitle, ProjectName.
+    // An optional Tauri desktop shell around the Rust API and the built web front end. Run cargo run in desktop/; FRONTEND_DIR overrides the front end's folder. No installer is set up.
     // ==========================================================================================
     string crate = Project.RustCrateName;
     bool angular = Project.Stacks.Any(s => s.EqualsIgnoreCase("Angular")) && !Project.Stacks.Any(s => s.EqualsIgnoreCase("React"));

@@ -15,11 +15,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // TS_Dashboard_v1.tt
     // Generates: services/dashboard.service.ts and the components dashboard, dashboard-widget and, with DashboardStrip=true, dashboard-strip and screen-with-strip
-    // The dashboard page of an Angular front end, drawn from what GET /api/dashboard returns (API_Dashboard): cards, bar lists, a sparkline and a list of recent rows, all written by the
-    // template, so no chart package is added. Every chart has the same numbers beside it as text, and no meaning is carried by colour alone. TS_Screens adds the route and menu entry and, for
-    // the strip, hosts each table's screen in screen-with-strip.
+    // The Angular dashboard drawn from GET /api/dashboard, with no chart package: every chart also shows its numbers as text and no meaning rests on colour alone.
     // Full notes: Docs/TemplateNotes/TS_Dashboard_v1.md
     // ==========================================================================================
 

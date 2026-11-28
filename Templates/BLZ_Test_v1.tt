@@ -6,13 +6,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_Test_v1.tt
     // Generates: <Table>PageTests.cs   (the output folder is the Blazor test project, OutputBlazorTests; the BLZ_EssentialTests group writes the project around it)
-    // bUnit tests of the pages BLZ_Page writes for the table, over FakeApi (no server, no database): the REST page, and with OData=true a second class for the OData page. Each checks the heading, a row
-    // the server returns, the Edit button opening the dialog, Save sending the row in a PUT and ?edit=<key> opening a row. A master-detail page also checks that each read-only child grid shows the
-    // child rows of the row being edited. On the REST page it also checks the grid's own behaviour: a header sorts and flips, a search sends its box and Clear drops it, Next and Previous page, the Columns
-    // list hides and restores a column, a Save the API refuses shows its sentence, Delete asks first and says when a row is in use, and Clone opens the copy; a child table listed in EditableChildren shows its rows in boxes of the form and sends them, added and removed ones too, with the row in the PUT. The row is GridTestRow's, the same one the React and Angular tests use; a table with no column to recognise a row by has the heading test only.
-    // With Auth=true the test signs in first, as a role that may read and write the table. Writes nothing unless the project sets BlazorTests=true.
+    // bUnit tests of one table's pages over FakeApi (no server, no database): list, edit, save, search, paging, columns and refusals. Add your own cases in another file. Writes nothing unless BlazorTests=true.
     // Full notes: Docs/TemplateNotes/BLZ_Test_v1.md
     // ==========================================================================================
     if (!Project.BlazorTests)

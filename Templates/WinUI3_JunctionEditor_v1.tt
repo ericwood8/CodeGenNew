@@ -203,8 +203,8 @@ using <#= u #>;
 namespace <#= viewModelNamespace #>;
 
 /// <summary> One row of <#= stem #>_List's result set: the <#= targetRole #> side of the association, plus
-/// whether it's currently linked to the <#= anchorRole #> this dialog is editing. Display columns are bound
-/// as plain strings - see <#= stem #>_List's CAST in SP_Junction.tt's output for why. </summary>
+/// whether it's currently linked to the <#= anchorRole #> this dialog is editing. Display columns are strings
+/// because <#= stem #>_List casts them to text: change the CAST there to get another type. </summary>
 public class <#= Model.TableName #>JunctionListItem
 {
 <#

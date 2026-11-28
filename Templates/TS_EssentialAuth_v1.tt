@@ -3,16 +3,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // TS_EssentialAuth_v1.tt
     // Generates: the sign-in of an Angular app   (no table, no database: an essentials group, not ticked by default; Auth=true in the project turns it on)
-    //   <ServicesFolder>/auth.service.ts      the session (token and user in sessionStorage, so the sign-in ends with the tab), login(), logout(), user, isLoggedIn;
-    //   <ServicesFolder>/auth.interceptor.ts  adds Authorization: Bearer to every call to api/ and odata/ and signs the person out when the API answers 401;
-    //   <ServicesFolder>/auth.guard.ts        sends a person who is not signed in to /login;
-    //   <ModelsFolder>/auth.ts                AuthUser and LoginResponse;
-    //   <ComponentsFolder>/login/             the sign-in page.
-    // The API answers POST api/auth/login with { token, expiresUtc, user: { name, ... } } (a 401 for a wrong password, a 429 for too many tries). The user table, password hashing and the first
-    // administrator stay hand-written. With Auth=true the Config group adds the interceptor, TS_Screens puts the guard on every generated route and the Shell shows the user with Sign out.
-    // Needs nothing but Angular and RxJS. Full notes: Docs/TemplateNotes/TS_EssentialAuth_v1.md
+    // The sign-in of an Angular app (Auth=true): the session in sessionStorage (it ends with the tab), the interceptor that sends the token, the guard and the login page. Users and password hashing stay in the API.
+    // Full notes: Docs/TemplateNotes/TS_EssentialAuth_v1.md
     // ==========================================================================================
     string servicesFolder = Project.ServicesFolder;
     string modelsFolder = Project.ModelsFolder;

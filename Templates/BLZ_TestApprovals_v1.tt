@@ -5,10 +5,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_TestApprovals_v1.tt
     // Generates: ApprovalsPageTests.cs   (the output folder is the Blazor test project, OutputBlazorTests; the BLZ_EssentialTests group writes the project around it)
-    // bUnit tests of the approvals page BLZ_Approvals writes, over FakeApi: nothing waiting, a request waiting and its approval posted with the note, a row number asked for before a request, and a request
-    // posted with its reason. Writes nothing unless the project sets BlazorTests=true and has RowApprovals.
+    // bUnit tests of the approvals page over FakeApi.
     // Full notes: Docs/TemplateNotes/BLZ_Test_v1.md
     // ==========================================================================================
     var tables = ApprovalScreens.For(Database, Project);

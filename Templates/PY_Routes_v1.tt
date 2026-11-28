@@ -7,17 +7,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // PY_Routes_v1.tt
     // Generates: app/routes/<table>.py   (the template writes its own path with an @@@FILE marker; the output folder is the Python API's folder)
-    // The FastAPI router of a table with the contract every stack of the project keeps (so the React, Angular, Blazor and desktop front ends need no change): GET /api/<plural> (all rows), GET /{id},
-    // POST (201 with a Location header and the new row), PUT /{id} (400 when the id in the body differs, 404 for no such row), DELETE /{id} (200, 404, or 400 when the row is in use),
-    // POST /{id}/clone (201 and the copy, a cloneable table), GET /lookup ({ id, name, isActive } of every row, or with ids, search and take the rows a type-ahead asks for; a table with a display column) and GET /search with the filters, pageNumber, pageSize, sortBy and sortDir (a table with a search endpoint).
-    // With ApiValidation=true the create and update routes run the table's validate (PY_Validate) and answer 400 with the problems.
-    // With ApiAuth=true (the Jwt group's app/auth.py) a table listed in OwnedTables shows and changes only the rows of the owners the caller may act for (403 for another owner's row, the same
-    // rule as the ASP.NET API), a table that hangs off an owned table is scoped through its parent, and the user table (UserTable) never shows or takes its password hash (PythonTable leaves it out of
-    // the schema), lets only an administrator change the administrator and role columns (403), keeps a sign-in name unique (409) and keeps the last administrator (422).
-    // A table the project lists in LogTables (an insert-only ledger, LogTablePlan) gets the reading routes only (a POST, PUT or DELETE answers 405, there is no clone), its search takes
-    // from and to (the first and the last day, both included) on the timestamp and lists newest first when no sort is chosen: the rules of the ASP.NET API.
+    // A table's FastAPI router, with the same contract as the other stacks, so every front end works unchanged.
+    // ApiValidation, ApiAuth (owner scope, the user table's rules) and LogTables (read only) change what the routes allow. Add your own routes in another router.
     // Full notes: Docs/TemplateNotes/PY_Routes_v1.md
     // ==========================================================================================
 

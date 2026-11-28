@@ -6,13 +6,10 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // API_UserDirectory_v1.tt
     // Generates: Apis/TableUserDirectory.cs   (see OutputName in API_UserDirectory_v1.tt.config)
-    // The people who sign in, kept in one of the project's own tables (UserTable=Employee, UserNameColumn, PasswordHashColumn, UserOwnerColumn, UserRoleColumn): TableUserDirectory is the
-    // IUserDirectory of the Jwt group's sign-in, AddTableUserDirectory() registers it (Program.cs calls it before AddGeneratedAuth), and UserCommands.TryRunAsync runs
-    // the command set-password <name> (dotnet run with the arguments after a double hyphen; the new password in the environment variable NEW_PASSWORD), the one way a password hash is written. A row with no hash cannot sign in.
-    // A yes/no UserRoleColumn gives two roles (UserRoleWhenTrue, UserRoleWhenFalse); a text one is the role itself; a true UserAdminColumn makes the person the AuthAdminRole. Which names and columns are acceptable is decided by UserTable.Resolve.
-    // Needs ApiAuth=true (the Jwt group). Full notes: Docs/TemplateNotes/API_UserDirectory_v1.md
+    // Sign-in people kept in your own table (UserTable). The one way to set a password is: dotnet run with the arguments set-password <name> after the double hyphen, the new password in NEW_PASSWORD. A row with no hash cannot sign in.
+    // Needs ApiAuth=true.
+    // Full notes: Docs/TemplateNotes/API_UserDirectory_v1.md
     // ==========================================================================================
     var (plan, problem) = UserTable.Resolve(Database, Project);
     if (problem != null)

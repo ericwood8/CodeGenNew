@@ -36,15 +36,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // UNO_MasterScreen_v1.tt
     // Generates: Views/<Table>ListPage.xaml and .xaml.cs, ViewModels/<Table>ListViewModel.cs, ViewModels/GridSortStore.cs, Views/PaginationBar
-    // The Uno Platform twin of WinUI3_MasterScreen: the same page (sortable headers, search bar, paging, Add New and Edit / Clone / Delete per row, foreign keys
-    // shown as the parent's display column), reading through the generated API clients (UNO_Client) instead of an EF context. Opens <Table>DetailDialog
-    // (UNO_DetailScreen) or <Table>DetailMasterDialog (UNO_DetailMasterScreen) for Add and Edit.
-    // A table with a NOT NULL Name and a NOT NULL IsActive column reads through its client's GetPage, which pages the whole list in the client (its API has no search and no paging); its search bar
-    // has an Active only check box besides the text boxes, and it has no Clone button and no OData page.
-    // UNO_ODataPage is this template run with Variant=OData (its config says Base=UNO_MasterScreen_v1.tt): the same page, named <Table>ODataListPage, reading its rows from the table's OData client
-    // (UNO_ODataClient: $filter for the search boxes, $orderby for the sort, $top / $skip / $count for the page) and no parent drop-down filters. Add, Edit, Clone and Delete go through the REST client.
+    // The Uno list page of a table: sorting, search, paging and Add / Edit / Clone / Delete, over the API clients. Config variant OData (UNO_ODataPage) reads through OData.
     // Full notes: Docs/TemplateNotes/UNO_MasterScreen_v1.md
     // ==========================================================================================
 

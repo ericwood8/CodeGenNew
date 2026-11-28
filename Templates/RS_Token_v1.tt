@@ -18,11 +18,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // RS_Token_v1.tt
     // Generates: src/routes/tokens.rs   (whole-database; the path is written by the template)
-    // The Rust counterpart of API_Token: the routes of the session and token tables (TokenTables, with ApiAuth): for each table GET (an administrator's list without the hash), POST {id}/revoke, POST revoke-person/{personId} (every active token of a
-    // person, when the table points at the user table) and POST spend (a token is spent once, by one guarded UPDATE), and the IssueAsync and SpendAsync the application's own sign-in or reset code calls. The row holds
-    // the SHA-256 of the token, never the token; the table gets no ordinary API or screen.
+    // The Rust counterpart of API_Token. Only the hash of a token is stored; call issue and spend from your own sign-in or reset code.
     // Full notes: Docs/TemplateNotes/API_Token_v1.md
     // ==========================================================================================
 

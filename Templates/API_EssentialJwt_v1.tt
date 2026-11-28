@@ -3,15 +3,10 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // API_EssentialJwt_v1.tt
     // Generates: Apis/Auth.cs and Apis/OwnerScope.cs   (no table, no database: an essentials group, not ticked by default; ApiAuth=true in the project turns it on)
-    // The API half of the sign-in the Angular Auth group calls: POST /api/auth/login answers { token, expiresUtc, user: { name, role, ownerId } } (400 for a blank body, 401 for a wrong
-    // password, 429 after too many wrong tries), the JWT bearer wiring (AddGeneratedAuth, in Program.cs through the Program group) and a fallback policy that makes every other endpoint
-    // need a token. IOwnerScope says which owners' rows the caller may see; the default allows the administrator role everything and anyone else only the owner id in their token.
-    // Not generated on purpose: user storage. IUserDirectory is the one thing to implement (a user table, a password hash, a role, an owner id); the default is a single administrator
-    // from Bootstrap:AdminUserName and Bootstrap:AdminPassword, which is how the first sign-in is made. Passwords are hashed with PBKDF2 (PasswordService.Hash makes a value for a user table).
-    // Settings: ApiAuth, AuthRoleClaim, AuthOwnerClaim, AuthAdminRole and the namespaces. The signing key is Jwt:Key (at least 32 characters; an environment variable, never a file).
-    // Needs the package Microsoft.AspNetCore.Authentication.JwtBearer (the Program group adds it). Full notes: Docs/TemplateNotes/API_EssentialJwt_v1.md
+    // The API half of the sign-in: the login route, JWT bearer wiring, a fallback policy that makes every other endpoint need a token, and IOwnerScope (whose rows a caller may see).
+    // User storage is deliberately not generated: implement IUserDirectory (the default is one administrator from Bootstrap:AdminUserName and Bootstrap:AdminPassword). The signing key is Jwt:Key, from the environment, never a file.
+    // Full notes: Docs/TemplateNotes/API_EssentialJwt_v1.md
     // ==========================================================================================
     string projectName = Project.ProjectName ?? "MyApp";
     string apiNamespace = Project.ApiNamespace ?? projectName + ".Api.Apis";

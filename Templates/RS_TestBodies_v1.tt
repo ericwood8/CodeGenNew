@@ -8,13 +8,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_TestBodies_v1.tt
     // Generates: tests/api/main.rs and tests/api/test_bodies.rs   (whole-database; the output folder is the Rust crate's folder)
-    // One function per table that has an API: the body of a request that adds a row, made like API_Http's and API_Test's (one value for every column that cannot be NULL, text with a unique ending,
-    // a key the database does not number made up). A foreign key points at the first row of the parent's API; when the parent has none the function of the parent adds one, so a test of a child
-    // runs on an empty database. The modules tests/api/<table>.rs (RS_Test) call these functions; main.rs lists them and the junction, dashboard, CSV and gate modules the other RS_Test templates write,
-    // so the tests are one program that links the crate once.
-    // Written only for a project with RustTests=true.
+    // One request body per table for the tests, and the list of test modules. A child's body adds its parent when the table is empty, so tests run on an empty database.
     // Full notes: Docs/TemplateNotes/RS_Test_v1.md
     // ==========================================================================================
     if (Project.RustTests)

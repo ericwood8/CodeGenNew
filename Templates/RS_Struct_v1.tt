@@ -7,11 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_Struct_v1.tt
     // Generates: src/models/<table>.rs   (the template writes its own path with an @@@FILE marker; the output folder is the Rust crate's folder)
-    // The Rust struct of a table: one field per column, named in snake_case, sent and read as the camel-cased JSON the other stacks use (so the same front ends work), and read from the
-    // database by sqlx under the column's real name. A nullable column is an Option, a decimal is a JSON number, a date accepts the date-only and the full ISO text a form sends.
-    // A column with no Rust mapping (binary, xml, a type CodeGenNew cannot map) is left out and named in a comment.
+    // A table's struct, read and sent as the same JSON the other stacks use. A column with no Rust mapping is left out and named in a comment.
     // Full notes: Docs/TemplateNotes/RS_Struct_v1.md
     // ==========================================================================================
 

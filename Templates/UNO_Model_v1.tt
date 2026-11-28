@@ -7,10 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // UNO_Model_v1.tt
     // Generates: Models/<Table>.cs   (the path is written by the template; point the output folder at the Uno app's folder)
-    // The class a table's JSON becomes in the Uno app, one property per column, in the namespace <AppNamespace>.Models. The API writes camelCase and reads either case, so the property
-    // names are the column names. Every property gets a starting value that keeps the nullable checks quiet: "" for text, an empty array for binary.
+    // The class a table's JSON becomes in the Uno app. Property names are the column names.
     // Full notes: Docs/TemplateNotes/UNO_Model_v1.md
     // ==========================================================================================
 

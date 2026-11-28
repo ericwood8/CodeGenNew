@@ -8,12 +8,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // MD_Erd_v1.tt
     // Generates: ErDiagram.md   (one file for the whole database)
-    // An entity-relationship diagram of every table in Mermaid's erDiagram syntax inside a Markdown file: GitHub, GitLab, Visual Studio Code and most documentation sites draw it. Each table lists its
-    // columns (type, name, PK / FK / UK) and each foreign key is one relationship line, labelled with the foreign-key columns: the parent is "exactly one" and the child "zero or many" (a NULL-able
-    // foreign key makes the parent "zero or one"). A foreign key that points at a table outside this database is left out.
-    // A database of a few hundred tables makes a diagram nobody can read: set ErdTables (a comma-separated list) to draw only those tables and the relationships among them.
+    // A Mermaid diagram of the tables and foreign keys. For a large database list the tables to draw in ErdTables.
     // Full notes: Docs/TemplateNotes/MD_Erd_v1.md
     // ==========================================================================================
 

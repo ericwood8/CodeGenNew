@@ -807,7 +807,7 @@ public class TemplateRenderingTests
 
         // Set<Holiday>().FromSqlRaw(...), not Database.SqlQueryRaw<Holiday>(...) -- SqlQueryRaw<T> builds an
         // ad hoc EF model that rejects any navigation property T has, throwing for any table with a foreign
-        // key; found live running this exact generated code against a table with a parent lookup (2026-09-28).
+        // key.
         Expect.Contains(cs, "context.Set<Holiday>()");
         Expect.Contains(cs, ".FromSqlRaw(");
         Expect.Contains(cs, "EXEC [dbo].[Holiday_Search] @pName, @PageNumber, @PageSize");
@@ -1363,7 +1363,7 @@ public class TemplateRenderingTests
         Expect.Contains(cs, "public async Task<(List<Holiday> Items, int TotalCount)> SearchAsync(string? name = null, int pageNumber = 1, int pageSize = 100, string? sortColumn = null, bool sortDescending = false, string? sY_IsoCountry_Alpha3Code = null, int? sY_DisplayId = null)");
         // Set<Holiday>().FromSqlRaw(...), not Database.SqlQueryRaw<Holiday>(...) -- SqlQueryRaw<T> builds an
         // ad hoc EF model that rejects any navigation property T has, throwing for any table with a foreign
-        // key; found live running this exact generated code against a table with a parent lookup (2026-09-28).
+        // key.
         Expect.Contains(cs, "await _context.Set<Holiday>()");
         Expect.Contains(cs, ".FromSqlRaw(\"EXEC [dbo].[Holiday_Search] @pName, @PageNumber, @PageSize, @SortColumn, @SortDescending, @pSY_IsoCountry_Alpha3Code, @pSY_DisplayId\", parameters)");
         Expect.Contains(cs, ".SqlQueryRaw<int>(\"EXEC [dbo].[Holiday_SearchCount] @pName, @pSY_IsoCountry_Alpha3Code, @pSY_DisplayId\", countParameters)");

@@ -4,14 +4,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_EssentialMain_v1.tt
     // Generates: src/lib.rs, src/main.rs and src/support.rs   (no table, no database: an essentials group; the output folder is the Rust crate's own folder)
-    // lib.rs is the application as a library: the router (routes::router, RS_Mod) over a pool, CORS for the front ends' dev servers, openapi.yaml when the project says ApiDocs=true, optionally
-    // the built front end (FRONTEND_DIR), and run(), which reads the environment (a .env file is optional) and listens on PORT (default RustPort). main.rs only calls run(), so a desktop shell
-    // can embed the same router. support.rs holds what the generated files share: the pool type of the project's database, the connection, the error type and its HTTP answers (404, 400 with
-    // the text or the ASP.NET validation-problem form, 500 with nothing from the database in the body), the JSON forms of dates and decimals the other stacks use, the LIKE escape and the
-    // shape checks of the validators.
-    // Settings: DatabaseProvider, DatabaseServer, DatabaseName, DatabaseUser, RustPort, ApiDocs, ApiValidation, Stacks.
+    // The application as a library (lib.rs: router, CORS, optional built front end), a small main.rs and the shared support code, so a desktop shell can embed the same router.
     // ==========================================================================================
     var dialect = Project.DatabaseDialect;
     string user = Project.DatabaseUser ?? "";
@@ -127,7 +121,7 @@ pub fn app(pool: Pool, frontend: Option<PathBuf>) -> Router {
     if (Project.ApiDocs)
     {
 #>
-    // openapi.yaml (API_OpenApi) is compiled into the program.
+    // openapi.yaml is compiled into the program, so build again after it changes.
     let router = router.route(
         "/openapi.yaml",
         axum::routing::get(|| async { ([(axum::http::header::CONTENT_TYPE, "application/yaml")], include_str!("../openapi.yaml")) }),

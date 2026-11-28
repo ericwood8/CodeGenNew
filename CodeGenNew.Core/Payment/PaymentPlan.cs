@@ -86,7 +86,7 @@ public static partial class PaymentPlan
     /// <summary> The IBAN lengths of the countries that have one (ISO 13616); a country that is not here has no valid IBAN for the rule. </summary>
     public const string IbanLengths = "AD24 AE23 AL28 AT20 AZ28 BA20 BE16 BG22 BH22 BR29 BY28 CH21 CR22 CY28 CZ24 DE22 DK18 DO28 EE20 EG29 ES24 FI18 FO18 FR27 GB22 GE22 GI23 GL18 GR27 GT28 HR21 HU28 IE22 IL23 IQ23 IS26 IT27 JO30 KW30 KZ20 LB28 LC32 LI21 LT20 LU20 LV21 MC27 MD24 ME22 MK19 MR27 MT31 MU30 NL18 NO15 PK24 PL28 PS29 PT25 QA29 RO24 RS22 SA24 SC31 SE24 SI19 SK24 SM27 ST25 SV28 TL23 TN24 TR26 UA29 VA22 VG24 XK20";
 
-    /// <summary> Names a column that must never exist on a payment table (item 19: no card number, security code or expiry is stored). </summary>
+    /// <summary> Names a column that must never exist on a payment table (no card number, security code or expiry is stored). </summary>
     [GeneratedRegex("card.?(number|no|num)|^pan$|cvv|cvc|security.?code|expir", RegexOptions.IgnoreCase)]
     private static partial Regex CardColumn();
 

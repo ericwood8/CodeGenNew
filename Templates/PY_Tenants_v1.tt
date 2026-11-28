@@ -6,12 +6,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // PY_Tenants_v1.tt
     // Generates: app/routes/tenancy.py   (whole-database; the path is written by the template)
-    // The Python counterpart of API_Tenants (shared-schema multi-tenancy, TenantTable): the tenant of a sign-in (from TenantMembership, or the tenant column of the user table), GET /api/auth/tenants and
-    // POST /api/auth/switch-tenant for a person in several tenants, the 401 for a token whose tenant was switched off, and the helpers the tables' routers call (PY_Routes) so a caller reads and writes only the rows of
-    // their tenant, a platform administrator alone creates tenants, and a tenant is never deleted. The rules and sentences are TenantPlan and TenantWords in Core, the text is PythonTenantWriter.
-    // Needs ApiAuth=true and TenantTable. Full notes: Docs/TemplateNotes/API_Tenants_v1.md
+    // The Python counterpart of API_Tenants: a caller reads and writes only their tenant's rows. Needs ApiAuth=true and TenantTable.
+    // Notes: Docs/TemplateNotes/API_Tenants_v1.md
     // ==========================================================================================
     var problems = new List<string>();
     if (!Project.ApiAuth)

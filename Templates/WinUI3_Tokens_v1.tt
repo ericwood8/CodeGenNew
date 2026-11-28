@@ -22,10 +22,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // WinUI3_Tokens_v1.tt
     // Generates: <ViewsFolder>/<Table>TokensPage.xaml and <ViewsFolder>/<Table>TokensPage.xaml.cs for every table of TokenTables   (the paths are written by the template)
-    // The sessions and tokens page of the WinUI3 app, for a project with the desktop sign-in: the app reads the database itself, so the list, the revoke and the sign out everywhere are queries and one UPDATE each
-    // over the app's own context (the same test of an active row as the API). Shown to the administrator by WinUI3_Screens.
+    // The administrator's sessions and tokens page of the desktop app. Hashes are never shown.
     // Full notes: Docs/TemplateNotes/API_Token_v1.md
     // ==========================================================================================
     foreach (var page in TokenDesktopCode.DesktopPages(Database, Project))

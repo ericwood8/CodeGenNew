@@ -14,13 +14,10 @@
     string contextType = Project.ContextName ?? "MyAppContext";
 
     // ==========================================================================================
-    // API_OData_v1.tt
     // Generates: OData.cs   (whole-database; the path is written by the template)
-    // The tables ODataPlan selects (OData=true, ODataTables) served as OData v4 under /odata, next to the REST routes, which stay: GET /odata/<set> takes $filter, $orderby, $top, $skip,
-    // $count, $select and $expand straight from the URL and reads the context, not the repositories; GET /odata/<set>/{key} (and /odata/<set>(key)), POST, PUT, PATCH and DELETE
-    // write, except for a table in LogTables (an insert-only ledger), which has the two reads only (a write answers 405). The limits are ODataMaxTop, ODataPageSize and ODataExpandDepth; a bad query answers 400 problem details. A table whose REST routes enforce a rule these routes do not
-    // yet apply (owner scope, change gates, guarded columns, the user table, DTOs) is left out and named in a comment below. The generated API project needs the Microsoft.AspNetCore.OData
-    // package (the Program essentials write the reference when OData=true). Program.cs calls AddGeneratedOData() and app.MapODataEndpoints(). Full notes: Docs/TemplateNotes/API_OData_v1.md
+    // OData v4 under /odata for the tables of ODataTables, next to the REST routes. A table whose REST routes enforce a rule these do not yet apply (owner scope, gates, guards, the user table, DTOs) is left out and named in a comment.
+    // Limits: ODataMaxTop, ODataPageSize, ODataExpandDepth.
+    // Full notes: Docs/TemplateNotes/API_OData_v1.md
     // ==========================================================================================
 
     var selection = ODataPlan.For(Database, Project);

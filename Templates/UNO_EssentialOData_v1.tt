@@ -3,16 +3,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // UNO_EssentialOData_v1.tt
     // Generates: Services/ODataSupport.cs   (written once and kept; a replacing run refreshes it; OData=true ticks the group)
-    // The helpers of the Uno OData pages (UNO_ODataPage) and clients (UNO_ODataClient), the Blazor ones (BLZ_EssentialOData) without the browser storage:
-    //   ODataApiException  an ApiException that also holds the detail of the API's problem answer (the words of a 409), read by the OData calls;
-    //   ODataQuery         ODataString / Literal (a text becomes one quoted literal, a quote doubled, so it can never end the literal), Contains / ContainsAny, And, OrderBy, Query (every value
-    //                      URL-encoded), RelativeLink (the server's next link) and the pieces of the filter row (Range, Equals);
-    //   ODataFilters       the kinds of filter control, one field per column and what a person typed into it, turned into $filter conditions;
-    //   ODataTable         what a client knows about its table that the entity set does not say (key, search boxes, sortable headers, order without a sort);
-    //   ODataClient<T,K>   the calls of one table over GET /odata/<set>: the list, the page with $count, $top, $skip, $filter and $orderby, the key routes, and the REST route a clone goes through.
-    // Needs Services/ApiSupport.cs (UNO_EssentialSupport). Full notes: Docs/TemplateNotes/UNO_ODataPage_v1.md
+    // Helpers of the Uno OData pages and clients: query building (every typed value becomes one quoted, URL-encoded literal), the filter row and the client base.
+    // Full notes: Docs/TemplateNotes/UNO_ODataPage_v1.md
     // ==========================================================================================
     string ns = UnoNames.Namespace(Project);
 #>

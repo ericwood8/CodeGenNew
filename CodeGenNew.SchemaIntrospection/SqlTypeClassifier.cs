@@ -6,7 +6,7 @@ namespace CodeGenNew.SchemaIntrospection;
 
 /// <summary> Groups a SQL Server type name onto System.Data.SqlDbType and the coarser type-family flags
 /// (integer/money/string/date/boolean) the rest of the generator classifies columns by
-/// (Docs/ARCHITECTURE.md section 4). </summary>
+/// (Docs/ARCHITECTURE.md). </summary>
 public static class SqlTypeClassifier
 {
     public static SqlDbType MapSqlTypeName(string sqlTypeName) => sqlTypeName.ToLowerInvariant() switch

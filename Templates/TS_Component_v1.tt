@@ -22,16 +22,9 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // TS_Component_v1.tt
     // Generates the four files of an Angular standalone component in components/<table>/ (css, html, spec.ts, ts; the paths are written by the template, point the output folder at src/app)
-    // A grid of the table's rows with Edit, Clone and Delete, Add New, a search row with a box per searchable column, paging, sortable headers and an
-    // add/edit form (tabs when the table has billing/shipping or note fields), with drop-downs for foreign keys and listed values, a date box and number limits.
-    // A short class on PagedCrudScreen (components/crud-screen.ts, TS_EssentialCrud); imports the model and service (TS_Model, TS_Service). Does not write a detail grid (TS_DetailMasterComponent does).
-    // A table with a Name and an IsActive column has no search endpoint (its API, NameActiveCrudApi, answers the whole list): its screen is a short class on NameActiveCrudScreen with a name box and an
-    // "active only" check box that narrow the list on the page, and no paging or sorting.
-    // TS_ODataComponent is this template run with Variant=OData (its config says Base=TS_Component_v1.tt): the same screen with its own names (OData suffix, its own folder, selector and grid key)
-    // over the table's OData service (TS_ODataService) instead of the REST one; the REST screen is not touched.
-    // A Columns button above the grid shows or hides each column of the table (ChosenGridColumns in Core; the helpers are grid-columns.ts, TS_GridColumns): the choice is kept in the browser, and an OData screen asks only for the shown columns.
+    // One table's Angular screen: grid with search, paging, sorting and a column chooser, and an add / edit form, as a short class on PagedCrudScreen. Override its hooks for your own behaviour.
+    // A Name and IsActive table gets a simpler screen over the whole list. Config variant OData (TS_ODataComponent) is the same screen over OData.
     // Full notes: Docs/TemplateNotes/TS_Component_v1.md
     // ==========================================================================================
 

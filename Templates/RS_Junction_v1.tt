@@ -7,13 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_Junction_v1.tt
     // Generates: src/routes/<table>_junction.rs   (the template writes its own path with an @@@FILE marker; the output folder is the Rust crate's folder)
-    // The Rust side of a many-to-many junction table, with the routes API_Junction writes so the five junction screens work against it unchanged: GET /api/<plural>/junction/{anchorId}
-    // (every row of the target table as { <display columns>, targetId, isSelected }, ordered by the first display column), POST .../junction/link and POST .../junction/unlink with
-    // { anchorId, targetId }. A link that exists is left as it is and an unlink of a link that does not exist is a 200, so a screen may repeat a move. The statements are fixed text written
-    // here for the database that was read (the quotes, the placeholders, the cast of a display column to text). RS_Mod merges the router.
-    // Needs a table detected as a junction table (TableModel.IsJunctionTable) and the target table's display columns; anything else stops with an error.
+    // The link and unlink routes of a many-to-many junction table, the same as the ASP.NET API's. Repeating a move is harmless.
     // Full notes: Docs/TemplateNotes/RS_Junction_v1.md
     // ==========================================================================================
 

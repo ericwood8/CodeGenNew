@@ -13,13 +13,9 @@
     string dtoNamespace = Project.DtoNamespace ?? "MyApp.Dtos";
 
     // ==========================================================================================
-    // CS_Dto_v1.tt
     // Generates: <TableName>Dto.cs   (see OutputName in CS_Dto_v1.tt.config)
-    // A plain data-transfer class for one table that fills itself from a data reader (any ADO.NET provider: IDataRecord): one property per column, a Populate(IDataRecord) method that reads
-    // the required columns and then the optional ones (a NULL becomes null), an IsIdentical(other) comparer over the columns whose change matters (not the key, not audit, create / modify or
-    // computed columns) for synchronising two copies, and a ToString that shows the table's display column. Columns are found by name, so the order of a SELECT does not matter.
-    // The entity class (CS_Entity) is the EF shape of the same table; CS_Mapper copies between the two.
-    // Does not write the data access that produces the reader, or a column the reader does not select (Populate throws for a missing column: select every column, or trim the class).
+    // A data-transfer class that fills itself from any data reader, finding columns by name, with IsIdentical to compare two copies.
+    // Populate throws for a column the reader lacks: select every column or trim the class.
     // Full notes: Docs/TemplateNotes/CS_Dto_v1.md
     // ==========================================================================================
 

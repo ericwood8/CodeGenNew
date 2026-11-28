@@ -7,11 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // PY_Dashboard_v1.tt
     // Generates: app/routes/dashboard.py   (whole-database; the output folder is the Python API's folder; written only for a project with Dashboard=true)
-    // GET /api/dashboard answers every widget of the dashboard page in one call, and GET /api/dashboard?table=Customer the cards of that table's strip: the JSON of DashboardWire, the widgets
-    // DashboardPlan chose and the one fixed statement of each, kept for a minute. The same choice and the same statements as CS_Dashboard and RS_Dashboard, so every stack shows the same numbers.
-    // PY_Mod lists the router with the tables' routers. With ApiAuth and ReadRoles or TableReadRoles the widgets of a table the caller's role may not read are left out of the caller's copy.
+    // GET /api/dashboard, with the same widgets and statements as the other stacks, cached for a minute. Widgets of tables a role may not read are left out.
     // Full notes: Docs/TemplateNotes/PY_Dashboard_v1.md
     // ==========================================================================================
 

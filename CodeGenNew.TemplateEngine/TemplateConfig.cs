@@ -21,7 +21,7 @@ public readonly record struct TableFacts(bool HasPrimaryKey, PrimaryKeyShape Pri
         new(model.HasPrimaryKey, model.PrimaryKeyShape, model.IsJunctionTable, model.HasAtLeastOneChildForeignKey, model.IsAuditTable, model.IsNameActiveTable, model.Dialect);
 }
 
-/// <summary> Parses a &lt;TemplateName&gt;.tt.config file (Docs/Reference.md section 3). A table template requires a primary key when the file is missing entirely (the conservative default for a hand-added .tt file). </summary>
+/// <summary> Parses a &lt;TemplateName&gt;.tt.config file (Docs/Reference.md). A table template requires a primary key when the file is missing entirely (the conservative default for a hand-added .tt file). </summary>
 public class TemplateConfig
 {
     /// <summary> Where the template runs (<c>Scope=Table|Database|None</c>); Table when not set. </summary>

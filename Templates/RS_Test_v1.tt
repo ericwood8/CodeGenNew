@@ -7,16 +7,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_Test_v1.tt
     // Generates: tests/api/<table>.rs   (the template writes its own path with an @@@FILE marker; the output folder is the Rust crate's folder; tests/api/main.rs, from RS_TestBodies, makes the modules one test program)
-    // Integration tests of one table's API that run the crate's router in process (no port) over a scratch database: add a row, read it, change it, remove it and see a 404 afterwards; ask for a
-    // row that is not there; fetch a page of the search and sort it by each column it offers; copy a row where the API copies; a second row with a unique value; and, with ApiValidation=true, a value
-    // past a limit gets a 400. With ApiAuth=true a call without a token is a 401 and a role the table's rules do not list is a 403, and for a table scoped to a person (OwnedTables) another owner and
-    // a person with no owner id are refused (403 not-your-row) and cannot list the row, while its owner can. The bodies are made like API_Test's: one value for every column
-    // that cannot be NULL, text with a unique ending, a foreign key pointing at the first row of the parent's API. The bodies are written once for the database by RS_TestBodies, which also adds a
-    // row to a parent that has none.
-    // Writes nothing unless the project sets RustTests=true. The helpers come from the Tests essentials group (RS_EssentialTests).
-    // A table the project lists in LogTables (LogTablePlan) is only read: its test file checks the reads, the date range, a date that is not a date and the 405 of every write, since the API cannot add a row to it.
+    // Tests of one table's API, run in process over a scratch database: the routes, paging, validation and who may call. Bodies come from RS_TestBodies. Writes nothing unless RustTests=true.
+    // Add your own cases in another module.
     // Full notes: Docs/TemplateNotes/RS_Test_v1.md
     // ==========================================================================================
     if (!Project.RustTests || PolymorphicPlan.IsLinkTable(Model.TableName, Project))

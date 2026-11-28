@@ -7,14 +7,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_UserDirectory_v1.tt
     // Generates: src/users.rs   (the template writes its own path with an @@@FILE marker; the output folder is the Rust crate's folder)
-    // The people who sign in, kept in one of the project's own tables (UserTable=Employee, UserNameColumn, PasswordHashColumn, UserOwnerColumn, UserRoleColumn, UserAdminColumn), for the Rust
-    // API's sign-in (src/auth.rs, the Jwt group): find_user looks a sign-in name up, and command writes a hash (the same pbkdf2-sha256 text the ASP.NET API writes) for
-    // set-password <name> (cargo run with the arguments after a double hyphen; the new password in the environment variable NEW_PASSWORD, at least 8 characters, never on the command line):
-    // exit 0 done, 1 no such user, 2 usage. A row with no hash cannot sign in. A yes/no UserRoleColumn gives two roles (UserRoleWhenTrue, UserRoleWhenFalse); a text one is the role itself;
-    // a true UserAdminColumn makes the person the AuthAdminRole. Every statement is fixed text for the database that was read.
-    // Needs ApiAuth=true and UserTable. Which names and columns are acceptable is decided by UserTable.Resolve.
+    // Sign-in people kept in your own table (UserTable). Set a password with: cargo run with set-password <name> after the double hyphen, the new password in NEW_PASSWORD, never on the command line. A row with no hash cannot sign in.
+    // Full notes: Docs/TemplateNotes/RS_UserDirectory_v1.md
     // ==========================================================================================
     var (plan, problem) = UserTable.Resolve(Database, Project);
     if (problem != null)

@@ -24,12 +24,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // CS_Entity_v1.tt
     // Generates: <TableName>.cs   (see OutputName in CS_Entity_v1.tt.config)
-    // An EF Core entity class named like the table (EntityCode in Core writes its members), one property per column, with [Key] on a single primary key (a composite key is named in
-    // the context), a navigation property per single-column foreign key, [Display] / [DataType] attributes and, for NamingStyle=Pascal,
-    // [Table] / [Column] with the real database names. Needs a primary key.
-    // Does not write collection navigations, validation attributes beyond the column's own, or any business rule.
+    // The EF Core entity of a table: properties, key, parent navigations and display attributes. Needs a primary key. No collection navigations or business rules.
     // Full notes: Docs/TemplateNotes/CS_Entity_v1.md
     // ==========================================================================================
 

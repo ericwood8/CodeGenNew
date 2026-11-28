@@ -5,11 +5,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // TS_People_v1.tt
     // Generates: <ServicesFolder>/people.service.ts, <ComponentsFolder>/members/members.component.ts, .html, .css and .spec.ts   (the template writes its own paths with @@@FILE markers)
-    // The people of an Angular app that signs in (Auth=true, ApiAuth, a UserTable): PeopleService.changePassword (PUT api/auth/password, the call of the Set password box of the user table's form) and, with a
-    // TenantMembership, the members screen where an administrator says who works in the current tenant and in which role (GET, POST, PUT and DELETE api/auth/members). TS_Screens puts the screen in the menu
-    // for the administrator role. Full notes: Docs/TemplateNotes/TS_People_v1.md
+    // Set password, and the members screen where a tenant's administrator manages who works in it.
+    // Full notes: Docs/TemplateNotes/TS_People_v1.md
     // ==========================================================================================
     string servicesFolder = Project.ServicesFolder;
     string componentsFolder = Project.ComponentsFolder;

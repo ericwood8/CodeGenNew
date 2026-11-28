@@ -5,10 +5,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // TSX_Subscription_v1.tt
     // Generates: src/api/subscription.ts, src/pages/SubscriptionPage.tsx and its test   (the template writes its own paths with @@@FILE markers)
-    // The subscription page of a React app that signs in (Auth=true, ApiAuth, SubscriptionTable with TenantTable): the plan, the status, the period end and, for each plan limit, what the plan allows and what the
-    // tenant has (GET /api/subscription). TSX_Screens puts the page in the menu for the administrator role. A save refused with 402 (the subscription is paused, or a plan limit is reached) shows the API's sentence in the form (TSX_Page).
+    // The subscription page of a signed-in app: plan, status, period end and plan limits against use.
     // Full notes: Docs/TemplateNotes/API_Subscriptions_v1.md
     // ==========================================================================================
     string apiFolder = Project.ApiFolder;

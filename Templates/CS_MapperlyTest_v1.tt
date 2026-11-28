@@ -13,10 +13,8 @@
     string dtoNamespace = Project.DtoNamespace ?? "MyApp.Dtos";
 
     // ==========================================================================================
-    // CS_MapperlyTest_v1.tt
     // Generates: <TableName>MapperlyTests.cs   (see OutputName in CS_MapperlyTest_v1.tt.config; goes to the test project, OutputApiTests)
-    // An MSTest class that needs no database, for the Mapperly mapper CS_MapperlyMapper writes: an entity copied to the transfer class and back keeps every column, and ProjectToDto over an
-    // IQueryable gives the same rows. Needs the Riok.Mapperly package in the API project (CS_MapperlyMapper does too; nothing adds it) and a table with a primary key.
+    // Tests of the Mapperly mapper without a database. Add the Riok.Mapperly package yourself.
     // Full notes: Docs/TemplateNotes/CS_MapperlyTest_v1.md
     // ==========================================================================================
 

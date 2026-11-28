@@ -13,12 +13,8 @@
     string dtoNamespace = Project.DtoNamespace ?? "MyApp.Dtos";
 
     // ==========================================================================================
-    // CS_DataContractDto_v1.tt
     // Generates: <TableName>Contract.cs   (see OutputName in CS_DataContractDto_v1.tt.config)
-    // A [DataContract] class for one table, for a WCF or other DataContractSerializer service: a [DataMember] per column (IsRequired for a column that cannot be NULL) and four constructors that
-    // fill it the same mechanical way: empty (text "", everything else the type's default), from a DataRow, from a data reader row (IDataRecord), and a copy of another instance. A NULL in a
-    // DataRow or reader becomes null for a nullable column.
-    // For a service that still speaks DataContract; a new API does better with CS_Dto and a JSON serializer. Does not write the service contract or the data access.
+    // A [DataContract] class of one table for a service that still speaks DataContract; a new API does better with CS_Dto and JSON.
     // Full notes: Docs/TemplateNotes/CS_DataContractDto_v1.md
     // ==========================================================================================
 

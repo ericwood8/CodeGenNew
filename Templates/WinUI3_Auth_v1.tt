@@ -22,12 +22,9 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // WinUI3_Auth_v1.tt
     // Generates: Repositories/DesktopSignIn.cs, <ViewsFolder>/LoginView.xaml and <ViewsFolder>/LoginView.xaml.cs   (the paths are written by the template)
-    // The sign-in of the WinUI3 app, for a project with Auth=true, the WinUI3 stack and a UserTable (ApiAuth). The app reads the database itself, so DesktopSignIn checks the password against the user
-    // table with the hash the API writes (set-password) and answers the person, with the tenant they work in when TenantTable is set (the tenant box of LoginView, and a switcher in the window for
-    // TenantMembership). DesktopTenantScope is the ITenantScope the context reads. The window is WinUI3_EssentialMainWindow, which shows LoginView until someone signs in.
-    // A check in the client: the API is where the rules are enforced. Full notes: Docs/TemplateNotes/WinUI3_Auth_v1.md
+    // Desktop sign-in against the user table with the API's password hash. A check in the client only: the API is where rules are enforced.
+    // Full notes: Docs/TemplateNotes/WinUI3_Auth_v1.md
     // ==========================================================================================
     var (plan, problem) = UserTable.Resolve(Database, Project);
     if (problem != null)

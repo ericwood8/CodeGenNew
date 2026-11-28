@@ -3,7 +3,7 @@ using CodeGenNew.Core;
 
 namespace CodeGenNew.Tests.Shapes;
 
-/// <summary> A table that looks like a shape of item 143 is suggested, never applied: the suggestion fits when the shape's own planner accepts the table listed. </summary>
+/// <summary> A table that looks like a table shape is suggested, never applied: the suggestion fits when the shape's own planner accepts the table listed. </summary>
 [TestClass]
 public class TableShapeDetectorTests
 {

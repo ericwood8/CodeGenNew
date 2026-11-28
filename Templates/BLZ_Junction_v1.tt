@@ -7,12 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_Junction_v1.tt
     // Generates: Services/<Table>JunctionClient.cs and Pages/<Table>JunctionPage.razor   (the paths are written by the template; point the output folder at the Blazor app's folder)
-    // The Blazor counterpart of UNO_JunctionEditor and TSX_JunctionPage: a page for a many-to-many junction table. A drop-down picks the row of the anchor table, and two lists, Available and Selected,
-    // hold the rows of the target table; the buttons >>, >, < and << move rows between them. Each move commits at once through the routes API_Junction writes (GET <route>/junction/{anchorId},
-    // POST .../link and .../unlink), so there is no Save. The page is routed at <table>-links and BLZ_Screens gives it a menu entry. Needs a table detected as a junction table
-    // (TableModel.IsJunctionTable) whose anchor table has a lookup endpoint (the drop-down reads its names).
+    // The page of a many-to-many junction table: pick a row of one side and move rows of the other between Available and Selected. Each move commits at once, so there is no Save.
     // Full notes: Docs/TemplateNotes/BLZ_Junction_v1.md
     // ==========================================================================================
 

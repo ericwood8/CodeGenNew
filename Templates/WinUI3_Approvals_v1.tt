@@ -22,11 +22,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // WinUI3_Approvals_v1.tt
     // Generates: Repositories/ApprovalSupport.cs, Repositories/ApprovalService.cs and Views/ApprovalsPage.cs   (the paths are written by the template)
-    // The approvals page of the WinUI3 app, for the tables of RowApprovals. The app reads the database itself, so the rules the API has (a request per row, a decision by someone else, withdrawal, the
-    // history, the hooks) run in process in ApprovalService, in the API's words; the person is DesktopCaller.Name, the Windows sign-in unless the project sets it, looked up in the user table. The page is
-    // the one the Uno app draws (DesktopApprovalsCode in Core). WinUI3_Screens adds the menu entry. Like the gates, this is a check in the client: the API is where it is enforced.
+    // Approvals in the desktop app (RowApprovals). The app reads the database itself, so the rules run in the app: this is a check in the client, and only the API enforces it.
     // Full notes: Docs/TemplateNotes/API_Approvals_v1.md
     // ==========================================================================================
     var plan = ApprovalPlan.Resolve(Database, Project);

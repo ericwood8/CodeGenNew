@@ -6,7 +6,7 @@ using CodeGenNew.Core.Settings;
 
 namespace CodeGenNew.Tests.Web;
 
-/// <summary> Item 118: the Columns list of every grid (Angular, React and Blazor; REST and OData). One Core rule says which columns a grid offers, starts with, sorts and filters by and how a saved choice is read;
+/// <summary> The Columns list of every grid (Angular, React and Blazor; REST and OData). One Core rule says which columns a grid offers, starts with, sorts and filters by and how a saved choice is read;
 /// the three stacks write the same lists from it, so they cannot drift apart. </summary>
 [TestClass]
 public class ChosenGridColumnsTests

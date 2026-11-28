@@ -18,10 +18,9 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // API_Features_v1.tt
     // Generates: Features.cs   (see OutputName in API_Features_v1.tt.config)
-    // Feature flags kept in two tables (FeatureTables=Feature,FeatureOverride, with ApiAuth): a flag is on or off by default, a tenant's override replaces the default and a person's override replaces both.
-    // FeatureFlags.EnabledAsync and http.FeatureEnabledAsync("name") for the API's own code, GET /api/features for a front end to read once after sign-in, and PUT /api/features/{name} for an administrator.
+    // Feature flags in two tables (FeatureTables, with ApiAuth): a tenant's override replaces the default and a person's replaces both.
+    // Use FeatureFlags.EnabledAsync or http.FeatureEnabledAsync("name") in your own code.
     // Full notes: Docs/TemplateNotes/API_Features_v1.md
     // ==========================================================================================
 

@@ -19,12 +19,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // WinUI3_Gates_v1.tt
     // Generates: Gates.cs   (see OutputName in WinUI3_Gates_v1.tt.config)
-    // The checks of the project's ChangeGates and GuardedColumns for the desktop app, which reads the database itself and so never meets the API's checks: one static class per table, the same C# the API
-    // writes (GateWriter), answering a sentence instead of a problem result. The dialogs call <Table>Gates.CheckAsync before a row is saved, the clone calls AfterCloneAsync, and a guarded field is
-    // enabled only when May<Column>Async says the person may change it. The person is DesktopCaller.Name, the Windows sign-in unless the project sets it, looked up in the user table.
-    // Written only when the project names a rule (the plan adds it). A rule that does not fit the schema stops the run with the reason.
+    // ChangeGates and GuardedColumns for the desktop app: dialogs call <Table>Gates.CheckAsync before a save. The person is DesktopCaller.Name (the Windows sign-in unless you set it).
     // Full notes: Docs/TemplateNotes/WinUI3_Gates_v1.md
     // ==========================================================================================
 

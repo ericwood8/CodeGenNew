@@ -7,11 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_TestMenu_v1.tt
     // Generates: MenuTests.cs   (the output folder is the Blazor test project, OutputBlazorTests; the BLZ_EssentialTests group writes the project around it)
-    // bUnit tests of the menu and the layout BLZ_Screens and the Layout essentials write, over FakeApi: the menu has one link to every screen (the list is BlazorMenu's, the one BLZ_Screens writes the menu from),
-    // in menu order, and the hamburger of the layout hides and shows the menu. With Auth=true a person who is not signed in sees no menu and no hamburger, a role sees the links its roles allow, and Sign out
-    // takes the menu away. Writes nothing unless the project sets BlazorTests=true.
+    // bUnit tests of the menu and layout: one link per screen, the hamburger, and what each role sees.
     // Full notes: Docs/TemplateNotes/BLZ_Test_v1.md
     // ==========================================================================================
     if (Project.BlazorTests)

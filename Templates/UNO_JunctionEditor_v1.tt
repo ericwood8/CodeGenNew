@@ -30,11 +30,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // UNO_JunctionEditor_v1.tt
     // Generates: Services/<Table>JunctionClient.cs, Views/<Table>JunctionEditor.xaml and .xaml.cs, ViewModels/<Table>JunctionEditorViewModel.cs
-    // The Uno Platform twin of WinUI3_JunctionEditor: the two-list available/selected shuttle ContentDialog for editing one row's side of a many-to-many junction table, calling the routes
-    // API_Junction writes (GET <route>/junction/{anchorId}, POST .../link and .../unlink) through a small client written here. Each move commits at once, so there is no Save. Open it
-    // with new <Table>JunctionEditor(api, anchorId) { XamlRoot = XamlRoot } and ShowAsync(), from the page of the anchor table. Needs a table detected as a junction table (TableModel.IsJunctionTable).
+    // The two-list dialog of a many-to-many junction table. Each move commits at once, so there is no Save. Open it from the anchor table's page.
     // Full notes: Docs/TemplateNotes/UNO_JunctionEditor_v1.md
     // ==========================================================================================
 

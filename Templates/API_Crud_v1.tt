@@ -22,15 +22,9 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // API_Crud_v1.tt
     // Generates: <TableName>Api.cs   (see OutputName in API_Crud_v1.tt.config)
-    // A short class on CrudApi (Apis/CrudApi.cs, written by API_EssentialCrudApi) for one table: it names the table's repository (<Entity>Repo from CS_Repo), its key and the date column the list comes newest
-    // first by, and says whether the table can be cloned, found by name or looked up (GET <route>/lookup answers { id, name, isActive }: only the key and the display column are read) (GET <route>/{name}, for a table with a Name). The five endpoints (GET all or one page, GET one, POST, PUT, DELETE, and POST clone) and their answers are in CrudApi, written once.
-    // A table with a NOT NULL Name and a NOT NULL IsActive column (its repository is a NameActiveRepo) gets a class on NameActiveCrudApi (the same file): the name is trimmed and checked, a second active row with
-    // the same name is a 409 problem, and the list, the active list (GET <route>/active) and find by name are its routes. It names its repository and key only.
-    // Needs a single int primary key (the routes are {id:int}); a table with no repository stops with an error.
-    // A table the project lists in LogTables (an insert-only ledger) gets ReadOnly => true: CrudApi then registers no create, update, delete or clone route, and the list is newest first by the log's timestamp.
-    // Does not write the entity, its DbSet or the registration line (CS_Entity, CS_DbContext and API_Registration do), nor any business rule.
+    // One table's API: a short class on CrudApi (NameActiveCrudApi for a table with a Name and an IsActive column) that names its repository and key. The routes and answers are in the base, written once.
+    // Needs a single int key and a repository. A LogTables table is read-only. Does not write the entity, DbSet, registration line or business rules.
     // Full notes: Docs/TemplateNotes/API_Crud_v1.md
     // ==========================================================================================
 
@@ -96,7 +90,7 @@ namespace <#= apiNamespace #>;
 
 <#= usingLines #><#= ownerUsing #>using System.Linq.Expressions;
 
-/// <summary> The API of <#= entity #>: the endpoints and their answers are <#= nameActive ? "NameActiveCrudApi's (a Name and IsActive table: the duplicate-name rule)" : "CrudApi's" #> (Apis/CrudApi.cs, the CrudApi essentials group); this class says which repository and key it uses. </summary>
+/// <summary> The API of <#= entity #>: the endpoints and their answers are <#= nameActive ? "NameActiveCrudApi's (a Name and IsActive table: the duplicate-name rule)" : "CrudApi's" #> (Apis/CrudApi.cs). To change how this table behaves, override a member of that base here; a normal generator run then keeps your file, unless you choose to overwrite edits. </summary>
 public class <#= entity #>Api : <#= apiBase #><<#= entity #>, <#= entity #>Repo<#= keyArgument #><#= dtoArguments #>>
 {
     protected override <#= entity #>Repo NewRepo(<#= contextType #> context) => new(context);

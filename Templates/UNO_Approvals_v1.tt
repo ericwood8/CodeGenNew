@@ -5,11 +5,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // UNO_Approvals_v1.tt
     // Generates: Services/ApprovalSupport.cs, Services/ApprovalsClient.cs and Views/ApprovalsPage.cs   (the paths are written by the template)
-    // The approvals page of the Uno app, for the tables of RowApprovals (API_Approvals): for each table the requests waiting for the signed-in approver with a note and Approve / Reject, and a row's
-    // request, withdrawal and history by its number. The page is WinUI3_Approvals' (DesktopApprovalsCode in Core); the data comes through ApprovalsClient over the API, and a refusal shows the API's own
-    // sentence. UNO_Screens adds the menu entry and holds the client.
+    // The approvals page of the Uno app (RowApprovals), over the API. The API's own messages are shown as they come.
     // Full notes: Docs/TemplateNotes/API_Approvals_v1.md
     // ==========================================================================================
     var tables = ApprovalScreens.For(Database, Project);

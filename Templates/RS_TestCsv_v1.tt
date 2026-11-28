@@ -9,13 +9,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_TestCsv_v1.tt
     // Generates: tests/api/csv_routes.rs   (whole-database; the output folder is the Rust crate's folder)
-    // Integration tests of the CSV routes RS_Csv writes (GET <route>/export.csv, POST <route>/import), run in process over a scratch database like RS_Test, one module for every table that has an API:
-    // the export starts with the header of the table's columns and has a row that was added; an import adds the rows of a file made from a request body (the keys the database numbers are not in the file);
-    // a file with one bad row adds none of its rows; a file without a column that must have a value is refused; a text that starts like a formula leaves the export with an apostrophe in front
-    // and comes back through the import as it was; with ApiAuth a call without a token is a 401 and the routes of a table scoped to a person, and the import into a table with a gate or a guard, are
-    // for the administrator only (403). The user table is only exported (its import cannot make a password hash). Written only for a project with RustTests=true and ApiCsv=true.
+    // Tests of CSV export and import: a round trip, all or nothing, formula-safe text and who may call (RustTests=true, ApiCsv=true).
     // Full notes: Docs/TemplateNotes/RS_Test_v1.md
     // ==========================================================================================
     if (RustTestBodies.HasCsvTests(Database, Project))

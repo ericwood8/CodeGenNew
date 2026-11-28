@@ -19,12 +19,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // TS_Service_v1.tt
     // Generates: services/<table>.service.ts   (an Angular injectable; the path is written by the template, point the output folder at src/app)
-    // A short class on CrudService / NamedCrudService (services/crud.service.ts, written by TS_EssentialCrud): the route, and getPage with the table's own search boxes as typed parameters.
-    // The calls every service has (getAll, getById, create, update, delete, clone, searchPage, and findByName for a table with a Name column) are the base's, so a component never has to remember which one a table uses.
-    // A table with a Name and an IsActive column is on NameActiveCrudService (adds getAllActive, GET <route>/active) and has no getPage: its API (NameActiveCrudApi) answers the whole list.
-    // Imports the model from models/<table>. Folder names come from the project's ServicesFolder and ModelsFolder.
+    // A table's service: a short class on CrudService that names the route and the typed search parameters. Add your own calls here.
     // Full notes: Docs/TemplateNotes/TS_Service_v1.md
     // ==========================================================================================
 

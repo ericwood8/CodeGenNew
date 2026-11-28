@@ -5,13 +5,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // API_EssentialTests_v1.tt
     // Generates: <ProjectName>.Api.Tests.csproj, ApiFixture.cs and GlobalUsings.cs   (no table, no database: an essentials group; the output folder is the test project's own folder, OutputApiTests)
-    // The project the per-table API_Test classes live in. ApiFixture starts the API in process (WebApplicationFactory) once for the run and hands every test an HttpClient. The database is a scratch
-    // copy: for SQLite a temporary copy of the database file (the file is never written), for the others the connection string in <PROJECT>_TEST_CONNECTION, and with neither the tests report
-    // themselves as inconclusive. With ApiTestContainers=true and a PostgreSQL, MySQL or SQL Server database the fixture starts a throwaway container of that database (Testcontainers, Docker must run)
-    // when the variable is not set, fills it from the ApiTestSchema scripts and removes it at the end. Writes nothing unless the project sets ApiTests=true.
-    // Settings: ApiTests, ApiTestContainers, ApiTestSchema, OutputApiTests, OutputApi, DatabaseProvider, DatabaseName.
+    // The project the per-table API tests live in. ApiFixture starts the API in process once and runs it over a scratch database, never the real one: a copy of the SQLite file, the connection in <PROJECT>_TEST_CONNECTION,
+    // or a throwaway container (ApiTestContainers=true). With no database the tests are inconclusive. Writes nothing unless ApiTests=true.
     // Full notes: Docs/TemplateNotes/API_Test_v1.md
     // ==========================================================================================
     if (Project.ApiTests)

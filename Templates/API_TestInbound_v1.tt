@@ -19,11 +19,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // API_TestInbound_v1.tt
     // Generates: <Table>InboundApiTests.cs   (the test project; see OutputRoot in API_TestInbound_v1.tt.config)
-    // The tests of the inbound routes (InboundTables): a message with no signature, a wrong one or an old one is refused and stores nothing, a signed message is kept and listed as unprocessed, marking it processed takes it
-    // out of the list, an event id is kept once, a body over the limit is refused and the worker routes need a sign-in. They need the shared secret (the environment variable InboundSecret names) and are inconclusive without it.
-    // Writes nothing without InboundTables and ApiTests.
+    // Tests of the inbound routes: unsigned, wrong, old and oversized messages are refused and an event id is kept once. Inconclusive without the shared secret.
     // Full notes: Docs/TemplateNotes/API_Inbound_v1.md
     // ==========================================================================================
 

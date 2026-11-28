@@ -4,11 +4,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // SP_CreateSchema_v1.tt
     // Generates: CreateSchema.sql   (one script for the whole database; SQL Server, PostgreSQL and MySQL)
-    // A create script written from what the database reported: tables, columns, keys, indexes and foreign keys (SchemaScript). The generated API tests fill a throwaway container
-    // from it when the project names no ApiTestSchema. Checks, filtered indexes, triggers and routines are not in it. codegen never applies it.
-    // Settings: ApiTests, ApiTestContainers, ApiTestSchema (a project that names its own scripts does not get this one).
+    // A create script from what the database reported, used to fill test containers. It has no checks, filtered indexes, triggers or routines.
     // Full notes: Docs/TemplateNotes/SP_CreateSchema_v1.md
     // ==========================================================================================
 

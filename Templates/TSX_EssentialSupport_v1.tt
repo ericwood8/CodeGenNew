@@ -3,10 +3,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // TSX_EssentialSupport_v1.tt
     // Generates: src/api/client.ts, src/components/PaginationBar.tsx, src/components/RowShapeDialog.tsx, src/components/CurrencyInput.tsx and src/setupTests.ts   (no table, no database: an essentials group)
-    // The small files the generated React pages and api modules import: the fetch helper with ApiError (with Auth=true it sends the token of the Auth group and signs the person out on a 401), the Previous / Next bar under every grid, the money box of a form (CurrencyInput), and the test setup that adds the
-    // jest-dom matchers. The folders come from the project's ApiFolder and ComponentsFolder settings.
+    // The fetch helper with ApiError, the paging bar, the money box and the test setup every generated page imports.
     // ==========================================================================================
     string apiFolder = Project.ApiFolder;
     string componentsFolder = Project.ComponentsFolder;

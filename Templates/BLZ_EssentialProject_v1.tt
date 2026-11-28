@@ -3,13 +3,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_EssentialProject_v1.tt
     // Generates: <ProjectName>.Blazor.csproj, Program.cs, App.razor, _Imports.razor, wwwroot/index.html, wwwroot/appsettings.json and Properties/launchSettings.json
     // (no table, no database: an essentials group; the output folder is the Blazor app's own folder)
-    // A standalone Blazor WebAssembly app that calls the generated API with an HttpClient. The API's address is ApiBaseUrl in wwwroot/appsettings.json (settings ApiPort, default 5080); the dev server's
-    // port is DevPort (default 5190), and API_EssentialProgram allows that origin. Program.cs registers the clients that BLZ_Screens lists. Settings: ProjectName, ProjectTitle, ApiPort, DevPort.
-    // With Auth=true Program.cs also registers the sign-in (BLZ_EssentialAuth), the project references Microsoft.AspNetCore.Components.Authorization and App.razor routes through AuthorizeRouteView, which sends a
-    // person who is not signed in to the sign-in page and one whose role may not read a page to the start page. With OData=true index.html links css/odata.css (BLZ_EssentialOData).
+    // A standalone Blazor WebAssembly app that calls the generated API. The API's address is ApiBaseUrl in wwwroot/appsettings.json (ApiPort); the dev server's port is DevPort, which the API allows.
     // ==========================================================================================
     string ns = BlazorNames.Namespace(Project);
     string projectName = Project.ProjectName ?? "MyApp";

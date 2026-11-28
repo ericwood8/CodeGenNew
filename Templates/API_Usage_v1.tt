@@ -18,11 +18,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // API_Usage_v1.tt
     // Generates: Usage.cs   (see OutputName in API_Usage_v1.tt.config)
-    // The usage ledger tables (UsageTables, with ApiAuth and TenantTable): per table UsageLedger.RecordAsync (the only writer of an event: the ledger is append-only and the table gets no ordinary API or screen),
-    // UsedThisMonthAsync (what the plan limits of UsageLimits read), RemainingAsync, GET (an administrator reads the events of their tenant summed per month and kind) and POST (a platform administrator
-    // records an event for a tenant).
+    // Usage ledger tables (UsageTables, with TenantTable): record events through UsageLedger.RecordAsync only, the ledger is append-only. UsedThisMonthAsync and RemainingAsync serve plan limits.
     // Full notes: Docs/TemplateNotes/API_Usage_v1.md
     // ==========================================================================================
 

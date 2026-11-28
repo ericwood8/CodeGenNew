@@ -17,10 +17,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // TS_Model_v1.tt
     // Generates: models/<table>.ts   (an Angular TypeScript interface; the path is written by the template, point the output folder at src/app)
-    // One row as the API sends and takes it: property names follow the server's JSON camel-casing, dates are strings, a foreign key gets an optional
-    // navigation property of the parent's type. Used by TS_Service and TS_Component, and by the React TSX_Api. Folder name from the project's ModelsFolder.
+    // A table's TypeScript interface, as the API sends it (camel case, dates as strings). Shared with the React stack.
     // Full notes: Docs/TemplateNotes/TS_Model_v1.md
     // ==========================================================================================
 

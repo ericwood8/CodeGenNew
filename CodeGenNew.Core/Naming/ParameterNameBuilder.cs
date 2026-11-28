@@ -3,8 +3,8 @@ using System.Text;
 
 namespace CodeGenNew.Core.Naming;
 
-/// <summary> Builds Hungarian-prefixed SQL parameter names matching the convention in the original
-/// ProductionUnitMaster_Update worked example (Docs/Reference.md section 7). </summary>
+/// <summary> Builds Hungarian-prefixed SQL parameter names
+/// (the style of generated SQL in Docs/Reference.md). </summary>
 public static class ParameterNameBuilder
 {
     public static string ToSqlParameterName(this string columnName, SqlDbType sqlType)

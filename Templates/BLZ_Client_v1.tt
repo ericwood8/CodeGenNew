@@ -8,10 +8,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_Client_v1.tt
     // Generates: Services/<Table>Client.cs   (the path is written by the template; point the output folder at the Blazor app's folder)
-    // The Blazor counterpart of TSX_Api: a class over the app's HttpClient with GetAll, GetPage (search, paging, sort), Get, Create, Update, Delete and, for a cloneable table, Clone.
-    // A failed call throws ApiException with the HTTP status (Services/ApiSupport.cs, the Support essentials group). The BaseAddress of the HttpClient is the API (wwwroot/appsettings.json).
+    // One table's API client over the app's HttpClient. A failed call throws ApiException with the HTTP status; the API address is in wwwroot/appsettings.json.
     // Full notes: Docs/TemplateNotes/BLZ_Client_v1.md
     // ==========================================================================================
 

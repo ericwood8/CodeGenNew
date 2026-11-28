@@ -12,9 +12,9 @@ using Windows.UI;
 
 namespace CodeGenNew.App.ViewModels;
 
-/// <summary> The main screen's ViewModel (Docs/ARCHITECTURE.md section 7): the TreeView's data, the current
+/// <summary> The main screen's ViewModel (Docs/ARCHITECTURE.md): the TreeView's data, the current
 /// connection, and running a template against the selected table. CodeGenNew never writes to the target
-/// database itself (section 1.1) -- SqlServerSchemaProvider only ever reads schema metadata here. </summary>
+/// database itself -- SqlServerSchemaProvider only ever reads schema metadata here. </summary>
 public partial class MainViewModel : ObservableObject
 {
     private readonly AppSettingsService _settings;
@@ -134,7 +134,7 @@ public partial class MainViewModel : ObservableObject
         return schemaProvider.ListColumnSummariesAsync(table.SchemaName, table.TableName, cancellationToken);
     }
 
-    /// <summary> Templates applicable to this table's shape, for building its right-click menu (section 8). </summary>
+    /// <summary> Templates applicable to this table's shape, for building its right-click menu. </summary>
     public List<TemplateInfo> GetApplicableTemplates(TableNodeViewModel table) =>
         TemplateCatalog.Discover(_settings.TemplatesDirectory)
             .Where(t => t.AppliesTo(table.Summary.HasPrimaryKey, table.Summary.IsJunctionTable, table.Summary.HasChildForeignKeys, table.Summary.PrimaryKeyShape, table.Summary.IsNameActiveTable,

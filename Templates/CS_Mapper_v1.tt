@@ -13,12 +13,8 @@
     string dtoNamespace = Project.DtoNamespace ?? "MyApp.Dtos";
 
     // ==========================================================================================
-    // CS_Mapper_v1.tt
     // Generates: <TableName>Mapping.cs   (see OutputName in CS_Mapper_v1.tt.config)
-    // A static class that copies one table between its two shapes, the EF entity (CS_Entity) and the data-transfer class (CS_Dto): ToDto, ToEntity, the same for a list, and FromReader, which builds
-    // the transfer class from a data reader. One property-copy line per column, in the table's column order; a null in gives a null out. Navigation properties are not copied (the transfer
-    // class has none), so an entity's related rows have to be loaded and mapped by the caller.
-    // Needs a primary key (the entity class does). Does not write the entity or the transfer class: run CS_Entity and CS_Dto for the same table.
+    // Copies between a table's entity and transfer class. Navigation properties are not copied.
     // Full notes: Docs/TemplateNotes/CS_Mapper_v1.md
     // ==========================================================================================
 

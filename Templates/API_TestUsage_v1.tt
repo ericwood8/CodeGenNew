@@ -19,11 +19,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // API_TestUsage_v1.tt
     // Generates: <Table>UsageApiTests.cs   (the test project; see OutputRoot in API_TestUsage_v1.tt.config)
-    // The tests of the usage routes (UsageTables): a call without a sign-in is a 401, a role that is not the administrator's is a 403, the summary adds the events per month and kind (and can be limited
-    // by kind and dates), another tenant's events are not in it, a platform administrator names the tenant and is the one who records usage, and nothing edits or deletes an event. Each test adds events of
-    // its own and removes them again. Writes nothing without UsageTables, TenantTable, ApiAuth and ApiTests.
+    // Tests of the usage routes: sums per month and kind, tenants kept apart, and events cannot be edited or deleted.
     // Full notes: Docs/TemplateNotes/API_Usage_v1.md
     // ==========================================================================================
 

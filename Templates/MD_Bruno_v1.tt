@@ -7,11 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // MD_Bruno_v1.tt
     // Generates: bruno.json, environments/Local.bru and <Table>/<Request>.bru per request   (the paths are written by the template; whole-database)
-    // A Bruno collection (open the folder in Bruno, or run it with the bru CLI) for the generated API: a folder per table with the requests of API_Http (get all, get one, search, add, change,
-    // remove, copy), the create and update bodies filled with sample values shaped by the columns. The host and the id are variables of the Local environment (baseUrl = http://localhost:<ApiPort>,
-    // id = 1). The requests come from ApiRequests, the same list API_Http and MD_Postman write. Does not log in: add the Authorization header if the API has authentication.
+    // A Bruno collection of the generated API's requests. Change the host and id in the Local environment; add the Authorization header yourself.
     // Full notes: Docs/TemplateNotes/MD_Bruno_v1.md
     // ==========================================================================================
 

@@ -3,12 +3,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // TS_EssentialShell_v1.tt
     // Generates: src/index.html, src/main.ts, src/app/app.ts, src/app/app.html and src/app/app.css   (no table, no database: an essentials group; the output folder is the Angular app's own folder)
-    // The Angular shell: the page, the bootstrap, and the root component with the menu (the hamburger button opens and closes it, the choice is remembered in the browser) around the router outlet.
-    // The screens (route, menu text) are imported from app.routes.ts, which TS_Screens writes from the project's Screens setting. The standalone flag, the eager strategy's name and the
-    // control flow follow the project's AngularVersion. Setting: ProjectTitle (the page title).
-    // Auth=true: the menu and the hamburger show only to a signed-in person, and the top bar shows the user's name with a Sign out button (the Auth group's AuthService).
+    // The page, bootstrap and root component with the menu. The screens come from app.routes.ts (TS_Screens), so change the Screens setting rather than the routes here.
     // ==========================================================================================
     bool controlFlow = Project.AngularControlFlow;
     bool auth = Project.Auth;

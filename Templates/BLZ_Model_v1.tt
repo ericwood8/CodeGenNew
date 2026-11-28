@@ -7,10 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_Model_v1.tt
     // Generates: Models/<Table>.cs   (the path is written by the template; point the output folder at the Blazor app's folder)
-    // The Blazor counterpart of TS_Model: the class a table's JSON becomes in the browser, one property per column. The API writes camelCase and reads either case, so the property names are the
-    // column names. Every property gets a starting value that keeps the nullable checks quiet: "" for text, an empty array for binary.
+    // The class a table's JSON becomes in the browser. Property names are the column names.
     // Full notes: Docs/TemplateNotes/BLZ_Model_v1.md
     // ==========================================================================================
 

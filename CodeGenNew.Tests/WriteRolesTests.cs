@@ -4,7 +4,7 @@ using CodeGenNew.Core.Settings;
 
 namespace CodeGenNew.Tests;
 
-/// <summary> WriteRoles and TableWriteRoles (item 110): the rule in Core, the REST routes, the OData routes and the Angular screens that hide the write buttons. </summary>
+/// <summary> WriteRoles and TableWriteRoles: the rule in Core, the REST routes, the OData routes and the Angular screens that hide the write buttons. </summary>
 [TestClass]
 public class WriteRolesTests
 {

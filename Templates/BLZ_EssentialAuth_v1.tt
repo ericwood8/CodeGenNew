@@ -3,15 +3,10 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_EssentialAuth_v1.tt
     // Generates: Services/AuthSession.cs, Pages/Login.razor and Components/RedirectToStart.razor   (written once and kept; a replacing run refreshes them; Auth=true ticks the group)
-    // The sign-in of the Blazor app. The API half is ApiAuth=true (the Jwt group): POST /api/auth/login answers { token, expiresUtc, user: { name, role, ownerId } } from the ASP.NET, Python and Rust APIs.
-    //   Services/AuthSession.cs    AuthSession (the token and user, kept in sessionStorage so the sign-in ends with the tab; a session past expiresUtc is dropped on the next visit; Login, Logout, HasRole),
-    //                              SessionAuthenticationStateProvider (what [Authorize] and AuthorizeView read; the role is the role claim, so [Authorize(Roles = "...")] works) and AuthHandler
-    //                              (sends Authorization: Bearer <token> with every call and signs the person out when the API answers 401);
-    //   Pages/Login.razor          the sign-in page (/login) with the messages "The user name or password is not right.", "Too many tries. Wait a minute and try again." and "Could not sign in right now.";
-    //   Components/RedirectToStart sends a person who is not signed in to /login and one whose role may not open the page to the start page (App.razor shows it as NotAuthorized).
-    // Program.cs, App.razor, the menu and the layout are written for Auth=true by their own groups (Project, Layout and BLZ_Screens). Full notes: Docs/TemplateNotes/BLZ_EssentialAuth_v1.md
+    // The sign-in of the Blazor app (Auth=true): the session kept in sessionStorage (it ends with the tab), the authentication state [Authorize] reads, a handler that sends the token and signs out on a 401, and the login page.
+    // The API half is ApiAuth=true. Written once and kept.
+    // Full notes: Docs/TemplateNotes/BLZ_EssentialAuth_v1.md
     // ==========================================================================================
     string ns = BlazorNames.Namespace(Project);
     string storageKey = BlazorNames.SessionKey(Project);

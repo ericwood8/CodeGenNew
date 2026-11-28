@@ -33,11 +33,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // UNO_DetailMasterScreen_v1.tt
     // Generates: Views/<Table>DetailMasterDialog.xaml and .xaml.cs, ViewModels/<Table>DetailMasterViewModel.cs, Views/PaginationBar and CurrencyNumberFormatter
-    // The Uno Platform twin of WinUI3_DetailMasterScreen: UNO_DetailScreen's form (same field, drop-down and validation rules) plus one sortable grid per child table, so editing
-    // a row also shows the rows that hang off it; clicking one opens its own dialog. The rows come from the child's API client (the whole child table, filtered here by this row's
-    // key) and the column list from the model class. Needs a table with at least one child foreign key.
+    // UNO_DetailScreen's dialog with a grid per child table; clicking a child row opens its dialog.
     // Full notes: Docs/TemplateNotes/UNO_DetailMasterScreen_v1.md
     // ==========================================================================================
 

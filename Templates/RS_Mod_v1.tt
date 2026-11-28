@@ -7,10 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_Mod_v1.tt
     // Generates: src/models/mod.rs, src/repos/mod.rs, src/routes/mod.rs and, with ApiValidation=true, src/validation/mod.rs   (whole-database; the output folder is the Rust crate's folder)
-    // The module lists of the Rust crate and the router that merges the router of every table, so main.rs lists nothing: a new table is a regenerate. The tables are those that have an API.
-    // With Dashboard=true the router also merges the dashboard's (src/routes/dashboard.rs, RS_Dashboard).
+    // The module lists and the router that merges every table's router, so a new table only needs a regenerate.
     // Full notes: Docs/TemplateNotes/RS_Mod_v1.md
     // ==========================================================================================
 

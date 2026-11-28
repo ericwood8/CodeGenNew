@@ -5,12 +5,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // BLZ_Dashboard_v1.tt
     // Generates: Services/DashboardClient.cs, Components/DashboardWidgetView.razor, Pages/Dashboard.razor and, with DashboardStrip=true, Components/DashboardStrip.razor   (the paths are written by the template; point the output folder at the Blazor app's folder)
-    // The dashboard page of a Blazor app, drawn from what GET /api/dashboard returns (API_Dashboard): cards, bar lists, a sparkline and a list of recent rows, all written by the template, so no chart
-    // package is added. Every chart has the same numbers beside it as text. Money widgets (isMoney) show the project's currency. BLZ_Screens adds the menu entry, registers DashboardClient and makes
-    // the dashboard the first screen. With DashboardStrip=true BLZ_Page puts the strip above the heading of each table page; the strip asks
-    // only for the tables that have cards (GET /api/dashboard?table=). With Auth=true the page asks for a signed-in person; the API leaves out the widgets of tables the role may not read.
+    // The Blazor dashboard drawn from GET /api/dashboard, with no chart package: every chart also shows its numbers as text. DashboardStrip=true puts a table's cards above its page.
     // Full notes: Docs/TemplateNotes/BLZ_Dashboard_v1.md
     // ==========================================================================================
 

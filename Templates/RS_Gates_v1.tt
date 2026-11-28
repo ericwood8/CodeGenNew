@@ -8,14 +8,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_Gates_v1.tt
     // Generates: src/routes/gates.rs   (whole-database; the path is written by the template)
-    // The Rust counterpart of API_Gates: the checks of the project's ChangeGates and GuardedColumns, one set of functions per table, called from that table's routes (RS_Routes) before a row is saved.
-    // A gate refuses a change of a column (409 change-not-allowed) while its condition holds unless its exemption does; a guard lets only a person whose user-table row has a yes/no column set (or an
-    // administrator) change a column (403 column-not-yours) and stamps who did it and when. after_clone_<table> makes a copy start the way a new row does, and the module's router answers
-    // GET <route>/guards (which guarded columns the caller may change). RS_Mod merges the router. The rules, and the sentence of a rule that does not fit the schema, are GatePlan (Core).
-    // A condition compares whole numbers, yes / no values and text (a decimal or a date in a rule is reported); a stamp-on column must be nullable. The parent's values are read with their own
-    // statements. Needs ApiAuth; written only when the project names a rule (the plan adds it). Full notes: Docs/TemplateNotes/RS_Gates_v1.md
+    // The Rust counterpart of API_Gates (ChangeGates, GuardedColumns). A condition compares whole numbers, yes / no values and text only, and a stamp-on column must be nullable. Needs ApiAuth.
+    // Full notes: Docs/TemplateNotes/RS_Gates_v1.md
     // ==========================================================================================
 
     var plan = GatePlan.Resolve(Database, Project);

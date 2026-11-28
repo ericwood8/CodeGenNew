@@ -15,11 +15,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // TS_Approvals_v1.tt
     // Generates: services/approvals.service.ts, the component approvals and the component approval-panel (ts, html, css, spec each)
-    // The approval-panel component is the same on a saved row's edit form: its latest request, Request while none waits and Withdraw while one does. TS_Component and TS_DetailMasterComponent draw it for a table of RowApprovals.
-    // The approvals screen of an Angular front end, for the tables of RowApprovals (API_Approvals): for each table the requests waiting for the signed-in approver with a note and Approve / Reject,
-    // and a row's request, withdrawal and history by its number. The API's own sentences are shown as they come. TS_Screens adds the route and menu entry. The words are ApprovalWords in Core.
+    // The approvals screen and a row's approval panel of an Angular app (RowApprovals). The API's own messages are shown as they come.
     // Full notes: Docs/TemplateNotes/API_Approvals_v1.md
     // ==========================================================================================
 

@@ -10,7 +10,7 @@ public enum SpCanDeleteStatus { Verified, NotFoundOrWrongSignature }
 /// with the exact 2-parameter signature CodeGenNew's SP_Delete.tt assumes elsewhere in the developer's
 /// own tooling (@deleteFromTable varchar, @deleteId int). This is purely a read-only informational
 /// check -- schema metadata only -- and has no effect on what SP_Delete.tt itself generates (see
-/// Docs/Reference.md section 6); the result is cached in SpCanDeleteVerification.config so the live
+/// Docs/Reference.md); the result is cached in SpCanDeleteVerification.config so the live
 /// check only ever runs once per database, not on every invocation.
 /// </summary>
 public static class SpCanDeleteVerifier

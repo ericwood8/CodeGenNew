@@ -5,10 +5,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // TS_Subscription_v1.tt
     // Generates: <ServicesFolder>/subscription.service.ts and <ComponentsFolder>/subscription/subscription.component.ts, .html, .css and .spec.ts   (the template writes its own paths with @@@FILE markers)
-    // The subscription screen of an Angular app that signs in (Auth=true, ApiAuth, SubscriptionTable with TenantTable): the plan, the status, the period end and, for each plan limit, what the plan allows and what the
-    // tenant has (GET api/subscription). TS_Screens puts the screen in the menu for the administrator role. A save refused with 402 shows the API's sentence through the screens' own notifier (apiMessage).
+    // The subscription screen of a signed-in app: plan, status, period end and plan limits against use.
     // Full notes: Docs/TemplateNotes/API_Subscriptions_v1.md
     // ==========================================================================================
     string servicesFolder = Project.ServicesFolder;

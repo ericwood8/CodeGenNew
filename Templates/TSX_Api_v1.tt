@@ -19,11 +19,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // TSX_Api_v1.tt
     // Generates: api/<table>Api.ts   (a plain object of fetch-based functions; the path is written by the template, point the output folder at the React src folder)
-    // The React counterpart of TS_Service: getAll, getPage (search and paging), getById, create, update, delete and, for a cloneable table, clone.
-    // Needs the shared request helper and ApiError in api/client.ts (not generated). Imports the model from models/<table> (TS_Model).
-    // Folder names come from the project's ApiFolder and ModelsFolder.
+    // A table's fetch functions. Needs api/client.ts (the Support group).
     // Full notes: Docs/TemplateNotes/TSX_Api_v1.md
     // ==========================================================================================
 

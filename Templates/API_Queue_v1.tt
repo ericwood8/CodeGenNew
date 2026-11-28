@@ -18,11 +18,9 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // API_Queue_v1.tt
     // Generates: Queue.cs   (see OutputName in API_Queue_v1.tt.config)
-    // The routes of the work queues (QueueTables): for each table GET stats (the counts by status and the oldest pending row), GET failed, POST claim (the oldest pending row, taken with one guarded UPDATE, 204 when
-    // there is none), POST {id}/complete, POST {id}/fail (one more retry, back to pending until QueueMaxRetries, then failed) and POST {id}/retry (a failed row back to pending). A claim nobody completed is
-    // released after QueueClaimMinutes. The table itself is a read-only list (no write route), so rows are never edited by hand. With ApiAuth the routes need a signed-in caller.
+    // The routes of work queue tables (QueueTables): stats, claim, complete, fail and retry. Claim takes a row with one guarded UPDATE, so two workers never get the same one; an unfinished claim is released after QueueClaimMinutes.
+    // Rows are never edited by hand.
     // Full notes: Docs/TemplateNotes/API_Queue_v1.md
     // ==========================================================================================
 

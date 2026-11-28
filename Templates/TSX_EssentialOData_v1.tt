@@ -3,15 +3,9 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // TSX_EssentialOData_v1.tt
     // Generates: src/api/odataQuery.ts, odataClient.ts, src/components/odataScreen.tsx, odataGrid.css and their tests   (written once and kept; a replacing run refreshes them)
-    // The helpers of the React OData pages (TSX_ODataPage) and api modules (TSX_ODataApi):
-    //   odataQuery.ts    odataString / odataLiteral (a text becomes one quoted literal, a quote doubled, so it can never end the literal), containsText / containsAny, and, orderBy, conditionFilter (the
-    //                    filter row) and queryString (every value URL-encoded by encodeURIComponent, so a plus sign or an ampersand cannot change the query), relativeLink (the server's next link);
-    //   odataClient.ts   createODataApi: the calls of one table over GET /odata/<set> (getAll follows the next links, getLookup, getPage / queryPage with $count, $top, $skip, $filter, $orderby and
-    //                    $select, and the key routes for getById, create, update and delete); a clone and the guards go through the table's REST route;
-    //   odataScreen.tsx  several sorts (a click sorts, Shift-click adds a column), the filter row's cells and the conditions they make, the saved sorts.
-    // Needs api/client.ts and components/gridSort.tsx (TSX_EssentialSupport, TSX_GridSort). Full notes: Docs/TemplateNotes/TSX_EssentialOData_v1.md
+    // Helpers of the React OData pages and api modules: query building (every typed value becomes one quoted, URL-encoded literal, so it cannot change the query), paging, sorting and the filter row.
+    // Full notes: Docs/TemplateNotes/TSX_EssentialOData_v1.md
     // ==========================================================================================
     string apiFolder = Project.ApiFolder;
     string componentsFolder = Project.ComponentsFolder;

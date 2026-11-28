@@ -3,12 +3,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // CS_EssentialNameActive_v1.tt
     // Generates: Entities/<BaseNameActiveEntity>.cs, Repositories/INameActiveRepo.cs and Repositories/NameActiveRepo.cs   (no table, no database: an essentials group)
-    // The base classes of a table with a NOT NULL Name and a NOT NULL IsActive column (CS_Entity derives the entity from the entity base, CS_Repo the repository from NameActiveRepo<T>):
-    // the entity base holds the two columns; the repository is GenericRepo's calls plus the duplicate-name rule (an active row with the same name, ignoring surrounding spaces; upper and
-    // lower case follow the database collation), the active list and find by name. DeleteAsync answers like GenericRepo (0 deleted, -1 gone, 1 in use).
-    // The class name of the entity base is the project's BaseNameActiveEntity (default BaseNameActiveEntity). Needs BaseEntity and the context (the BaseClasses group).
+    // Base classes of a table with a Name and an IsActive column. The repository adds the duplicate-name rule (an active row with the same name; case follows the database collation), the active list and find by name.
     // Full notes: Docs/TemplateNotes/CS_EssentialNameActive_v1.md
     // ==========================================================================================
     string projectName = Project.ProjectName ?? "MyApp";

@@ -7,12 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_TestDashboard_v1.tt
     // Generates: tests/api/dashboard_routes.rs   (whole-database; the output folder is the Rust crate's folder)
-    // Integration tests of GET /api/dashboard (RS_Dashboard), run in process over a scratch database like RS_Test: the page answers the widgets DashboardPlan chose, in its order, each with its title,
-    // its kind and the lists of points and rows its kind fills; with a table in the query string the cards of that table's strip come back (the strip tables the plan found, whatever the case of the
-    // name) and a table with none answers no widget; with ApiAuth a call without a token is a 401 and, where ReadRoles or TableReadRoles limit a table, a role they do not list gets no widget of it.
-    // The numbers are not compared: the answer is kept for a minute, and the other tests change the rows. Written only for a project with RustTests=true and a dashboard.
+    // Tests which widgets GET /api/dashboard answers and for whom. The numbers are not compared, since the answer is cached and other tests change rows.
     // Full notes: Docs/TemplateNotes/RS_Test_v1.md
     // ==========================================================================================
     if (RustTestBodies.HasDashboardTests(Project))

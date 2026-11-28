@@ -13,12 +13,8 @@
     string dtoNamespace = Project.DtoNamespace ?? "MyApp.Dtos";
 
     // ==========================================================================================
-    // CS_DtoInput_v1.tt
     // Generates: <TableName>Input.cs   (see OutputName in CS_DtoInput_v1.tt.config)
-    // The request body of one table's create and update endpoints when the project sets Dtos=true: one property per column a caller may set (DtoShape.InputColumns: not computed, not a version stamp,
-    // not audit / create / modify, not an identity key; the owner column of an owned table stays, the API checks it against the caller's owners), ToEntity() for a create and ApplyTo(entity) for an update, which copies those columns onto the row that is
-    // already there and so leaves every other column as it is. A key the person chooses (text, Guid) is read by ToEntity and never changed by ApplyTo.
-    // Does not write the answer (CS_Dto is the output type) or the CRUD API (API_Crud). Needs a primary key, like the entity class.
+    // The create and update body of one table (Dtos=true): only the columns a caller may set, so an update leaves the others as they are.
     // Full notes: Docs/TemplateNotes/CS_DtoInput_v1.md
     // ==========================================================================================
 

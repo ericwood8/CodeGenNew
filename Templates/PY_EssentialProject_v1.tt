@@ -3,10 +3,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // PY_EssentialProject_v1.tt
     // Generates: requirements.txt, .env.example, .gitignore and README.md   (no table, no database: an essentials group; the output folder is the Python API's own folder)
-    // The packages (FastAPI, uvicorn, SQLAlchemy 2.0, Pydantic 2 and the driver of the project's DatabaseProvider, by version range), the variables the API reads (no password is written), what a
-    // Python project keeps out of version control, and the commands to install and run it. Settings: DatabaseProvider, ApiPort.
+    // Requirements, environment variables, ignore list and the commands to install and run the API.
     // ==========================================================================================
     var dialect = Project.DatabaseDialect;
     string user = Project.DatabaseUser ?? "";

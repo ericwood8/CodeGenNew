@@ -12,13 +12,8 @@
     string dtoNamespace = Project.DtoNamespace ?? "MyApp.Dtos";
 
     // ==========================================================================================
-    // CS_SerializationTest_v1.tt
     // Generates: <TableName>SerializationTests.cs   (see OutputName in CS_SerializationTest_v1.tt.config; point the output folder at the test project, OutputApiTests)
-    // An MSTest class that needs no database: for the three classes CS_SerializationDtos writes it builds one with a sample value in every column, writes it to memory with the serializer of its contract,
-    // reads it back and checks every column. <Table>Basic and <Table>Serializable go through the DataContractSerializer (the custom ISerializable contract is the one under test: GetObjectData and the
-    // protected constructor), <Table>Xml through the XmlSerializer (a computed column is ignored by the contract, so it is not compared). Optional columns are set, and once more left NULL.
-    // Run it by hand or from the menu beside CS_SerializationDtos for the same table (neither is in a whole-project plan); the classes it tests must exist, so run CS_SerializationDtos first.
-    // Does not test a version number, a file format of a partner or the code that reads or writes files.
+    // Round-trip tests, without a database, of the classes CS_SerializationDtos writes. Run that template first.
     // Full notes: Docs/TemplateNotes/CS_SerializationTest_v1.md
     // ==========================================================================================
 

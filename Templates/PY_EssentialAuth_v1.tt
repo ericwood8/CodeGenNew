@@ -3,14 +3,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // PY_EssentialAuth_v1.tt
     // Generates: app/auth.py   (no table, no database: an essentials group, not ticked by default; ApiAuth=true in the project turns it on)
-    // The Python half of the sign-in the other stacks have: POST /api/auth/login answers { token, expiresUtc, user: { name, role, ownerId } } (400 for a blank body, 401 for a wrong password,
-    // 429 after five wrong tries in a minute), a bearer check (require_user) that main.py puts on every other router, the owner scope of the tables in OwnedTables (visible_owners: the administrator
-    // role sees every owner, anyone else only the owner id in the token) and the same password hash the ASP.NET API writes (pbkdf2-sha256, 600000 rounds), so one user table serves both.
-    // The token is a plain HS256 JWT made with the standard library: no package is added. The people who sign in are the one bootstrap administrator (Bootstrap__AdminUserName and
-    // Bootstrap__AdminPassword in the environment) or, with UserTable, the rows of that table (app/users.py, PY_UserDirectory). The signing key is Jwt__Key (at least 32 characters, never a file).
-    // Settings: ApiAuth, AuthRoleClaim, AuthOwnerClaim, AuthAdminRole, UserTable, ProjectName.
+    // The Python half of the sign-in, with the same token and password hash as the ASP.NET API so one user table serves both. The signing key is Jwt__Key from the environment, never a file.
     // ==========================================================================================
     string projectName = Project.ProjectName ?? "MyApp";
     string Str(string text) => PythonNames.Str(text);

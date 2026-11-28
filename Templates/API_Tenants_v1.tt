@@ -18,11 +18,8 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // API_Tenants_v1.tt
     // Generates: Tenants.cs   (see OutputName in API_Tenants_v1.tt.config)
-    // The sign-in and routes of a multi-tenant API (TenantTable, with ApiAuth and AccessMode=Ef). TenantLoginClaims puts the tenant the person works in into the token (from the membership table, or from the tenant
-    // column of the user table); with TenantMembership, GET /api/auth/tenants lists the person's tenants and POST /api/auth/switch-tenant gives a token for another one; POST <tenants>/onboard creates a tenant (and
-    // makes a person its first administrator) for a platform administrator. The scope the context reads (ITenantScope) and the query filters are written by CS_DbContext, the stamping of the tenant column by CrudApi.
+    // Sign-in, tenant switching and onboarding of a multi-tenant API (TenantTable, with ApiAuth and AccessMode=Ef). The query filters are written by CS_DbContext and the tenant column is stamped by CrudApi.
     // Full notes: Docs/TemplateNotes/API_Tenants_v1.md
     // ==========================================================================================
 

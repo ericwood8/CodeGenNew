@@ -7,12 +7,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // PY_Schema_v1.tt
     // Generates: app/schemas/<table>.py   (the template writes its own path with an @@@FILE marker; the output folder is the Python API's folder)
-    // The Pydantic v2 class a request body and a response are: one field per column with the JSON name the other stacks use (customerId), the type (a decimal is written as a JSON number, as ASP.NET
-    // does), a default of None for a nullable column and for a column the database writes, and a default key (0, or the empty GUID) so a new row can be posted. columns() is what an insert
-    // writes and changes() what an update sets. A type that does not fit is a 400 with the ASP.NET problem form (app/support.py). The schema's own rules (required text, length, allowed values,
-    // shape, range) are PY_Validate's, written for a project with ApiValidation=true.
+    // The request and response class of a table, with the JSON names the other stacks use. The schema's rules are in PY_Validate (ApiValidation=true).
     // Full notes: Docs/TemplateNotes/PY_Schema_v1.md
     // ==========================================================================================
 

@@ -10,7 +10,7 @@ namespace CodeGenNew.App.Services;
 /// XAML's <c>FontFamily="ms-appx:///Assets/Fonts/...#Name"</c> needs one -- there is no supported way to
 /// point it straight at an in-memory resource stream the way IconProvider points ImageIcon at one.
 ///
-/// Unlike DefaultAssetSeeder (Templates/SpecialLogicColumns.config), there is no customization to protect:
+/// Unlike DefaultAssetSeeder (templates and SpecialLogicColumns.config), there is no customization to protect:
 /// nobody hand-edits a .ttf, so this is a plain "write it if missing or different from what's embedded"
 /// with no diff/".new" side-file logic.
 /// </summary>

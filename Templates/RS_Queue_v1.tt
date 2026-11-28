@@ -5,12 +5,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // RS_Queue_v1.tt
     // Generates: src/routes/queue.rs   (whole-database; the path is written by the template)
-    // The Rust counterpart of API_Queue: for each table of QueueTables the routes GET stats, GET failed, POST claim (the oldest pending row, taken with one guarded UPDATE, 204 when there is none),
-    // POST {id}/complete, POST {id}/fail (one more retry, back to pending until QueueMaxRetries, then failed) and POST {id}/retry, with the same sentences, problem type and status codes as the
-    // ASP.NET API (QueueWords and QueueWriter in Core). A claim nobody completed is released after QueueClaimMinutes. RS_Mod merges the router; axum prefers the fixed paths to a table's /{id}.
-    // The router also has the enqueue POST; the table's own routes are the read-only ones of a log table (RS_Routes).
+    // The Rust counterpart of API_Queue: claim takes a row with one guarded UPDATE, and the table's rows are never edited by hand.
     // Full notes: Docs/TemplateNotes/API_Queue_v1.md
     // ==========================================================================================
     var tables = Database.Tables.Select(t => TableShapes.For(t, Project).Queue).OfType<QueueShape>()

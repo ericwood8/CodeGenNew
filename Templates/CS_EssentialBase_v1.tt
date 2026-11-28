@@ -3,10 +3,8 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // CS_EssentialBase_v1.tt
     // Generates: Entities/BaseEntity.cs, Repositories/IGenericRepo.cs and Repositories/GenericRepo.cs   (no table, no database: an essentials group)
-    // The base classes the generated entities and repositories derive from, for the API and for the WinUI3 app: an empty BaseEntity and the generic repository (get, add, update, delete that
-    // reports "in use" when a foreign key blocks it). The namespaces and the context's name come from the project settings (EntityNamespace, RepoNamespace, ContextNamespace, ContextName).
+    // The base entity and generic repository the generated classes derive from. Delete reports "in use" when a foreign key blocks it.
     // ==========================================================================================
     string projectName = Project.ProjectName ?? "MyApp";
     string entityNamespace = Project.EntityNamespace ?? projectName + ".Api.Entities";
