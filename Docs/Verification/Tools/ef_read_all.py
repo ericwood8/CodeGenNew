@@ -1,6 +1,6 @@
 """Reads every table of a generated app through its generated DbContext, to find a model EF Core cannot build or a column it cannot read.
 
-  python ef_read_all.py --app C:/Github/CodeGenNew/Output/AvatarDev.App [--scratch DIR] [--ef-version 11.0.0]
+  python ef_read_all.py --app C:/Github/CodeGenNew/Output/Shop.App [--scratch DIR] [--ef-version 11.0.0]
 
 Compiles the app's Entities, Data and Repositories folders (not the screens) into a throwaway console project, uses the app's appsettings.json connection string, and calls ToListAsync
 on each DbSet of the context. Prints `FAIL <DbSet>: <first line>` for a table that fails and ends with `tables ok=N fail=M`. It finds what a build cannot: a relationship that targets
