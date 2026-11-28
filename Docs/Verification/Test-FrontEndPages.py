@@ -247,7 +247,8 @@ def drive_inputs(page, prove_failure):
     except Exception:
         pass
     # what stopped a save that was never sent: the browser's own validation, the page's messages or a script error
-    left = form.evaluate("""d => ({invalid: [...d.querySelectorAll('input:invalid, select:invalid, textarea:invalid')].map(e => e.id + ': ' + e.validationMessage),
+    left = form.evaluate("""d => ({invalid: [...d.querySelectorAll('input:invalid, select:invalid, textarea:invalid')].map(e => ({id: e.id, value: e.value, message: e.validationMessage,
+            flags: Object.keys(ValidityState.prototype).filter(k => k !== 'valid' && e.validity[k]), html: e.outerHTML})),
         messages: [...d.querySelectorAll('.validation-message, .validation-errors li, .error, [role=alert]')].map(e => e.textContent.trim())})""") if form.is_visible() else "form closed"
     after = [r for r in regions() if r["name"] == "Harness Dates"]
     check("a cleared date is stored as nothing", len(after) == 1 and not after[0].get("founded"), f"box type {box_type!r}; answers {sent}; {after}; cleared box {cleared}; form {left}; console {logged}")
