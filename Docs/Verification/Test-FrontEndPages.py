@@ -234,15 +234,23 @@ def drive_inputs(page, prove_failure):
           f"{field(form, 'Founded').input_value()!r} {field(form, 'Population').input_value()!r}")
     sent = []
     page.on("response", lambda r: sent.append(f"{r.request.method} {r.status}") if r.request.method in ("PUT", "POST") and "/api/regions" in r.url else None)
+    logged = []
+    page.on("console", lambda m: logged.append(m.text[:200]) if m.type == "error" else None)
+    box_state = "e => ({value: e.value, valid: e.validity.valid, badInput: e.validity.badInput, message: e.validationMessage, cls: e.className})"
+    cleared = None
     if dates:
         field(form, "Founded").fill("")
+        cleared = field(form, "Founded").evaluate(box_state)
     form.get_by_role("button", name=SUBMIT).click()
     try:
         form.wait_for(state="hidden", timeout=4000)
     except Exception:
         pass
+    # what stopped a save that was never sent: the browser's own validation, the page's messages or a script error
+    left = form.evaluate("""d => ({invalid: [...d.querySelectorAll('input:invalid, select:invalid, textarea:invalid')].map(e => e.id + ': ' + e.validationMessage),
+        messages: [...d.querySelectorAll('.validation-message, .validation-errors li, .error, [role=alert]')].map(e => e.textContent.trim())})""") if form.is_visible() else "form closed"
     after = [r for r in regions() if r["name"] == "Harness Dates"]
-    check("a cleared date is stored as nothing", len(after) == 1 and not after[0].get("founded"), f"box type {box_type!r}; answers {sent}; {after}")
+    check("a cleared date is stored as nothing", len(after) == 1 and not after[0].get("founded"), f"box type {box_type!r}; answers {sent}; {after}; cleared box {cleared}; form {left}; console {logged}")
     for r in after:
         api_send("DELETE", f"/api/regions/{r['regionId']}")
 
