@@ -251,7 +251,16 @@ def drive_inputs(page, prove_failure):
             flags: Object.keys(ValidityState.prototype).filter(k => k !== 'valid' && e.validity[k]), html: e.outerHTML})),
         messages: [...d.querySelectorAll('.validation-message, .validation-errors li, .error, [role=alert]')].map(e => e.textContent.trim())})""") if form.is_visible() else "form closed"
     after = [r for r in regions() if r["name"] == "Harness Dates"]
-    check("a cleared date is stored as nothing", len(after) == 1 and not after[0].get("founded"), f"box type {box_type!r}; answers {sent}; {after}; cleared box {cleared}; form {left}; console {logged}")
+    # an experiment for a box that is :invalid with no failing rule: does asking the browser to work out its validity again let the save through? The check still reports the first Submit.
+    retried = None
+    if left != "form closed" and left["invalid"]:
+        retried = field(form, "Founded").evaluate("""e => { const read = () => ({valid: e.validity.valid, willValidate: e.willValidate, pseudoInvalid: e.matches(':invalid')});
+            const before = read(); e.setCustomValidity(''); return {before, afterReset: read(), formValid: e.form.checkValidity()}; }""")
+        form.get_by_role("button", name=SUBMIT).click()
+        page.wait_for_timeout(2000)
+        retried["secondSubmit"] = sent[:] or "nothing sent"
+        retried["stored"] = [r.get("founded") for r in regions() if r["name"] == "Harness Dates"]
+    check("a cleared date is stored as nothing", len(after) == 1 and not after[0].get("founded"), f"box type {box_type!r}; {after}; cleared box {cleared}; form {left}; retry {retried}; console {logged}")
     for r in after:
         api_send("DELETE", f"/api/regions/{r['regionId']}")
 
