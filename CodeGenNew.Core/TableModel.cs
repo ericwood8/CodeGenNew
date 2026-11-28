@@ -98,8 +98,8 @@ public class TableModel
     /// <summary> True when the Python and Rust APIs serve the table: a plain CRUD API of any key type, or a name/active API (<see cref="NameActiveShape"/>). </summary>
     public bool HasPythonRustApi(ProjectSettings project) => HasCrudApiOfAnyKey(project) || HasNameActiveApi(project);
 
-    /// <summary> True when the table also gets a search endpoint (API_Search): it has an API and is not a bare lookup table. </summary>
-    public bool HasSearchApi(ProjectSettings project) => HasCrudApi(project) && !LookupShape.LooksLikeLookup;
+    /// <summary> True when the table also gets a search endpoint (API_Search): it has an API and is not a bare lookup table, or it is one the project lists in <c>Screens</c> (a list screen reads its rows a page at a time). </summary>
+    public bool HasSearchApi(ProjectSettings project) => HasCrudApi(project) && NeedsSearch(project);
 
     /// <summary> True when the ASP.NET API has a plain CRUD API for the table, whatever its key (int, uniqueidentifier or text): the tables the request files, API tests and API documents list. </summary>
     public bool HasCrudApiOfAnyKey(ProjectSettings project) => HasCrudApi(project) || HasKeyedCrudApi(project);
@@ -108,7 +108,9 @@ public class TableModel
     public bool HasSearchApiOfAnyKey(ProjectSettings project) => HasSearchApi(project) || HasKeyedSearchApi(project);
 
     /// <summary> The same rule for a table with a uniqueidentifier or text key (<see cref="HasKeyedCrudApi"/>); only the stacks listed in <see cref="KeyType.StackHandlesEveryKey"/> use it. </summary>
-    public bool HasKeyedSearchApi(ProjectSettings project) => HasKeyedCrudApi(project) && !LookupShape.LooksLikeLookup;
+    public bool HasKeyedSearchApi(ProjectSettings project) => HasKeyedCrudApi(project) && NeedsSearch(project);
+
+    private bool NeedsSearch(ProjectSettings project) => !LookupShape.LooksLikeLookup || project.Screens.Contains(TableName, StringComparer.OrdinalIgnoreCase);
 
     public PrimaryKeyShape PrimaryKeyShape =>
         PrimaryKeyColumns.Count == 0 ? PrimaryKeyShape.None :

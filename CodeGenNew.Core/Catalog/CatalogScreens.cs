@@ -144,19 +144,19 @@ public static class CatalogScreens
 
     public const string NarrowByCaption = "Narrow by";
     public const string ProductsCaption = "products";
-    private const string FacetsJson = "{ \\\"total\\\": 3, \\\"facets\\\": [{ \\\"name\\\": \\\"Material\\\", \\\"values\\\": [{ \\\"value\\\": \\\"Copper\\\", \\\"count\\\": 3, \\\"selected\\\": false }, { \\\"value\\\": \\\"Steel\\\", \\\"count\\\": 1, \\\"selected\\\": false }] }] }";
+    private const string FacetsJson = "{ \\\"total\\\": 3, \\\"facets\\\": [{ \\\"name\\\": \\\"Voltage\\\", \\\"min\\\": 120, \\\"max\\\": 600, \\\"values\\\": [{ \\\"value\\\": \\\"600 V\\\", \\\"count\\\": 3, \\\"selected\\\": false }] }, { \\\"name\\\": \\\"Gauge\\\", \\\"values\\\": [] }, { \\\"name\\\": \\\"Material\\\", \\\"values\\\": [{ \\\"value\\\": \\\"Copper\\\", \\\"count\\\": 3, \\\"selected\\\": false }, { \\\"value\\\": \\\"Steel\\\", \\\"count\\\": 1, \\\"selected\\\": false }] }] }";
     private const string PageJson = "{ \\\"total\\\": 3, \\\"page\\\": 1, \\\"pageSize\\\": 25, \\\"items\\\": [{ \\\"id\\\": 1, \\\"title\\\": \\\"Building Wire\\\", \\\"code\\\": \\\"NM-B-14/2\\\", \\\"detail\\\": null }] }";
 
     public static IReadOnlyList<string> AngularServiceLines(string urlMember) =>
     [
         "",
         "    // a product table with attributes (FacetTables): the facets and the page of products that match",
-        $"    catalogFacets(query: string, filters: string[]): Observable<{Answer}> {{",
-        $"        return this.http.get<{Answer}>(`${{this.{urlMember}}}/{CatalogPlan.FacetsRoute}`, {{ params: {{ ...(query ? {{ q: query }} : {{}}), filter: filters }} }});",
+        $"    catalogFacets(query: string, filters: string[], ranges: string[] = []): Observable<{Answer}> {{",
+        $"        return this.http.get<{Answer}>(`${{this.{urlMember}}}/{CatalogPlan.FacetsRoute}`, {{ params: {{ ...(query ? {{ q: query }} : {{}}), filter: filters, range: ranges }} }});",
         "    }",
         "",
-        $"    catalogNarrow(query: string, filters: string[], page: number): Observable<{Page}> {{",
-        $"        return this.http.get<{Page}>(`${{this.{urlMember}}}/{CatalogPlan.NarrowRoute}`, {{ params: {{ ...(query ? {{ q: query }} : {{}}), filter: filters, page: String(page) }} }});",
+        $"    catalogNarrow(query: string, filters: string[], page: number, ranges: string[] = []): Observable<{Page}> {{",
+        $"        return this.http.get<{Page}>(`${{this.{urlMember}}}/{CatalogPlan.NarrowRoute}`, {{ params: {{ ...(query ? {{ q: query }} : {{}}), filter: filters, range: ranges, page: String(page) }} }});",
         "    }",
     ];
 
@@ -168,6 +168,7 @@ public static class CatalogScreens
         "        <div class=\"form-group form-group-search dept\">",
         $"            <input type=\"text\" class=\"form-control\" placeholder=\"{KeywordHint}\" aria-label=\"{KeywordLabel}\" [(ngModel)]=\"facetQuery\" />",
         $"            <button class=\"btn btn-outline-secondary\" type=\"button\" (click)=\"findProducts()\"> {FindCaption} </button>",
+        $"            <button class=\"btn btn-outline-secondary\" type=\"button\" (click)=\"findProducts()\"> {ApplyCaption} </button>",
         $"            <button class=\"btn btn-outline-secondary\" type=\"button\" (click)=\"clearFacets()\"> {ClearCaption} </button>",
         "            <span role=\"alert\" *ngIf=\"facetText\">{{ facetText }}</span>",
         "        </div>",
@@ -179,6 +180,10 @@ public static class CatalogScreens
         "                    <input type=\"checkbox\" [attr.aria-label]=\"group.name + ': ' + v.value\" [checked]=\"v.selected\" (change)=\"toggleFacet(group.name, v.value)\" />",
         "                    {{ v.value }} ({{ v.count }})",
         "                </label>",
+        "                <span *ngIf=\"group.min !== null && group.max !== null\">",
+        "                    <input type=\"number\" class=\"form-control\" [attr.aria-label]=\"group.name + ' from'\" [placeholder]=\"'' + group.min\" [ngModel]=\"facetRanges[group.name]?.min ?? ''\" (ngModelChange)=\"changeRange(group.name, 'min', $event)\" />",
+        "                    <input type=\"number\" class=\"form-control\" [attr.aria-label]=\"group.name + ' to'\" [placeholder]=\"'' + group.max\" [ngModel]=\"facetRanges[group.name]?.max ?? ''\" (ngModelChange)=\"changeRange(group.name, 'max', $event)\" />",
+        "                </span>",
         "            </fieldset>",
         "        </div>",
         "        <div *ngIf=\"facetRows\">",
@@ -191,24 +196,47 @@ public static class CatalogScreens
         "    </section>",
     ];
 
-    public static IReadOnlyList<string> AngularHandlers() =>
+    /// <param name="paged"> True for a paged screen: the grid then takes the matching products (read by key) and the paginator shows their count. </param>
+    public static IReadOnlyList<string> AngularHandlers(bool paged = true) =>
     [
         "",
-        "  // a product table with attributes (FacetTables): a keyword, the facets (each attribute with its values and counts) and the page of products that match",
+        "  // a product table with attributes (FacetTables): a keyword, the facets (each attribute with its values and counts, and a range for a numeric one) and the page of products that match; the grid shows those products",
         "  facetQuery = '';",
         "  facetFilters: string[] = [];",
+        "  facetRanges: Record<string, { min: string; max: string }> = {};",
         $"  facetData: {Answer} | null = null;",
         $"  facetRows: {Page} | null = null;",
         "  facetText = '';",
         "",
+        "  private rangeParams(): string[] {",
+        "    return Object.entries(this.facetRanges).filter(([, r]) => r.min || r.max).map(([name, r]) => `${name}:${r.min}:${r.max}`);",
+        "  }",
+        "",
         "  narrowBy(pageNumber: number): void {",
         "    const query = this.facetQuery.trim();",
-        "    this.service.catalogFacets(query, this.facetFilters).subscribe({",
+        "    const ranges = this.rangeParams();",
+        "    this.service.catalogFacets(query, this.facetFilters, ranges).subscribe({",
         "      next: (facets) => { this.facetData = facets; this.facetText = ''; },",
         $"      error: () => {{ this.facetText = '{FailedText}'; }}",
         "    });",
-        "    this.service.catalogNarrow(query, this.facetFilters, pageNumber).subscribe({",
-        "      next: (rows) => { this.facetRows = rows; },",
+        "    this.service.catalogNarrow(query, this.facetFilters, pageNumber, ranges).subscribe({",
+        "      next: (rows) => { this.facetRows = rows; this.showMatching(rows.items.map((item) => item.id)); },",
+        $"      error: () => {{ this.facetText = '{FailedText}'; }}",
+        "    });",
+        "  }",
+        "",
+        "  /** The grid shows the matching products: each is read by its key. */",
+        "  private showMatching(ids: (number | string)[]): void {",
+        "    if (ids.length === 0) {",
+        "      this.rows = [];",
+        .. paged ? ["        this.totalCount = 0;", "        this.pageIndex = 0;"] : Array.Empty<string>(),
+        "      return;",
+        "    }",
+        "    forkJoin(ids.map((id) => this.service.getById(id as never))).subscribe({",
+        "      next: (found) => {",
+        "        this.rows = found;",
+        .. paged ? ["        this.totalCount = found.length;", "        this.pageIndex = 0;"] : Array.Empty<string>(),
+        "      },",
         $"      error: () => {{ this.facetText = '{FailedText}'; }}",
         "    });",
         "  }",
@@ -223,12 +251,19 @@ public static class CatalogScreens
         "    this.narrowBy(1);",
         "  }",
         "",
+        "  changeRange(name: string, edge: 'min' | 'max', value: string | number | null): void {",
+        "    this.facetRanges = { ...this.facetRanges, [name]: { ...(this.facetRanges[name] ?? { min: '', max: '' }), [edge]: value === null ? '' : String(value) } };",
+        "  }",
+        "",
         "  clearFacets(): void {",
         "    this.facetFilters = [];",
+        "    this.facetRanges = {};",
         "    this.facetQuery = '';",
         "    this.facetData = null;",
         "    this.facetRows = null;",
         "    this.facetText = '';",
+        .. paged ? ["    this.pageIndex = 0;"] : Array.Empty<string>(),
+        "    this.load();",
         "  }",
         "",
         "  previousProducts(): void {",
@@ -244,39 +279,55 @@ public static class CatalogScreens
         "  }",
     ];
 
-    public static string AngularBoxTest() =>
+    /// <summary> The imports the handlers need. </summary>
+    public const string AngularImport = "import { forkJoin } from 'rxjs';";
+
+    /// <param name="keyProp"> The property that holds the key of a row: the grid reads each matching product by it. </param>
+    public static string AngularBoxTest(string keyProp) =>
         "  it('narrows the catalog by facets', () => {\n"
         + "    const http = TestBed.inject(HttpTestingController);\n"
+        + $"    const answer = (route: string, check: (r: {{ params: {{ get(name: string): string | null; getAll(name: string): string[] | null }} }}) => boolean, body: object) => http.expectOne((r) => r.url.endsWith('/' + route) && check(r)).flush(body);\n"
+        + $"    const row = () => http.expectOne((r) => r.url.endsWith('/1') || r.url.endsWith('(1)')).flush({{ {keyProp}: 1 }});\n"
         + "    component.facetQuery = ' romex ';\n"
         + "    component.findProducts();\n"
-        + $"    http.expectOne((r) => r.url.endsWith('/{CatalogPlan.FacetsRoute}') && r.params.get('q') === 'romex').flush({TestFacets});\n"
-        + $"    http.expectOne((r) => r.url.endsWith('/{CatalogPlan.NarrowRoute}') && r.params.get('page') === '1').flush({TestPage});\n"
+        + $"    answer('{CatalogPlan.FacetsRoute}', (r) => r.params.get('q') === 'romex', {TestFacets});\n"
+        + $"    answer('{CatalogPlan.NarrowRoute}', (r) => r.params.get('page') === '1', {TestPage});\n"
+        + "    row();\n"
         + "    expect(component.facetData?.total).toBe(3);\n"
         + $"    expect(component.productLabel(component.facetRows!.items[0])).toBe('{TestRowText}');\n"
+        + "    expect(component.rows.length).toBe(1);\n"
         + "    component.toggleFacet('Material', 'Copper');\n"
-        + $"    http.expectOne((r) => r.url.endsWith('/{CatalogPlan.FacetsRoute}') && r.params.getAll('filter')?.[0] === 'Material:Copper').flush({TestFacets});\n"
-        + $"    http.expectOne((r) => r.url.endsWith('/{CatalogPlan.NarrowRoute}') && r.params.getAll('filter')?.[0] === 'Material:Copper').flush({TestPage});\n"
+        + $"    answer('{CatalogPlan.FacetsRoute}', (r) => r.params.getAll('filter')?.[0] === 'Material:Copper', {TestFacets});\n"
+        + $"    answer('{CatalogPlan.NarrowRoute}', (r) => r.params.getAll('filter')?.[0] === 'Material:Copper', {TestPage});\n"
+        + "    row();\n"
         + "    expect(component.facetFilters).toEqual(['Material:Copper']);\n"
+        + "    component.changeRange('Voltage', 'min', '100');\n"
+        + "    component.changeRange('Voltage', 'max', 300);\n"
+        + "    component.findProducts();\n"
+        + $"    answer('{CatalogPlan.FacetsRoute}', (r) => r.params.getAll('range')?.[0] === 'Voltage:100:300', {TestFacets});\n"
+        + $"    answer('{CatalogPlan.NarrowRoute}', (r) => r.params.getAll('range')?.[0] === 'Voltage:100:300', {TestPage});\n"
+        + "    row();\n"
         + "  });\n";
 
     public static IReadOnlyList<string> CsClientLines(string route) =>
     [
         "",
         "    // A product table with attributes (FacetTables): the facets and the page of products that match.",
-        "    private static string CatalogQuery(string query, IEnumerable<string> filters, int? page = null)",
+        "    private static string CatalogQuery(string query, IEnumerable<string> filters, IEnumerable<string>? ranges, int? page = null)",
         "    {",
         "        var parts = new List<string>();",
         "        if (!string.IsNullOrEmpty(query))",
         "            parts.Add(\"q=\" + Uri.EscapeDataString(query));",
         "        parts.AddRange(filters.Select(f => \"filter=\" + Uri.EscapeDataString(f)));",
+        "        parts.AddRange((ranges ?? []).Select(r => \"range=\" + Uri.EscapeDataString(r)));",
         "        if (page is not null)",
         "            parts.Add(\"page=\" + page);",
         "        return parts.Count == 0 ? \"\" : \"?\" + string.Join(\"&\", parts);",
         "    }",
         "",
-        $"    public async Task<System.Text.Json.JsonElement> CatalogFacetsAsync(string query, IEnumerable<string> filters) => await (await http.GetAsync($\"{route}/{CatalogPlan.FacetsRoute}{{CatalogQuery(query, filters)}}\")).ReadAsync<System.Text.Json.JsonElement>();",
+        $"    public async Task<System.Text.Json.JsonElement> CatalogFacetsAsync(string query, IEnumerable<string> filters, IEnumerable<string>? ranges = null) => await (await http.GetAsync($\"{route}/{CatalogPlan.FacetsRoute}{{CatalogQuery(query, filters, ranges)}}\")).ReadAsync<System.Text.Json.JsonElement>();",
         "",
-        $"    public async Task<System.Text.Json.JsonElement> CatalogNarrowAsync(string query, IEnumerable<string> filters, int page) => await (await http.GetAsync($\"{route}/{CatalogPlan.NarrowRoute}{{CatalogQuery(query, filters, page)}}\")).ReadAsync<System.Text.Json.JsonElement>();",
+        $"    public async Task<System.Text.Json.JsonElement> CatalogNarrowAsync(string query, IEnumerable<string> filters, int page, IEnumerable<string>? ranges = null, int? pageSize = null) => await (await http.GetAsync($\"{route}/{CatalogPlan.NarrowRoute}{{CatalogQuery(query, filters, ranges, page)}}{{(pageSize is null ? \"\" : \"&pageSize=\" + pageSize)}}\")).ReadAsync<System.Text.Json.JsonElement>();",
     ];
 
     private const string ChoicesCs = "{0}.GetProperty(\"facets\").EnumerateArray().SelectMany(g => g.GetProperty(\"values\").EnumerateArray().Select(v => new CatalogChoice(g.GetProperty(\"name\").GetString()!, v.GetProperty(\"value\").GetString()!, v.GetProperty(\"count\").GetInt32(), v.GetProperty(\"selected\").GetBoolean()))).ToList()";
@@ -288,6 +339,7 @@ public static class CatalogScreens
         $"<section aria-label=\"{BoxLabel}\">",
         $"    <input type=\"text\" placeholder=\"{KeywordHint}\" aria-label=\"{KeywordLabel}\" @bind=\"FacetQuery\" @bind:event=\"oninput\" />",
         $"    <button type=\"button\" @onclick=\"FindProductsAsync\">{FindCaption}</button>",
+        $"    <button type=\"button\" @onclick=\"FindProductsAsync\">{ApplyCaption}</button>",
         $"    <button type=\"button\" @onclick=\"ClearFacets\">{ClearCaption}</button>",
         "    @if (FacetText is not null)",
         "    {",
@@ -300,6 +352,11 @@ public static class CatalogScreens
         "        {",
         "            <fieldset>",
         "                <legend>@group.Key</legend>",
+        "                @if (FacetNumbers.FirstOrDefault(n => n.Name == group.Key) is { } numbers)",
+        "                {",
+        "                    <input type=\"number\" aria-label=\"@($\"{group.Key} from\")\" placeholder=\"@numbers.Min\" value=\"@RangeOf(group.Key).Min\" @onchange=\"e => ChangeRange(group.Key, true, e.Value?.ToString())\" />",
+        "                    <input type=\"number\" aria-label=\"@($\"{group.Key} to\")\" placeholder=\"@numbers.Max\" value=\"@RangeOf(group.Key).Max\" @onchange=\"e => ChangeRange(group.Key, false, e.Value?.ToString())\" />",
+        "                }",
         "                @foreach (var choice in group)",
         "                {",
         "                    <label><input type=\"checkbox\" aria-label=\"@($\"{choice.Name}: {choice.Value}\")\" checked=\"@choice.Selected\" @onchange=\"() => ToggleFacetAsync(choice.Name, choice.Value)\" /> @(choice.Value) (@(choice.Count))</label>",
@@ -318,34 +375,56 @@ public static class CatalogScreens
         "</section>",
     ];
 
-    public static IReadOnlyList<string> BlazorHandlers(string client) =>
+    /// <param name="keyType"> The C# type of the key: the grid reads each matching product by it. </param>
+    /// <param name="named"> True when the page looks up the names of parents for the rows of its grid. </param>
+    public static IReadOnlyList<string> BlazorHandlers(string client, string keyType, bool named) =>
     [
         "",
-        "    // A product table with attributes (FacetTables): a keyword, the facets (each attribute with its values and counts) and the page of products that match.",
+        "    // A product table with attributes (FacetTables): a keyword, the facets (each attribute with its values and counts) and the page of products that match; the grid shows those products.",
         "    private sealed record CatalogChoice(string Name, string Value, int Count, bool Selected);",
+        "    private sealed record CatalogNumber(string Name, string Min, string Max);",
         "",
         "    private string? FacetQuery;",
         "    private readonly List<string> FacetFilters = [];",
         "    private List<CatalogChoice> FacetChoices = [];",
         "    private List<string> FacetLabels = [];",
+        "    private List<CatalogNumber> FacetNumbers = [];",
+        "    private readonly Dictionary<string, (string Min, string Max)> FacetRanges = [];",
         "    private bool FacetShown;",
         "    private int FacetTotal;",
         "    private int FacetPage = 1;",
         "    private int FacetPageSize = 1;",
         "    private string? FacetText;",
         "",
-        "    private async Task NarrowByAsync(int pageNumber)",
+        "    private (string Min, string Max) RangeOf(string name) => FacetRanges.TryGetValue(name, out var range) ? range : (\"\", \"\");",
+        "",
+        "    private void ChangeRange(string name, bool low, string? value)",
+        "    {",
+        "        var range = RangeOf(name);",
+        "        FacetRanges[name] = low ? (value ?? \"\", range.Max) : (range.Min, value ?? \"\");",
+        "    }",
+        "",
+        "    private async Task NarrowByAsync(int target)",
         "    {",
         "        try",
         "        {",
         "            string query = (FacetQuery ?? \"\").Trim();",
-        $"            var facets = await {client}.CatalogFacetsAsync(query, FacetFilters);",
-        $"            var rows = await {client}.CatalogNarrowAsync(query, FacetFilters, pageNumber);",
+        "            var ranges = FacetRanges.Where(r => r.Value.Min.Length > 0 || r.Value.Max.Length > 0).Select(r => $\"{r.Key}:{r.Value.Min}:{r.Value.Max}\").ToList();",
+        $"            var facets = await {client}.CatalogFacetsAsync(query, FacetFilters, ranges);",
+        $"            var rows = await {client}.CatalogNarrowAsync(query, FacetFilters, target, ranges);",
         "            FacetChoices = " + ChoicesCs.Replace("{0}", "facets") + ";",
         "            FacetLabels = " + LabelsCs.Replace("{0}", "rows") + ";",
         "            FacetTotal = rows.GetProperty(\"total\").GetInt32();",
         "            FacetPage = rows.GetProperty(\"page\").GetInt32();",
         "            FacetPageSize = rows.GetProperty(\"pageSize\").GetInt32();",
+        "            FacetNumbers = facets.GetProperty(\"facets\").EnumerateArray().Where(g => g.TryGetProperty(\"min\", out var low) && low.ValueKind == System.Text.Json.JsonValueKind.Number).Select(g => new CatalogNumber(g.GetProperty(\"name\").GetString()!, g.GetProperty(\"min\").GetRawText(), g.GetProperty(\"max\").GetRawText())).ToList();",
+        "            var found = new List<§T>();   // the grid shows the matching products, each read by its key",
+        "            foreach (var match in rows.GetProperty(\"items\").EnumerateArray())",
+        $"                found.Add(await {client}.GetAsync(System.Text.Json.JsonSerializer.Deserialize<{keyType}>(match.GetProperty(\"id\").GetRawText())!));",
+        "            items = found;",
+        .. named ? ["            await KnowNamesAsync(items);"] : Array.Empty<string>(),
+        "            pageNumber = 1;",
+        "            totalPages = 1;",
         "            FacetShown = true;",
         "            FacetText = null;",
         "        }",
@@ -366,24 +445,29 @@ public static class CatalogScreens
         "        await NarrowByAsync(1);",
         "    }",
         "",
-        "    private void ClearFacets()",
+        "    private Task ClearFacets()",
         "    {",
         "        FacetFilters.Clear();",
+        "        FacetRanges.Clear();",
+        "        FacetNumbers = [];",
         "        FacetQuery = null;",
         "        FacetChoices = [];",
         "        FacetLabels = [];",
         "        FacetShown = false;",
         "        FacetText = null;",
+        "        return LoadAsync();",
         "    }",
     ];
 
-    public static string BlazorBoxTest() =>
+    /// <param name="row"> The expression of the JSON of one row in the generated test class: the grid reads each matching product by its key. </param>
+    public static string BlazorBoxTest(string row) =>
         "\n"
         + "    [TestMethod]\n"
         + "    public void Narrows_the_catalog_by_facets()\n"
         + "    {\n"
         + $"        Api.Answer(\"/{CatalogPlan.FacetsRoute}\", \"{FacetsJson}\");\n"
         + $"        Api.Answer(\"/{CatalogPlan.NarrowRoute}\", \"{PageJson}\");\n"
+        + $"        Api.Answer(\"/1\", {row});\n"
         + "        var page = Open();\n"
         + $"        page.Find(\"[aria-label=\\\"{KeywordLabel}\\\"]\").Input(\" romex \");\n"
         + $"        page.FindAll(\"button\").First(b => b.TextContent.Trim() == \"{FindCaption}\").Click();\n"
@@ -392,6 +476,10 @@ public static class CatalogScreens
         + $"        Assert.IsTrue(Api.Requests.Any(r => r.Path.Contains(\"/{CatalogPlan.FacetsRoute}?q=romex\")));\n"
         + "        page.Find(\"[aria-label=\\\"Material: Copper\\\"]\").Change(true);\n"
         + "        page.WaitForAssertion(() => Assert.IsTrue(Api.Requests.Any(r => r.Path.Contains(\"filter=Material%3ACopper\"))));\n"
+        + "        page.Find(\"[aria-label=\\\"Voltage from\\\"]\").Change(\"100\");\n"
+        + "        page.Find(\"[aria-label=\\\"Voltage to\\\"]\").Change(\"300\");\n"
+        + $"        page.FindAll(\"button\").First(b => b.TextContent.Trim() == \"{ApplyCaption}\").Click();\n"
+        + "        page.WaitForAssertion(() => Assert.IsTrue(Api.Requests.Any(r => r.Path.Contains(\"range=Voltage%3A100%3A300\"))));\n"
         + "    }\n"
         + "\n";
 
@@ -400,12 +488,14 @@ public static class CatalogScreens
         $"                <TextBox Width=\"140\" PlaceholderText=\"{KeywordHint}\" AutomationProperties.Name=\"{KeywordLabel}\" Text=\"{{x:Bind ViewModel.CatalogQuery, Mode=TwoWay}}\" />\n"
         + $"                <Button Content=\"{FindCaption}\" FontWeight=\"Bold\" Background=\"{{ThemeResource SystemControlBackgroundBaseLowBrush}}\" Click=\"OnFindProductsClick\" />\n"
         + $"                <Button Content=\"{NarrowByCaption}\" FontWeight=\"Bold\" Background=\"{{ThemeResource SystemControlBackgroundBaseLowBrush}}\" Click=\"OnNarrowByClick\" />\n"
+        + $"                <Button Content=\"{RangesCaption}\" FontWeight=\"Bold\" Background=\"{{ThemeResource SystemControlBackgroundBaseLowBrush}}\" Click=\"OnRangesClick\" />\n"
         + $"                <Button Content=\"{ClearCaption}\" FontWeight=\"Bold\" Background=\"{{ThemeResource SystemControlBackgroundBaseLowBrush}}\" Click=\"OnClearFacetsClick\" />\n"
         + $"                <TextBlock VerticalAlignment=\"Center\" Text=\"{{x:Bind ViewModel.CatalogText, Mode=OneWay}}\" />\n";
 
     public static string DesktopHandlers() =>
         "    private async void OnFindProductsClick(object sender, RoutedEventArgs e) => await ViewModel.FindProductsAsync();\n"
-        + "    private void OnClearFacetsClick(object sender, RoutedEventArgs e) => ViewModel.ClearFacets();\n"
+        + "    private async void OnClearFacetsClick(object sender, RoutedEventArgs e) => await ViewModel.ClearFacetsAsync();\n"
+        + RangesHandler
         + "    private void OnNarrowByClick(object sender, RoutedEventArgs e)\n"
         + "    {\n"
         + "        var menu = new MenuFlyout();\n"
@@ -426,6 +516,47 @@ public static class CatalogScreens
 
     public const string FindFirstText = "Find products first";
 
+    public const string RangesCaption = "Ranges";
+
+    /// <summary> The "Ranges" button: a From and a To box for each numeric attribute of the last answer. </summary>
+    private const string RangesHandler = """
+    private void OnRangesClick(object sender, RoutedEventArgs e)
+    {
+        var panel = new StackPanel { Spacing = 8 };
+        var flyout = new Flyout { Content = panel };
+        var boxes = new List<(string Name, TextBox From, TextBox To)>();
+        foreach (var numbers in ViewModel.CatalogNumbers)
+        {
+            var chosen = ViewModel.RangeOf(numbers.Name);
+            var from = new TextBox { Header = numbers.Name + " from", PlaceholderText = numbers.Min, Text = chosen.Min, Width = 140 };
+            var to = new TextBox { Header = numbers.Name + " to", PlaceholderText = numbers.Max, Text = chosen.Max, Width = 140 };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(from, numbers.Name + " from");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(to, numbers.Name + " to");
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row.Children.Add(from);
+            row.Children.Add(to);
+            panel.Children.Add(row);
+            boxes.Add((numbers.Name, from, to));
+        }
+        if (boxes.Count == 0)
+            panel.Children.Add(new TextBlock { Text = "Find products first" });
+        else
+        {
+            var apply = new Button { Content = "Apply ranges" };
+            apply.Click += async (_, _) =>
+            {
+                foreach (var box in boxes)
+                    ViewModel.SetRange(box.Name, box.From.Text, box.To.Text);
+                flyout.Hide();
+                await ViewModel.FindProductsAsync();
+            };
+            panel.Children.Add(apply);
+        }
+        flyout.ShowAt((FrameworkElement)sender);
+    }
+
+""";
+
     private static string DesktopState() => $$"""
     /// <summary> One value of an attribute in the "Narrow by" menu (FacetTables). </summary>
     public sealed record CatalogChoice(string Name, string Value, int Count, bool Selected)
@@ -443,6 +574,27 @@ public static class CatalogScreens
 
     public List<CatalogChoice> CatalogChoices { get; private set; } = [];
 
+    /// <summary> A numeric attribute of the last answer: its lowest and highest number. </summary>
+    public sealed record CatalogNumber(string Name, string Min, string Max);
+
+    public List<CatalogNumber> CatalogNumbers { get; private set; } = [];
+
+    private readonly Dictionary<string, (string Min, string Max)> _catalogRanges = [];
+
+    /// <summary> The grid lists the matching products instead of the rows of its own search. </summary>
+    private bool CatalogShown { get; set; }
+
+    public (string Min, string Max) RangeOf(string name) => _catalogRanges.TryGetValue(name, out var range) ? range : ("", "");
+
+    public void SetRange(string name, string min, string max) => _catalogRanges[name] = (min.Trim(), max.Trim());
+
+    /// <summary> The chosen ranges that are numbers; a box that is empty or not a number is no limit. </summary>
+    private List<(string Name, decimal? Min, decimal? Max)> ChosenRanges()
+    {
+        static decimal? Number(string text) => decimal.TryParse(text, out decimal value) ? value : null;
+        return _catalogRanges.Select(r => (Name: r.Key, Min: Number(r.Value.Min), Max: Number(r.Value.Max))).Where(r => r.Min is not null || r.Max is not null).ToList();
+    }
+
     public async Task ToggleFacetAsync(string name, string value)
     {
         string chosen = name + ":" + value;
@@ -451,12 +603,24 @@ public static class CatalogScreens
         await FindProductsAsync();
     }
 
-    public void ClearFacets()
+    public async Task ClearFacetsAsync()
     {
         CatalogFilters.Clear();
+        _catalogRanges.Clear();
         CatalogChoices = [];
+        CatalogNumbers = [];
         CatalogQuery = null;
         CatalogText = null;
+        CatalogShown = false;
+        PageNumber = 1;
+        await LoadAsync();
+    }
+
+    private async Task ShowMatchingAsync()
+    {
+        CatalogShown = true;
+        PageNumber = 1;
+        await LoadAsync();
     }
 
 
@@ -465,18 +629,34 @@ public static class CatalogScreens
     private const string SummaryCs = "$\"{total} " + ProductsCaption + "\" + (labels.Count == 0 ? \"\" : \": \" + string.Join(\"; \", labels.Take(5)) + (total > 5 ? \"; ...\" : \"\"))";
 
     /// <summary> The members of the Uno list's view model: the keyword, the facets and the answer, read through the API client. </summary>
-    public static string UnoMembers() => DesktopState() + $$"""
+    /// <param name="entity"> The type of one row of the list. </param>
+    public static string UnoMembers(string entity, string keyType) => DesktopState() + $$"""
+    private IEnumerable<string> RangeTexts() =>
+        ChosenRanges().Select(r => FormattableString.Invariant($"{r.Name}:{r.Min}:{r.Max}"));
+
+    private async Task<(List<{{entity}}> Rows, int Total)> CatalogRowsAsync()
+    {
+        var answer = await Client.CatalogNarrowAsync((CatalogQuery ?? "").Trim(), CatalogFilters, PageNumber, RangeTexts(), PageSize);
+        var rows = new List<{{entity}}>();
+        foreach (var match in answer.GetProperty("items").EnumerateArray())
+            rows.Add(await Client.GetAsync(System.Text.Json.JsonSerializer.Deserialize<{{keyType}}>(match.GetProperty("id").GetRawText())!));
+        return (rows, answer.GetProperty("total").GetInt32());
+    }
+
     public async Task FindProductsAsync()
     {
         try
         {
             string query = (CatalogQuery ?? "").Trim();
-            var facets = await Client.CatalogFacetsAsync(query, CatalogFilters);
-            var rows = await Client.CatalogNarrowAsync(query, CatalogFilters, 1);
+            var facets = await Client.CatalogFacetsAsync(query, CatalogFilters, RangeTexts());
+            var rows = await Client.CatalogNarrowAsync(query, CatalogFilters, 1, RangeTexts());
+            CatalogNumbers = facets.GetProperty("facets").EnumerateArray().Where(g => g.TryGetProperty("min", out var low) && low.ValueKind == System.Text.Json.JsonValueKind.Number)
+                .Select(g => new CatalogNumber(g.GetProperty("name").GetString()!, g.GetProperty("min").GetRawText(), g.GetProperty("max").GetRawText())).ToList();
             CatalogChoices = {{ChoicesCs.Replace("{0}", "facets")}};
             var labels = {{LabelsCs.Replace("{0}", "rows")}};
             int total = rows.GetProperty("total").GetInt32();
             CatalogText = {{SummaryCs}};
+            await ShowMatchingAsync();
         }
         catch (Exception) { CatalogText = "{{FailedText}}"; }
     }
@@ -485,9 +665,17 @@ public static class CatalogScreens
 """;
 
     /// <summary> The members of the WinUI3 list's view model: the same reads as the API (<see cref="CatalogWriter.Engine"/>) through the list's own context. </summary>
-    public static string WinUI3Members(CatalogShape s, string context, string contextType) => DesktopState() + CatalogWriter.Engine(s, contextType) + $$"""
+    public static string WinUI3Members(CatalogShape s, string context, string contextType, string entity) => DesktopState() + CatalogWriter.Engine(s, contextType) + $$"""
     private List<(string Name, string[] Values)> ChosenFacets() =>
         CatalogFilters.Select(f => f.Split(':', 2)).GroupBy(p => p[0], StringComparer.OrdinalIgnoreCase).Select(g => (g.Key, g.Select(p => p[1]).ToArray())).ToList();
+
+    private async Task<(List<{{entity}}> Rows, int Total)> CatalogRowsAsync()
+    {
+        var (total, items) = await NarrowCoreAsync({{context}}, (CatalogQuery ?? "").Trim(), ChosenFacets(), ChosenRanges(), PageNumber, PageSize);
+        var keys = items.Select(i => i.Id).ToList();
+        var rows = await {{context}}.Set<{{entity}}>().AsNoTracking().Where(r => keys.Contains(r.{{s.Key.CSharpName()}})).ToListAsync();
+        return (rows.OrderBy(r => keys.IndexOf(r.{{s.Key.CSharpName()}})).ToList(), total);
+    }
 
     public async Task FindProductsAsync()
     {
@@ -495,11 +683,14 @@ public static class CatalogScreens
         {
             string query = (CatalogQuery ?? "").Trim();
             var filters = ChosenFacets();
-            var (_, groups) = await FacetsCoreAsync({{context}}, query, filters, [], {{CatalogPlan.MaxFacets}}, {{CatalogPlan.MaxValues}});
-            var (total, items) = await NarrowCoreAsync({{context}}, query, filters, [], 1, {{CatalogPlan.DefaultPageSize}});
+            var ranges = ChosenRanges();
+            var (_, groups) = await FacetsCoreAsync({{context}}, query, filters, ranges, {{CatalogPlan.MaxFacets}}, {{CatalogPlan.MaxValues}});
+            var (total, items) = await NarrowCoreAsync({{context}}, query, filters, ranges, 1, {{CatalogPlan.DefaultPageSize}});
+            CatalogNumbers = groups.Where(g => g.Min is not null).Select(g => new CatalogNumber(g.Name, g.Min!.Value.ToString("0.####"), g.Max!.Value.ToString("0.####"))).ToList();
             CatalogChoices = groups.SelectMany(g => g.Values.Select(v => new CatalogChoice(g.Name, v.Value, v.Count, v.Selected))).ToList();
             var labels = items.Select(i => string.Join(" - ", new[] { i.Code, i.Title }.Where(p => !string.IsNullOrEmpty(p)))).ToList();
             CatalogText = {{SummaryCs}};
+            await ShowMatchingAsync();
         }
         catch (Exception) { CatalogText = "{{FailedText}}"; }
     }

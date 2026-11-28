@@ -89,4 +89,4 @@ A whole-number or text key the person gives a new row that is also a foreign key
 
 The same "narrow by" box of `FacetTables` (see TSX_Page): a product that has child rows (its attributes are the usual child) gets this page, so the box and its test are written here too; the test wraps the page in a router.
 
-The box has the same From, To and Apply ranges and, on the REST page, the grid takes the matching products (see TSX_Page).
+The box has the same From, To and Apply ranges and the grid takes the matching products (see TSX_Page).

@@ -122,6 +122,20 @@ public class DatabaseTemplateTests
     }
 
     [TestMethod]
+    public async Task A_lookup_table_listed_in_Screens_gets_a_search_endpoint_for_its_list_screen()
+    {
+        var table = In(Sample.Roles(), SqlDialect.SqlServer, new LookupShape(LooksLikeLookup: true, RowCount: 3));
+        var database = new DatabaseModel { DatabaseName = "Acme", SchemaName = "dbo", Tables = [table] };
+        var project = Project(("EnumTables", "none"), ("Screens", "sy_role"));
+
+        string cs = await Render("API_Registration_v1.tt", database, project);
+
+        Expect.Contains(cs, "new SY_RoleSearchApi<SY_Role>().Register(app);");
+        Assert.IsTrue(table.HasSearchApi(project));
+        CollectionAssert.AreEqual(database.ScreenTables(project).ToArray(), database.SearchApiTables(project).ToArray());
+    }
+
+    [TestMethod]
     public void A_database_level_template_is_not_offered_on_a_table_but_is_flagged_by_its_config()
     {
         foreach (string name in new[] { "CS_DbContext_v1.tt.config", "API_Registration_v1.tt.config" })

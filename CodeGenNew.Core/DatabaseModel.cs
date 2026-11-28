@@ -72,10 +72,10 @@ public class DatabaseModel
     public List<TableModel> AspNetApiTables(ProjectSettings project) => EntityTables.Where(t => t.HasCrudApi(project) || t.HasNameActiveApi(project) || t.HasKeyedCrudApi(project)).ToList();
 
     /// <summary> The tables that also get a search endpoint: the API tables minus bare lookup tables (a few rows, no pager worth having; the
-    /// samples write no search function for them). </summary>
+    /// samples write no search function for them) that <c>Screens</c> does not list. </summary>
     public List<TableModel> SearchApiTables(ProjectSettings project) => ApiTables(project).Where(t => t.HasSearchApi(project)).ToList();
 
-    /// <summary> The tables the ASP.NET API gives a search endpoint: <see cref="SearchApiTables"/> and the uniqueidentifier and text key tables that are not bare lookups. </summary>
+    /// <summary> The tables the ASP.NET API gives a search endpoint: <see cref="SearchApiTables"/> and the uniqueidentifier and text key tables, under the same lookup rule. </summary>
     public List<TableModel> AspNetSearchApiTables(ProjectSettings project) => EntityTables.Where(t => t.HasSearchApi(project) || t.HasKeyedSearchApi(project)).ToList();
 
     /// <summary> The tables that get a screen and a menu entry, in menu order: the project's <c>Screens</c> list when it has one, else every table that has an API and

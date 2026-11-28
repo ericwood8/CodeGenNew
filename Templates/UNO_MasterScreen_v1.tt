@@ -853,7 +853,7 @@ public partial class <#= stemName #>ListViewModel : ViewModelBase
     [ObservableProperty]
     private int _totalPages = 1;
 
-<#= (rateNames is not null ? RateScreens.DesktopMembers(RateScreens.UnoRead(rateNames!.Value)) : "") + (priceNames is { } priceUno ? PriceScreens.DesktopMembers(PriceScreens.UnoRead(priceUno)) : "") + (payBox ? PaymentScreens.DesktopMembers(PaymentScreens.UnoRead(), PaymentPlan.InstallmentFor(Model, Project)!.Document.CSharpBase()) : "") + (paidBox ? PaymentScreens.DesktopMembers(PaymentScreens.UnoRead(PaymentScreens.Paid), LedgerPlan.For(Model, Project)!.Document.CSharpBase(), PaymentScreens.Paid) : "") + (stockBox ? StockScreens.UnoMembers() : "") + (catalogBox ? CatalogScreens.UnoMembers() : "") + (taxBox ? TaxDesktopScreens.Members(TaxDesktopScreens.UnoRead()) : "") + (allowBox ? AllowanceScreens.DesktopMembers(AllowanceScreens.UnoRead()) : "") #><# if (listScreen) { #>
+<#= (rateNames is not null ? RateScreens.DesktopMembers(RateScreens.UnoRead(rateNames!.Value)) : "") + (priceNames is { } priceUno ? PriceScreens.DesktopMembers(PriceScreens.UnoRead(priceUno)) : "") + (payBox ? PaymentScreens.DesktopMembers(PaymentScreens.UnoRead(), PaymentPlan.InstallmentFor(Model, Project)!.Document.CSharpBase()) : "") + (paidBox ? PaymentScreens.DesktopMembers(PaymentScreens.UnoRead(PaymentScreens.Paid), LedgerPlan.For(Model, Project)!.Document.CSharpBase(), PaymentScreens.Paid) : "") + (stockBox ? StockScreens.UnoMembers() : "") + (catalogBox ? CatalogScreens.UnoMembers(type, keyCs) : "") + (taxBox ? TaxDesktopScreens.Members(TaxDesktopScreens.UnoRead()) : "") + (allowBox ? AllowanceScreens.DesktopMembers(AllowanceScreens.UnoRead()) : "") #><# if (listScreen) { #>
 <# if (softScreen) { #>
     /// <summary> The grid lists the rows that were soft deleted (SoftDeleteTables) instead of the table's rows; each has Restore. </summary>
     [ObservableProperty]
@@ -1157,6 +1157,13 @@ public partial class <#= stemName #>ListViewModel : ViewModelBase
             rows = result.Items;
             totalCount = result.TotalCount;
         }
+<# if (catalogBox) { #>
+        if (CatalogShown)
+        {
+            (rows, totalCount) = await CatalogRowsAsync();   // the grid lists the matching products, a page at a time
+            TotalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)PageSize);
+        }
+<# } #>
         TotalRows = totalCount;
         HasLoaded = true;
 <#

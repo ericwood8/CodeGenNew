@@ -146,7 +146,7 @@ public class CatalogTests
         Assert.Contains("NarrowCoreAsync(ShopContext context", engine);
         Assert.DoesNotContain("IResult", engine, "the engine answers data; the routes wrap it");
         Assert.Contains(engine, CatalogWriter.Code(shape, "ShopContext"));
-        string desktop = CatalogScreens.WinUI3Members(shape, "_context", "ShopContext");
+        string desktop = CatalogScreens.WinUI3Members(shape, "_context", "ShopContext", "Product");
         Assert.Contains(engine, desktop);
         Assert.Contains("FacetsCoreAsync(_context, query, filters", desktop);
     }
@@ -189,24 +189,24 @@ public class CatalogTests
     public void The_angular_blazor_and_desktop_boxes_read_the_two_routes()
     {
         string service = string.Join("\n", CatalogScreens.AngularServiceLines("apiUrl"));
-        Assert.Contains("catalogFacets(query: string, filters: string[])", service);
+        Assert.Contains("catalogFacets(query: string, filters: string[], ranges: string[] = [])", service);
         Assert.Contains("/narrow`", service);
         string box = string.Join("\n", CatalogScreens.AngularBox());
         Assert.Contains("(change)=\"toggleFacet(group.name, v.value)\"", box);
         Assert.Contains("aria-label=\"Catalog keyword\"", box);
-        Assert.Contains("this.service.catalogNarrow(query, this.facetFilters, pageNumber)", string.Join("\n", CatalogScreens.AngularHandlers()));
-        Assert.Contains("component.findProducts()", CatalogScreens.AngularBoxTest());
+        Assert.Contains("this.service.catalogNarrow(query, this.facetFilters, pageNumber, ranges)", string.Join("\n", CatalogScreens.AngularHandlers()));
+        Assert.Contains("component.findProducts()", CatalogScreens.AngularBoxTest("productId"));
 
         string client = string.Join("\n", CatalogScreens.CsClientLines("{Url}"));
-        Assert.Contains("CatalogFacetsAsync(string query, IEnumerable<string> filters)", client);
-        Assert.Contains("$\"{Url}/narrow{CatalogQuery(query, filters, page)}\"", client);
+        Assert.Contains("CatalogFacetsAsync(string query, IEnumerable<string> filters, IEnumerable<string>? ranges = null)", client);
+        Assert.Contains("$\"{Url}/narrow{CatalogQuery(query, filters, ranges, page)}", client);
         Assert.Contains("@onchange=\"() => ToggleFacetAsync(choice.Name, choice.Value)\"", string.Join("\n", CatalogScreens.BlazorBox()));
-        Assert.Contains("Client.CatalogNarrowAsync(query, FacetFilters, pageNumber)", string.Join("\n", CatalogScreens.BlazorHandlers("Client")));
-        Assert.Contains("filter=Material%3ACopper", CatalogScreens.BlazorBoxTest());
+        Assert.Contains("Client.CatalogNarrowAsync(query, FacetFilters, target, ranges)", string.Join("\n", CatalogScreens.BlazorHandlers("Client", "int", false)));
+        Assert.Contains("filter=Material%3ACopper", CatalogScreens.BlazorBoxTest("Row"));
 
         Assert.Contains("Click=\"OnNarrowByClick\"", CatalogScreens.DesktopBox());
         Assert.Contains("new ToggleMenuFlyoutItem", CatalogScreens.DesktopHandlers());
-        Assert.Contains("Client.CatalogFacetsAsync(query, CatalogFilters)", CatalogScreens.UnoMembers());
+        Assert.Contains("Client.CatalogFacetsAsync(query, CatalogFilters, RangeTexts())", CatalogScreens.UnoMembers("Product", "int"));
     }
 
     [TestMethod]

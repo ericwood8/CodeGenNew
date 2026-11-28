@@ -1638,7 +1638,7 @@
         if (stockBox)
             foreach (string line in StockScreens.BlazorHandlers("Client")) L(line);
         if (catalogBox)
-            foreach (string line in CatalogScreens.BlazorHandlers("Client")) L(line);
+            foreach (string line in CatalogScreens.BlazorHandlers("Client", keyColumn.CSharpBase(), aheadParents.Count > 0)) L(line);
         if (taxBox)
             foreach (string line in TaxScreens.BlazorHandlers("Client")) L(line);
         if (allowBox)

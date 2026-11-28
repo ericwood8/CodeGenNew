@@ -816,7 +816,7 @@
                 columnSpecs.Add("  });");
             }
         }
-        spec.Append("  it('should create', () => {\n    expect(component).toBeTruthy();\n  });\n\n" + string.Join("\n", nameActive ? (odata ? odataListSpecs : listSpecs) : pagingSpecs) + (rowSpecs.Count > 0 ? "\n" + string.Join("\n", rowSpecs) : "") + (childSpecs.Count > 0 ? "\n" + string.Join("\n", childSpecs) : "") + (columnSpecs.Count > 0 ? "\n" + string.Join("\n", columnSpecs) : "") + (partyBox ? "\n" + PartyScreens.AngularBoxTest() : "") + (catalogBox ? "\n" + CatalogScreens.AngularBoxTest() : "") + "\n});\n");
+        spec.Append("  it('should create', () => {\n    expect(component).toBeTruthy();\n  });\n\n" + string.Join("\n", nameActive ? (odata ? odataListSpecs : listSpecs) : pagingSpecs) + (rowSpecs.Count > 0 ? "\n" + string.Join("\n", rowSpecs) : "") + (childSpecs.Count > 0 ? "\n" + string.Join("\n", childSpecs) : "") + (columnSpecs.Count > 0 ? "\n" + string.Join("\n", columnSpecs) : "") + (partyBox ? "\n" + PartyScreens.AngularBoxTest() : "") + (catalogBox ? "\n" + CatalogScreens.AngularBoxTest(keyProp) : "") + "\n});\n");
         if (writeRoles.Count > 0) spec.Append(WriteRoleSpec.For(Project, cls, writeRoles));
         if (testRow is not null) spec.Append(testRow.AngularOpenedFromAnotherPage(title, cls));
 
@@ -826,6 +826,7 @@
         string keyGeneric = keyType.Kind == KeyKind.Int ? "" : ", " + keyType.TypeScript;
         T("import { ChangeDetectionStrategy, Component, " + (gridChildren.Count > 0 ? "HostListener, " : "") + "inject } from '@angular/core';");
         if (gridChildren.Count > 0) T("import { GridSort, loadSort, nextSort, saveSort, sortRows } from '../../grid-sort';");
+        if (catalogBox) T(CatalogScreens.AngularImport);
         T($"import {{ {baseName} }} from '../../{modelsFolder}/{stem}';");
         T($"import {{ {serviceClass} }} from '../../{servicesFolder}/{serviceFile}';");
         if (writeRoles.Count > 0 || userScreen is not null) T($"import {{ AuthService }} from '../../{servicesFolder}/auth.service';");
@@ -1377,7 +1378,7 @@
         if (partyBox)
             foreach (string line in PartyScreens.AngularHandlers(!nameActive)) T(line);
         if (catalogBox)
-            foreach (string line in CatalogScreens.AngularHandlers()) T(line);
+            foreach (string line in CatalogScreens.AngularHandlers(!nameActive)) T(line);
         if (TableShapes.For(Model, Project).DefaultRow is not null)
         {
             // Make default moves the mark of the row's group to this row on the server; the grid is read again.

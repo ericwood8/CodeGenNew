@@ -776,7 +776,7 @@
             spec.Append("    expect(component.selectedRow).not.toBeNull();\n    expect(component.adding).toBe(true);\n  });\n});\n");
         }
         else
-        spec.Append("  it('should create', () => {\n    expect(component).toBeTruthy();\n  });\n\n" + string.Join("\n", nameActive ? (odata ? odataListSpecs : listSpecs) : pagingSpecs) + (rowSpecs.Count > 0 ? "\n" + string.Join("\n", rowSpecs) : "") + (columnSpecs.Count > 0 ? "\n" + string.Join("\n", columnSpecs) : "") + (catalogBox ? "\n" + CatalogScreens.AngularBoxTest() : "") + (partyBox ? "\n" + PartyScreens.AngularBoxTest() : "") + (rateNames is { } rateSpec ? "\n" + RateScreens.AngularBoxTest(rateSpec) : "") + (priceNames is { } priceSpec ? "\n" + PriceScreens.AngularBoxTest(priceSpec) : "") + (paidBox ? "\n" + PaymentScreens.AngularBoxTest(PaymentScreens.Paid) : "") + (paymentBox ? "\n" + PaymentScreens.AngularBoxTest() : "") + (taxBox ? "\n" + TaxScreens.AngularBoxTest() : "") + (allowBox ? "\n" + AllowanceScreens.AngularBoxTest() : "") + "\n});\n");
+        spec.Append("  it('should create', () => {\n    expect(component).toBeTruthy();\n  });\n\n" + string.Join("\n", nameActive ? (odata ? odataListSpecs : listSpecs) : pagingSpecs) + (rowSpecs.Count > 0 ? "\n" + string.Join("\n", rowSpecs) : "") + (columnSpecs.Count > 0 ? "\n" + string.Join("\n", columnSpecs) : "") + (catalogBox ? "\n" + CatalogScreens.AngularBoxTest(keyProp) : "") + (partyBox ? "\n" + PartyScreens.AngularBoxTest() : "") + (rateNames is { } rateSpec ? "\n" + RateScreens.AngularBoxTest(rateSpec) : "") + (priceNames is { } priceSpec ? "\n" + PriceScreens.AngularBoxTest(priceSpec) : "") + (paidBox ? "\n" + PaymentScreens.AngularBoxTest(PaymentScreens.Paid) : "") + (paymentBox ? "\n" + PaymentScreens.AngularBoxTest() : "") + (taxBox ? "\n" + TaxScreens.AngularBoxTest() : "") + (allowBox ? "\n" + AllowanceScreens.AngularBoxTest() : "") + "\n});\n");
         if (writeRoles.Count > 0 && !oneRow) spec.Append(WriteRoleSpec.For(Project, cls, writeRoles));
         if (testRow is not null && !oneRow) spec.Append(testRow.AngularOpenedFromAnotherPage(title, cls));
 
@@ -794,6 +794,7 @@
         // the page that opened a row, the page, the sort and the search boxes are the base's. This class names its service and key and keeps what is the table's own: the starting row, the date boxes, the drop-down lists.
         string keyGeneric = keyType.Kind == KeyKind.Int ? "" : ", " + keyType.TypeScript;
         T(readOnly ? "import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, inject } from '@angular/core';" : "import { ChangeDetectionStrategy, Component, inject } from '@angular/core';");
+        if (catalogBox) T(CatalogScreens.AngularImport);
         T($"import {{ {baseName} }} from '../../{modelsFolder}/{stem}';");
         T($"import {{ {serviceClass}{(queue is not null ? ", QueueStats" : "")}{(inbound is not null ? ", InboundStatus" : "")} }} from '../../{servicesFolder}/{serviceFile}';");
         if (writeRoles.Count > 0 || userScreen is not null) T($"import {{ AuthService }} from '../../{servicesFolder}/auth.service';");
@@ -1123,7 +1124,7 @@
         if (stockBox)
             foreach (string line in StockScreens.AngularHandlers()) T(line);
         if (catalogBox)
-            foreach (string line in CatalogScreens.AngularHandlers()) T(line);
+            foreach (string line in CatalogScreens.AngularHandlers(!nameActive)) T(line);
         if (taxBox)
             foreach (string line in TaxScreens.AngularHandlers()) T(line);
         if (allowBox)

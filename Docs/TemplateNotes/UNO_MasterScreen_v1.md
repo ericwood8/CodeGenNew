@@ -21,3 +21,5 @@ Add and Edit open `UNO_DetailScreen`'s dialog, or `UNO_DetailMasterScreen`'s for
 `StockTables`: the list of the stock ledger has the stock bar (two boxes, `Show stock`, `Stock-take`, `Low stock`) over the API client.
 
 A product table of `FacetTables` gets a keyword box, Find products, Narrow by and Clear filters in the bar and the answer beside them. Narrow by opens a menu with one check item for each value of each attribute (with its count); choosing one runs the search again. The view model reads through the API client (`CatalogFacetsAsync`, `CatalogNarrowAsync`). The bar shows the number of products and the first five.
+
+With `FacetTables` the bar also has Ranges (a From and a To box for each numeric attribute). After Find products, a value or a range, the grid lists the matching products a page at a time, each read from the API by its key, and Clear filters brings the grid's own rows back.

@@ -54,7 +54,7 @@ Dependencies point downwards; nothing references `App` or `Cli`.
 | Stack | Writes | Notes |
 |---|---|---|
 | `Api` | ASP.NET minimal-API project over EF Core (`CS_`, `API_`, `SP_`) | the reference implementation; SQL Server, PostgreSQL, MySQL or SQLite |
-| `React`, `Angular`, `Blazor` | web front ends over the API (`TSX_`, `TS_`, `BLZ_`) | grids, search, sort, paging, add / edit dialogs, master-detail, sign-in, optional OData pages |
+| `React`, `Angular`, `Blazor` | web front ends over the API (`TSX_`, `TS_`, `BLZ_`; Blazor is a standalone Blazor WebAssembly app) | grids, search, sort, paging, add / edit dialogs, master-detail, sign-in, optional OData pages |
 | `WinUI3` | Windows desktop app that reads the database itself (`WinUI3_`) | Windows only |
 | `Uno` | single-project Uno Platform app (`UNO_`) that calls the API through clients | desktop (Skia), browser and Windows heads; reuses the WinUI 3 XAML |
 | `Python` | FastAPI over SQLAlchemy 2.0 and Pydantic 2 (`PY_`) | environment password, ASP.NET problem form, junction, CSV, gates and sign-in |

@@ -24,6 +24,11 @@ function Press([string]$caption) {
     Answer
 }
 
+# a grid cell (or any other text) that reads exactly this
+function Shows([string]$text) {
+    $null -ne ((List-Names | Select-Object -First 800) | Where-Object { $_ -eq "Text: $text" } | Select-Object -First 1)
+}
+
 Start-App -Path $Exe | Out-Null
 try {
     Start-Sleep -Seconds 5
@@ -41,8 +46,18 @@ try {
     Start-Sleep -Seconds 3
     $answer = Answer
     Assert-That ($answer -match '^1 products: NM-B-14/3 - Building Wire NM-B Romex 14-3 AWG Copper Blue 250 Ft$') "choosing Blue leaves one product ($answer)"
+    Assert-That (-not (Shows 'EMT-1') -and (Shows 'NM-B-14/3')) "the grid lists only the matching product"
     Invoke-El (Find-Name 'Clear filters')
-    Start-Sleep -Seconds 2
+    Start-Sleep -Seconds 3
     Assert-That ((Answer) -eq '') "Clear filters empties the answer"
+    Assert-That ((Shows 'EMT-1') -and (Shows 'NM-B-14/2')) "Clear filters brings the whole grid back"
+    $null = Press 'Find products'
+    Invoke-El (Find-Name 'Ranges')
+    Start-Sleep -Seconds 2
+    Set-Box 'Voltage from' '100'
+    Set-Box 'Voltage to' '300'
+    $answer = Press 'Apply ranges'
+    Assert-That ($answer -match '^2 products') "the voltage range 100 to 300 leaves two products ($answer)"
+    Assert-That ((Shows 'LED-A19-9') -and (Shows 'SW-1221') -and -not (Shows 'NM-B-14/2')) "the grid lists the products inside the range"
 } finally { Stop-App }
 if ($script:Failed) { exit 1 }

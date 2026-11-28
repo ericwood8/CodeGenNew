@@ -283,7 +283,7 @@ public static class ProjectSettingsHints
         ["ProjectName"] = "the project's name (the file name of its .config); every blank namespace and folder is derived from it",
         ["NamingStyle"] = "AsIs (the database's names, the default) or Pascal (customer_item becomes CustomerItem; the SQL keeps the real names)",
         ["Acronyms"] = "comma-separated words the Pascal style keeps upper-case whole (PO,UPC,MSRP)",
-        ["Screens"] = "comma-separated tables that get a screen, in menu order; blank = every table that has an API and a search, alphabetically",
+        ["Screens"] = "comma-separated tables that get a screen, in menu order; blank = every table that has an API and a search, alphabetically. A listed lookup table gets a search too, since its list screen pages its rows",
         ["NoCloneTables"] = "comma-separated tables that get no Clone button although they could (Customer,SalesInvoice)",
         ["EditableChildren"] = "comma-separated child tables whose rows are added, changed and removed inside the parent's form and saved with it in one request: the child (ProjectTask), or Parent.Child (Department.DepartmentTeam) for a child that also points at another table. The child needs an identity whole-number key and one NOT NULL link to the parent; Angular and React (the master-detail page); blank = every child grid is read-only. Refresh the CrudApi group with --replace",
         ["SeedTables"] = "comma-separated tables whose current rows are written as seed data, a parent before its children (Region,Currency): a class per table that adds its rows when the table is empty and the class that runs them all. The rows are read when you generate, so load them first; an identity key is numbered again from 1. Blank = nothing is seeded",

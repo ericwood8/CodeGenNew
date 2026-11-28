@@ -296,7 +296,7 @@
             foreach (string line in PriceScreens.ReactHandlers(apiVar, priceHandlers)) T(line);
         bool catalogBox = !oneRow && CatalogScreens.HasBox(Model, Project);   // FacetTables: a keyword, the facets and the page of products that match, over the REST route on the OData page too
         if (catalogBox)
-            foreach (string line in CatalogScreens.ReactHandlers(apiVar, odata ? null : setList)) T(line);
+            foreach (string line in CatalogScreens.ReactHandlers(apiVar, setList)) T(line);
         bool paymentBox = !oneRow && PaymentScreens.HasBox(Model, Project);   // InstallmentTables: what the installments of a document come to, over the REST route on the OData page too
         if (paymentBox)
             foreach (string line in PaymentScreens.ReactHandlers(apiVar)) T(line);
@@ -1366,7 +1366,7 @@
         if (priceNames is { } priceTests)
             foreach (string line in PriceScreens.ReactBoxTests(apiVar, pageName, priceTests)) S(line);
         if (catalogBox)
-            foreach (string line in CatalogScreens.ReactBoxTests(apiVar, pageName, false, odata ? null : keyProp)) S(line);
+            foreach (string line in CatalogScreens.ReactBoxTests(apiVar, pageName, false, keyProp)) S(line);
         if (paymentBox)
             foreach (string line in PaymentScreens.ReactBoxTests(apiVar, pageName)) S(line);
         if (taxBox)

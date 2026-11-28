@@ -74,3 +74,5 @@ A whole-number or text key the person gives a new row that is also a foreign key
 `StockTables`: the page of the stock ledger has the stock box and its three handlers (`StockScreens.BlazorBox`, `BlazorHandlers`).
 
 A product table of `FacetTables` gets a "Narrow by" section (`CatalogScreens.BlazorBox`): a keyword, Find products and Clear filters, a check box for each value with its count, the matching products and Previous and Next. The state and the handlers are `FacetQuery`, `FacetChoices` and `NarrowByAsync`; the client's `CatalogFacetsAsync` and `CatalogNarrowAsync` answer the two JSON documents.
+
+The facet box has a From and a To box for a numeric attribute and Apply ranges (`range=Name:Min:Max`), and the matching products become the rows of the grid, each read by its key; Clear filters reads the grid again. This holds on the OData page too.
