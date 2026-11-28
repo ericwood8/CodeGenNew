@@ -125,6 +125,15 @@ await builder.Build().RunAsync();
     <div id="app">Loading...</div>
     <div id="blazor-error-ui">An unhandled error has occurred. <a href=".">Reload</a></div>
     <script src="_framework/blazor.webassembly.js"></script>
+    <script>
+        // WebKit can leave a cleared date box marked invalid with no rule failing, and then it silently refuses to submit the form. Asking again for the box's validity removes the mark.
+        document.addEventListener('click', event => {
+            const form = event.target.closest?.('button')?.form;
+            if (!form) return;
+            for (const box of form.querySelectorAll('input, select, textarea'))
+                if (box.validity.valid && box.matches(':invalid')) box.setCustomValidity('');
+        }, true);
+    </script>
 <# if (Project.AssetTables.Length > 0) { #>
     <script>
         // An asset table (AssetTables): the page hands the bytes of a downloaded file over and the browser saves them under the name the server gave.

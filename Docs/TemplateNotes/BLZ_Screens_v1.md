@@ -17,6 +17,8 @@ The rest of the stack:
 
 The essentials groups (`codegen essentials --stack blazor`, or Essentials > Blazor essentials) write what no table drives, once, and keep it: `Project` (the `.csproj`, `Program.cs`, `App.razor`, `_Imports.razor`, `wwwroot/index.html`, `wwwroot/appsettings.json`, `Properties/launchSettings.json`), `Layout` (`MainLayout.razor` with the hamburger button, and `wwwroot/css/app.css`), `Support` (`Services/ApiSupport.cs`: `ApiException`, `PagedResult<T>`, the response helpers) and `Git` (`.gitignore`).
 
+`wwwroot/index.html` has a script that runs when a button of a form is pressed: a box the browser marks invalid although no rule fails (WebKit does this to a cleared date box) is asked for its validity again, so the form can be saved. A project that already has the file gets it with `--replace`.
+
 ## Settings
 
 - `Stacks` includes `Blazor`; `OutputBlazor` is the folder (default `<ProjectName>.Blazor`); `BuildBlazor` / `TestBlazor` override the build command (default `dotnet build -v q`, no tests).

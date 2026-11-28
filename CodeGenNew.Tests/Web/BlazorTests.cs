@@ -109,6 +109,8 @@ public class BlazorTests
 
             string Read(string relative) => File.ReadAllText(Path.Combine(output, relative)).Replace("\r\n", "\n");
 
+            Expect.Contains(Read("Shop.Blazor/wwwroot/index.html"), "if (box.validity.valid && box.matches(':invalid')) box.setCustomValidity('');");
+
             string model = Read("Shop.Blazor/Models/Customer.cs");
             Expect.Contains(model, "namespace Shop.Blazor.Models;");
             Expect.Contains(model, "public int CustomerId { get; set; }");
