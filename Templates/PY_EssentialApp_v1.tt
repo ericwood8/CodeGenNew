@@ -29,7 +29,7 @@ from collections.abc import Iterator
 <# if (dialect == SqlDialect.PostgreSql) { #>
 from sqlalchemy import String, cast, create_engine, func
 <# } else { #>
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine<#= dialect == SqlDialect.Sqlite ? ", event" : "" #>
 <# } #>
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -173,6 +173,15 @@ engine = create_engine(
     pool_pre_ping=True,
     connect_args={"check_same_thread": False} if str(database_url()).startswith("sqlite") else {},
 )
+
+<# if (dialect == SqlDialect.Sqlite) { #>
+
+# SQLite leaves the transaction of a refused commit open while the session counts it as ended; without this the pooled connection keeps the file locked.
+@event.listens_for(engine, "reset")
+def roll_back_on_return(connection, record, state) -> None:
+    connection.rollback()
+
+<# } #>
 
 # expire_on_commit is off so a row can be returned (and written as JSON) after the commit that saved it.
 SessionLocal = sessionmaker(engine, expire_on_commit=False)

@@ -20,7 +20,7 @@ The `Build` group of the Angular essentials: `package.json`, `angular.json`, `ts
 - **Standalone:** components are standalone in every version. Before 19 the decorator says `standalone: true`; from 19 that is the default and the flag is left out.
 - **`inject()`:** the services and screens take their dependencies with `inject()` (available since Angular 14), so nothing changes by version.
 - **Change detection:** the screens set the eager strategy, spelled `Default` before 22 and `Eager` from 22 (22 made OnPush the default).
-- **Specs:** the component specs provide `provideNoopAnimations()` until 22, which no longer has the package. The specs of the bases use only `describe`, `it`, `expect` and `beforeEach`, so they run under Jasmine (Karma) and Vitest alike.
+- **Specs:** the component specs provide `provideNoopAnimations()` only for a version whose `package.json` has `@angular/animations` (up to 21). With no `AngularVersion` they follow the default, 22, so an app on an older Angular sets `AngularVersion` to keep the providers. The specs of the bases use only `describe`, `it`, `expect` and `beforeEach`, so they run under Jasmine (Karma) and Vitest alike.
 
 ## Checked
 

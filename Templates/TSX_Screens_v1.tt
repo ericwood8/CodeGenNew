@@ -51,6 +51,8 @@
     var replaced = Project.ODataReplacesScreens ? odataScreens.Where(t => !stripTables.Contains(t.TableName)).ToList() : new List<TableModel>();
     bool Replaced(TableModel t) => replaced.Any(r => r.TableName.EqualsIgnoreCase(t.TableName));
     string ODataElement(TableModel t) => $"<Suspense fallback={{null}}><{ReactNames.ODataPageName(t, Project)} /></Suspense>";
+    if (Project.ManufacturerNumberTables.Length > 0)
+        Line("import type { ReactNode } from 'react';");
     if (odataScreens.Count > 0)
         Line("import { Suspense, lazy } from 'react';");
     bool approvals = ApprovalScreens.For(Database, Project).Count > 0;
@@ -128,5 +130,14 @@
         Line($"  {{ path: '{usagePage.Path}', label: '{usagePage.Label}', element: <{usagePage.Name}Page />, roles: [{adminRole}] }},");
     }
     Line("];");
+    // ManufacturerNumberTables: <screen>/by/<manufacturer code>/<catalog number> opens the screen on that product; the shell routes these without a menu entry
+    if (Project.ManufacturerNumberTables.Length > 0)
+    {
+        Line();
+        Line("export const addressRoutes: { path: string; element: ReactNode; roles?: readonly string[] }[] = [");
+        foreach (var t in screens.Where(t => ManufacturerNumberScreens.HasBox(t, Project) && !t.IsNameActiveTable))
+            Line($"  {{ path: '{ScreenNames.Route(t.TableName)}/{ManufacturerNumberScreens.AddressSegment}/:manufacturer/*', element: {(Replaced(t) ? ODataElement(t) : Element(t))}{RolesOf(t)} }},");
+        Line("];");
+    }
     Write(sb.ToString());
 #>

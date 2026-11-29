@@ -1,0 +1,15 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#
+    // ==========================================================================================
+    // Generates: tests/api/manufacturer_routes.rs   (whole-database; the output folder is the Rust crate's folder)
+    // Tests that a manufacturer and catalog number are unique and find their product (RustTests=true).
+    // Full notes: Docs/TemplateNotes/API_RowShapes_v1.md
+    // ==========================================================================================
+    if (RustManufacturerTests.Applies(Database, Project))
+    {
+        Write("@@@FILE tests/api/manufacturer_routes.rs@@@\n" + RustManufacturerTests.File(Database, Project));
+    }
+#>

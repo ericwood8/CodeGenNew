@@ -51,3 +51,5 @@ The service is `export class HolidayService extends NamedCrudService<Holiday>` (
 `StockTables`: the service of the stock ledger has `stockAvailable`, `stockAdjust` and `stockLow`.
 
 A product table of `FacetTables` also gets `catalogFacets` and `catalogNarrow` (the keyword, the chosen `Name:Value` pairs as repeated `filter` parameters and the page).
+
+A product table of `ManufacturerNumberTables` gets `byNumber(value, manufacturer)`.

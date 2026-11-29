@@ -132,17 +132,28 @@
     Line("    {");
     if (tenancy && TenantPlan.HasDesktopSignIn(Project))
         Line("        _tenant = DesktopTenantScope.Current;");
+    // SQLite hands the row of an insert, update or delete to EF before the write is committed, and a commit that finds the file busy is then lost without an error;
+    // in a transaction the commit is a statement of its own, which waits for the file or fails
+    bool commitEachSave = Database.Dialect == SqlDialect.Sqlite;
+    const string alwaysTransaction = "        Database.AutoTransactionBehavior = AutoTransactionBehavior.Always;";
+    if (commitEachSave)
+    {
+        Line("        // SQLite: every save is a transaction, so a commit it refuses is an error and not a silently lost write");
+        Line(alwaysTransaction);
+    }
     Line("    }");
     Line();
     Line($"    public {contextType}(DbContextOptions<{contextType}> options) : base(options)");
     Line("    {");
+    if (commitEachSave)
+        Line(alwaysTransaction);
     Line("    }");
     if (tenancy)
     {
         Line();
         Line("    private readonly ITenantScope? _tenant;");
         Line();
-        Line($"    public {contextType}(DbContextOptions<{contextType}> options, ITenantScope tenant) : base(options) => _tenant = tenant;");
+        Line($"    public {contextType}(DbContextOptions<{contextType}> options, ITenantScope tenant) : this(options) => _tenant = tenant;");
         Line();
         Line("    /// <summary> The tenant the caller works in (TenantTable); null for a caller in no tenant (a platform administrator) and for a context made without the scope, which then sees no tenant-owned row. </summary>");
         Line("    public int? CurrentTenantId => _tenant?.TenantId;");
@@ -364,6 +375,8 @@
         Line("    }");
     }
     var composite = Database.CompositeKeyTables;
+    // a column of the entity's base class whose database name differs (NamingStyle): the base class cannot carry [Column], so it is mapped here
+    var renamedBaseColumns = contextTables.SelectMany(t => t.BaseClassColumns.Where(c => c.DatabaseName is not null).Select(c => (Table: t, Column: c))).ToList();
     if (Project.EfConfigurations)
     {
         Line();
@@ -379,13 +392,15 @@
         Line();
         Line("    partial void OnModelCreatingPartial(ModelBuilder modelBuilder);");
     }
-    else if (composite.Count > 0 || textColumns.Count > 0 || filterLines.Count > 0)
+    else if (composite.Count > 0 || textColumns.Count > 0 || filterLines.Count > 0 || renamedBaseColumns.Count > 0)
     {
         Line();
         if (filterLines.Count > 0)
             Line("    // SoftDeleteTables hides a flagged row and TenantTable limits a row to the caller's tenant, in every read; the API's deleted, restore and onboarding routes say IgnoreQueryFilters.");
         if (composite.Count > 0)
             Line("    // A composite primary key cannot be said with an attribute, so the key of each junction table is named here.");
+        if (renamedBaseColumns.Count > 0)
+            Line("    // Name and IsActive come from the entities' base class, which cannot say [Column], so their database names are said here.");
         if (textColumns.Count > 0)
             Line("    // A column of an array, interval, range, geometric or spatial type is text in the entity; its converter (PgText or MySqlSpatial, below) turns the text into what the database stores.");
         Line("    // Extra model configuration of your own goes in OnModelCreatingPartial, in another part of this class.");
@@ -393,6 +408,8 @@
         Line("    {");
         foreach (var table in composite)
             Line($"        modelBuilder.Entity<{table.TableName}>().HasKey(e => new {{ {string.Join(", ", table.PrimaryKeyColumns.Select(c => "e." + (c.IsCSharpReservedWordName ? "@" : "") + c.Name))} }});");
+        foreach (var (table, column) in renamedBaseColumns)
+            Line($"        modelBuilder.Entity<{table.TableName}>().Property(e => e.{column.Name}).HasColumnName({CSharpText.Quote(column.DatabaseName!)});");
         foreach (var (table, column) in textColumns)
             Line($"        modelBuilder.Entity<{table.TableName}>().Property(e => e.{(column.IsCSharpReservedWordName ? "@" : "")}{column.Name}).HasConversion({column.Conversion!.Expression}){(column.Conversion!.ColumnType is { } columnType ? $".HasColumnType({CSharpText.Quote(columnType)})" : "")};");
         foreach (string filter in filterLines)

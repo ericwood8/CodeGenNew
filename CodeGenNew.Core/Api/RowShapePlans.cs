@@ -2,6 +2,7 @@ using CodeGenNew.Core.Allowance;
 using CodeGenNew.Core.Catalog;
 using CodeGenNew.Core.Totals;
 using CodeGenNew.Core.Content;
+using CodeGenNew.Core.Manufacturer;
 using CodeGenNew.Core.Party;
 using CodeGenNew.Core.Payment;
 using CodeGenNew.Core.Price;
@@ -325,11 +326,11 @@ public static class DefaultRowPlan
 /// <summary> Whether a table has any row shape (tree, content, soft delete, effective dating) and the reasons the project's lists cannot be served. </summary>
 public static class RowShapePlan
 {
-    public static bool Any(ProjectSettings project) => project.TreeTables.Length > 0 || project.ContentTables.Length > 0 || project.AssetTables.Length > 0 || project.SoftDeleteTables.Length > 0 || project.EffectiveDatedTables.Length > 0 || project.DefaultRowTables.Length > 0 || project.PartyTables.Length > 0 || project.FacetTables.Length > 0 || project.RateTables.Length > 0 || project.PriceListTables.Length > 0 || project.BankAccountTables.Length > 0 || project.InstallmentTables.Length > 0 || project.PaymentTermsTables.Length > 0 || project.LedgerTables.Length > 0 || project.RateDocuments.Length > 0 || project.AllowanceCharges.Length > 0 || project.DocumentTotals.Length > 0 || project.TaxLines.Length > 0 || project.SnapshotColumns.Length > 0 || project.PolymorphicLinks.Length > 0 || project.StockTables.Length > 0;
+    public static bool Any(ProjectSettings project) => project.TreeTables.Length > 0 || project.ContentTables.Length > 0 || project.AssetTables.Length > 0 || project.SoftDeleteTables.Length > 0 || project.EffectiveDatedTables.Length > 0 || project.DefaultRowTables.Length > 0 || project.PartyTables.Length > 0 || project.ManufacturerNumberTables.Length > 0 || project.FacetTables.Length > 0 || project.RateTables.Length > 0 || project.PriceListTables.Length > 0 || project.BankAccountTables.Length > 0 || project.InstallmentTables.Length > 0 || project.PaymentTermsTables.Length > 0 || project.LedgerTables.Length > 0 || project.RateDocuments.Length > 0 || project.AllowanceCharges.Length > 0 || project.DocumentTotals.Length > 0 || project.TaxLines.Length > 0 || project.SnapshotColumns.Length > 0 || project.PolymorphicLinks.Length > 0 || project.StockTables.Length > 0;
 
     public static bool Has(TableModel table, ProjectSettings project) =>
         TreePlan.For(table, project) is not null || ContentPlan.For(table, project) is not null || AssetPlan.For(table, project) is not null || SoftDeletePlan.For(table, project) is not null || EffectiveDatePlan.For(table, project) is not null || DefaultRowPlan.For(table, project) is not null
-        || SnapshotPlan.IsListed(table.TableName, project) || PolymorphicPlan.IsLinkTable(table.TableName, project) || PolymorphicPlan.IsTarget(table.TableName, project) || PartyPlan.IsListed(table.TableName, project) || CatalogPlan.IsProduct(table, project) || RateDocumentPlan.IsListed(table.TableName, project) || RatePlan.IsListed(table.TableName, project) || PriceListPlan.IsListed(table.TableName, project) || PaymentPlan.IsListed(table.TableName, project) || LedgerPlan.IsListed(table.TableName, project) || TaxLinePlan.IsListed(table.TableName, project) || AllowanceChargePlan.IsListed(table.TableName, project) || DocumentTotalsPlan.IsListed(table.TableName, project) || StockPlan.IsLevel(table.TableName, project) || StockPlan.IsLedger(table.TableName, project);
+        || SnapshotPlan.IsListed(table.TableName, project) || PolymorphicPlan.IsLinkTable(table.TableName, project) || PolymorphicPlan.IsTarget(table.TableName, project) || PartyPlan.IsListed(table.TableName, project) || ManufacturerNumberPlan.IsProductTable(table.TableName, project) || CatalogPlan.IsProduct(table, project) || RateDocumentPlan.IsListed(table.TableName, project) || RatePlan.IsListed(table.TableName, project) || PriceListPlan.IsListed(table.TableName, project) || PaymentPlan.IsListed(table.TableName, project) || LedgerPlan.IsListed(table.TableName, project) || TaxLinePlan.IsListed(table.TableName, project) || AllowanceChargePlan.IsListed(table.TableName, project) || DocumentTotalsPlan.IsListed(table.TableName, project) || StockPlan.IsLevel(table.TableName, project) || StockPlan.IsLedger(table.TableName, project);
 
     /// <summary> Every reason the three settings cannot be served by <paramref name="database"/>. </summary>
     public static List<string> Problems(DatabaseModel database, ProjectSettings project)
@@ -353,6 +354,7 @@ public static class RowShapePlan
         problems.AddRange(SnapshotPlan.Entries(project).Where(e => !database.Tables.Any(t => t.TableName.EqualsIgnoreCase(e.Table))).Select(e => $"SnapshotColumns: {e.Table} is not a table of the database."));
         problems.AddRange(PolymorphicPlan.Problems(database, project));
         problems.AddRange(PartyPlan.Problems(database, project));
+        problems.AddRange(ManufacturerNumberPlan.Problems(database, project));
         problems.AddRange(RatePlan.Problems(database, project));
         problems.AddRange(PriceListPlan.Problems(database, project));
         problems.AddRange(PaymentPlan.Problems(database, project));
@@ -364,7 +366,7 @@ public static class RowShapePlan
         problems.AddRange(AllowanceChargePlan.Problems(database, project));
         problems.AddRange(DocumentTotalsPlan.Problems(database, project));
         if (Any(project) && project.AccessModeFor(database.Dialect) != AccessMode.Ef)
-            problems.Add("TreeTables, ContentTables, AssetTables, PolymorphicLinks, DefaultRowTables, PartyTables, RateTables, PriceListTables, BankAccountTables, InstallmentTables, PaymentTermsTables, RateDocuments, TaxLines, AllowanceCharges, DocumentTotals, SnapshotColumns, SoftDeleteTables and EffectiveDatedTables need AccessMode=Ef.");
+            problems.Add("TreeTables, ContentTables, AssetTables, PolymorphicLinks, DefaultRowTables, PartyTables, ManufacturerNumberTables, RateTables, PriceListTables, BankAccountTables, InstallmentTables, PaymentTermsTables, RateDocuments, TaxLines, AllowanceCharges, DocumentTotals, SnapshotColumns, SoftDeleteTables and EffectiveDatedTables need AccessMode=Ef.");
         return problems;
     }
 }

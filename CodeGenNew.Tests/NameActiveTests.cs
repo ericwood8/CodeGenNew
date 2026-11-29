@@ -1,3 +1,4 @@
+using System.Data;
 using CodeGenNew.Core;
 using CodeGenNew.Generation;
 using CodeGenNew.TemplateEngine;
@@ -57,6 +58,38 @@ public class NameActiveTests
         Assert.IsTrue(files.ContainsKey("NamedRow.cs"));
         Expect.Contains(files["NamedRow.cs"], "public class NamedRow : RowBase");
         Expect.Contains(files["NameActiveRepo.cs"], "where T : NamedRow");
+    }
+
+    private static TableModel SnakeCaseThing(SqlDialect dialect) => Sample.Table("Thing",
+    [
+        Sample.Column("ThingId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1, databaseName: "thing_id"),
+        Sample.Column("Name", SqlDbType.NVarChar, characters: 60, ordinal: 2, databaseName: "name"),
+        Sample.Column("IsActive", SqlDbType.Bit, ordinal: 3, databaseName: "is_active")
+    ], dialect: dialect);
+
+    [TestMethod]
+    [DataRow(SqlDialect.MySql)]
+    [DataRow(SqlDialect.PostgreSql)]
+    public async Task The_context_maps_the_inherited_columns_to_their_database_names(SqlDialect dialect)
+    {
+        var database = new DatabaseModel { DatabaseName = "Acme", SchemaName = "dbo", Dialect = dialect, Tables = [SnakeCaseThing(dialect)] };
+        var result = await Repo.Cache.RunAsync(Repo.Template("CS_DbContext_v1.tt"), database, Project());
+        Assert.IsTrue(result.Success, string.Join(" | ", result.Errors));
+
+        Expect.Contains(result.GeneratedText!, "modelBuilder.Entity<Thing>().Property(e => e.Name).HasColumnName(\"name\");");
+        Expect.Contains(result.GeneratedText!, "modelBuilder.Entity<Thing>().Property(e => e.IsActive).HasColumnName(\"is_active\");");
+        Expect.DoesNotContain(result.GeneratedText!, "e.ThingId");   // the entity's own columns carry [Column]
+    }
+
+    [TestMethod]
+    public async Task The_context_maps_nothing_when_the_inherited_columns_keep_their_names()
+    {
+        var database = new DatabaseModel { DatabaseName = "Acme", SchemaName = "dbo", Tables = [Sample.DepartmentTeam()] };
+        var result = await Repo.Cache.RunAsync(Repo.Template("CS_DbContext_v1.tt"), database, Project());
+        Assert.IsTrue(result.Success, string.Join(" | ", result.Errors));
+
+        Expect.DoesNotContain(result.GeneratedText!, "HasColumnName");
+        Expect.DoesNotContain(result.GeneratedText!, "OnModelCreating(");
     }
 
     [TestMethod]

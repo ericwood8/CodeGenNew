@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using CodeGenNew.Core.Api;
 using CodeGenNew.Core.Content;
+using CodeGenNew.Core.Manufacturer;
 using CodeGenNew.Core.Party;
 using CodeGenNew.Core.Payment;
 using CodeGenNew.Core.Price;
@@ -114,6 +115,12 @@ public sealed class TableShapes
     /// <summary> The table as the identifier table of a party table (<c>PartyTables</c>). </summary>
     public PartyIdentifierShape? PartyIdentifiers => Shape<PartyIdentifierShape>();
 
+    /// <summary> The table as a product table addressed by manufacturer code and catalog number (<c>ManufacturerNumberTables</c>). </summary>
+    public ManufacturerNumberShape? ManufacturerNumbers => Shape<ManufacturerNumberShape>();
+
+    /// <summary> The table as the table of old and alternate numbers of such a product table. </summary>
+    public ManufacturerNumberListShape? ManufacturerNumberList => Shape<ManufacturerNumberListShape>();
+
     /// <summary> The table as a polymorphic link table: a type and an id that name a row of any of several tables (<c>PolymorphicLinks</c>). </summary>
     public LinkShape? Link => Shape<LinkShape>();
 
@@ -161,7 +168,7 @@ public sealed class TableShapes
 
     private static readonly Type[] Known = [typeof(SoftDeleteShape), typeof(QueueShape), typeof(InboundShape), typeof(TokenShape), typeof(UsageShape), typeof(LogShape), typeof(TreeShape), typeof(ContentShape), typeof(AssetShape), typeof(EffectiveShape), typeof(DefaultRowShape), typeof(ExtensionShape), typeof(TaxLineShape), typeof(NameActiveShape), typeof(TenantOwnedShape), typeof(JunctionShape), typeof(UserTableShape), typeof(OwnerLinkShape), typeof(OwnerColumnShape), typeof(TenantTableShape),
         typeof(RateShape), typeof(PriceListShape), typeof(PriceListHeadShape), typeof(SingleRowShape), typeof(TemporalShape), typeof(KeySequenceShape)];
-    private static readonly Type[] NeedDatabase = [typeof(TenantMembershipShape), typeof(ApprovalTableShape), typeof(ApprovalSide), typeof(SnapshotShape), typeof(RateDocumentShape), typeof(PartyRootShape), typeof(PartyIdentifierShape),
+    private static readonly Type[] NeedDatabase = [typeof(TenantMembershipShape), typeof(ApprovalTableShape), typeof(ApprovalSide), typeof(SnapshotShape), typeof(RateDocumentShape), typeof(PartyRootShape), typeof(PartyIdentifierShape), typeof(ManufacturerNumberShape), typeof(ManufacturerNumberListShape),
         typeof(LinkShape), typeof(LinkedShape), typeof(ArchiveJob), typeof(PartitionJob), typeof(TaxCategoryShape), typeof(PermissionTableShape), typeof(FeatureTableShape), typeof(SubscriptionModel), typeof(SubscriptionPlanShape),
         typeof(PlanLimitModel)];
 
@@ -237,6 +244,9 @@ public sealed class TableShapes
         if (shape == typeof(RateDocumentShape)) return RateDocumentPlan.For(_table, _project, database);
         if (shape == typeof(PartyRootShape)) return PartyPlan.PartyOf(_table, _project, database) is { } party ? new PartyRootShape(party) : null;
         if (shape == typeof(PartyIdentifierShape)) return PartyPlan.IdentifiersOf(_table, _project, database) is { } identifiers ? new PartyIdentifierShape(identifiers) : null;
+        if (shape == typeof(ManufacturerNumberShape)) return ManufacturerNumberPlan.For(_table, _project, database);
+        if (shape == typeof(ManufacturerNumberListShape))
+            return ManufacturerNumberPlan.Entries(_project).Select(e => ManufacturerNumberPlan.Resolve(e, database, _project, out _)).FirstOrDefault(s => s?.Numbers is not null && IsThis(s.Numbers)) is { } held ? new ManufacturerNumberListShape(held) : null;
         if (shape == typeof(LinkShape)) return PolymorphicPlan.LinkOf(_table, _project, database);
         if (shape == typeof(LinkedShape)) return PolymorphicPlan.TargetOf(_table, _project, database);
         if (shape == typeof(ArchiveJob)) return ArchivePlan.Entries(_project).Any(e => IsThis(e.Table)) ? ArchivePlan.Resolve(database, _project).Jobs.FirstOrDefault(j => IsThis(j.Table)) : null;
@@ -281,6 +291,9 @@ public sealed record PartyRootShape(PartyShape Party);
 
 /// <summary> The table is the identifier table of <see cref="Party"/>. </summary>
 public sealed record PartyIdentifierShape(PartyShape Party);
+
+/// <summary> The table holds the old and alternate numbers of the product table of <see cref="Product"/>. </summary>
+public sealed record ManufacturerNumberListShape(ManufacturerNumberShape Product);
 
 /// <summary> The table is the category table of the tax lines in <see cref="Line"/>. </summary>
 public sealed record TaxCategoryShape(TaxLineShape Line);

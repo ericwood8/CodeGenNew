@@ -106,6 +106,7 @@
     string errorArms = string.Join("\n", errors.Arms.Select(a => "            " + a));
     // PartyTables: the unique index on the scheme and the value refuses a pair two requests saved at the same moment; the answer is the rule's own; RateTables: the same for the unique index on the pair and the day of a rate
     var pairMarks = PartyPlan.PairIndexes(Project).Select(i => PartyPlan.RefusalMark(i, dialect)).ToList();
+    var makerMarks = ManufacturerNumberPlan.PairIndexes(Project).Select(i => PartyPlan.RefusalMark(i, dialect)).ToList();   // ManufacturerNumberTables: the unique index on the manufacturer code and catalog number
     var rateMarks = RatePlan.PairIndexes(Project).Select(i => PartyPlan.RefusalMark(i, dialect)).ToList();
     var priceMarks = PriceListPlan.PairIndexes(Project).Select(i => PartyPlan.RefusalMark(i, dialect)).ToList();   // PriceListTables: the unique index on the list, the item and the minimum quantity
     string corsNote = proxied.Count == 0 ? $"The {callers} calls this API from its own origin, which is allowed below."
@@ -411,6 +412,9 @@ public static partial class ApiProblems
 <# if (pairMarks.Count > 0) { #>
             Constraint.Unique when RepeatsIdentifier(error) => Problem(StatusCodes.Status409Conflict, "<#= PartyWords.IdentifierTakenType #>", "<#= PartyWords.IdentifierTakenTitle #>", "<#= PartyWords.IdentifierTaken #>"),
 <# } #>
+<# if (makerMarks.Count > 0) { #>
+            Constraint.Unique when RepeatsManufacturerNumber(error) => Problem(StatusCodes.Status409Conflict, "<#= ManufacturerWords.TakenType #>", "<#= ManufacturerWords.TakenTitle #>", "<#= ManufacturerWords.Taken #>"),
+<# } #>
 <# if (rateMarks.Count > 0) { #>
             Constraint.Unique when RepeatsRate(error) => Problem(StatusCodes.Status409Conflict, "<#= RateWords.TakenType #>", "<#= RateWords.TakenTitle #>", "<#= RateWords.Taken #>"),
 <# } #>
@@ -430,6 +434,11 @@ public static partial class ApiProblems
     /// <summary> <see cref="Describe"/> as an answer, for a handler that catches the exception itself. </summary>
     public static IResult ToResult(DbUpdateException error) => Results.Problem(Describe(error));
 
+<# if (dialect == SqlDialect.Sqlite) { #>
+    /// <summary> Whether SQLite refused for a reason <see cref="Describe"/> can word. A refused commit or the start of a transaction raises the provider's own exception, with no <see cref="DbUpdateException"/> around it. </summary>
+    public static bool IsRefusal(Microsoft.Data.Sqlite.SqliteException error) => ConstraintOf(error) is not null;
+
+<# } #>
     private static Constraint? ConstraintOf(Exception? error)
     {
         if (error is not <#= errors.Pattern #>)
@@ -448,6 +457,14 @@ public static partial class ApiProblems
     // the index that refused the save is that one, not another unique index of the table
     private static bool RepeatsIdentifier(DbUpdateException error) =>
         error.InnerException?.Message is { } message && IdentifierIndexes.Any(mark => message.Contains(mark, StringComparison.OrdinalIgnoreCase));
+
+<# } #>
+<# if (makerMarks.Count > 0) { #>
+    // how the database's message names the unique index on the manufacturer code and the catalog number (ManufacturerNumberTables)
+    private static readonly string[] ManufacturerNumberIndexes = [<#= string.Join(", ", makerMarks.Select(m => "\"" + m.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"")) #>];
+
+    private static bool RepeatsManufacturerNumber(DbUpdateException error) =>
+        error.InnerException?.Message is { } message && ManufacturerNumberIndexes.Any(mark => message.Contains(mark, StringComparison.OrdinalIgnoreCase));
 
 <# } #>
 <# if (rateMarks.Count > 0) { #>
@@ -485,6 +502,9 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, IHostEn
         {
             DbUpdateConcurrencyException => ApiProblems.Problem(StatusCodes.Status409Conflict, "<#= ProblemTypes.ChangedByElse #>", "Changed by someone else", "The row was changed or removed since it was read. Load it again."),
             DbUpdateException update => ApiProblems.Describe(update),
+<# if (dialect == SqlDialect.Sqlite) { #>
+            Microsoft.Data.Sqlite.SqliteException refused when ApiProblems.IsRefusal(refused) => ApiProblems.Describe(new DbUpdateException(refused.Message, refused)),
+<# } #>
             // ASP.NET throws this for a body it cannot read when ThrowOnBadRequest is on (Development); in production it answers 400 itself
             BadHttpRequestException unreadable => ApiProblems.Problem(unreadable.StatusCode, "<#= ProblemTypes.InvalidRequest #>", "Invalid request", "The request could not be read."),
             _ => ApiProblems.Problem(StatusCodes.Status500InternalServerError, "<#= ProblemTypes.Unexpected #>", "Something went wrong", environment.IsDevelopment() ? exception.Message : "The server could not finish the request.")

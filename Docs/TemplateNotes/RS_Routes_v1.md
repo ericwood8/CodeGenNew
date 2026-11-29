@@ -56,3 +56,5 @@ With `StockSweepMinutes` the ledger module also has `start_stock_sweep`, which `
 A product table of `FacetTables` gets `catalog_facets` and `catalog_narrow` (`RustCatalogWriter`). The query is written with sqlx's `QueryBuilder`, so the placeholders and the quotes follow the database; the repeated `filter` parameters are read as `Query<Vec<(String, String)>>`. The keyword is `LOWER(column) LIKE ... ESCAPE '!'` on each text column.
 
 With a number column `catalog_where` also keeps the products with a number inside each `range=Name:Min:Max` (bound as 64-bit floating point) and each group answers `min`, `max`, `selectedMin` and `selectedMax`; the keyword is also matched against the attribute values. Rust does not read SQL Server, so `FacetFullText` does not apply.
+
+A product table of `ManufacturerNumberTables` gets the same rule and the routes `GET by-number` and `GET by-manufacturer/{code}/{number}` (`RustManufacturerWriter`).

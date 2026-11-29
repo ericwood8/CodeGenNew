@@ -21,3 +21,5 @@ Every name is the JSON name the REST routes use, so the model (`models/<table>`)
 `InstallmentTables`: the service has `schedule(document)` over the table's REST route.
 
 A product table of `FacetTables` gets `catalogFacets` and `catalogNarrow` over the REST routes (`restUrl`), as TaxLines does.
+
+A product table of `ManufacturerNumberTables` gets `byNumber` over the REST route.

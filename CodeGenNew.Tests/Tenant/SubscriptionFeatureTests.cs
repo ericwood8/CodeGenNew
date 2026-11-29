@@ -71,6 +71,17 @@ public class SubscriptionFeatureTests
     }
 
     [TestMethod]
+    public async Task The_rust_api_runs_no_count_statement_when_no_table_is_limited()
+    {
+        var database = await ReadAsync();
+        string code = CodeGenNew.Core.Rust.RustSubscriptionWriter.File(database, ProjectSettings.FromValues(Values(new() { ["PlanLimits"] = "" })));
+
+        Assert.Contains("async fn used(_pool: &Pool, _tenant: i32, _key: &str) -> ApiResult<i64> {", code);
+        Assert.Contains("fn limit_key(_path: &str)", code);
+        Assert.DoesNotContain("query_scalar::<_, i64>(sql)", code);
+    }
+
+    [TestMethod]
     public async Task The_plan_tables_get_no_ordinary_api()
     {
         var database = await ReadAsync();

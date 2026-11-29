@@ -240,6 +240,8 @@
         L($"@@@FILE Pages/{pageClass}.razor@@@");
         if (!replaced)
             L($"@page \"/{route}\"");
+        if (!replaced && !oneRow && !nameActive && ManufacturerNumberScreens.HasBox(Model, Project))
+            L(ManufacturerNumberScreens.BlazorAddressDirective(route));
         L($"@using {ns}.Models");
         L($"@using {ns}.Services");
         if (usesMoneyBox || aheadParents.Count > 0 || Project.ApiAnnotations || childBoxesNeedComponents || Project.DashboardStrip || approvalSegment is not null || softScreen || validOnScreen)
@@ -327,6 +329,9 @@
             L("    <button type=\"button\" @onclick=\"ClearSearchAsync\">Clear</button>");
             L("</div>");
         }
+        bool makerBox = !oneRow && !nameActive && ManufacturerNumberScreens.HasBox(Model, Project);   // ManufacturerNumberTables: find by number, and the address that opens a product
+        if (makerBox)
+            foreach (string line in ManufacturerNumberScreens.BlazorBox()) L(line);
         bool partyBox = !oneRow && !nameActive && PartyScreens.HasBox(Model, Project);   // the OData page asks the same REST route through its OData client
         if (partyBox)
             foreach (string line in PartyScreens.BlazorBox()) L(line);
@@ -996,6 +1001,8 @@
             L("        await LoadStatsAsync();");
         if (inbound is not null)
             L("        await LoadInboundStatusAsync();");
+        if (!oneRow && !nameActive && ManufacturerNumberScreens.HasBox(Model, Project))
+            L(gated ? "        if (CanWrite) await OpenAddressAsync();" : "        await OpenAddressAsync();");
         L(gated ? "        if (EditId is not null && CanWrite)" : "        if (EditId is not null)");
         L("        {");
         string openedRow = "Client.GetAsync(" + (keyColumn.CSharpBase() == "string" ? "EditId" : keyColumn.CSharpBase() + ".Parse(EditId)") + ")";
@@ -1617,6 +1624,8 @@
             L("        catch (HttpRequestException) { message = \"Problem while cloning!\"; }");
             L("    }");
         }
+        if (makerBox)
+            foreach (string line in ManufacturerNumberScreens.BlazorHandlers(Model, Project, "Client", route, (aheadParents.Count > 0 ? "await KnowNamesAsync([found]); " : "") + (children.Count > 0 ? "await " : "") + "Edit(found);", !nameActive)) L(line);
         if (partyBox)
             foreach (string line in PartyScreens.BlazorHandlers("Client", !nameActive)) L(line);
         if (rateNames is { } rateHandlers)

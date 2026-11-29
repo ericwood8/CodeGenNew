@@ -608,7 +608,7 @@ public partial class <#= table #>DetailViewModel : ViewModelBase
         return true;
 <#
         }
-        else if (PartyScreens.RaceLines(Project, Model, "_context") is { Length: > 0 } race)
+        else if (PartyScreens.RaceLines(Project, Model, "_context") + ManufacturerNumberScreens.RaceLines(Project, Model, "_context") is { Length: > 0 } race)
         {
 #>
         try

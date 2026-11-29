@@ -1643,8 +1643,8 @@ public class TemplateRenderingTests
         Expect.Contains(ts, "imports: [ CommonModule, FormsModule, MatPaginatorModule ],");
         Expect.Contains(ts, "extends PagedCrudScreen<Holiday>");     // the page, the total, onPageChange and the request for a page are the base's (CrudScreenTests)
         Expect.DoesNotContain(ts, "getAll()");
-        Expect.Contains(spec, "import { provideNoopAnimations } from '@angular/platform-browser/animations';");
-        Expect.Contains(spec, "providers: [provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations(), provideRouter([])]");
+        Expect.DoesNotContain(spec, "@angular/platform-browser/animations");
+        Expect.Contains(spec, "providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])]");
     }
 
     [TestMethod]

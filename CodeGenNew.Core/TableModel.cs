@@ -132,6 +132,9 @@ public class TableModel
     /// TemplateConfig.RequiresNotNameActiveTable (Docs/Reference.md) for which templates that rules out and why. Exact-name match, not a SpecialLogicColumns.config pattern rule. </summary>
     public bool IsNameActiveTable => _isNameActiveTable ??= HasNameActiveShape(Columns);
 
+    /// <summary> The columns whose properties the entity gets from its base class (a name / active table's Name and IsActive). The entity class cannot put <c>[Column]</c> on them, so the context maps them. </summary>
+    public IReadOnlyList<ColumnModel> BaseClassColumns => IsNameActiveTable ? [RequiredNameColumn!, IsActiveColumn!] : [];
+
     /// <summary> Whether these columns are those of a name / active table (see <see cref="IsNameActiveTable"/>): lets a template ask the question of a child table, whose columns it holds but not its model. </summary>
     public static bool HasNameActiveShape(IEnumerable<ColumnModel> columns) =>
         FindRequiredName(columns) is not null && FindIsActive(columns) is not null;

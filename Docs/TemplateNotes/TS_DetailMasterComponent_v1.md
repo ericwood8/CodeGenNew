@@ -95,3 +95,5 @@ A whole-number or text key the person gives a new row that is also a foreign key
 A product table of `FacetTables` (its attributes are the usual child, so the table gets this component) gets the same "narrow by" section as TS_Component (`CatalogScreens`), on the OData screen too, and its spec ticks a value and checks both calls.
 
 The facet box has a From and a To box for a numeric attribute and Apply ranges (`range=Name:Min:Max`), and the matching products become the rows of the grid, each read by its key; Clear filters reads the grid again. This holds on the OData screen too (see TS_Component).
+
+A product table of `ManufacturerNumberTables` gets the find boxes and the address of TS_Component.

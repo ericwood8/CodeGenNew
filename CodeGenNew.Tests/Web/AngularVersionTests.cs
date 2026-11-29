@@ -70,7 +70,7 @@ public class AngularVersionTests
     [TestMethod]
     [DataRow("TS_Component_v1.tt")]
     [DataRow("TS_DetailMasterComponent_v1.tt")]
-    public async Task Without_a_version_the_output_keeps_standalone_the_old_directives_and_the_animation_providers(string template)
+    public async Task Without_a_version_the_output_keeps_standalone_and_the_old_directives_and_the_specs_follow_the_newest_packages(string template)
     {
         var files = await Files(template, null);
 
@@ -78,6 +78,18 @@ public class AngularVersionTests
         Expect.Contains(files["ts"], "changeDetection: ChangeDetectionStrategy.Default,");
         Expect.Contains(files["html"], "*ngFor=");
         Expect.Contains(files["html"], "*ngIf=");
+        Expect.DoesNotContain(files["spec"], "@angular/platform-browser/animations");
+        Expect.Contains(files["spec"], "provideHttpClientTesting(), provideRouter([])");
+    }
+
+    [TestMethod]
+    [DataRow("TS_Component_v1.tt")]
+    [DataRow("TS_DetailMasterComponent_v1.tt")]
+    public async Task Angular_21_still_has_the_animations_package_so_the_specs_provide_it(string template)
+    {
+        var files = await Files(template, "21");
+
+        Expect.Contains(files["spec"], "import { provideNoopAnimations } from '@angular/platform-browser/animations';");
         Expect.Contains(files["spec"], "provideNoopAnimations()");
     }
 

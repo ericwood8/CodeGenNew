@@ -729,4 +729,23 @@ INSERT INTO dbo.ProductAttribute (ProductId, Name, Value, NumberValue) VALUES
  (1, 'Length', '100 Ft', 100), (2, 'Length', '250 Ft', 250), (3, 'Length', '250 Ft', 250), (5, 'Length', '10 Ft', 10), (6, 'Length', '10 Ft', 10), (7, 'Length', '10 Ft', 10);
 END
 
+IF NOT EXISTS (SELECT 1 FROM dbo.ManufacturerProduct)
+BEGIN
+    INSERT INTO dbo.ManufacturerProduct (ManufacturerCode, CatalogNumber, Description, ItemNumber, Upc, AlternatePartNumber) VALUES
+     ('SQD', 'QO120', 'Circuit breaker 1 pole 20 amp plug on', 'IT-10001', '785901000120', 'QO120CP'),
+     ('SQD', 'QO230', 'Circuit breaker 2 pole 30 amp plug on', 'IT-10002', '785901000230', NULL),
+     ('EAT', 'BR120', 'Circuit breaker 1 pole 20 amp type BR', 'IT-10003', '786676000120', 'BR-120'),
+     ('LEV', '5320-W', 'Duplex receptacle 15 amp white', 'IT-10004', '078477000532', NULL),
+     ('LEV', '1451-2W', 'Toggle switch single pole 15 amp white', 'IT-10005', '078477000145', 'CS115-2W'),
+     ('HUB', 'HBL5362I', 'Duplex receptacle 20 amp ivory heavy duty', 'IT-10006', NULL, NULL),
+     ('SWR', 'NM-B-14/2', 'Building wire NM-B 14-2 AWG with ground 100 ft', 'IT-10007', '032886000142', '28827421'),
+     ('RAC', '232', '4 inch square box 2-1/8 inch deep steel', 'IT-10008', '050169000232', NULL);
+    INSERT INTO dbo.ManufacturerProductNumber (ManufacturerProductId, NumberType, NumberValue)
+    SELECT p.ManufacturerProductId, v.NumberType, v.NumberValue
+    FROM (VALUES ('SQD', 'QO120', 'Replaced', 'QO120-OLD'), ('SQD', 'QO120', 'Distributor', 'SQD-QO-20A'),
+                 ('SQD', 'QO230', 'Replaced', 'QO230V'), ('EAT', 'BR120', 'Replaced', 'BD120'),
+                 ('LEV', '5320-W', 'Alternate', '5320WCP'), ('SWR', 'NM-B-14/2', 'Replaced', '14/2WG-100')) AS v (ManufacturerCode, CatalogNumber, NumberType, NumberValue)
+    JOIN dbo.ManufacturerProduct p ON p.ManufacturerCode = v.ManufacturerCode AND p.CatalogNumber = v.CatalogNumber;
+END
+
 PRINT 'table shape seed rows are in';

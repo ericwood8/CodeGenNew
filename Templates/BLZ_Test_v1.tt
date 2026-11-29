@@ -405,6 +405,8 @@
             if (row is not null)
                 o.Append($"    private IRenderedComponent<{pageType}> OpenWithRow()\n    {{\n        var page = Open();\n        page.WaitForAssertion(() => StringAssert.Contains(page.Markup, \"{row.Marker}\"));\n        return page;\n    }}\n\n");
             o.Append($"    [TestMethod]\n    public void Shows_the_heading()\n    {{\n        var page = Open();\n        StringAssert.Contains(page.Markup, \"<h1>{title.Pluralize()}</h1>\");\n    }}\n");
+            if (!form.IsNameActive && ManufacturerNumberScreens.HasBox(Model, Project))
+                o.Append(ManufacturerNumberScreens.BlazorBoxTest());
             if (!form.IsNameActive && PartyScreens.HasBox(Model, Project))
                 o.Append(PartyScreens.BlazorBoxTest());
             if (!form.IsNameActive && RateScreens.HasBox(Model, Project))

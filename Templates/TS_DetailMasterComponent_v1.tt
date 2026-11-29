@@ -226,6 +226,9 @@
             H("        <button class=\"btn btn-outline-secondary\" type=\"button\" (click)=\"clearSearch()\"> Clear </button>");
             H("    </div>");
         }
+        bool makerBox = ManufacturerNumberScreens.HasBox(Model, Project);   // ManufacturerNumberTables: find by number, and the address that opens a product
+        if (makerBox)
+            foreach (string line in ManufacturerNumberScreens.AngularBox()) H(line);
         bool partyBox = PartyScreens.HasBox(Model, Project);   // the OData screen asks the same REST route through its OData service
         if (partyBox)
             foreach (string line in PartyScreens.AngularBox()) H(line);
@@ -809,7 +812,7 @@
                 columnSpecs.Add("  });");
             }
         }
-        spec.Append("  it('should create', () => {\n    expect(component).toBeTruthy();\n  });\n\n" + string.Join("\n", nameActive ? (odata ? odataListSpecs : listSpecs) : pagingSpecs) + (rowSpecs.Count > 0 ? "\n" + string.Join("\n", rowSpecs) : "") + (childSpecs.Count > 0 ? "\n" + string.Join("\n", childSpecs) : "") + (columnSpecs.Count > 0 ? "\n" + string.Join("\n", columnSpecs) : "") + (partyBox ? "\n" + PartyScreens.AngularBoxTest() : "") + (catalogBox ? "\n" + CatalogScreens.AngularBoxTest(keyProp) : "") + "\n});\n");
+        spec.Append("  it('should create', () => {\n    expect(component).toBeTruthy();\n  });\n\n" + string.Join("\n", nameActive ? (odata ? odataListSpecs : listSpecs) : pagingSpecs) + (rowSpecs.Count > 0 ? "\n" + string.Join("\n", rowSpecs) : "") + (childSpecs.Count > 0 ? "\n" + string.Join("\n", childSpecs) : "") + (columnSpecs.Count > 0 ? "\n" + string.Join("\n", columnSpecs) : "") + (makerBox ? "\n" + ManufacturerNumberScreens.AngularBoxTest() : "") + (partyBox ? "\n" + PartyScreens.AngularBoxTest() : "") + (catalogBox ? "\n" + CatalogScreens.AngularBoxTest(keyProp) : "") + "\n});\n");
         if (writeRoles.Count > 0) spec.Append(WriteRoleSpec.For(Project, cls, writeRoles));
         if (testRow is not null) spec.Append(testRow.AngularOpenedFromAnotherPage(title, cls));
 
@@ -819,6 +822,8 @@
         string keyGeneric = keyType.Kind == KeyKind.Int ? "" : ", " + keyType.TypeScript;
         T("import { ChangeDetectionStrategy, Component, " + (gridChildren.Count > 0 ? "HostListener, " : "") + "inject } from '@angular/core';");
         if (gridChildren.Count > 0) T("import { GridSort, loadSort, nextSort, saveSort, sortRows } from '../../grid-sort';");
+        if (makerBox)
+            foreach (string line in ManufacturerNumberScreens.AngularImports) T(line);
         if (catalogBox) T(CatalogScreens.AngularImport);
         T($"import {{ {baseName} }} from '../../{modelsFolder}/{stem}';");
         T($"import {{ {serviceClass} }} from '../../{servicesFolder}/{serviceFile}';");
@@ -1368,6 +1373,8 @@
             T("    return typeof value === 'string' ? value.replace(/^(\\d{4}-\\d{2}-\\d{2})T.*$/, '$1') : String(value);");
             T("  }");
         }
+        if (makerBox)
+            foreach (string line in ManufacturerNumberScreens.AngularHandlers(Model, Project, ScreenNames.Route(Model.TableName), !nameActive)) T(line);
         if (partyBox)
             foreach (string line in PartyScreens.AngularHandlers(!nameActive)) T(line);
         if (catalogBox)

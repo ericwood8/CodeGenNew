@@ -62,7 +62,7 @@
         string Gate(string jsx) => gated ? "{canWrite && " + jsx + "}" : jsx;
         bool nameActive = form.IsNameActive;   // a Name and an IsActive column: the whole list is read, narrowed by a name box and an Active only check box on the page, with no paging or sort
         string problemCall = odata ? "problemText" : "problemDetail";   // reads the API's own words from a problem answer
-        bool partyTaken = !odata && (PartyScreens.SaysTaken(Model, Project) || TableShapes.For(Model, Project).DefaultRow is not null);   // the identifier table of PartyTables (a pair another row holds) and a default-row table (a default row that cannot move) are refused (409) in the API's own words
+        bool partyTaken = !odata && (PartyScreens.SaysTaken(Model, Project) || ManufacturerNumberScreens.HasBox(Model, Project) || TableShapes.For(Model, Project).DefaultRow is not null);   // an identifier pair or a manufacturer number another row holds, and a default row that cannot move, are refused (409) in the API's own words
         string pageName = odata ? baseName + "ODataDetailMasterPage" : baseName + "DetailMasterPage";
         string apiVar = odata ? ReactNames.ODataApiVar(Model.TableName) : ReactNames.ApiVar(Model.TableName);
         string apiFile = odata ? ReactNames.ODataApiFile(Model.TableName) : ReactNames.ApiFile(Model.TableName);
@@ -170,7 +170,7 @@
         T("import { startTransition, useActionState, useEffect, useOptimistic, useRef, useState } from 'react';");
         T($"import {{ SubmitButton }} from '../{componentsFolder}/SubmitButton';");
         T($"import {{ firstBroken, snapshotOf, type StoredValues }} from '../{componentsFolder}/storedValues';");
-        T("import { useNavigate, useSearchParams } from 'react-router-dom';");
+        T(ManufacturerNumberScreens.HasBox(Model, Project) ? "import { useNavigate, useParams, useSearchParams } from 'react-router-dom';" : "import { useNavigate, useSearchParams } from 'react-router-dom';");
         T($"import type {{ {baseName} }} from '../{modelsFolder}/{stem}';");
         T($"import {{ {apiVar} }} from '../{apiFolder}/{apiFile}';");
         // the OData page reads a served child with $filter on the parent key and needs the REST client only for the other child calls
@@ -403,6 +403,9 @@
         }
         T("  const [loaded, setLoaded] = useState(false); // true once a page has arrived, so \"Nothing found.\" is not shown while waiting");
         T("  const [error, setError] = useState<string | null>(null);");
+        bool makerBox = ManufacturerNumberScreens.HasBox(Model, Project);   // ManufacturerNumberTables: find by number, and the address that opens a product
+        if (makerBox)
+            foreach (string line in ManufacturerNumberScreens.ReactHandlers(apiVar, setList, !nameActive)) T(line);
         bool partyBox = PartyScreens.HasBox(Model, Project);   // the OData page asks the same REST route through its OData module
         if (partyBox)
             foreach (string line in PartyScreens.ReactHandlers(apiVar, setList, !nameActive)) T(line);
@@ -542,6 +545,8 @@
         T("    const openId = searchParams.get('edit');");
         T($"    if (openId) {apiVar}.getById({(keyType.Kind == KeyKind.Int ? "Number(openId)" : "openId")}).then(edit).catch(() => setError('This {form.Words} no longer exists!'));");
         T("  }, []);");
+        if (makerBox)
+            foreach (string line in ManufacturerNumberScreens.ReactAddressEffect(Model, Project, apiVar, ScreenNames.Route(Model.TableName), "edit", form.Words)) T(line);
         T();
         // The child lists of EditableChildren go in the body of the save with the row; the API makes each child table match its list.
         string body = editableChildren.Count > 0 ? $"withChildren({variable})" : variable;
@@ -1005,6 +1010,8 @@
             }
             T("      </div>");
         }
+        if (makerBox)
+            foreach (string line in ManufacturerNumberScreens.ReactBox()) T(line);
         if (partyBox)
             foreach (string line in PartyScreens.ReactBox()) T(line);
         if (catalogBox)
@@ -1531,7 +1538,7 @@
         else if (softScreen)
             S(textKey ? "import { fireEvent, render, screen, within } from '@testing-library/react';" : "import { fireEvent, render, screen } from '@testing-library/react';");
         else
-        S(textKey || partyBox || editableChildren.Count > 0 || odata || nameActive || columnTests || (!nameActive && GridTestRow.For(form, chosen) is not null) ? (textKey ? "import { fireEvent, render, screen, within } from '@testing-library/react';" : "import { fireEvent, render, screen } from '@testing-library/react';") : "import { render, screen } from '@testing-library/react';");
+        S(textKey || makerBox || partyBox || editableChildren.Count > 0 || odata || nameActive || columnTests || (!nameActive && GridTestRow.For(form, chosen) is not null) ? (textKey ? "import { fireEvent, render, screen, within } from '@testing-library/react';" : "import { fireEvent, render, screen } from '@testing-library/react';") : "import { render, screen } from '@testing-library/react';");
         S("import { MemoryRouter } from 'react-router-dom';");
         S("import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';");
         S($"import {{ {pageName} }} from '../{pageName}';");
@@ -1581,6 +1588,8 @@
             S("    await waitFor(() => expect(current).toHaveBeenLastCalledWith('2025-06-01'));");
             S("  });");
         }
+        if (makerBox)
+            foreach (string line in ManufacturerNumberScreens.ReactBoxTests(apiVar, pageName)) S(line);
         if (partyBox)
             foreach (string line in PartyScreens.ReactBoxTests(apiVar, pageName, nameActive ? "getAll" : odata ? "queryPage" : "getPage")) S(line);
         if (catalogBox)

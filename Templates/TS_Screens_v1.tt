@@ -161,6 +161,14 @@
         Line("  ...screens.map((s) => (" + (odataScreens.Count > 0 ? "s.load ? { path: s.path, loadComponent: s.load" + guard + " } : " : "") + "s.strip ? { path: s.path, component: ScreenWithStripComponent, data: { table: s.strip, screen: s.component" + (anyRoles ? ", roles: s.roles" : "") + " }" + stripGuard + " } : { path: s.path, component: s.component" + guard + " })),");
     else
         Line("  ...screens.map((s) => (" + (odataScreens.Count > 0 ? "s.load ? { path: s.path, loadComponent: s.load" + guard + " } : " : "") + "{ path: s.path, component: s.component" + guard + " })),");
+    // ManufacturerNumberTables: <screen>/by/<manufacturer code>/<catalog number> opens the screen on that product
+    foreach (var t in screens.Where(t => ManufacturerNumberScreens.HasBox(t, Project) && !t.IsNameActiveTable))
+    {
+        string roles = ScreenMenu.RolesOf(Project, t) is { Count: > 0 } list ? "roles: [" + WriteRolePlan.Literal(list, (char)39) + "]" : "";
+        string routeGuard = !auth ? "" : anyRoles ? ", canActivate: [canRead], data: { " + roles + " }" : ", canActivate: [authGuard]";
+        string target = Replaced(t) ? ODataLoad(t).Replace("load:", "loadComponent:") : "component: " + ClassName(t);
+        Line($"  {{ path: '{ScreenNames.Route(t.TableName)}/{ManufacturerNumberScreens.AddressSegment}/:manufacturer/:number', {target}{routeGuard} }},");
+    }
     Line("];");
     Write(sb.ToString());
 #>

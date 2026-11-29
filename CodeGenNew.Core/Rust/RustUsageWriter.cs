@@ -81,7 +81,7 @@ public static class RustUsageWriter
             string insertSql = $"INSERT INTO {table} ({string.Join(", ", columns)}) VALUES ({string.Join(", ", columns.Select((_, i) => P(i + 1)))})";
             bool returning = dialect != SqlDialect.MySql;
             string insertRun = returning
-                ? $"    let id: {keyType} = sqlx::query_scalar({RustTable.Raw(insertSql + " RETURNING " + Q(t.Key))})\n        {binds}\n        .fetch_one(pool)\n        .await?;\n"
+                ? $"    let id: {keyType} = sqlx::query_scalar({RustTable.Raw(insertSql + " RETURNING " + Q(t.Key))})\n        {binds}\n        .fetch_all(pool)\n        .await?\n        .into_iter()\n        .next()\n        .ok_or(sqlx::Error::RowNotFound)?;\n"
                 : $"    let id = sqlx::query({RustTable.Raw(insertSql)})\n        {binds}\n        .execute(pool)\n        .await?\n        .last_insert_id() as {keyType};\n";
 
             (string, string)[] values =

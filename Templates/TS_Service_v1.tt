@@ -232,6 +232,8 @@
         }
         if (PartyScreens.HasBox(Model, Project))
             foreach (string line in PartyScreens.AngularServiceLines(baseName)) L(line);
+        if (ManufacturerNumberScreens.HasBox(Model, Project))
+            foreach (string line in ManufacturerNumberScreens.AngularServiceLines(baseName, "apiUrl")) L(line);
         if (RateScreens.HasBox(Model, Project))
             foreach (string line in RateScreens.AngularServiceLines(baseName, "apiUrl")) L(line);
         if (PriceScreens.HasBox(Model, Project))

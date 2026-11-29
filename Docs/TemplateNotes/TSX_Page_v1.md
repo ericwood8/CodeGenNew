@@ -172,3 +172,5 @@ A whole-number or text key the person gives a new row that is also a foreign key
 A product table of `FacetTables` gets a "narrow by" box above the grid (`CatalogScreens`): a keyword, Find products and Clear filters, one check box for each value of each attribute with its count, the matching products as a list and Previous and Next. It reads `catalogFacets` and `catalogNarrow` of the table's api module (the REST routes, also on the OData page). The page test types a keyword, ticks a value and checks the calls.
 
 When the attribute table has a number column the box shows From and To boxes for a numeric attribute (the placeholders are its lowest and highest number) and Apply ranges. The matching products are also the rows of the grid, read by key (`getById`), and Clear filters reads the grid again.
+
+A product table of `ManufacturerNumberTables` gets a Manufacturer code box, a Find by number box, Find number and Show all products. The address `<screen>/by/<manufacturer code>/<catalog number>` opens that product; an old or alternate number moves the address to the current pair.

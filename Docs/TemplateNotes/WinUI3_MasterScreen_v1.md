@@ -115,3 +115,5 @@ The rule is `FormParent.TypeAhead` in Core, the same for every stack; `TypeAhead
 A product table of `FacetTables` gets the same bar as the Uno list. The view model reads through the list's own context with the engine the ASP.NET routes use (`CatalogWriter.Engine`), so the counts are the API's.
 
 With `FacetTables` the bar also has Ranges (a From and a To box for each numeric attribute). After Find products, a value or a range, the grid lists the matching products a page at a time, and Clear filters brings the grid's own rows back.
+
+A product table of `ManufacturerNumberTables` gets a Manufacturer code box, a Find by number box, Find number and Show all products in the bar; the grid lists the products found, read through the list's own context. The dialog refuses a pair another product holds.

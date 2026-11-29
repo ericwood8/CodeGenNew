@@ -46,7 +46,7 @@ public static class RustInboundWriter
             if (q.Source is not null)
                 binds.Append(".bind(&source_text)");
             string insertRun = di.SupportsReturning
-                ? $"sqlx::query_scalar::<_, {keyType}>(SQL_INSERT_§M){binds}.fetch_one(&pool).await"
+                ? $"sqlx::query_scalar::<_, {keyType}>(SQL_INSERT_§M){binds}.fetch_all(&pool).await.and_then(|rows| rows.into_iter().next().ok_or(sqlx::Error::RowNotFound))"
                 : $"sqlx::query(SQL_INSERT_§M){binds}.execute(&pool).await.map(|result| result.last_insert_id() as {keyType})";
 
             string findSource = q.EventId is null ? "" : $"SELECT {key} FROM {table} WHERE {Q(q.EventId)} = {P(1)}" + (q.Source is null ? "" : $" AND {Q(q.Source)} = {P(2)}") + " LIMIT 1";

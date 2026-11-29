@@ -43,7 +43,7 @@ public static class RustAssetWriter
             string insert = $"INSERT INTO {table} ({Q(a.StorageKey)}, {Q(a.FileName)}, {Q(a.MimeType)}, {Q(a.Size)}) VALUES ({di.Placeholder(1)}, {di.Placeholder(2)}, {di.Placeholder(3)}, {di.Placeholder(4)})"
                 + (di.SupportsReturning ? $" RETURNING {Q(a.Key)}" : "");
             string insertCall = di.SupportsReturning
-                ? $"    let id: {keyType} = sqlx::query_scalar(INSERT_{upper}).bind(&key).bind(&file_name).bind({(mime.IsOption ? "Some(mime.clone())" : "mime.clone()")}).bind(bytes.len() as {size.BaseType}).fetch_one(&pool).await.inspect_err(|_| forget(&key))?;\n"
+                ? $"    let id: {keyType} = sqlx::query_scalar(INSERT_{upper}).bind(&key).bind(&file_name).bind({(mime.IsOption ? "Some(mime.clone())" : "mime.clone()")}).bind(bytes.len() as {size.BaseType}).fetch_all(&pool).await.and_then(|rows| rows.into_iter().next().ok_or(sqlx::Error::RowNotFound)).inspect_err(|_| forget(&key))?;\n"
                 : $"    let id = sqlx::query(INSERT_{upper}).bind(&key).bind(&file_name).bind({(mime.IsOption ? "Some(mime.clone())" : "mime.clone()")}).bind(bytes.len() as {size.BaseType}).execute(&pool).await.inspect_err(|_| forget(&key))?.last_insert_id() as {keyType};\n";
             string urlSet = a.Url is null ? "" : $"    sqlx::query(SET_URL_{upper}).bind({(t.FieldOf(a.Url).IsOption ? "Some(" : "")}truncate(&format!(\"{{}}/{{id}}/download\", {RustNames.Str(t.Route)}), {Room(a.Url)}){(t.FieldOf(a.Url).IsOption ? ")" : "")}).bind(id).execute(&pool).await?;\n";
             string setUrl = a.Url is null ? "" : $"const SET_URL_{upper}: &str = {RustTable.Raw($"UPDATE {table} SET {Q(a.Url)} = {di.Placeholder(1)} WHERE {Q(a.Key)} = {di.Placeholder(2)}")};\n";

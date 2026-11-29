@@ -19,3 +19,5 @@ For a table with a `GuardedColumns` rule (`ApiAuth=true`) the class also has `Ge
 `StockTables`: the client of the stock ledger has `StockAvailableAsync`, `StockAdjustAsync` and `StockLowAsync`.
 
 A product table of `FacetTables` gets `CatalogFacetsAsync` and `CatalogNarrowAsync` over the REST routes.
+
+A product table of `ManufacturerNumberTables` gets `ByNumberAsync` over the REST route.

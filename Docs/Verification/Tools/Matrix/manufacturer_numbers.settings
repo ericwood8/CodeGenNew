@@ -1,0 +1,11 @@
+# a product addressed by manufacturer code and catalog number: python matrix_check.py MfrAll --settings-file Matrix/manufacturer_numbers.settings
+# React and Angular share the frontend folder, so test each alone from a copy of this file with @stack=react or @stack=angular and --frontend
+@schema=manufacturer_numbers
+@stack=api,blazor,winui3,uno,python,rust
+ManufacturerNumberTables=ManufacturerProduct
+DetailMasterTables=ManufacturerProduct
+AccessMode=Ef
+ApiTests=true
+PythonTests=true
+RustTests=true
+Screens=ManufacturerProduct,ManufacturerProductNumber

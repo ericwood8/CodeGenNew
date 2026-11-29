@@ -179,6 +179,12 @@
             L("  // a party table (PartyTables): the parties that hold an identifier with this value");
             L(PartyScreens.ReactApiLine(baseName));
         }
+        if (ManufacturerNumberScreens.HasBox(Model, Project))
+        {
+            L();
+            L("  // a product table (ManufacturerNumberTables): the products that have this number");
+            L(ManufacturerNumberScreens.ReactApiLine(baseName));
+        }
         if (RateScreens.HasBox(Model, Project))
         {
             L();

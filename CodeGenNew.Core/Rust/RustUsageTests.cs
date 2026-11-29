@@ -21,13 +21,15 @@ public static class RustUsageTests
         var (q1, q2, q3, sum) = UsageTestPlan.Units(t);
         bool units = t.Quantity is not null;
         string Json(string value) => units ? $"json!({value})" : "Value::Null";
-        string sumText = sum.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        // compared with an f64, so a whole number needs a decimal point
+        string Float(string number) => number.Contains('.') ? number : number + ".0";
+        string sumText = Float(sum.ToString(System.Globalization.CultureInfo.InvariantCulture));
         var o = new StringBuilder();
         o.Append(FillAll(Head, ("§TABLE", t.Table.TableName), ("§ROUTE", RustNames.Str(RustTable.Of(t.Table, project).Route)), ("§LENGTH", UsageTestPlan.KindLength(t).ToString())));
         o.Append(FillAll(SummaryCases, ("§Q1", Json(q1)), ("§Q2", Json(q2)), ("§Q3", Json(q3)),
             ("§SUMCHECK", units
                 ? $"    assert!((number(&line(&everything, &one, &this_month()).expect(\"this month\")[\"quantity\"]) - {sumText}).abs() < 1e-9, \"the units of the two events of this month\");\n"
-                + $"    assert!((number(&line(&everything, &two, \"2020-01\").expect(\"2020-01\")[\"quantity\"]) - {q3}).abs() < 1e-9);\n"
+                + $"    assert!((number(&line(&everything, &two, \"2020-01\").expect(\"2020-01\")[\"quantity\"]) - {Float(q3)}).abs() < 1e-9);\n"
                 : "    assert_eq!(number(&line(&everything, &one, &this_month()).expect(\"this month\")[\"quantity\"]), 2.0, \"each event is one unit\");\n    assert_eq!(number(&line(&everything, &two, \"2020-01\").expect(\"2020-01\")[\"quantity\"]), 1.0);\n")));
         o.Append(FillAll(RecordCases, ("§QUANTITY0", units ? ", \"quantity\": 0" : ""),
             ("§FRACTION", units && !t.QuantityIsDecimal

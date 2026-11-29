@@ -1,5 +1,6 @@
 using CodeGenNew.Connections;
 using CodeGenNew.Core;
+using CodeGenNew.Core.Manufacturer;
 using CodeGenNew.SchemaIntrospection;
 using CodeGenNew.TemplateEngine;
 using CodeGenNew.Core.Party;
@@ -133,7 +134,7 @@ public static class Program
             }
             model = await schemaProvider.BuildTableModelAsync(
                 options.Schema, options.Table!, template.Config.NeedsRowData, template.Config.NeedsReferencedDisplayColumns);
-            if (PartyPlan.IsListed(options.Table!, project))
+            if (PartyPlan.IsListed(options.Table!, project) || ManufacturerNumberPlan.IsProductTable(options.Table!, project))
                 pair = await schemaProvider.BuildAsync(options.Database, options.Schema);
             return $"Read schema for [{options.Schema}].[{options.Table}].";
         });
@@ -146,7 +147,10 @@ public static class Program
 
         project = project.ForServer(database?.ServerVersion ?? model?.ServerVersion);
         if (pair is not null)
+        {
             PartyPlan.Remember(pair, project);
+            ManufacturerNumberPlan.Remember(pair, project);
+        }
 
         // spCanDelete is a SQL Server stored procedure of the author's own tooling; PostgreSQL and MySQL have no such check.
         if (options.Provider == DatabaseProvider.SqlServer)

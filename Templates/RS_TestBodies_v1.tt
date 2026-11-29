@@ -40,6 +40,8 @@
             modules.Add("queue_routes");
         if (RustPartyTests.Applies(Database, Project))
             modules.Add("party_routes");
+        if (RustManufacturerTests.Applies(Database, Project))
+            modules.Add("manufacturer_routes");
         if (RustRateTests.Applies(Database, Project))
             modules.Add("rate_routes");
         if (RustLedgerTests.Applies(Database, Project))

@@ -140,7 +140,10 @@
             : $"    let _ = result;\n    get_by_id(pool, {(textKey ? "&" : "")}row.{key}).await?.ok_or(sqlx::Error::RowNotFound)");
     }
     else
-        Line($"    sqlx::query_as::<_, {t.Struct}>(INSERT){Binds(t.InsertBound)}.fetch_one(pool).await");
+    {
+        Line("    // fetch_all, not fetch_one: the statement runs to its end, so a refused commit is an error and not a row that was never stored");
+        Line($"    sqlx::query_as::<_, {t.Struct}>(INSERT){Binds(t.InsertBound)}.fetch_all(pool).await?.into_iter().next().ok_or(sqlx::Error::RowNotFound)");
+    }
     Line("}");
     Line();
     if (Project.ApiCsv)
@@ -162,7 +165,10 @@
         Line("    get_by_id(pool, id).await");
     }
     else
-        Line($"    sqlx::query_as::<_, {t.Struct}>(UPDATE){Binds(t.Updated)}.bind(id).fetch_optional(pool).await");
+    {
+        Line("    // fetch_all, so a refused commit is an error (see insert)");
+        Line($"    Ok(sqlx::query_as::<_, {t.Struct}>(UPDATE){Binds(t.Updated)}.bind(id).fetch_all(pool).await?.into_iter().next())");
+    }
     Line("}");
     Line();
     if (t.SoftFlag is not null)
@@ -444,7 +450,8 @@
         }
         else
         {
-            Line($"    let new_id: {keyType} = query{bound}.bind(id).fetch_one(pool).await?;");
+            Line("    // fetch_all, so a refused commit is an error (see insert)");
+            Line($"    let new_id: {keyType} = query{bound}.bind(id).fetch_all(pool).await?.into_iter().next().ok_or(sqlx::Error::RowNotFound)?;");
             Line("    get_by_id(pool, new_id).await");
         }
         Line("}");

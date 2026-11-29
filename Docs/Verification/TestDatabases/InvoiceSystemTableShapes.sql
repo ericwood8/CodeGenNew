@@ -1467,3 +1467,35 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ProductAttribute_Produ
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ProductAttribute_Name_Value' AND object_id = OBJECT_ID('dbo.ProductAttribute'))
     CREATE INDEX IX_ProductAttribute_Name_Value ON dbo.ProductAttribute (Name, Value);
 GO
+
+-- 51. A product addressed by manufacturer and the manufacturer's catalog number, with item number, UPC and alternate numbers beside it, and old numbers that redirect (ManufacturerNumberTables=ManufacturerProduct)
+IF OBJECT_ID('dbo.ManufacturerProduct', 'U') IS NULL
+CREATE TABLE dbo.ManufacturerProduct (
+    ManufacturerProductId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ManufacturerProduct PRIMARY KEY,
+    ManufacturerCode VARCHAR(10) NOT NULL,
+    CatalogNumber VARCHAR(40) NOT NULL,
+    Description VARCHAR(200) NOT NULL,
+    ItemNumber VARCHAR(30) NULL,
+    Upc VARCHAR(14) NULL,
+    AlternatePartNumber VARCHAR(40) NULL,
+    IsActive BIT NOT NULL CONSTRAINT DF_ManufacturerProduct_IsActive DEFAULT 1,
+    CONSTRAINT UQ_ManufacturerProduct_Maker_Number UNIQUE (ManufacturerCode, CatalogNumber)
+);
+GO
+IF OBJECT_ID('dbo.ManufacturerProductNumber', 'U') IS NULL
+CREATE TABLE dbo.ManufacturerProductNumber (
+    ManufacturerProductNumberId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ManufacturerProductNumber PRIMARY KEY,
+    ManufacturerProductId INT NOT NULL CONSTRAINT FK_ManufacturerProductNumber_ManufacturerProduct REFERENCES dbo.ManufacturerProduct (ManufacturerProductId),
+    NumberType VARCHAR(20) NOT NULL,
+    NumberValue VARCHAR(40) NOT NULL
+);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ManufacturerProductNumber_Value' AND object_id = OBJECT_ID('dbo.ManufacturerProductNumber'))
+    CREATE INDEX IX_ManufacturerProductNumber_Value ON dbo.ManufacturerProductNumber (NumberValue);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ManufacturerProductNumber_Product' AND object_id = OBJECT_ID('dbo.ManufacturerProductNumber'))
+    CREATE INDEX IX_ManufacturerProductNumber_Product ON dbo.ManufacturerProductNumber (ManufacturerProductId);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ManufacturerProduct_ItemNumber' AND object_id = OBJECT_ID('dbo.ManufacturerProduct'))
+    CREATE INDEX IX_ManufacturerProduct_ItemNumber ON dbo.ManufacturerProduct (ItemNumber);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ManufacturerProduct_Upc' AND object_id = OBJECT_ID('dbo.ManufacturerProduct'))
+    CREATE INDEX IX_ManufacturerProduct_Upc ON dbo.ManufacturerProduct (Upc);
+GO

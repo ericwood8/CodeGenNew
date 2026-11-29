@@ -68,3 +68,5 @@ With `EditableChildren` a child that the web rule allows (`EditableChild`) and w
 WinUI3 saves the row and its lines in one transaction: stored lines that are no longer listed are removed, a line with a key is updated and a line without one is added, with one `SaveChanges`; a database refusal rolls it all back.
 
 `PartyTables` with `EditableChildren`: when the save of the party and its identifier rows is refused by the database, the unit of work is rolled back and the rows are checked again, so a pair another writer took in the meantime is the rule's sentence and not "The rows could not be saved."
+
+`ManufacturerNumberTables`: the product's dialog refuses a manufacturer and catalog number another product has. When another writer takes the pair between the check and the save, the unique index refuses the save and the dialog shows the same sentence and stays open, with or without editable rows.

@@ -21,7 +21,8 @@ An Entity Framework entity class:
 How each part is decided:
   - Name: the entity class is named exactly like the table, each property like its column.
   - Base class: a table with a NOT NULL text column called Name AND a NOT NULL bit column called IsActive derives from
-    BaseNameActiveEntity (which already declares those two properties, so they are not repeated); any other table
+    BaseNameActiveEntity (which already declares those two properties, so they are not repeated; CS_DbContext or CS_EfConfiguration maps
+    them when the database names them otherwise); any other table
     derives from BaseEntity.
   - Key: the single primary key column gets [Key]. A composite key cannot be expressed with attributes: its columns are written as
     ordinary "Omitted" properties and CS_DbContext names the key in OnModelCreating (HasKey). A table with no key stops with an error.

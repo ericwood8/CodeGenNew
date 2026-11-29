@@ -141,3 +141,5 @@ A whole-number or text key the person gives a new row that is also a foreign key
 A product table of `FacetTables` gets a "narrow by" section above the grid (`CatalogScreens`): a keyword, Find products and Clear filters, one check box for each value of each attribute with its count, the matching products as a list and Previous and Next. It is the same on the OData screen. The spec types a keyword, ticks a value and checks both calls.
 
 The facet box has a From and a To box for a numeric attribute and Apply ranges (`range=Name:Min:Max`), and the matching products become the rows of the grid, each read by its key; Clear filters reads the grid again. This holds on the OData screen too.
+
+A product table of `ManufacturerNumberTables` gets a Manufacturer code box, a Find by number box, Find number and Show all products, and opens the product its address names (`TS_Screens` routes `<screen>/by/:manufacturer/:number`).

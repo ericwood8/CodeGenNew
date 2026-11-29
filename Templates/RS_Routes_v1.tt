@@ -107,6 +107,8 @@
     var partyPlan = !scoped && !tenanted && !log ? PartyPlan.PartyOf(Model, Project) : null;
     var partyNames = partyPlan is null ? null : new RustPartyWriter.PartyNames(t.Struct, t.Table, t.SelectList, DialectInfo.For(Model.Dialect).Quote(partyPlan.PartyKey.DbName), RustTable.Of(partyPlan.Identifiers, Project).Table,
         DialectInfo.For(Model.Dialect).Quote(partyPlan.Link.DbName), DialectInfo.For(Model.Dialect).Quote(partyPlan.Scheme.DbName), DialectInfo.For(Model.Dialect).Quote(partyPlan.Value.DbName));
+    // ManufacturerNumberTables: the product is known by manufacturer code and catalog number
+    var makerNames = !scoped && !tenantTable && !people && !sharedTenant && !log ? RustManufacturerWriter.NamesFor(ManufacturerNumberPlan.For(Model, Project), t, Project, DialectInfo.For(Model.Dialect), keyType) : null;
     // RateTables: a rate keeps its currencies trimmed and upper case, a rate above zero and one row per pair and day, and GET rate answers the latest rate on or before a day
     var ratePlan = !scoped && !tenanted && !log ? RatePlan.For(Model, Project) : null;
     var rateNames = ratePlan is null ? null : new RustRateWriter.Names(t.Struct, t.Table, DialectInfo.For(Model.Dialect).Quote(ratePlan.Key.DbName), keyType, t.FieldOf(ratePlan.From).Name, DialectInfo.For(Model.Dialect).Quote(ratePlan.From.DbName),
@@ -192,7 +194,7 @@
     else if (ledger || stockRoutes)
         Line("    response::{IntoResponse, Response},");
     bool usesPost = t.Clone is not null || treePlan is not null || softRoutes || contentPlan is not null || defNames is not null;
-    bool usesDb = treePlan is not null || effNames is not null || contentPlan is not null || defNames is not null || idNames is not null || partyNames is not null || rateNames is not null || priceNames is not null || payNames?.HasRoute == true || catalogRoutes || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null;
+    bool usesDb = treePlan is not null || effNames is not null || contentPlan is not null || defNames is not null || makerNames is not null || idNames is not null || partyNames is not null || rateNames is not null || priceNames is not null || payNames?.HasRoute == true || catalogRoutes || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null;
     Line(log ? (ledger || stockRoutes ? "    routing::{get, post}," : "    routing::get,") : roles ? (usesPost ? "    routing::{MethodRouter, get, post}," : "    routing::{MethodRouter, get},") : (usesPost ? "    routing::{get, post}," : "    routing::get,"));
     if (roles || softAdmin)
         Line("    middleware,");
@@ -288,6 +290,8 @@
         sb.Append(RustEffectiveWriter.RouteLine(t.Route, readLayer));
     if (defNames is not null)
         sb.Append(RustDefaultWriter.RouteLine(t.Route, writeLayer));
+    if (makerNames is not null)
+        sb.Append(RustManufacturerWriter.RouteLines(t.Route, readLayer));
     if (partyNames is not null)
         sb.Append(RustPartyWriter.RouteLine(t.Route, readLayer));
     if (rateNames is not null)
@@ -333,6 +337,8 @@
         Line(RustEffectiveWriter.Code(effNames, t.LiveAnd()));
     if (defNames is not null)
         Line(RustDefaultWriter.Code(defNames));
+    if (makerNames is not null)
+        Line(RustManufacturerWriter.Code(makerNames, t.Route));
     if (idNames is not null)
         Line(RustPartyWriter.CheckCode(idNames));
     if (partyNames is not null)
@@ -561,7 +567,7 @@
     Line();
     if (!log)   // a log table has no write routes
     {
-    Line($"async fn create(State(pool): State<Pool>{userArgument}, ApiJson({(guidKey || ownerField is not null || userPlan is not null || gated || tenantField is not null || nameActive is not null || contentPlan is not null || assetPlan is not null || linkTable || defNames is not null || snapNames is not null || docNames is not null || taxNames is not null || allowNames is not null || idNames is not null || rateNames is not null || priceNames is not null || payNames is not null ? "mut " : "")}row): ApiJson<{t.Struct}>) -> ApiResult<Response> {{");
+    Line($"async fn create(State(pool): State<Pool>{userArgument}, ApiJson({(guidKey || ownerField is not null || userPlan is not null || gated || tenantField is not null || nameActive is not null || contentPlan is not null || assetPlan is not null || linkTable || defNames is not null || snapNames is not null || docNames is not null || taxNames is not null || allowNames is not null || makerNames is not null || idNames is not null || rateNames is not null || priceNames is not null || payNames is not null ? "mut " : "")}row): ApiJson<{t.Struct}>) -> ApiResult<Response> {{");
     if (tenantTable)
     {
         Line("    if !user.is_platform() {");
@@ -626,6 +632,8 @@
         Line(RustAssetWriter.CreateLine(t, assetPlan).TrimEnd((char)10));
     if (linkTable)
         Line(RustLinkWriter.CheckLine(t));
+    if (makerNames is not null)
+        Line(RustManufacturerWriter.CheckLine);
     if (idNames is not null)
         Line("    check_identifier(&pool, None, &mut row).await?;");
     if (rateNames is not null)
@@ -652,7 +660,7 @@
         Line("    fill_snapshot(&pool, &mut row, None).await?;");
     if (defNames is not null)
         Line("    let moves_default = settle_default(&pool, None, &mut row).await?;");
-    Line(idNames is not null ? RustPartyWriter.InsertLines : rateNames is not null ? RustRateWriter.InsertLines : priceNames is not null ? RustPriceWriter.InsertLines : $"    let row = {insertFn}(&pool, &row).await?;");
+    Line(makerNames is not null ? RustManufacturerWriter.InsertLines : idNames is not null ? RustPartyWriter.InsertLines : rateNames is not null ? RustRateWriter.InsertLines : priceNames is not null ? RustPriceWriter.InsertLines : $"    let row = {insertFn}(&pool, &row).await?;");
     if (defNames is not null)
         Line($"    let row = if moves_default {{\n        move_default(&pool, &row).await?;\n        repo::get_by_id(&pool, {(textKey ? "&" : "")}row.{t.Key.Name}).await?.ok_or(ApiError::NotFound)?\n    }} else {{\n        row\n    }};");
     if (tenantTable)
@@ -702,7 +710,7 @@
         Line("}");
         Line();
     }
-    Line($"async fn update(State(pool): State<Pool>, Path(id): Path<{keyType}>{userArgument}, ApiJson({(userPlan is not null || gated || tenantField is not null || nameActive is not null || contentPlan is not null || assetPlan is not null || linkTable || defNames is not null || snapNames is not null || docNames is not null || taxNames is not null || allowNames is not null || idNames is not null || rateNames is not null || priceNames is not null || payNames is not null ? "mut " : "")}row): ApiJson<{t.Struct}>) -> ApiResult<Json<{t.Struct}>> {{");
+    Line($"async fn update(State(pool): State<Pool>, Path(id): Path<{keyType}>{userArgument}, ApiJson({(userPlan is not null || gated || tenantField is not null || nameActive is not null || contentPlan is not null || assetPlan is not null || linkTable || defNames is not null || snapNames is not null || docNames is not null || taxNames is not null || allowNames is not null || makerNames is not null || idNames is not null || rateNames is not null || priceNames is not null || payNames is not null ? "mut " : "")}row): ApiJson<{t.Struct}>) -> ApiResult<Json<{t.Struct}>> {{");
     Line($"    if row.{t.Key.Name} != id {{");
     Line("        return Err(ApiError::BadRequest(\"The id in the URL and the id in the body differ.\".into()));");
     Line("    }");
@@ -745,6 +753,8 @@
         Line(RustAssetWriter.UpdateLines(t, assetPlan).TrimEnd((char)10));
     if (linkTable)
         Line(RustLinkWriter.CheckLine(t));
+    if (makerNames is not null)
+        Line(RustManufacturerWriter.UpdateCheckLine);
     if (idNames is not null)
         Line("    check_identifier(&pool, Some(id), &mut row).await?;");
     if (rateNames is not null)
@@ -788,6 +798,8 @@
         Line("    }");
         Line("    Ok(Json(saved))");
     }
+    else if (makerNames is not null)
+        Line(RustManufacturerWriter.UpdateLines(idArg));
     else if (idNames is not null)
         Line(RustPartyWriter.UpdateLines(idArg));
     else if (rateNames is not null)

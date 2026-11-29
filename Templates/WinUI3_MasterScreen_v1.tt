@@ -113,7 +113,8 @@
         bool shapeScreen = softScreen || validOnScreen;
         string validOnDay = effectivePlan is null ? "" : effectivePlan.From.CSharpBase() == "DateOnly" ? "DateOnly.FromDateTime((ValidOnDay ?? DateTimeOffset.Now).Date)" : "(ValidOnDay ?? DateTimeOffset.Now).Date";
         bool partyBox = !logOnly && PartyScreens.HasBox(Model, Project);   // PartyTables: a Find by identifier box in the bar; the grid then lists the parties found
-        bool listScreen = shapeScreen || partyBox;
+        bool makerBox = !logOnly && ManufacturerNumberScreens.HasBox(Model, Project);   // ManufacturerNumberTables: find by number in the bar; the grid then lists the products found
+        bool listScreen = shapeScreen || partyBox || makerBox;
         var allowBox = !logOnly && AllowanceScreens.HasBox(Model, Project);   // AllowanceCharges: the allowances, the charges and the net of one document in the bar
         var taxBox = !logOnly && TaxScreens.HasBox(Model, Project);   // TaxLines: the tax of one document by category and rate in the bar
         var paidBox = logOnly && PaymentScreens.HasPaidBox(Model, Project);   // LedgerTables: what a document has been paid, in the bar
@@ -122,10 +123,12 @@
         var payBox = !logOnly && PaymentScreens.HasBox(Model, Project);   // InstallmentTables: what the installments of a document come to, in the bar
         var priceNames = !logOnly && PriceScreens.HasBox(Model, Project) ? PriceScreens.CsNames(Model, Project) : null;   // PriceListTables: a lookup of the price in force in the bar; the grid stays the table's pages
         var rateNames = !logOnly && RateScreens.HasBox(Model, Project) ? RateScreens.CsNames(Model, Project) : null;   // RateTables: a lookup of the rate in force in the bar; the grid stays the table's pages
-        string shapeView = string.Join(" || ", new[] { partyBox ? PartyScreens.DesktopView : null, softScreen ? "ShowDeleted" : null, validOnScreen ? "ValidOnActive" : null }.Where(x => x is not null));
+        string shapeView = string.Join(" || ", new[] { makerBox ? ManufacturerNumberScreens.DesktopView : null, partyBox ? PartyScreens.DesktopView : null, softScreen ? "ShowDeleted" : null, validOnScreen ? "ValidOnActive" : null }.Where(x => x is not null));
         string shapeRows = !shapeScreen ? "" : softScreen && validOnScreen ? "ShowDeleted ? await _repo.GetDeletedAsync() : await _repo.GetCurrentAsync(" + validOnDay + ")" : softScreen ? "await _repo.GetDeletedAsync()" : "await _repo.GetCurrentAsync(" + validOnDay + ")";
         if (partyBox)
             shapeRows = shapeScreen ? $"{PartyScreens.DesktopView} ? await {PartyScreens.DesktopRows}() : {shapeRows}" : $"await {PartyScreens.DesktopRows}()";
+        if (makerBox)
+            shapeRows = shapeRows.Length > 0 ? $"{ManufacturerNumberScreens.DesktopView} ? await {ManufacturerNumberScreens.DesktopRows}() : {shapeRows}" : $"await {ManufacturerNumberScreens.DesktopRows}()";
         string actionWidth = logOnly ? (queue is null && inbound is null ? "90" : "170") : canClone ? "250" : "175";
         var assetShape = logOnly ? null : TableShapes.For(Model, Project).Asset;   // AssetTables: an Upload button in the bar and a Download button on a row
         var contentShape = logOnly ? null : TableShapes.For(Model, Project).Content;   // ContentTables: Publish, Unpublish and Archive buttons on a row (each shown only when it changes something)
@@ -239,7 +242,7 @@
 <# if (exportAll) { #>
                 <Button Content="Export all" FontWeight="Bold" Background="{ThemeResource SystemControlBackgroundBaseLowBrush}" Click="OnExportAllClick" />
 <# } #>
-<#= (partyBox ? PartyScreens.DesktopBox() : "") + (rateNames is not null ? RateScreens.DesktopBox() : "") + (priceNames is { } priceBar ? PriceScreens.DesktopBox(priceBar) : "") + (payBox ? PaymentScreens.DesktopBox() : "") + (paidBox ? PaymentScreens.DesktopBox(PaymentScreens.Paid) : "") + (stockBox ? StockScreens.DesktopBox() : "") + (catalogBox ? CatalogScreens.DesktopBox() : "") + (taxBox ? TaxDesktopScreens.Box() : "") + (allowBox ? AllowanceScreens.DesktopBox() : "") #><# if (softScreen) { #>
+<#= (makerBox ? ManufacturerNumberScreens.DesktopBox() : "") + (partyBox ? PartyScreens.DesktopBox() : "") + (rateNames is not null ? RateScreens.DesktopBox() : "") + (priceNames is { } priceBar ? PriceScreens.DesktopBox(priceBar) : "") + (payBox ? PaymentScreens.DesktopBox() : "") + (paidBox ? PaymentScreens.DesktopBox(PaymentScreens.Paid) : "") + (stockBox ? StockScreens.DesktopBox() : "") + (catalogBox ? CatalogScreens.DesktopBox() : "") + (taxBox ? TaxDesktopScreens.Box() : "") + (allowBox ? AllowanceScreens.DesktopBox() : "") #><# if (softScreen) { #>
                 <ToggleButton Content="Show deleted" IsChecked="{x:Bind ViewModel.ShowDeleted, Mode=TwoWay}" Click="OnShapeViewClick" />
 <# } #>
 <# if (validOnScreen) { #>
@@ -508,7 +511,7 @@ public sealed partial class <#= table #>ListPage : Page
 <#= DesktopGridExtras.ExportPageMembers(title.Pluralize(), false) #>
 <# } #>
 
-<#= (partyBox ? PartyScreens.DesktopHandlers().TrimEnd('\n') + "\n" : "") + (rateNames is not null ? RateScreens.DesktopHandlers() : "") + (priceNames is not null ? PriceScreens.DesktopHandlers() : "") + (payBox ? PaymentScreens.DesktopHandlers() : "") + (paidBox ? PaymentScreens.DesktopHandlers(PaymentScreens.Paid) : "") + (stockBox ? StockScreens.DesktopHandlers() : "") + (catalogBox ? CatalogScreens.DesktopHandlers() : "") + (taxBox ? TaxDesktopScreens.Handlers() : "") + (allowBox ? AllowanceScreens.DesktopHandlers() : "") #>
+<#= (makerBox ? ManufacturerNumberScreens.DesktopHandlers().TrimEnd('\n') + "\n" : "") + (partyBox ? PartyScreens.DesktopHandlers().TrimEnd('\n') + "\n" : "") + (rateNames is not null ? RateScreens.DesktopHandlers() : "") + (priceNames is not null ? PriceScreens.DesktopHandlers() : "") + (payBox ? PaymentScreens.DesktopHandlers() : "") + (paidBox ? PaymentScreens.DesktopHandlers(PaymentScreens.Paid) : "") + (stockBox ? StockScreens.DesktopHandlers() : "") + (catalogBox ? CatalogScreens.DesktopHandlers() : "") + (taxBox ? TaxDesktopScreens.Handlers() : "") + (allowBox ? AllowanceScreens.DesktopHandlers() : "") #>
 <# if (!logOnly) { #>
     private async void OnEditClick(object sender, RoutedEventArgs e)
     {
@@ -808,7 +811,7 @@ public partial class <#= table #>ListViewModel : ViewModelBase
     private DateTimeOffset? _validOnDay = DateTimeOffset.Now;
 
 <# } #>
-<#= partyBox ? PartyScreens.DesktopMembers() : "" #>    /// <summary> One list, not the pages of the search: the deleted rows, the rows valid on the day, or the parties that hold an identifier. </summary>
+<#= makerBox ? ManufacturerNumberScreens.DesktopMembers() : "" #><#= partyBox ? PartyScreens.DesktopMembers() : "" #>    /// <summary> One list, not the pages of the search: the deleted rows, the rows valid on the day, or the parties that hold an identifier. </summary>
     public bool ShapeView => <#= shapeView #>;
 
 <# } #>
@@ -1149,7 +1152,7 @@ public partial class <#= table #>ListViewModel : ViewModelBase
     }
 
 <# } #>
-<#= partyBox ? PartyScreens.WinUI3Rows(Model, Project, "_context") : "" #><# if (listScreen) { #>
+<#= makerBox ? ManufacturerNumberScreens.WinUI3Rows(Model, Project, "_context") : "" #><#= partyBox ? PartyScreens.WinUI3Rows(Model, Project, "_context") : "" #><# if (listScreen) { #>
     private async Task<(List<<#= table #>> Items, int TotalCount)> ShapeRowsAsync()
     {
         var items = <#= shapeRows #>;

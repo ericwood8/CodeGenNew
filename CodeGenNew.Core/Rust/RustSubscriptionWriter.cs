@@ -72,18 +72,36 @@ public static class RustSubscriptionWriter
             string valueType = IntType(limit.Value);
             string allLimitsSql = $"SELECT {Q(limit.Plan)}, {Q(limit.Key)}, {Q(limit.Value)} FROM {Table(limit.Table)}";
             o.Append(FillAll(LimitHelpers, ("§ALLOWED_SQL", Raw(allowedSql)), ("§ALL_LIMITS_SQL", Raw(allLimitsSql)), ("§VALUETYPE", valueType)));
-            o.Append("\nasync fn used(pool: &Pool, tenant: i32, key: &str) -> ApiResult<i64> {\n    let sql = match key {\n");
-            foreach (var l in limited)
-            {
-                string count = $"SELECT COUNT(*) FROM {Table(l.Table)} WHERE {Q(l.Tenant)} = {di.Placeholder(1)}" + (l.Deleted is null ? "" : $" AND {Q(l.Deleted)} = {di.BooleanLiteral(false)}");
-                o.Append($"        {RustNames.Str(l.LimitKey)} => {Raw(count)},\n");
-            }
             // a limit of UsageLimits is counted from the month's events of the usage ledger (src/routes/usage.rs), not from the rows of a table
+            var usageArms = new List<string>();
             foreach (var usageKey in project.UsageLimits)
                 if (UsagePlan.LedgerOfLimit(database, project, usageKey) is { } owner)
-                    o.Append($"        {RustNames.Str(usageKey)} => return crate::routes::usage::used_this_month{UsagePlan.RustSuffix(database, project, owner)}(pool, tenant, key).await.map(|used| used.ceil() as i64),\n");
-            o.Append("        _ => return Ok(0),\n    };\n    Ok(sqlx::query_scalar::<_, i64>(sql).bind(tenant).fetch_one(pool).await?)\n}\n");
-            o.Append("\n/// The limit a create route is counted against, or None when the path adds no row to a limited table.\nfn limit_key(path: &str) -> Option<&'static str> {\n");
+                    usageArms.Add($"{RustNames.Str(usageKey)} => crate::routes::usage::used_this_month{UsagePlan.RustSuffix(database, project, owner)}(pool, tenant, key).await.map(|used| used.ceil() as i64),\n");
+
+            // without a counted table there is no statement to run: a match whose arms all return would give the statement the type !
+            if (limited.Count > 0)
+            {
+                o.Append("\nasync fn used(pool: &Pool, tenant: i32, key: &str) -> ApiResult<i64> {\n    let sql = match key {\n");
+                foreach (var l in limited)
+                {
+                    string count = $"SELECT COUNT(*) FROM {Table(l.Table)} WHERE {Q(l.Tenant)} = {di.Placeholder(1)}" + (l.Deleted is null ? "" : $" AND {Q(l.Deleted)} = {di.BooleanLiteral(false)}");
+                    o.Append($"        {RustNames.Str(l.LimitKey)} => {Raw(count)},\n");
+                }
+                foreach (var arm in usageArms)
+                    o.Append("        " + arm.Replace("=> ", "=> return "));
+                o.Append("        _ => return Ok(0),\n    };\n    Ok(sqlx::query_scalar::<_, i64>(sql).bind(tenant).fetch_one(pool).await?)\n}\n");
+            }
+            else if (usageArms.Count > 0)
+            {
+                o.Append("\nasync fn used(pool: &Pool, tenant: i32, key: &str) -> ApiResult<i64> {\n    match key {\n");
+                foreach (var arm in usageArms)
+                    o.Append("        " + arm);
+                o.Append("        _ => Ok(0),\n    }\n}\n");
+            }
+            else
+                o.Append(NoUsed);
+            string pathName = limited.Count > 0 ? "path" : "_path";
+            o.Append($"\n/// The limit a create route is counted against, or None when the path adds no row to a limited table.\nfn limit_key({pathName}: &str) -> Option<&'static str> {{\n");
             foreach (var l in limited)
             {
                 string route = RustNames.Str(l.CreatePath.ToLowerInvariant());
@@ -97,7 +115,7 @@ public static class RustSubscriptionWriter
         {
             o.Append("\nasync fn allowed(_pool: &Pool, _plan: i32, _key: &str) -> ApiResult<Option<i64>> {\n    Ok(None)\n}\n");
             o.Append("\nasync fn allowed_by_plan(_pool: &Pool) -> ApiResult<HashMap<(i32, String), Option<i64>>> {\n    Ok(HashMap::new())\n}\n");
-            o.Append("\nasync fn used(_pool: &Pool, _tenant: i32, _key: &str) -> ApiResult<i64> {\n    Ok(0)\n}\n");
+            o.Append(NoUsed);
             o.Append("\nfn limit_key(_path: &str) -> Option<&'static str> {\n    None\n}\n");
         }
 
@@ -153,6 +171,8 @@ public static class RustSubscriptionWriter
         }
         return o.ToString();
     }
+
+    private const string NoUsed = "\nasync fn used(_pool: &Pool, _tenant: i32, _key: &str) -> ApiResult<i64> {\n    Ok(0)\n}\n";
 
     private const string Head = """"
 // Plans, subscriptions and entitlements (SubscriptionTable): a tenant's writes pause while its subscription is not active, a create past a plan limit is refused, and the subscription is read and changed through

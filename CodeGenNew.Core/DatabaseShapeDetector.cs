@@ -1,5 +1,6 @@
 using CodeGenNew.Core.Allowance;
 using CodeGenNew.Core.Catalog;
+using CodeGenNew.Core.Manufacturer;
 using System.Text.RegularExpressions;
 using CodeGenNew.Core.Party;
 using CodeGenNew.Core.Payment;
@@ -30,7 +31,7 @@ public static class DatabaseShapeDetector
         {
             foreach (var s in TableShapeDetector.Of(table, project))
                 yield return new(table.TableName, s);
-            foreach (var s in new[] { Polymorphic(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
+            foreach (var s in new[] { Polymorphic(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
                 Approval(table, database, project), RateDocument(table, database, project), DocumentTotals(table, database, project) })
                 if (s is not null)
                     yield return new(table.TableName, s);
@@ -152,6 +153,19 @@ public static class DatabaseShapeDetector
         string? problem = PartyPlan.Problems(database, listed).FirstOrDefault(p => p.StartsWith($"PartyTables: {parents[0]}", StringComparison.OrdinalIgnoreCase));
         string why = $"{scheme.Name} and {value.Name} identify a row of {parents[0]}";
         return new ShapeSuggestion("Party identifiers", "PartyTables", item, problem is null, problem is null ? why : $"{why}, but {problem}");
+    }
+
+    /// <summary> A table addressed by a manufacturer code and a catalog number, both text that cannot be NULL. </summary>
+    private static ShapeSuggestion? ManufacturerNumber(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (ManufacturerNumberPlan.IsProductTable(table.TableName, project) || ManufacturerNumberPlan.IsNumberTable(table.TableName, project) || table.PrimaryKeyColumns is not [{ IsIntegerColumn: true }])
+            return null;
+        var maker = FindColumn(table.Columns, ManufacturerNumberPlan.MakerColumns, c => c.IsStringColumn && !c.IsNullable);
+        var number = FindColumn(table.Columns, ManufacturerNumberPlan.NumberColumns, c => c.IsStringColumn && !c.IsNullable);
+        if (maker is null || number is null)
+            return null;
+        return Payment("ManufacturerNumberTables", "Products by manufacturer number", table.TableName, $"{maker.Name} and {number.Name} together look like the address of a product (the manufacturer and its catalog number)",
+            p => ManufacturerNumberPlan.Problems(database, p), table.TableName, project, project.ManufacturerNumberTables);
     }
 
     private static readonly string[] RateFromNames = [RatePlan.DefaultFrom, "FromCurrencyCode", "BaseCurrency", "BaseCurrencyCode", "SourceCurrency"];

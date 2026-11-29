@@ -131,6 +131,9 @@
         partyNames = new PythonPartyWriter.PartyNames(t.Class, key, identifierTable.Class, identifierTable.Module, identifierTable.FieldOf(partyPlan.Link).Name,
             identifierTable.FieldOf(partyPlan.Scheme).Name, identifierTable.FieldOf(partyPlan.Value).Name);
     }
+    // ManufacturerNumberTables: the product is known by manufacturer code and catalog number
+    var makerNames = log || tenantTable || scoped || people || sharedTenant ? null : PythonManufacturerWriter.NamesFor(ManufacturerNumberPlan.For(Model, Project), t, Project);
+    bool makerRedirect = makerNames is not null && PythonManufacturerWriter.NeedsRedirect(makerNames);
     // RateTables: a rate keeps its currencies trimmed and upper case, a rate above zero and one row per pair and day, and GET rate answers the latest rate on or before a day
     var ratePlan = log || tenantTable || scoped || tenanted ? null : RatePlan.For(Model, Project);
     var rateDay = FieldOf(ratePlan?.Day);
@@ -224,14 +227,14 @@
         Line("from decimal import Decimal");
     if (tenantTable)
         Line("from typing import Any");
-    if (textKey)
+    if (textKey || makerRedirect)
         Line("from urllib.parse import quote");
     bool uuidFilter = search && t.KeyFilters.Any(k => k.Field.Annotation == "UUID");
     if (guidKey)
         Line("from uuid import UUID, uuid4");
     else if (uuidFilter)
         Line("from uuid import UUID");
-    if (clonedDates.Count > 0 || tenantTable || textKey || guidKey || uuidFilter || contentNames is not null || docNames is not null || taxNames is not null || allowNames is not null || totalsNames is not null || payNames?.UsesDecimal == true)
+    if (clonedDates.Count > 0 || tenantTable || textKey || makerRedirect || guidKey || uuidFilter || contentNames is not null || docNames is not null || taxNames is not null || allowNames is not null || totalsNames is not null || payNames?.UsesDecimal == true)
         Line();
     bool castsEnum = search && t.Filters.Any(f => f.Field.Column.DbCastType is not null);
     var sqlalchemy = new List<string> { "select" };
@@ -250,8 +253,10 @@
         if (defNames is null)
             sqlalchemy.Add("update as sql_update");
     }
-    if (search || userPlan is not null || nameActive is not null || idNames is not null || partyNames is not null || rateNames is not null)
+    if (search || userPlan is not null || nameActive is not null || idNames is not null || partyNames is not null || rateNames is not null || makerNames is not null)
         sqlalchemy.Add("func");
+    if (makerRedirect && !sqlalchemy.Contains("or_"))
+        sqlalchemy.Add("or_");
     bool castsLookup = t.LookupName is { } castName && castName.Annotation != "str";
     if (castsEnum || castsLookup)
     {
@@ -271,6 +276,8 @@
             if (!sqlalchemy.Contains(word))
                 sqlalchemy.Add(word);
     Line("from fastapi import " + string.Join(", ", new[] { "APIRouter", "Depends" }.Concat(search || priceNames is not null || effNames is not null || contentNames is not null || rateNames is not null || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null || payNames?.HasRoute == true || stockNames is not null || catalogNames is not null ? ["Query"] : []).Concat(log && payNames?.Kind != PythonPaymentWriter.Kind.Ledger ? [] : ["Response"])));
+    if (makerRedirect)
+        Line("from fastapi.responses import RedirectResponse");
     if (tenantTable)
         Line("from pydantic import BaseModel, ConfigDict, Field");
     else if (stockNames is not null)
@@ -324,6 +331,8 @@
     if (catalogNames is not null)
         foreach (var related in catalogNames.Related)
             Line($"from app.models.{related.Module} import {related.Class}");
+    if (makerNames?.Numbers is { } makerNumbers)
+        Line($"from app.models.{makerNumbers.Module} import {makerNumbers.Class}");
     if (docRateTable is not null)
         Line($"from app.routes.{docRateTable.Module} import find_rate");
     if (taxCategoryTable is not null)
@@ -506,6 +515,12 @@
         Line();
         Line(PythonDefaultWriter.Helpers(defNames).TrimEnd('\n'));
     }
+    if (makerNames is not null)
+    {
+        Line();
+        Line();
+        Line(PythonManufacturerWriter.Helper(makerNames).TrimEnd('\n'));
+    }
     if (idNames is not null)
     {
         Line();
@@ -606,6 +621,13 @@
 
     if (treePlan is not null)
         Line(PythonTreeWriter.TreeRoute(treeNames!, t.Route, readDepends, userParameter));
+
+    if (makerNames is not null)
+    {
+        Line();
+        Line(PythonManufacturerWriter.Routes(makerNames, t.Route, t.Schema, readDepends, userParameter).TrimEnd('\n'));
+        Line();
+    }
 
     if (partyNames is not null)
     {
@@ -885,6 +907,11 @@
     }
     if (t.HashField is { IsNullable: false } newHash)
         Line($"    row.{newHash.Name} = \"\"   # a person with no password cannot sign in; set-password writes the hash");
+    if (makerNames is not null)
+    {
+        Line("    check_manufacturer_number(session, row)");
+        Line(PythonManufacturerWriter.PairLine(makerNames));
+    }
     if (idNames is not null)
     {
         Line("    check_identifier(session, row)");
@@ -925,6 +952,8 @@
     Line("        session.rollback()");
     if (idNames is not null)
         Line(PythonPartyWriter.RefusedLines("None"));
+    if (makerNames is not null)
+        Line(PythonManufacturerWriter.RefusedLines("None"));
     if (rateNames is not null)
         Line(PythonRateWriter.RefusedLines("None"));
     if (priceNames is not null)
@@ -1044,6 +1073,11 @@
         Line("            continue");
     }
     Line("        setattr(row, name, value)");
+    if (makerNames is not null)
+    {
+        Line("    check_manufacturer_number(session, row)");
+        Line(PythonManufacturerWriter.PairLine(makerNames));
+    }
     if (idNames is not null)
     {
         Line("    check_identifier(session, row)");
@@ -1085,6 +1119,8 @@
     Line("        session.rollback()");
     if (idNames is not null)
         Line(PythonPartyWriter.RefusedLines("id"));
+    if (makerNames is not null)
+        Line(PythonManufacturerWriter.RefusedLines("id"));
     if (rateNames is not null)
         Line(PythonRateWriter.RefusedLines("id"));
     if (priceNames is not null)

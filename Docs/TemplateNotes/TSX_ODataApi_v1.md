@@ -13,3 +13,5 @@ It is the OData twin of `TSX_Api`: the same model (`models/<table>`), the same r
 `InstallmentTables`: the module has a `schedule` method over the table's REST route (a price table gets its `priceOn` there too).
 
 A product table of `FacetTables` gets `catalogFacets` and `catalogNarrow` in its OData api module too, over the REST routes (OData has no such query).
+
+A product table of `ManufacturerNumberTables` gets `byNumber` over the REST route.

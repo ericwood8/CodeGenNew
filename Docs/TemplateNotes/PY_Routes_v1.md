@@ -65,3 +65,5 @@ The names the tax, allowance and totals writers work from are built in Core, not
 A product table of `FacetTables` gets `catalog_filters` and `catalog_matching` and the routes `GET facets` and `GET narrow` (`PythonCatalogWriter`): the keyword lowers both sides of a `contains`, several values of one attribute are alternatives, different attributes all have to match, and an attribute is counted without its own filter. The module also imports the attribute table's model.
 
 With a number column the product table's `catalog_filters` also reads `range=Name:Min:Max`, `catalog_matching` keeps the products with a number inside it and each group answers `min`, `max`, `selectedMin` and `selectedMax`; the keyword is also matched against the attribute values. With `FacetFullText` (SQL Server) the keyword is `func.contains(column, query)` with the words as prefixes.
+
+A product table of `ManufacturerNumberTables` gets the same rule and the routes `GET by-number` and `GET by-manufacturer/{code}/{number}` (`PythonManufacturerWriter`).

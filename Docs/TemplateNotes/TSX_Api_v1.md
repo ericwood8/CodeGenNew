@@ -69,3 +69,5 @@ With `ApiAuth=true` and a `GuardedColumns` rule that names this table the module
 A product table of `FacetTables` also gets `catalogFacets` and `catalogNarrow`, which ask `GET facets` and `GET narrow` (the keyword and the chosen `Name:Value` pairs are query parameters).
 
 `catalogFacets` and `catalogNarrow` also send the chosen ranges (`range=Name:Min:Max`).
+
+A product table of `ManufacturerNumberTables` gets `byNumber(value, manufacturer)` (`ManufacturerNumberScreens`).

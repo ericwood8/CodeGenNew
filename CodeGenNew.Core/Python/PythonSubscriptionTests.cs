@@ -2,6 +2,7 @@ using static CodeGenNew.Core.TemplateText;
 using System.Text;
 using CodeGenNew.Core.Rust;
 using CodeGenNew.Core.Tenant;
+using CodeGenNew.Core.Usage;
 
 namespace CodeGenNew.Core.Python;
 
@@ -59,7 +60,7 @@ public static class PythonSubscriptionTests
         }
         o.Append(WithNames(RouteCases, ("§PLATFORM_TYPE", SubscriptionWords.OnlyPlatformType)));
         o.Append(WithNames(PlansCase, ("§PRICELINE", subscription.PlanPrice is null ? "" : "    assert info[\"planPrice\"] == mine[\"price\"], \"the view shows the price of the tenant's plan\"\n"),
-            ("§LIMITCOUNT", SubscriptionFeature.LimitedTables(database, project).Count.ToString())));
+            ("§LIMITCOUNT", (SubscriptionFeature.LimitedTables(database, project).Count + project.UsageLimits.Count(k => UsagePlan.LedgerOfLimit(database, project, k) is not null)).ToString())));
         if (SubscriptionFeature.HasWebhook(database, project))
         {
             o.Append(WithNames(WebhookCase, ("§SECRETNAME", project.SubscriptionWebhookSecret!), ("§WEBHOOKPATH", SubscriptionWords.WebhookPath), ("§HEADER", SubscriptionWords.WebhookHeader),

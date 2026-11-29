@@ -2,6 +2,8 @@ using System.Data;
 using CodeGenNew.Core.Api;
 using CodeGenNew.Core.Party;
 
+using CodeGenNew.Core.Manufacturer;
+
 namespace CodeGenNew.Core;
 
 /// <summary> Which tables a grid offers a Clone button for, and what a clone of one needs: the same rules SP_Clone follows when it writes <c>&lt;Table&gt;_Clone</c> (the
@@ -37,7 +39,7 @@ public static class CloneShape
         && !m.IsNameActiveTable
         && OverrideColumns(m).All(c => c.IsStringColumn && c.DbCastType is null)
         && !project.NoClone(m.TableName)
-        && !EffectiveDatePlan.IsListed(m.TableName, project) && !DefaultRowPlan.IsListed(m.TableName, project) && !PartyPlan.IsIdentifierTable(m.TableName, project);
+        && !EffectiveDatePlan.IsListed(m.TableName, project) && !DefaultRowPlan.IsListed(m.TableName, project) && !PartyPlan.IsIdentifierTable(m.TableName, project) && !ManufacturerNumberPlan.IsProductTable(m.TableName, project);
 
     /// <summary> Why CanClone is false, for a template's header comment or an error; null when it is true. </summary>
     public static string? WhyNot(TableModel m, ProjectSettings project)
@@ -47,6 +49,7 @@ public static class CloneShape
         if (EffectiveDatePlan.IsListed(m.TableName, project)) return "a copy would have the same period as the row it copies (EffectiveDatedTables)";
         if (DefaultRowPlan.IsListed(m.TableName, project)) return "a copy of the default row would be a second default (DefaultRowTables)";
         if (PartyPlan.IsIdentifierTable(m.TableName, project)) return "a copy would repeat the identifier of the row it copies (PartyTables)";
+        if (ManufacturerNumberPlan.IsProductTable(m.TableName, project)) return "a copy would repeat the manufacturer and catalog number of the row it copies (ManufacturerNumberTables)";
         if (m.PrimaryKeyColumns.Count != 1 || !m.PrimaryKeyColumns[0].IsIdentity || !m.PrimaryKeyColumns[0].IsInt32Column)
             return "its key is not a single database-assigned int (a clone needs a new key from the routine)";
         if (m.IsNameActiveTable) return "it is a name/active table (hand-maintained repository)";

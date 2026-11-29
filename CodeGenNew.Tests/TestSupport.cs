@@ -97,7 +97,7 @@ internal static class Sample
         string name, SqlDbType type, bool nullable = false, bool primaryKey = false, bool identity = false,
         int? characters = null, int? precision = null, int? scale = null, string? defaultSql = null, int ordinal = 0,
         bool modifiedUserColumn = false, bool createDateColumn = false, bool createUserColumn = false,
-        bool inUniqueIndex = false, bool currency = false, List<string>? choices = null, string? enumType = null, string? textType = null, string? spatialType = null, int srid = 0, List<string>? setValues = null, int? bitWidth = null, TextNotation? checkNotation = null, string? sqlDeclaration = null, CheckRange? check = null, bool computed = false, bool modifiedDateColumn = false, string? description = null, string? notBefore = null)
+        bool inUniqueIndex = false, bool currency = false, List<string>? choices = null, string? enumType = null, string? textType = null, string? spatialType = null, int srid = 0, List<string>? setValues = null, int? bitWidth = null, TextNotation? checkNotation = null, string? sqlDeclaration = null, CheckRange? check = null, bool computed = false, bool modifiedDateColumn = false, string? description = null, string? notBefore = null, string? databaseName = null)
     {
         bool isText = type is SqlDbType.Char or SqlDbType.VarChar or SqlDbType.NChar or SqlDbType.NVarChar;
         bool isUnicode = type is SqlDbType.NChar or SqlDbType.NVarChar;
@@ -112,6 +112,7 @@ internal static class Sample
         return new ColumnModel
         {
             Name = name,
+            DatabaseName = databaseName,
             QuotedName = "[" + name + "]",
             SqlType = type,
             SqlTypeDeclaration = sqlDeclaration ?? declaration,

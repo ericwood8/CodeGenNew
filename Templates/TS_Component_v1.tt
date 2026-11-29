@@ -215,6 +215,9 @@
             H("        <button class=\"btn btn-outline-secondary\" type=\"button\" (click)=\"clearSearch()\"> Clear </button>");
             H("    </div>");
         }
+        bool makerBox = !oneRow && ManufacturerNumberScreens.HasBox(Model, Project);   // ManufacturerNumberTables: find by number, and the address that opens a product
+        if (makerBox)
+            foreach (string line in ManufacturerNumberScreens.AngularBox()) H(line);
         bool partyBox = !oneRow && PartyScreens.HasBox(Model, Project);   // the OData screen asks the same REST route through its OData service
         if (partyBox)
             foreach (string line in PartyScreens.AngularBox()) H(line);
@@ -769,7 +772,7 @@
             spec.Append("    expect(component.selectedRow).not.toBeNull();\n    expect(component.adding).toBe(true);\n  });\n});\n");
         }
         else
-        spec.Append("  it('should create', () => {\n    expect(component).toBeTruthy();\n  });\n\n" + string.Join("\n", nameActive ? (odata ? odataListSpecs : listSpecs) : pagingSpecs) + (rowSpecs.Count > 0 ? "\n" + string.Join("\n", rowSpecs) : "") + (columnSpecs.Count > 0 ? "\n" + string.Join("\n", columnSpecs) : "") + (catalogBox ? "\n" + CatalogScreens.AngularBoxTest(keyProp) : "") + (partyBox ? "\n" + PartyScreens.AngularBoxTest() : "") + (rateNames is { } rateSpec ? "\n" + RateScreens.AngularBoxTest(rateSpec) : "") + (priceNames is { } priceSpec ? "\n" + PriceScreens.AngularBoxTest(priceSpec) : "") + (paidBox ? "\n" + PaymentScreens.AngularBoxTest(PaymentScreens.Paid) : "") + (paymentBox ? "\n" + PaymentScreens.AngularBoxTest() : "") + (taxBox ? "\n" + TaxScreens.AngularBoxTest() : "") + (allowBox ? "\n" + AllowanceScreens.AngularBoxTest() : "") + "\n});\n");
+        spec.Append("  it('should create', () => {\n    expect(component).toBeTruthy();\n  });\n\n" + string.Join("\n", nameActive ? (odata ? odataListSpecs : listSpecs) : pagingSpecs) + (rowSpecs.Count > 0 ? "\n" + string.Join("\n", rowSpecs) : "") + (columnSpecs.Count > 0 ? "\n" + string.Join("\n", columnSpecs) : "") + (catalogBox ? "\n" + CatalogScreens.AngularBoxTest(keyProp) : "") + (makerBox ? "\n" + ManufacturerNumberScreens.AngularBoxTest() : "") + (partyBox ? "\n" + PartyScreens.AngularBoxTest() : "") + (rateNames is { } rateSpec ? "\n" + RateScreens.AngularBoxTest(rateSpec) : "") + (priceNames is { } priceSpec ? "\n" + PriceScreens.AngularBoxTest(priceSpec) : "") + (paidBox ? "\n" + PaymentScreens.AngularBoxTest(PaymentScreens.Paid) : "") + (paymentBox ? "\n" + PaymentScreens.AngularBoxTest() : "") + (taxBox ? "\n" + TaxScreens.AngularBoxTest() : "") + (allowBox ? "\n" + AllowanceScreens.AngularBoxTest() : "") + "\n});\n");
         if (writeRoles.Count > 0 && !oneRow) spec.Append(WriteRoleSpec.For(Project, cls, writeRoles));
         if (testRow is not null && !oneRow) spec.Append(testRow.AngularOpenedFromAnotherPage(title, cls));
 
@@ -787,6 +790,8 @@
         // the page that opened a row, the page, the sort and the search boxes are the base's. This class names its service and key and keeps what is the table's own: the starting row, the date boxes, the drop-down lists.
         string keyGeneric = keyType.Kind == KeyKind.Int ? "" : ", " + keyType.TypeScript;
         T(readOnly ? "import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, inject } from '@angular/core';" : "import { ChangeDetectionStrategy, Component, inject } from '@angular/core';");
+        if (makerBox)
+            foreach (string line in ManufacturerNumberScreens.AngularImports) T(line);
         if (catalogBox) T(CatalogScreens.AngularImport);
         T($"import {{ {baseName} }} from '../../{modelsFolder}/{stem}';");
         T($"import {{ {serviceClass}{(queue is not null ? ", QueueStats" : "")}{(inbound is not null ? ", InboundStatus" : "")} }} from '../../{servicesFolder}/{serviceFile}';");
@@ -1104,6 +1109,8 @@
             T(Ahead(p) ? $"    return this.{NamesOf(p)}.name(id);" : $"    return this.{p.List}.find((p) => p.{p.KeyJson} === id)?.{p.DisplayJson} ?? '';");
             T("  }");
         }
+        if (makerBox)
+            foreach (string line in ManufacturerNumberScreens.AngularHandlers(Model, Project, ScreenNames.Route(Model.TableName), !nameActive)) T(line);
         if (partyBox)
             foreach (string line in PartyScreens.AngularHandlers(!nameActive)) T(line);
         if (rateNames is { } rateHandlers)

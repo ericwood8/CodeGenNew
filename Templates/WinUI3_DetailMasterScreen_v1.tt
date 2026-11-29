@@ -1288,9 +1288,27 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
 <#
                 foreach (var child in editChildren)
                     Write(PartyScreens.EditRowsCheckLines(Project, Model, child.Table, child.Var + "Edit", "_context", "Refused"));
+                Write(ManufacturerNumberScreens.RaceLines(Project, Model, "_context"));   // another writer took the manufacturer and catalog number between the check and the save
 #>
             ErrorMessage = "The rows could not be saved.";
             return false;
+        }
+        return true;
+<#
+            }
+            else if (ManufacturerNumberScreens.RaceLines(Project, Model, "_context") is { Length: > 0 } race)
+            {
+#>
+        try
+        {
+            if (_editing is null)
+                await _repo.AddAsync(entity);
+            else
+                await _repo.UpdateAsync(entity.<#= keyProp #>, entity);
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+<#= race #>            throw;
         }
         return true;
 <#

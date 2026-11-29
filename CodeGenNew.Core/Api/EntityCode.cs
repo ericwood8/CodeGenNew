@@ -90,7 +90,7 @@ public static class EntityCode
         }
 
         // the rest of the columns
-        foreach (var c in model.Columns.Where(c => !c.IsPrimaryKey && !fkByColumn.ContainsKey(c.Name) && !(nameActive && (c == model.RequiredNameColumn || c == model.IsActiveColumn))))
+        foreach (var c in model.Columns.Where(c => !c.IsPrimaryKey && !fkByColumn.ContainsKey(c.Name) && !model.BaseClassColumns.Contains(c)))
         {
             B();
             bool isBit = c.IsBooleanColumn;
