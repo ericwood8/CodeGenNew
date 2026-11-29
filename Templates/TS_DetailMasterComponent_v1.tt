@@ -146,7 +146,11 @@
                        + (money.Min is { } lo ? $" [min]=\"{lo}\"" : "") + (money.Max is { } hi ? $" [max]=\"{hi}\"" : "") + $" [(ngModel)]=\"{model}\"{req}>";
             }
             if (kind == ChildInputKind.Number)
-                return $"<input type=\"number\" {name} [(ngModel)]=\"{model}\"{child.NumberBoxOf(c).Html}{req}>";
+            {
+                string numberInput = $"<input type=\"number\" {name} [(ngModel)]=\"{model}\"{child.NumberBoxOf(c).Html}{req}>";
+                return OrderRuleRows.For(Project, child.Table, child.Link.ReferencingColumns[0], child.EditColumns) is { } ruled && ruled.QuantityJson == JsonNames.Camel(c.Name)   // OrderQuantityTables
+                    ? OrderQuantityScreens.AngularRowInput(ruled, child.Name, numberInput) : numberInput;
+            }
             string max = IsText(c) && Chars(c) > 0 ? $" maxlength=\"{Chars(c)}\"" : "";
             return $"<input type=\"text\" {name} [(ngModel)]=\"{model}\"{max}{req}>";
         }
@@ -489,7 +493,11 @@
             else if (formColumn.IsNumberBoxField)
             {
                 // A whole-number column carries the limits its name and SQL type imply (a month 1-12, a year MinYear-MaxYear, ...); a typed key is read-only once the row exists.
-                H($"                <input type=\"number\" id=\"{id}\" name=\"{id}\" [(ngModel)]=\"{model}\"{NumberBox.For(Model.TableName, c, Project).Html}{(formColumn.IsTypedNumberKeyField ? " [readonly]=\"!adding\"" : "")} placeholder=\"{form.Field(c).Placeholder}\"{req}>");
+                var numbers = NumberBox.For(Model.TableName, c, Project);
+                bool ruled = OrderQuantityScreens.IsQuantity(Model, c, Project);   // OrderQuantityTables: the box steps by the product's rule, which is written under it
+                string numberLimits = ruled ? OrderQuantityScreens.AngularInputAttributes(numbers.Step, numbers.Min) + (numbers.Max is { } most ? $" max=\"{most}\"" : "") + (numbers.Characters is { } wide ? $" style=\"width: {wide}ch\"" : "") : numbers.Html;
+                H($"                <input type=\"number\" id=\"{id}\" name=\"{id}\" [(ngModel)]=\"{model}\"{numberLimits}{(formColumn.IsTypedNumberKeyField ? " [readonly]=\"!adding\"" : "")} placeholder=\"{form.Field(c).Placeholder}\"{req}>");
+                if (ruled) H(OrderQuantityScreens.AngularHint);
             }
             else if (formColumn.IsMultilineField)
             {
@@ -1201,6 +1209,9 @@
             T($"    this.{child.Variable}Rows = this.{child.Variable}Rows.filter((r) => r !== row);");
             T("  }");
         }
+        foreach (var child in editableChildren)
+            if (OrderRuleRows.For(Project, child.Table, child.Link.ReferencingColumns[0], child.EditColumns) is { } ruledRows)
+                foreach (string line in OrderQuantityScreens.AngularRowMethod(ruledRows, child.Name, $"{apiPrefix}/{child.ApiRoute}", keyProp)) T(line);
         if (editableChildren.Count > 0)
         {
             T();
@@ -1373,6 +1384,8 @@
             T("    return typeof value === 'string' ? value.replace(/^(\\d{4}-\\d{2}-\\d{2})T.*$/, '$1') : String(value);");
             T("  }");
         }
+        if (OrderQuantityScreens.HasBox(Model, Project) && TableShapes.For(Model, Project).Asset is null)   // OrderQuantityTables: the rule of the picked product
+            foreach (string line in OrderQuantityScreens.AngularHandlers(Model, Project)) T(line);
         if (makerBox)
             foreach (string line in ManufacturerNumberScreens.AngularHandlers(Model, Project, ScreenNames.Route(Model.TableName), !nameActive)) T(line);
         if (partyBox)

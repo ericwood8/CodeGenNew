@@ -90,6 +90,7 @@ public static class ProjectGenerator
         SnapshotPlan.Remember(database, project);
         PartyPlan.Remember(database, project);
         ManufacturerNumberPlan.Remember(database, project);
+        Core.OrderQuantity.OrderQuantityPlan.Remember(database, project);
         RatePlan.Remember(database, project);
         progress?.Invoke($"Read {database.Tables.Count} tables of [{options.Schema}].");
         var keptTables = LeaveOutTables(database, project, report);

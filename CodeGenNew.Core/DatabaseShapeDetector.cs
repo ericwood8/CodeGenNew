@@ -31,7 +31,7 @@ public static class DatabaseShapeDetector
         {
             foreach (var s in TableShapeDetector.Of(table, project))
                 yield return new(table.TableName, s);
-            foreach (var s in new[] { Polymorphic(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
+            foreach (var s in new[] { Polymorphic(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
                 Approval(table, database, project), RateDocument(table, database, project), DocumentTotals(table, database, project) })
                 if (s is not null)
                     yield return new(table.TableName, s);
@@ -166,6 +166,19 @@ public static class DatabaseShapeDetector
             return null;
         return Payment("ManufacturerNumberTables", "Products by manufacturer number", table.TableName, $"{maker.Name} and {number.Name} together look like the address of a product (the manufacturer and its catalog number)",
             p => ManufacturerNumberPlan.Problems(database, p), table.TableName, project, project.ManufacturerNumberTables);
+    }
+
+    private static readonly string[] OrderLineNames = ["OrderLine", "OrderItem", "OrderDetail", "CartItem", "CartLine"];
+
+    /// <summary> An order or cart line whose product holds a smallest quantity or a multiple. </summary>
+    private static ShapeSuggestion? OrderRules(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (OrderQuantity.OrderQuantityPlan.IsLineTable(table.TableName, project) || !OrderLineNames.Any(n => table.TableName.EndsWith(n, StringComparison.OrdinalIgnoreCase))
+            || OrderQuantity.OrderQuantityPlan.Resolve(new(table.TableName, null, null, null, null), database, project, out _) is not { } rule)
+            return null;
+        string columns = string.Join(" and ", new[] { rule.Minimum?.Name, rule.Multiple?.Name }.OfType<string>());
+        return Payment("OrderQuantityTables", "Order quantity rules", table.TableName, $"{rule.Product.TableName} has {columns}, which the quantity of {table.TableName} can be checked against",
+            p => OrderQuantity.OrderQuantityPlan.Problems(database, p), table.TableName, project, project.OrderQuantityTables);
     }
 
     private static readonly string[] RateFromNames = [RatePlan.DefaultFrom, "FromCurrencyCode", "BaseCurrency", "BaseCurrencyCode", "SourceCurrency"];

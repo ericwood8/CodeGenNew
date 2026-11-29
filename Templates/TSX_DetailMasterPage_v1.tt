@@ -62,7 +62,7 @@
         string Gate(string jsx) => gated ? "{canWrite && " + jsx + "}" : jsx;
         bool nameActive = form.IsNameActive;   // a Name and an IsActive column: the whole list is read, narrowed by a name box and an Active only check box on the page, with no paging or sort
         string problemCall = odata ? "problemText" : "problemDetail";   // reads the API's own words from a problem answer
-        bool partyTaken = !odata && (PartyScreens.SaysTaken(Model, Project) || ManufacturerNumberScreens.HasBox(Model, Project) || TableShapes.For(Model, Project).DefaultRow is not null);   // an identifier pair or a manufacturer number another row holds, and a default row that cannot move, are refused (409) in the API's own words
+        bool partyTaken = !odata && (PartyScreens.SaysTaken(Model, Project) || ManufacturerNumberScreens.HasBox(Model, Project) || OrderQuantityScreens.HasBox(Model, Project) || TableShapes.For(Model, Project).DefaultRow is not null);   // an identifier pair or a manufacturer number another row holds, and a default row that cannot move, are refused (409) in the API's own words
         string pageName = odata ? baseName + "ODataDetailMasterPage" : baseName + "DetailMasterPage";
         string apiVar = odata ? ReactNames.ODataApiVar(Model.TableName) : ReactNames.ApiVar(Model.TableName);
         string apiFile = odata ? ReactNames.ODataApiFile(Model.TableName) : ReactNames.ApiFile(Model.TableName);
@@ -146,6 +146,8 @@
                 return $"<CurrencyInput label=\"{GridCaption.For(c, c.Label)}\" value={{row.{prop}}} onChange={{(value) => {change("value ?? " + (c.IsNullable ? "null" : "0"))}}} digits={{{money.Digits}}} currency=\"{money.Currency}\""
                        + (money.Min is { } lo ? $" min={{{lo}}}" : "") + (money.Max is { } hi ? $" max={{{hi}}}" : "") + $"{req} />";
             }
+            if (kind == ChildInputKind.Number && OrderRuleRows.For(Project, child.Table, child.Link.ReferencingColumns[0], child.EditColumns) is { } ruled && ruled.QuantityJson == prop)   // OrderQuantityTables
+                return OrderQuantityScreens.ReactRowInput(ruled, $"{apiPrefix}/{child.ApiRoute}", keyProp, aria, change, child.NumberBoxOf(c).Jsx, req);
             if (kind == ChildInputKind.Number)
                 return $"<input type=\"number\" {aria} value={{row.{prop} ?? ''}} onChange={{(event) => {change(number)}}}{child.NumberBoxOf(c).Jsx}{req} />";
             string max = IsText(c) && Chars(c) > 0 ? $" maxLength={{{Chars(c)}}}" : "";
@@ -367,6 +369,8 @@
                 T();
             }
         }
+        if (editableChildren.Any(ch => OrderRuleRows.For(Project, ch.Table, ch.Link.ReferencingColumns[0], ch.EditColumns) is not null))
+            foreach (string line in OrderQuantityScreens.ReactRowComponent()) T(line);
         T($"export function {pageName}() {{");
         T($"  const [{listName}, {setList}] = useState<{baseName}[]>([]);");
         T($"  const [shownRows, hideRow] = useOptimistic({listName}, (current, id: {keyTs}) => current.filter((row) => row.{keyProp} !== id)); // a deleted row leaves the grid at once and comes back if the delete is refused");
@@ -406,6 +410,8 @@
         bool makerBox = ManufacturerNumberScreens.HasBox(Model, Project);   // ManufacturerNumberTables: find by number, and the address that opens a product
         if (makerBox)
             foreach (string line in ManufacturerNumberScreens.ReactHandlers(apiVar, setList, !nameActive)) T(line);
+        if (OrderQuantityScreens.HasBox(Model, Project))   // OrderQuantityTables: the rule of the picked product, over the REST route on the OData page too
+            foreach (string line in OrderQuantityScreens.ReactHandlers(Model, Project, apiVar)) T(line);
         bool partyBox = PartyScreens.HasBox(Model, Project);   // the OData page asks the same REST route through its OData module
         if (partyBox)
             foreach (string line in PartyScreens.ReactHandlers(apiVar, setList, !nameActive)) T(line);
@@ -1342,14 +1348,17 @@
             else if (formColumn.IsNumberBoxField)
             {
                 var box = NumberBox.For(Model.TableName, c, Project);
+                bool ruled = OrderQuantityScreens.IsQuantity(Model, c, Project);   // OrderQuantityTables: the box steps by the product's rule, which is written under it
+                if (ruled) T("            <div>");
                 T($"            <input");
                 T($"              id=\"{id}\"");
                 T("              type=\"number\"");
                 T($"              aria-label=\"{c.Label}\"");
                 if (box.Characters is { } boxWidth) T($"              style={{{{ width: '{boxWidth}ch' }}}}");
-                if (box.Step is { } step) T($"              step=\"{step}\"");
+                if (ruled) foreach (string line in OrderQuantityScreens.ReactInputAttributes(box.Step, box.Min)) T(line);
+                if (!ruled && box.Step is { } step) T($"              step=\"{step}\"");
                 // A whole-number column carries the limits its name and SQL type imply (a month 1-12, a year MinYear-MaxYear, ...).
-                if (box.Min is { } min) T($"              min=\"{min}\"");
+                if (!ruled && box.Min is { } min) T($"              min=\"{min}\"");
                 if (box.Max is { } max) T($"              max=\"{max}\"");
                 T($"              value={{selectedRow.{prop}}}");
                 T($"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: Number(event.target.value) }})}}");
@@ -1357,6 +1366,11 @@
                 T($"              placeholder=\"{form.Field(c).Placeholder}\"");
                 if (form.Field(c).IsRequired) T("              required");
                 T("            />");
+                if (ruled)
+                {
+                    T(OrderQuantityScreens.ReactHint);
+                    T("            </div>");
+                }
             }
             else if (formColumn.IsMultilineField)
             {

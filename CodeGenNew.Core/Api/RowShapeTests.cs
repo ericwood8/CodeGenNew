@@ -23,7 +23,7 @@ public static class RowShapeTests
         var asset = TableShapes.For(table, project).Asset;
         var defaultRow = TableShapes.For(table, project).DefaultRow;
         var identifiers = PartyPlan.IdentifiersOf(table, project);
-        if (tree is null && soft is null && effective is null && content is null && asset is null && defaultRow is null && identifiers is null && ManufacturerNumberPlan.For(table, project) is null && !RateApiTests.Applies(table, project) && !TaxApiTests.Applies(table, project) && !AllowanceApiTests.Applies(table, project) && !DocumentTotalsApiTests.Applies(table, project))
+        if (tree is null && soft is null && effective is null && content is null && asset is null && defaultRow is null && identifiers is null && ManufacturerNumberPlan.For(table, project) is null && OrderQuantity.OrderQuantityPlan.For(table, project) is null && !RateApiTests.Applies(table, project) && !TaxApiTests.Applies(table, project) && !AllowanceApiTests.Applies(table, project) && !DocumentTotalsApiTests.Applies(table, project))
             return "";
         var o = new StringBuilder();
         void L(string text = "") => o.Append(text).Append('\n');
@@ -562,6 +562,7 @@ public static class RowShapeTests
             L("    }");
         }
         o.Append(ManufacturerApiTests.Methods(plan, table, project));
+        o.Append(OrderQuantity.OrderQuantityApiTests.Methods(plan, table, project));
         o.Append(RateApiTests.Methods(plan, table, project));
         o.Append(TaxApiTests.Methods(plan, table, project));
         o.Append(AllowanceApiTests.Methods(plan, table, project));

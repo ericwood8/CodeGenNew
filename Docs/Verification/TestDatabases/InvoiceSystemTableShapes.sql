@@ -1499,3 +1499,15 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ManufacturerProduct_It
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ManufacturerProduct_Upc' AND object_id = OBJECT_ID('dbo.ManufacturerProduct'))
     CREATE INDEX IX_ManufacturerProduct_Upc ON dbo.ManufacturerProduct (Upc);
 GO
+-- Order quantity rules (OrderQuantityTables): the minimum and multiple of an item, checked when SalesOrderLine and CartItem are saved.
+IF COL_LENGTH('dbo.Item', 'MinimumOrderQuantity') IS NULL
+    ALTER TABLE dbo.Item ADD MinimumOrderQuantity INT NULL CONSTRAINT CK_Item_MinimumOrderQuantity CHECK (MinimumOrderQuantity > 0);
+IF COL_LENGTH('dbo.Item', 'OrderMultiple') IS NULL
+    ALTER TABLE dbo.Item ADD OrderMultiple INT NULL CONSTRAINT CK_Item_OrderMultiple CHECK (OrderMultiple > 0);
+GO
+-- An order rule of a price row (OrderQuantityTables over PriceListTables): it comes before the item's own while its list is in force in the order's currency.
+IF COL_LENGTH('dbo.PriceListLine', 'MinimumOrderQuantity') IS NULL
+    ALTER TABLE dbo.PriceListLine ADD MinimumOrderQuantity INT NULL CONSTRAINT CK_PriceListLine_MinimumOrderQuantity CHECK (MinimumOrderQuantity > 0);
+IF COL_LENGTH('dbo.PriceListLine', 'OrderMultiple') IS NULL
+    ALTER TABLE dbo.PriceListLine ADD OrderMultiple INT NULL CONSTRAINT CK_PriceListLine_OrderMultiple CHECK (OrderMultiple > 0);
+GO

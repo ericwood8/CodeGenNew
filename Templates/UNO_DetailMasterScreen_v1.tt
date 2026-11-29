@@ -356,7 +356,7 @@ public sealed partial class <#= table #>DetailMasterDialog : ContentDialog
         {
 #>
         _<#= child.Var #>Panel = new <#= DesktopEditRows.PanelClass(table, child.Member) #>(ViewModel.<#= child.Var #>Edit, ViewModel.<#= child.Var #>Lookups);
-        <#= child.Var #>EditHost.Children.Add(_<#= child.Var #>Panel);
+<#= OrderQuantityDesktop.RowsWiring(Project, child.Table, child.Grid.Link.ReferencingColumns[0], child.Grid.EditColumns, child.Var) #>        <#= child.Var #>EditHost.Children.Add(_<#= child.Var #>Panel);
 <#
         }
 #>
@@ -648,6 +648,10 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
 <#= DesktopEditRows.CheckLines(editChildren.Select(ch => (ch.Var, ch.Title))) #>        return null;
     }
 <#
+        foreach (var child in editChildren)
+            Write(OrderQuantityDesktop.RowsMembers(Project, Model, child.Table, child.Grid.Link.ReferencingColumns[0], child.Grid.EditColumns, child.Var, DesktopEditRows.RowClass(table, child.Member), "_api." + UnoNames.ClientProperty(child.Table)));
+#>
+<#
         }
 #>
 
@@ -851,7 +855,7 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
         }
 #>
 
-<#= assetDialog is not null ? AssetDialogCode.Members(Model, assetDialog, "_api." + UnoNames.ClientProperty(table)) : "" #><#= contentShape is not null ? ContentScreens.DialogMembers(form, contentShape, type, "_api." + UnoNames.ClientProperty(table)) : "" #><#= defaultRowShape is not null ? DefaultRowScreens.DialogMembers(form, defaultRowShape, type, "_api." + UnoNames.ClientProperty(table)) : "" #><#= DesktopFormXaml.RatePercentMember(form, Project) #>    public <#= table #>DetailMasterViewModel(ApiClients api, <#= type #>? editing)
+<#= assetDialog is not null ? AssetDialogCode.Members(Model, assetDialog, "_api." + UnoNames.ClientProperty(table)) : "" #><#= contentShape is not null ? ContentScreens.DialogMembers(form, contentShape, type, "_api." + UnoNames.ClientProperty(table)) : "" #><#= defaultRowShape is not null ? DefaultRowScreens.DialogMembers(form, defaultRowShape, type, "_api." + UnoNames.ClientProperty(table)) : "" #><#= DesktopFormXaml.RatePercentMember(form, Project) #><#= OrderQuantityDesktop.Members(form, Model, Project, "_api." + UnoNames.ClientProperty(table)) #>    public <#= table #>DetailMasterViewModel(ApiClients api, <#= type #>? editing)
     {
         _api = api;
         _editing = editing;
@@ -940,7 +944,7 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
 <#= TaxDesktopScreens.LoadCall(child.Table, child.FkColumn, child.Member, Project) #><#= AllowanceScreens.DesktopLoadCall(child.Table, child.FkColumn, child.Member, Project) #><#
         }
 #>
-    }
+<#= OrderQuantityDesktop.LoadedLines(Model, Project) #>    }
 
 <#
         foreach (var child in gridChildren)

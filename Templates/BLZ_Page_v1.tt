@@ -212,7 +212,11 @@
             if (grid.IsMoneyInput(c))
                 return $"<CurrencyInput @bind-Value=\"{bind}\" Digits=\"{NumericClassifier.CurrencyDigits(c)}\" Symbol=\"{Symbol()}\"{required} />";
             if (IsNumber(c))
-                return $"<InputNumber @bind-Value=\"{bind}\"{aria}{required} />";
+            {
+                string numberInput = $"<InputNumber @bind-Value=\"{bind}\"{aria}{required} />";
+                return OrderRuleRows.For(Project, grid.Table, grid.Link.ReferencingColumns[0], grid.EditColumns) is { } ruled && ruled.Shape.Quantity.Name.EqualsIgnoreCase(c.Name)   // OrderQuantityTables
+                    ? OrderQuantityScreens.BlazorRowInput(childVar, numberInput) : numberInput;
+            }
             if (c.CSharpBase() == "string")
             {
                 string max = Chars(c) is > 0 and < 4000 ? $" maxlength=\"{Chars(c)}\"" : "";
@@ -655,6 +659,8 @@
                 string limits = box.Razor(box.Min is null && box.Max is null ? "" : Changed(bind));
                 string readOnly = formColumn.IsTypedNumberKeyField ? " readonly=\"@(!isNew)\"" : "";   // the key of a new row is typed; once the row exists it is read-only
                 input = $"<InputNumber id=\"{id}\" @bind-Value=\"{bind}\"{limits}{readOnly}{required} />";
+                if (OrderQuantityScreens.IsQuantity(Model, c, Project))   // OrderQuantityTables: the box steps by the product's rule, which is written under it
+                    input = $"<InputNumber id=\"{id}\" @bind-Value=\"{bind}\"{OrderQuantityScreens.BlazorInputAttributes(box, box.Min is null && box.Max is null ? "" : Changed(bind))}{required} />" + OrderQuantityScreens.BlazorHint;
             }
             else if (c.CSharpBase() == "string")
             {
@@ -1624,6 +1630,12 @@
             L("        catch (HttpRequestException) { message = \"Problem while cloning!\"; }");
             L("    }");
         }
+        var ruledGrids = editableChildren.Select(ch => (Rows: OrderRuleRows.For(Project, ch.Grid.Table, ch.Grid.Link.ReferencingColumns[0], ch.Grid.EditColumns), ch.Var, ch.ClientType, ParentKey: keyColumn.CSharpName()))
+            .Where(g => g.Rows is not null).Select(g => (g.Rows!, g.Var, g.ClientType, g.ParentKey)).ToList();
+        if (ruledGrids.Count > 0 && !OrderQuantityScreens.HasBox(Model, Project))
+            foreach (string line in OrderQuantityScreens.BlazorRowMembers(ruledGrids)) L(line);
+        if (OrderQuantityScreens.HasBox(Model, Project))   // OrderQuantityTables: the rule of the picked product
+            foreach (string line in OrderQuantityScreens.BlazorHandlers(Model, Project, "Client", clientType)) L(line);
         if (makerBox)
             foreach (string line in ManufacturerNumberScreens.BlazorHandlers(Model, Project, "Client", route, (aheadParents.Count > 0 ? "await KnowNamesAsync([found]); " : "") + (children.Count > 0 ? "await " : "") + "Edit(found);", !nameActive)) L(line);
         if (partyBox)

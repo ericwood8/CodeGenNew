@@ -275,8 +275,15 @@ public static class DesktopEditRows
             o = panels ? written : new StringBuilder();
             L();
             L($"/// <summary> The {child.Title} rows as a table of boxes with Remove on each line and an Add button, built in code; it follows the rows collection. </summary>");
+            var ruled = OrderQuantity.OrderRuleRows.For(project, grid.Table, grid.Link.ReferencingColumns[0], columns);   // OrderQuantityTables
             L($"public sealed class {PanelClass(parent, child.Member)} : StackPanel");
             L("{");
+            if (ruled is not null)
+            {
+                L("    /// <summary> Answers the order rule of a row (its words, the box's step and the first allowed quantity); the dialog sets it. </summary>");
+                L($"    public Func<{row}, Task<(string Text, double Step, double First)>>? RuleOf {{ get; set; }}");
+                L();
+            }
             L($"    private const double CellWidth = 150;");
             L($"    private readonly ObservableCollection<{row}> _rows;");
             L($"    private readonly {LookupsClass(parent, child.Member)} _lookups;");
@@ -314,12 +321,19 @@ public static class DesktopEditRows
             L("        foreach (var row in _rows.ToList())");
             L("        {");
             L("            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };");
+            if (ruled is not null)
+                L("            Action showRule = () => { };   // reads the rule again: set by the quantity box, called when the product is picked");
             foreach (var c in columns)
             {
                 if (FlagIf(grid, c) is { Length: > 0 } guard)
                     o.Append("            ").Append(guard.TrimEnd()).Append((char)10);
+                int before = o.Length;
                 Cell1(o, grid, c, project, option);
+                if (ruled is not null)
+                    OrderQuantity.OrderQuantityDesktop.RuleCell(o, before, ruled, c);
             }
+            if (ruled is not null)
+                L("            showRule();");
             L($"            var remove = new Button {{ Content = \"Remove\", Width = 80 }};");
             L($"            AutomationProperties.SetName(remove, \"Remove {grid.Words.Replace("\"", "'")}\");");
             L("            remove.Click += (_, _) => _rows.Remove(row);");

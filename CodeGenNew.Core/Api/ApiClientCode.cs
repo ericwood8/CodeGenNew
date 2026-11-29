@@ -205,6 +205,8 @@ public static class ApiClientCode
         }
         if (PartyScreens.HasBox(table, project))
             foreach (string line in PartyScreens.CsClientLines(type)) L(line);
+        if (OrderQuantity.OrderQuantityScreens.HasBox(table, project))
+            foreach (string line in OrderQuantity.OrderQuantityScreens.CsClientLines(table, project, "{Url}")) L(line);
         if (Manufacturer.ManufacturerNumberScreens.HasBox(table, project))
             foreach (string line in Manufacturer.ManufacturerNumberScreens.CsClientLines(type, "{Url}")) L(line);
         if (RateScreens.HasBox(table, project))

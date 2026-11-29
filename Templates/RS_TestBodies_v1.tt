@@ -42,6 +42,8 @@
             modules.Add("party_routes");
         if (RustManufacturerTests.Applies(Database, Project))
             modules.Add("manufacturer_routes");
+        if (RustOrderQuantityTests.Applies(Database, Project))
+            modules.Add("order_quantity_routes");
         if (RustRateTests.Applies(Database, Project))
             modules.Add("rate_routes");
         if (RustLedgerTests.Applies(Database, Project))
@@ -91,6 +93,26 @@
         Line();
         Line("/// A body, once the parent rows it needs are found or added; None (after saying why) when they cannot be.");
         Line("pub type Body<'a> = Pin<Box<dyn Future<Output = Option<Value>> + 'a>>;");
+        if (OrderQuantityPlan.All(Database, Project).Count > 0)
+        {
+            Line();
+            Line("/// OrderQuantityTables: the quantity of a new line becomes the first one the order rule of its product allows.");
+            Line("async fn allow_quantity(api: &Client, route: &str, body: &mut Value, link: &str, quantity: &str, context: Option<(&str, &str)>) {");
+            Line($"    let mut address = format!(\"{{route}}/{OrderQuantityPlan.RuleRoute}?{OrderQuantityPlan.ProductQuery}={{}}\", body[link]);");
+            Line("    // the key of the order or the currency of the line, for a rule that comes from a price row");
+            Line("    if let Some((query, field)) = context {");
+            Line("        if let Some(value) = body[field].as_str().map(str::to_string).or_else(|| body[field].as_i64().map(|n| n.to_string())) {");
+            Line("            address.push_str(&format!(\"&{query}={value}\"));");
+            Line("        }");
+            Line("    }");
+            Line("    let rule = api.get(&address).await;");
+            Line("    if rule.status.is_success() {");
+            Line("        if let Some(first) = rule.json()[\"first\"].as_f64() {");
+            Line("            body[quantity] = if first.fract() == 0.0 { json!(first as i64) } else { json!(first) };");
+            Line("        }");
+            Line("    }");
+            Line("}");
+        }
 
         foreach (var table in tables.OrderBy(x => RustNames.Snake(x.TableName), StringComparer.Ordinal))
         {
@@ -144,14 +166,20 @@
 
             Line();
             Line($"/// A body that adds a row to {t.Route}.");
-            Line($"pub fn {t.Module}<'a>({(lets.Count == 0 ? "_api" : "api")}: &'a Client, {(lets.Count == 0 ? "_depth" : "depth")}: u8) -> Body<'a> {{");
+            var ruled = OrderQuantityPlan.For(table, Project, Database);   // OrderQuantityTables: the quantity follows the product's rule
+            Line($"pub fn {t.Module}<'a>({(lets.Count == 0 && ruled is null ? "_api" : "api")}: &'a Client, {(lets.Count == 0 ? "_depth" : "depth")}: u8) -> Body<'a> {{");
             Line("    Box::pin(async move {");
             foreach (string let in lets)
                 Line("        " + let);
-            Line("        Some(json!({");
+            Line(ruled is null ? "        Some(json!({" : "        let mut body = json!({");
             foreach (var member in members)
                 Line($"            {member.Name}: {member.Value},");
-            Line("        }))");
+            Line(ruled is null ? "        }))" : "        });");
+            if (ruled is not null)
+            {
+                Line($"        allow_quantity(api, {Json(t.Route)}, &mut body, {Json(JsonNames.Camel(ruled.Link.Name))}, {Json(JsonNames.Camel(ruled.Quantity.Name))}, {(ruled.Prices is { } source ? $"Some(({Json(source.Query)}, {Json(JsonNames.Camel(source.Context.Name))}))" : "None")}).await;");
+                Line("        Some(body)");
+            }
             Line("    })");
             Line("}");
         }

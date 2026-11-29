@@ -749,3 +749,11 @@ BEGIN
 END
 
 PRINT 'table shape seed rows are in';
+-- items that no seeded order or cart line names, each with a different order quantity rule
+UPDATE dbo.Item SET MinimumOrderQuantity = 250, OrderMultiple = 250 WHERE ItemId = 5 AND MinimumOrderQuantity IS NULL AND OrderMultiple IS NULL;
+UPDATE dbo.Item SET MinimumOrderQuantity = 10, OrderMultiple = 4 WHERE ItemId = 6 AND MinimumOrderQuantity IS NULL AND OrderMultiple IS NULL;
+UPDATE dbo.Item SET OrderMultiple = 25 WHERE ItemId = 7 AND MinimumOrderQuantity IS NULL AND OrderMultiple IS NULL;
+GO
+-- one price row with an order rule of its own
+UPDATE dbo.PriceListLine SET OrderMultiple = 5 WHERE PriceListLineId = 3 AND MinimumOrderQuantity IS NULL AND OrderMultiple IS NULL;
+GO

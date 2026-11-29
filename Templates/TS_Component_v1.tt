@@ -516,7 +516,11 @@
             else if (formColumn.IsNumberBoxField)
             {
                 // A whole-number column carries the limits its name and SQL type imply (a month 1-12, a year MinYear-MaxYear, ...); a typed key is read-only once the row exists.
-                H($"                <input type=\"number\" id=\"{id}\" name=\"{id}\" [(ngModel)]=\"{model}\"{NumberBox.For(Model.TableName, c, Project).Html}{(formColumn.IsTypedNumberKeyField ? " [readonly]=\"!adding\"" : "")} placeholder=\"{form.Field(c).Placeholder}\"{req}>");
+                var numbers = NumberBox.For(Model.TableName, c, Project);
+                bool ruled = OrderQuantityScreens.IsQuantity(Model, c, Project);   // OrderQuantityTables: the box steps by the product's rule, which is written under it
+                string numberLimits = ruled ? OrderQuantityScreens.AngularInputAttributes(numbers.Step, numbers.Min) + (numbers.Max is { } most ? $" max=\"{most}\"" : "") + (numbers.Characters is { } wide ? $" style=\"width: {wide}ch\"" : "") : numbers.Html;
+                H($"                <input type=\"number\" id=\"{id}\" name=\"{id}\" [(ngModel)]=\"{model}\"{numberLimits}{(formColumn.IsTypedNumberKeyField ? " [readonly]=\"!adding\"" : "")} placeholder=\"{form.Field(c).Placeholder}\"{req}>");
+                if (ruled) H(OrderQuantityScreens.AngularHint);
             }
             else if (formColumn.IsMultilineField)
             {
@@ -772,7 +776,7 @@
             spec.Append("    expect(component.selectedRow).not.toBeNull();\n    expect(component.adding).toBe(true);\n  });\n});\n");
         }
         else
-        spec.Append("  it('should create', () => {\n    expect(component).toBeTruthy();\n  });\n\n" + string.Join("\n", nameActive ? (odata ? odataListSpecs : listSpecs) : pagingSpecs) + (rowSpecs.Count > 0 ? "\n" + string.Join("\n", rowSpecs) : "") + (columnSpecs.Count > 0 ? "\n" + string.Join("\n", columnSpecs) : "") + (catalogBox ? "\n" + CatalogScreens.AngularBoxTest(keyProp) : "") + (makerBox ? "\n" + ManufacturerNumberScreens.AngularBoxTest() : "") + (partyBox ? "\n" + PartyScreens.AngularBoxTest() : "") + (rateNames is { } rateSpec ? "\n" + RateScreens.AngularBoxTest(rateSpec) : "") + (priceNames is { } priceSpec ? "\n" + PriceScreens.AngularBoxTest(priceSpec) : "") + (paidBox ? "\n" + PaymentScreens.AngularBoxTest(PaymentScreens.Paid) : "") + (paymentBox ? "\n" + PaymentScreens.AngularBoxTest() : "") + (taxBox ? "\n" + TaxScreens.AngularBoxTest() : "") + (allowBox ? "\n" + AllowanceScreens.AngularBoxTest() : "") + "\n});\n");
+        spec.Append("  it('should create', () => {\n    expect(component).toBeTruthy();\n  });\n\n" + string.Join("\n", nameActive ? (odata ? odataListSpecs : listSpecs) : pagingSpecs) + (rowSpecs.Count > 0 ? "\n" + string.Join("\n", rowSpecs) : "") + (columnSpecs.Count > 0 ? "\n" + string.Join("\n", columnSpecs) : "") + (catalogBox ? "\n" + CatalogScreens.AngularBoxTest(keyProp) : "") + (makerBox ? "\n" + ManufacturerNumberScreens.AngularBoxTest() : "") + (!oneRow && OrderQuantityScreens.HasBox(Model, Project) && TableShapes.For(Model, Project).Asset is null ? "\n" + OrderQuantityScreens.AngularBoxTest(Model, Project) : "") + (partyBox ? "\n" + PartyScreens.AngularBoxTest() : "") + (rateNames is { } rateSpec ? "\n" + RateScreens.AngularBoxTest(rateSpec) : "") + (priceNames is { } priceSpec ? "\n" + PriceScreens.AngularBoxTest(priceSpec) : "") + (paidBox ? "\n" + PaymentScreens.AngularBoxTest(PaymentScreens.Paid) : "") + (paymentBox ? "\n" + PaymentScreens.AngularBoxTest() : "") + (taxBox ? "\n" + TaxScreens.AngularBoxTest() : "") + (allowBox ? "\n" + AllowanceScreens.AngularBoxTest() : "") + "\n});\n");
         if (writeRoles.Count > 0 && !oneRow) spec.Append(WriteRoleSpec.For(Project, cls, writeRoles));
         if (testRow is not null && !oneRow) spec.Append(testRow.AngularOpenedFromAnotherPage(title, cls));
 
@@ -1109,6 +1113,8 @@
             T(Ahead(p) ? $"    return this.{NamesOf(p)}.name(id);" : $"    return this.{p.List}.find((p) => p.{p.KeyJson} === id)?.{p.DisplayJson} ?? '';");
             T("  }");
         }
+        if (OrderQuantityScreens.HasBox(Model, Project) && TableShapes.For(Model, Project).Asset is null)   // OrderQuantityTables: the rule of the picked product
+            foreach (string line in OrderQuantityScreens.AngularHandlers(Model, Project)) T(line);
         if (makerBox)
             foreach (string line in ManufacturerNumberScreens.AngularHandlers(Model, Project, ScreenNames.Route(Model.TableName), !nameActive)) T(line);
         if (partyBox)

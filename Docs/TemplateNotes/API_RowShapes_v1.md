@@ -229,3 +229,21 @@ Generated tests: the product's own ASP.NET test class (`ApiTests`), `PY_TestManu
 Tenant-owned tables (`TenantTable`): the pair is held within a tenant, so the unique index is on the tenant column, the manufacturer code and the catalog number, and a run warns otherwise. The numbers table needs the tenant column too. The searches and the address answer the caller's tenant only. The check asks for the caller's tenant, not the row's, because an OData write is checked before the row is stamped. The generated tests add a case with a second tenant.
 
 Refused: a log table, a single-row table, the tenant table, and a table limited to an owner.
+
+## OrderQuantityTables=SalesOrderLine,CartItem
+
+A line's quantity follows an order rule: at least `MinimumOrderQuantity` and a whole number of `OrderMultiple` (either column may be missing or NULL). An entry is the line table, then optionally `QuantityColumn:ProductColumn:MinimumColumn:MultipleColumn`. The product table is found through the line's key to a table that has one of the two columns, in itself or in its price rows.
+
+A refused save answers 400 `/problems/order-quantity-refused` with the rule in the sentence ("Min 250, multiples of 250"); nothing is rounded. A saved line is judged again only when its product, quantity or price context changes, so a rule changed later does not block an edit of another field. Judged: create, update and clone in the three APIs, OData writes, lines saved inside a parent's form (`EditableChildren`, ASP.NET), and the WinUI3 dialogs and Clone button, which write through their own context.
+
+**Price rows** (`PriceListTables` with the rule columns). The row that counts is of the list in force today, in the order's currency, with no customer group (when the setting names a group column); among rows of the product that state a rule, the one with the smallest quantity break. The product's own columns apply when there is none. The currency is the line's `CurrencyCode`, else that of the one parent of the line that has one. The quantity break column of a price row is never read as a minimum order quantity.
+
+`GET <lines>/order-rule?product=` (with `document=` or `currency=` when price rows count) answers `minimum`, `multiple`, `first` (the smallest quantity both allow) and `text`. The line forms ask it when a product is picked, and so do the rows of a grid edited inside a parent's form: the words show under the quantity box, the box steps by the multiple and a new line starts at `first`. A grid of a parent that is not saved yet has no stored currency to read, so its rows show the product's rule; the save judges with the saved currency. The desktop grid reads again when the product changes. A box is never given the rule as a hard limit for a saved quantity the rule no longer allows, and the desktop boxes are never given it as their `Minimum`, which would change a typed value silently.
+
+A product table limited to an owner answers `GET order-rule` only for products the caller may see. A save judges every product, whoever owns it, so a line that names another owner's product by its key is refused with that rule. A tenant-owned product table is read within the tenant of a tenant-owned line.
+
+Generated tests: the line's own ASP.NET test class (`ApiTests`), `PY_TestOrderQuantity` (`PythonTests`, not for SQL Server), `RS_TestOrderQuantity` (`RustTests`) and the React, Angular and Blazor page tests. The generic tests give a new line the first quantity its rule allows.
+
+The check before a clone and the check of grid rows are hooks of the API's base classes, so an ASP.NET API written before the setting was added needs them written again (`--replace`).
+
+Refused: a log or single-row line table, a product table owned only through a parent, and price rows with a rule that are limited to an owner or a tenant.

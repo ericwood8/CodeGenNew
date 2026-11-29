@@ -109,6 +109,8 @@
         DialectInfo.For(Model.Dialect).Quote(partyPlan.Link.DbName), DialectInfo.For(Model.Dialect).Quote(partyPlan.Scheme.DbName), DialectInfo.For(Model.Dialect).Quote(partyPlan.Value.DbName));
     // ManufacturerNumberTables: the product is known by manufacturer code and catalog number
     var makerNames = !scoped && !tenantTable && !people && !sharedTenant && !log ? RustManufacturerWriter.NamesFor(ManufacturerNumberPlan.For(Model, Project), t, Project, DialectInfo.For(Model.Dialect), keyType) : null;
+    // OrderQuantityTables: a line is saved only when its quantity follows the order rule of its product, and GET order-rule answers that rule
+    var orderNames = !tenantTable && !people && !sharedTenant && !log ? RustOrderQuantityWriter.NamesFor(OrderQuantityPlan.For(Model, Project), t, Project, DialectInfo.For(Model.Dialect), keyType) : null;
     // RateTables: a rate keeps its currencies trimmed and upper case, a rate above zero and one row per pair and day, and GET rate answers the latest rate on or before a day
     var ratePlan = !scoped && !tenanted && !log ? RatePlan.For(Model, Project) : null;
     var rateNames = ratePlan is null ? null : new RustRateWriter.Names(t.Struct, t.Table, DialectInfo.For(Model.Dialect).Quote(ratePlan.Key.DbName), keyType, t.FieldOf(ratePlan.From).Name, DialectInfo.For(Model.Dialect).Quote(ratePlan.From.DbName),
@@ -194,7 +196,7 @@
     else if (ledger || stockRoutes)
         Line("    response::{IntoResponse, Response},");
     bool usesPost = t.Clone is not null || treePlan is not null || softRoutes || contentPlan is not null || defNames is not null;
-    bool usesDb = treePlan is not null || effNames is not null || contentPlan is not null || defNames is not null || makerNames is not null || idNames is not null || partyNames is not null || rateNames is not null || priceNames is not null || payNames?.HasRoute == true || catalogRoutes || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null;
+    bool usesDb = orderNames is not null || treePlan is not null || effNames is not null || contentPlan is not null || defNames is not null || makerNames is not null || idNames is not null || partyNames is not null || rateNames is not null || priceNames is not null || payNames?.HasRoute == true || catalogRoutes || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null;
     Line(log ? (ledger || stockRoutes ? "    routing::{get, post}," : "    routing::get,") : roles ? (usesPost ? "    routing::{MethodRouter, get, post}," : "    routing::{MethodRouter, get},") : (usesPost ? "    routing::{get, post}," : "    routing::get,"));
     if (roles || softAdmin)
         Line("    middleware,");
@@ -292,6 +294,8 @@
         sb.Append(RustDefaultWriter.RouteLine(t.Route, writeLayer));
     if (makerNames is not null)
         sb.Append(RustManufacturerWriter.RouteLines(t.Route, readLayer));
+    if (orderNames is not null)
+        sb.Append(RustOrderQuantityWriter.RouteLine(t.Route, readLayer));
     if (partyNames is not null)
         sb.Append(RustPartyWriter.RouteLine(t.Route, readLayer));
     if (rateNames is not null)
@@ -339,6 +343,8 @@
         Line(RustDefaultWriter.Code(defNames));
     if (makerNames is not null)
         Line(RustManufacturerWriter.Code(makerNames, t.Route));
+    if (orderNames is not null)
+        Line(RustOrderQuantityWriter.Code(orderNames));
     if (idNames is not null)
         Line(RustPartyWriter.CheckCode(idNames));
     if (partyNames is not null)
@@ -660,6 +666,8 @@
         Line("    fill_snapshot(&pool, &mut row, None).await?;");
     if (defNames is not null)
         Line("    let moves_default = settle_default(&pool, None, &mut row).await?;");
+    if (orderNames is not null)
+        Line(RustOrderQuantityWriter.CreateLine);
     Line(makerNames is not null ? RustManufacturerWriter.InsertLines : idNames is not null ? RustPartyWriter.InsertLines : rateNames is not null ? RustRateWriter.InsertLines : priceNames is not null ? RustPriceWriter.InsertLines : $"    let row = {insertFn}(&pool, &row).await?;");
     if (defNames is not null)
         Line($"    let row = if moves_default {{\n        move_default(&pool, &row).await?;\n        repo::get_by_id(&pool, {(textKey ? "&" : "")}row.{t.Key.Name}).await?.ok_or(ApiError::NotFound)?\n    }} else {{\n        row\n    }};");
@@ -788,6 +796,8 @@
         Line($"    let snapshot_stored = repo::get_by_id(&pool, {idArg}).await?.ok_or(ApiError::NotFound)?;");
         Line("    fill_snapshot(&pool, &mut row, Some(&snapshot_stored)).await?;");
     }
+    if (orderNames is not null)
+        Line(RustOrderQuantityWriter.UpdateLine);
     if (defNames is not null)
     {
         Line("    let moves_default = settle_default(&pool, Some(id), &mut row).await?;");
@@ -896,6 +906,12 @@
             Line("    if !user.is_admin() {");
             Line("        return Err(not_yours());");
             Line("    }");
+        }
+        if (orderNames is not null)
+        {
+            Line("    // a copy is a new line");
+            Line($"    let ordered = repo::get_by_id(&pool, {idArg}).await?.ok_or(ApiError::NotFound)?;");
+            Line("    check_order_quantity(&pool, None, &ordered).await?;");
         }
         Line(gated ? "    let mut copy = repo::clone_row(&pool, id).await?.ok_or(ApiError::NotFound)?;" : "    let copy = repo::clone_row(&pool, id).await?.ok_or(ApiError::NotFound)?;");
         if (gated)

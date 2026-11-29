@@ -118,10 +118,10 @@ public static class LookupFilter
 public sealed record ChildBody(JsonElement Json, JsonSerializerOptions Options<#= options.Tenants ? ", int? Tenant = null" : "" #>);
 
 /// <summary> A child list could not be applied (a row that is not one of the parent's); the answer is a 400 with the message. </summary>
-<# if (Project.PartyTables.Length > 0) { #>
+<# if (Project.PartyTables.Length > 0 || Project.OrderQuantityTables.Length > 0) { #>
 public sealed class ChildRowsException(string message, IResult? answer = null) : Exception(message)
 {
-    /// <summary> The answer of a rule that refused the rows (a party's identifier another row holds), in place of the 400. </summary>
+    /// <summary> The answer of a rule that refused the rows, in place of the plain 400. </summary>
     public IResult? Answer => answer;
 }
 <# } else { #>
@@ -145,7 +145,7 @@ public abstract class ChildRows<TKey> where TKey : notnull
 }
 
 /// <summary> <see cref="ChildRows{TKey}"/> for the child entity <typeparamref name="TChild"/>: its identity key and the property that links it to the parent (<c>c =&gt; c.DepartmentId</c>). </summary>
-public sealed class ChildRows<TKey, TChild>(string name, Expression<Func<TChild, int>> key, Expression<Func<TChild, TKey>> parent<#= options.Tenants ? ", Expression<Func<TChild, int>>? tenantOf = null" : "" #><#= Project.PartyTables.Length > 0 ? ", Func<DbContext, TKey, List<TChild>, Task<IResult?>>? check = null" : "" #>) : ChildRows<TKey>
+public sealed class ChildRows<TKey, TChild>(string name, Expression<Func<TChild, int>> key, Expression<Func<TChild, TKey>> parent<#= options.Tenants ? ", Expression<Func<TChild, int>>? tenantOf = null" : "" #><#= Project.PartyTables.Length > 0 || Project.OrderQuantityTables.Length > 0 ? ", Func<DbContext, TKey, List<TChild>, Task<IResult?>>? check = null" : "" #>) : ChildRows<TKey>
     where TKey : notnull
     where TChild : class, new()
 {
@@ -154,8 +154,8 @@ public sealed class ChildRows<TKey, TChild>(string name, Expression<Func<TChild,
     public override async Task ApplyAsync(DbContext context, TKey parentId, JsonElement rows, JsonSerializerOptions options<#= options.Tenants ? ", int? tenant = null" : "" #>)
     {
         var sent = rows.Deserialize<List<TChild>>(options) ?? [];
-<# if (Project.PartyTables.Length > 0) { #>
-        // the rule of the child table (PartyTables: a scheme and value pair is held by one row) judges the rows as they will be saved
+<# if (Project.PartyTables.Length > 0 || Project.OrderQuantityTables.Length > 0) { #>
+        // the rule of the child table (PartyTables, OrderQuantityTables) judges the rows as they will be saved
         if (check is not null && await check(context, parentId, sent) is { } refused)
             throw new ChildRowsException("The rows were refused.", refused);
 <# } #>
@@ -287,7 +287,7 @@ public static class ChildRowsSupport
         }
         catch (ChildRowsException error)
         {
-<# if (Project.PartyTables.Length > 0) { #>
+<# if (Project.PartyTables.Length > 0 || Project.OrderQuantityTables.Length > 0) { #>
             if (error.Answer is { } answer)
                 return answer;
 <# } #>
@@ -341,6 +341,11 @@ public abstract class CrudApi<TEntity, TRepo, TKey<#= dtos ? ", TInput, TOutput"
 
     /// <summary> Copies the row and returns the new key (the repository's <c>CloneAsync</c>); only called when <see cref="CanClone"/> is true. </summary>
     protected virtual Task<TKey> CloneAsync(TRepo repo, TKey id) => throw new NotSupportedException();
+<# if (Project.OrderQuantityTables.Length > 0) { #>
+
+    /// <summary> Runs before a row is cloned; a result refuses the copy. The default accepts. </summary>
+    protected virtual Task<IResult?> BeforeCloneAsync(<#= contextType #> context, TKey id) => Task.FromResult<IResult?>(null);
+<# } #>
 
     /// <summary> True for a table that answers <c>GET &lt;route&gt;/lookup</c> (<see cref="LookupQuery"/>): only the key and the display column are read, for the drop-downs and the "name of" columns of other screens. </summary>
     protected virtual bool CanLookup => false;
@@ -1096,6 +1101,10 @@ public abstract class CrudApi<TEntity, TRepo, TKey<#= dtos ? ", TInput, TOutput"
 <#= auth("        if (await RefuseOtherOwnersAsync(context, id) is { } refused)\n            return refused;\n\n") #>        var repo = NewRepo(context);
         if (!await repo.ExistsAsync(id))
             return Results.NotFound(); // 404 error if there is no row to copy
+<# if (Project.OrderQuantityTables.Length > 0) { #>
+        if (await BeforeCloneAsync(context, id) is { } refusedCopy)
+            return refusedCopy;
+<# } #>
         var newId = await CloneAsync(repo, id);
 <#= auth("        if (await AfterCloneAsync(context, newId) is { } refusedClone)\n            return refusedClone;\n") #>        var copy = await repo.GetByIdAsync(newId);
         return Results.Created($"/api{_route}/{newId}", <#= dtos ? "copy is null ? null : ToOutput(copy)" : "copy" #>);

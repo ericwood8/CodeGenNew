@@ -66,7 +66,10 @@ public class <#= singular #>ApiTests
 {
     private const string Route = "<#= route #>";
 
-    internal static async Task<JsonObject> NewBodyAsync() => new()
+<#
+        bool ruled = OrderQuantityScreens.HasBox(Model, Project);   // OrderQuantityTables: a new line takes a quantity its product's rule allows
+#>
+    internal static async Task<JsonObject> NewBodyAsync() => <#= ruled ? "await WithAllowedQuantityAsync(" : "" #>new()
     {
 <#
         foreach (var c in bodyColumns)
@@ -76,7 +79,7 @@ public class <#= singular #>ApiTests
 <#
         }
 #>
-    };
+    }<#= ruled ? ")" : "" #>;
 
     [TestMethod]
     public async Task A_row_can_be_added_read_changed_and_removed()

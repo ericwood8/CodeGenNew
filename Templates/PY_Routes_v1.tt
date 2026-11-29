@@ -134,6 +134,8 @@
     // ManufacturerNumberTables: the product is known by manufacturer code and catalog number
     var makerNames = log || tenantTable || scoped || people || sharedTenant ? null : PythonManufacturerWriter.NamesFor(ManufacturerNumberPlan.For(Model, Project), t, Project);
     bool makerRedirect = makerNames is not null && PythonManufacturerWriter.NeedsRedirect(makerNames);
+    // OrderQuantityTables: a line is saved only when its quantity follows the order rule of its product, and GET order-rule answers that rule
+    var orderNames = log || tenantTable || people || sharedTenant ? null : PythonOrderQuantityWriter.NamesFor(OrderQuantityPlan.For(Model, Project), t, Project);
     // RateTables: a rate keeps its currencies trimmed and upper case, a rate above zero and one row per pair and day, and GET rate answers the latest rate on or before a day
     var ratePlan = log || tenantTable || scoped || tenanted ? null : RatePlan.For(Model, Project);
     var rateDay = FieldOf(ratePlan?.Day);
@@ -198,6 +200,10 @@
         foreach (string word in PythonRateWriter.DateWords(rateNames))
             if (!clonedDates.Contains(word))
                 clonedDates.Add(word);
+    if (orderNames is not null)
+        foreach (string word in PythonOrderQuantityWriter.DateWords(orderNames))
+            if (!clonedDates.Contains(word))
+                clonedDates.Add(word);
     if (priceNames is not null)
         foreach (string word in PythonPriceWriter.DateWords(priceNames))
             if (!clonedDates.Contains(word))
@@ -222,7 +228,9 @@
     if (clonedDates.Count > 0)
         Line($"from datetime import {string.Join(", ", clonedDates)}");
     if (docNames is not null || taxNames is not null || allowNames is not null || totalsNames is not null || payNames?.UsesDecimal == true)
-        Line("from decimal import ROUND_HALF_UP, Decimal");
+        Line(orderNames is not null ? "from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal" : "from decimal import ROUND_HALF_UP, Decimal");
+    else if (orderNames is not null)
+        Line("from decimal import ROUND_CEILING, Decimal");
     else if (catalogNames is not null)
         Line("from decimal import Decimal");
     if (tenantTable)
@@ -234,7 +242,7 @@
         Line("from uuid import UUID, uuid4");
     else if (uuidFilter)
         Line("from uuid import UUID");
-    if (clonedDates.Count > 0 || tenantTable || textKey || makerRedirect || guidKey || uuidFilter || contentNames is not null || docNames is not null || taxNames is not null || allowNames is not null || totalsNames is not null || payNames?.UsesDecimal == true)
+    if (clonedDates.Count > 0 || tenantTable || textKey || makerRedirect || guidKey || uuidFilter || contentNames is not null || docNames is not null || taxNames is not null || allowNames is not null || totalsNames is not null || payNames?.UsesDecimal == true || orderNames is not null)
         Line();
     bool castsEnum = search && t.Filters.Any(f => f.Field.Column.DbCastType is not null);
     var sqlalchemy = new List<string> { "select" };
@@ -263,6 +271,10 @@
         sqlalchemy.Add("cast");
         sqlalchemy.Add("String");
     }
+    if (orderNames is not null)
+        foreach (string word in PythonOrderQuantityWriter.SqlAlchemyWords(orderNames))
+            if (!sqlalchemy.Contains(word))
+                sqlalchemy.Add(word);
     if (priceNames is not null)
         foreach (string word in PythonPriceWriter.SqlAlchemyWords)
             if (!sqlalchemy.Contains(word))
@@ -294,6 +306,10 @@
         authNames.AddRange(new[] { "ADMIN_ROLE", "require_roles" });
     if (scoped)
         authNames.AddRange(new[] { "not_yours", "visible_owners" });
+    if (orderNames?.ProductOwner is not null)
+        foreach (string word in new[] { "CurrentUser", "require_user", "visible_owners" })
+            if (!authNames.Contains(word))
+                authNames.Add(word);
     if ((readRoles.Count > 0 || writeRoles.Count > 0) && !authNames.Contains("require_roles"))
         authNames.Add("require_roles");
     if (auth && authNames.Count > 0)
@@ -333,6 +349,11 @@
             Line($"from app.models.{related.Module} import {related.Class}");
     if (makerNames?.Numbers is { } makerNumbers)
         Line($"from app.models.{makerNumbers.Module} import {makerNumbers.Class}");
+    if (orderNames is not null && orderNames.Product.Class != t.Class)
+        Line($"from app.models.{orderNames.Product.Module} import {orderNames.Product.Class}");
+    if (orderNames?.Prices is { } orderPrices)
+        foreach (var related in orderPrices.Tables.Where(r => r.Class != t.Class && r.Class != orderNames.Product.Class))
+            Line($"from app.models.{related.Module} import {related.Class}");
     if (docRateTable is not null)
         Line($"from app.routes.{docRateTable.Module} import find_rate");
     if (taxCategoryTable is not null)
@@ -521,6 +542,12 @@
         Line();
         Line(PythonManufacturerWriter.Helper(makerNames).TrimEnd('\n'));
     }
+    if (orderNames is not null)
+    {
+        Line();
+        Line();
+        Line(PythonOrderQuantityWriter.Helper(orderNames).TrimEnd('\n'));
+    }
     if (idNames is not null)
     {
         Line();
@@ -621,6 +648,13 @@
 
     if (treePlan is not null)
         Line(PythonTreeWriter.TreeRoute(treeNames!, t.Route, readDepends, userParameter));
+
+    if (orderNames is not null)
+    {
+        Line();
+        Line(PythonOrderQuantityWriter.Route(orderNames, t.Route, readDepends, userParameter).TrimEnd('\n'));
+        Line();
+    }
 
     if (makerNames is not null)
     {
@@ -945,6 +979,8 @@
         Line("    fill_snapshot(session, row, True)");
     if (defNames is not null)
         Line($"    row.{defNames.Flag} = settle_default(session, None, {PythonDefaultWriter.GroupArgument(defNames, a => "body." + a)}, body.{defNames.Flag})");
+    if (orderNames is not null)
+        Line(PythonOrderQuantityWriter.CreateLine);
     Line("    session.add(row)");
     Line("    try:");
     Line("        session.commit()");
@@ -1056,6 +1092,8 @@
         Line("    stored = document_key(row)");
     if (taxNames is not null)
         Line("    tax_stored = tax_key(row)");
+    if (orderNames is not null)
+        Line(PythonOrderQuantityWriter.StoredLine);
     Line(contentNames is not null ? "    for name, value in changes.items():" : "    for name, value in body.changes().items():");
     if (docNames is not null)
     {
@@ -1073,6 +1111,8 @@
         Line("            continue");
     }
     Line("        setattr(row, name, value)");
+    if (orderNames is not null)
+        Line(PythonOrderQuantityWriter.UpdateLine);
     if (makerNames is not null)
     {
         Line("    check_manufacturer_number(session, row)");
@@ -1207,6 +1247,8 @@
         }
         if (tenantField is not null)
             Line($"    row.{tenantField.Name} = user.tenant_id");
+        if (orderNames is not null)
+            Line("    check_order_quantity(session, row, None)   # a copy is a new line");
         Line("    session.add(row)");
         Line("    session.commit()");
         Line("    session.refresh(row)");

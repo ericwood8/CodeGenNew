@@ -23,8 +23,12 @@ public static class DesktopSaveChecks
         text.Append(DefaultRowScreens.CheckLines(project, table, context));
         text.Append(PartyScreens.CheckLines(project, table, context));
         text.Append(ManufacturerNumberScreens.CheckLines(project, table, context));
+        text.Append(OrderQuantity.OrderQuantityDesktop.CheckLines(project, table, context));
         foreach (var (child, rows) in partyRows ?? [])
+        {
             text.Append(PartyScreens.EditRowsCheckLines(project, table, child, rows, context));
+            text.Append(OrderQuantity.OrderQuantityDesktop.RowsCheckLines(project, table, child, rows, context));
+        }
         text.Append(DesktopFormCode.SnapshotCheckLines(project, table, context));
         text.Append(RateScreens.WinUI3DocumentCheck(table, project, context));
         text.Append(PriceScreens.WinUI3Check(table, project, context));

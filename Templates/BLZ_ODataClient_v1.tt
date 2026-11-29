@@ -50,6 +50,8 @@
         }
         if (PartyScreens.HasBox(table, Project))
             foreach (string line in PartyScreens.CsODataClientLines(type, BlazorNames.ApiRoute(table.TableName))) L(line);
+        if (OrderQuantityScreens.HasBox(table, Project))
+            foreach (string line in OrderQuantityScreens.CsClientLines(table, Project, BlazorNames.ApiRoute(table.TableName))) L(line);
         if (ManufacturerNumberScreens.HasBox(table, Project))
             foreach (string line in ManufacturerNumberScreens.CsClientLines(type, BlazorNames.ApiRoute(table.TableName))) L(line);
         if (RateScreens.HasBox(table, Project))

@@ -409,6 +409,8 @@
                 o.Append(ManufacturerNumberScreens.BlazorBoxTest());
             if (!form.IsNameActive && PartyScreens.HasBox(Model, Project))
                 o.Append(PartyScreens.BlazorBoxTest());
+            if (!odata && !form.IsNameActive && row is not null && OrderQuantityScreens.HasBox(Model, Project))
+                o.Append(OrderQuantityScreens.BlazorBoxTest(Model, Project));
             if (!form.IsNameActive && RateScreens.HasBox(Model, Project))
                 o.Append(RateScreens.BlazorBoxTest(RateScreens.Names(Model, Project)!.Value));
             if (!form.IsNameActive && PriceScreens.HasBox(Model, Project))

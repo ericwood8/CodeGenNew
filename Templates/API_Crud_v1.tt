@@ -164,7 +164,7 @@ public class <#= entity #>Api : <#= apiBase #><<#= entity #>, <#= entity #>Repo<
             foreach (var child in editableChildren)
             {
 #>
-        new ChildRows<<#= keyCSharp #>, <#= child.ReferencingTable #>>("<#= EditableChild.JsonName(child) #>", c => c.<#= child.ReferencingPrimaryKeyColumns[0] #>, c => c.<#= child.ReferencingColumns[0] #><#= TenantPlan.ChildTenantColumn(child, Project) is { } childTenant ? $", c => c.{childTenant.CSharpName()}" : "" #><#= PartyPlan.SavedWith(Model, child.ReferencingTable, Project) ? $", check: {child.ReferencingTable}Shape.CheckIdentifierRowsAsync" : "" #>),
+        new ChildRows<<#= keyCSharp #>, <#= child.ReferencingTable #>>("<#= EditableChild.JsonName(child) #>", c => c.<#= child.ReferencingPrimaryKeyColumns[0] #>, c => c.<#= child.ReferencingColumns[0] #><#= TenantPlan.ChildTenantColumn(child, Project) is { } childTenant ? $", c => c.{childTenant.CSharpName()}" : "" #><#= PartyPlan.SavedWith(Model, child.ReferencingTable, Project) ? $", check: {child.ReferencingTable}Shape.CheckIdentifierRowsAsync" : CodeGenNew.Core.OrderQuantity.OrderQuantityPlan.IsLineTable(child.ReferencingTable, Project) ? $", check: {child.ReferencingTable}Shape.{CodeGenNew.Core.OrderQuantity.OrderQuantityWriter.RowsCheckName(child.ReferencingColumns[0])}" : "" #>),
 <#
             }
             foreach (var extension in extensions)
@@ -335,6 +335,16 @@ public class <#= entity #>Api : <#= apiBase #><<#= entity #>, <#= entity #>Repo<
     protected override bool CanClone => true;
 
     protected override Task<int> CloneAsync(<#= entity #>Repo repo, int id) => repo.CloneAsync(id);
+<#
+            if (CodeGenNew.Core.OrderQuantity.OrderQuantityPlan.IsLineTable(Model.TableName, Project))
+            {
+#>
+
+    // OrderQuantityTables: a copy is a new line
+    protected override Task<IResult?> BeforeCloneAsync(<#= contextType #> context, int id) => <#= entity #>Shape.CheckOrderCloneAsync(context, id);
+<#
+            }
+#>
 <#
         }
         if (userPlan is not null)

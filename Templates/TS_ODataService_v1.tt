@@ -42,7 +42,7 @@
         bool rateBox = RateScreens.HasBox(table, Project);   // RateTables: the screen's rate lookup asks the table's REST route
         bool priceBox = PriceScreens.HasBox(table, Project);   // PriceListTables: the screen's price lookup asks the table's REST route
         bool paymentBox = PaymentScreens.HasBox(table, Project);   // InstallmentTables: the screen's schedule box asks the table's REST route
-        bool partyBox = PartyScreens.HasBox(table, Project) || ManufacturerNumberScreens.HasBox(table, Project) || rateBox || priceBox || paymentBox || CatalogScreens.HasBox(table, Project) || TaxScreens.HasBox(table, Project) || AllowanceScreens.HasBox(table, Project);   // PartyTables: the screen's Find by identifier box asks the table's REST route
+        bool partyBox = PartyScreens.HasBox(table, Project) || OrderQuantityScreens.HasBox(table, Project) || ManufacturerNumberScreens.HasBox(table, Project) || rateBox || priceBox || paymentBox || CatalogScreens.HasBox(table, Project) || TaxScreens.HasBox(table, Project) || AllowanceScreens.HasBox(table, Project);   // PartyTables: the screen's Find by identifier box asks the table's REST route
         L("import { Injectable } from '@angular/core';");
         if (partyBox) L("import { Observable } from 'rxjs';");
         L("import { HttpClient } from '@angular/common/http';");
@@ -65,6 +65,8 @@
         L("    }");
         if (PartyScreens.HasBox(table, Project))
             foreach (string line in PartyScreens.AngularODataServiceLines(baseName)) L(line);
+        if (OrderQuantityScreens.HasBox(table, Project))
+            foreach (string line in OrderQuantityScreens.AngularServiceLines(table, Project, "restUrl")) L(line);
         if (ManufacturerNumberScreens.HasBox(table, Project))
             foreach (string line in ManufacturerNumberScreens.AngularServiceLines(baseName, "restUrl")) L(line);
         if (rateBox)

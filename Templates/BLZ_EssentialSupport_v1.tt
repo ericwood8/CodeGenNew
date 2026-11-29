@@ -14,18 +14,18 @@ using System.Text.Json;
 
 namespace <#= ns #>.Services;
 
-public class ApiException(int status, string message<# if (Project.RateTables.Length > 0) { #>, bool sentence = false<# } #>) : Exception(message)
+public class ApiException(int status, string message<# if (Project.RateTables.Length > 0 || Project.OrderQuantityTables.Length > 0) { #>, bool sentence = false<# } #>) : Exception(message)
 {
     public int Status => status;
-<# if (Project.RateTables.Length > 0) { #>
-    // true when the message is the API's own sentence of a rate refusal (RateTables, RateDocuments)
+<# if (Project.RateTables.Length > 0 || Project.OrderQuantityTables.Length > 0) { #>
+    // true when the message is the API's own sentence of a refusal (RateTables, RateDocuments, OrderQuantityTables)
     public bool Sentence => sentence;
 <# } #>
 
     // The sentence a screen shows for a failed save, delete or clone.
     public string Explain(string action) => Status switch
     {
-<# if (Project.RateTables.Length > 0) { #>
+<# if (Project.RateTables.Length > 0 || Project.OrderQuantityTables.Length > 0) { #>
         _ when Sentence => Message,
 <# } #>
         <#= HttpStatus.BadRequest #> => action == "deleting" ? "It cannot be deleted because it is in use!" : "Some of the values are not acceptable!",
@@ -70,7 +70,7 @@ public static class ApiSupport
         if ((int)response.StatusCode == <#= HttpStatus.Conflict #> && await ProblemDetailAsync(response) is { } refusal)
             message = refusal;
 <# } #>
-<# if (Project.RateTables.Length > 0) { #>
+<# if (Project.RateTables.Length > 0 || Project.OrderQuantityTables.Length > 0) { #>
         if ((int)response.StatusCode is <#= HttpStatus.BadRequest #> or <#= HttpStatus.Conflict #> && await RateRefusalAsync(response) is { } sentence)
             throw new ApiException((int)response.StatusCode, sentence, true);
 <# } #>
@@ -91,15 +91,15 @@ public static class ApiSupport
         }
     }
 
-<# if (Project.RateTables.Length > 0) { #>
-    /// <summary> The API's own sentence of a rate refusal (a problem whose type starts with <#= ProblemTypes.Prefix #>rate-), or null. </summary>
+<# if (Project.RateTables.Length > 0 || Project.OrderQuantityTables.Length > 0) { #>
+    /// <summary> The API's own sentence of a rule's refusal (a rate problem, whose type starts with <#= ProblemTypes.Prefix #>rate-<#= Project.OrderQuantityTables.Length > 0 ? ", or an order quantity problem" : "" #>), or null. </summary>
     public static async Task<string?> RateRefusalAsync(HttpResponseMessage response)
     {
         try
         {
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var root = document.RootElement;
-            return root.TryGetProperty("type", out var type) && type.GetString()?.StartsWith("<#= ProblemTypes.Prefix #>rate-") == true && root.TryGetProperty("detail", out var detail) ? detail.GetString() : null;
+            return root.TryGetProperty("type", out var type) && <#= Project.OrderQuantityTables.Length > 0 ? "(" : "" #>type.GetString()?.StartsWith("<#= ProblemTypes.Prefix #>rate-") == true<#= Project.OrderQuantityTables.Length > 0 ? $" || type.GetString() == \"{OrderQuantityWords.RefusedType}\")" : "" #> && root.TryGetProperty("detail", out var detail) ? detail.GetString() : null;
         }
         catch (JsonException)
         {

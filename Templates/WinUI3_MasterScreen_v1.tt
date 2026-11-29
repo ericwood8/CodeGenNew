@@ -534,6 +534,10 @@ public sealed partial class <#= table #>ListPage : Page
     {
         <#= keyCs #> id = (<#= keyCs #>)((Button)sender).Tag;
         int? newId = await ViewModel.CloneAsync(id);
+<# if (OrderQuantityScreens.HasBox(Model, Project)) { #>
+        if (newId is null)
+            return;   // reading the list again would clear the reason the copy was refused
+<# } #>
         await ViewModel.LoadAsync();
         if (newId is null)
             return;
@@ -1257,7 +1261,7 @@ public partial class <#= table #>ListViewModel : ViewModelBase
         ErrorMessage = null;
 <#= DesktopSubscriptionCode.WriteLines(Project, Model, "_context", "ErrorMessage", "return null;", "true") #>        try
         {
-<#
+<#= OrderQuantityDesktop.CloneLines(Project, Model, "_context") #><#
             if (GatePlan.HasRules(Project, Model))
             {
 #>

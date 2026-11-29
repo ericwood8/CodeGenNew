@@ -1,0 +1,16 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#
+    // ==========================================================================================
+    // Generates: tests/conftest.py and tests/test_order_quantity.py   (whole-database; the output folder is the Python API's folder)
+    // pytest tests that a line off its product's order rule is refused with the rule named (PythonTests=true; not for SQL Server).
+    // Full notes: Docs/TemplateNotes/API_RowShapes_v1.md
+    // ==========================================================================================
+    if (PythonOrderQuantityTests.Applies(Database, Project))
+    {
+        Write("@@@FILE tests/conftest.py@@@\n" + PythonOrderQuantityTests.Conftest(Project, Database.Dialect));
+        Write("@@@FILE tests/test_order_quantity.py@@@\n" + PythonOrderQuantityTests.File(Database, Project));
+    }
+#>

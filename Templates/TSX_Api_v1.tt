@@ -179,6 +179,12 @@
             L("  // a party table (PartyTables): the parties that hold an identifier with this value");
             L(PartyScreens.ReactApiLine(baseName));
         }
+        if (OrderQuantityScreens.HasBox(Model, Project))
+        {
+            L();
+            L("  // a line table (OrderQuantityTables): the order rule of a product");
+            L(OrderQuantityScreens.ReactApiLine(Model, Project, "${apiUrl}"));
+        }
         if (ManufacturerNumberScreens.HasBox(Model, Project))
         {
             L();
