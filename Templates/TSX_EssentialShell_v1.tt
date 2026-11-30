@@ -47,6 +47,9 @@ import { useAuth } from './<#= Project.ApiFolder #>/auth';
 import { clearFeatures, getFeatures, useFeatureFlags } from './<#= Project.ApiFolder #>/features';
 <# } #>
 import { LoginPage } from './<#= Project.PagesFolder #>/LoginPage';
+<# if (Project.WantsVisitorShop) { #>
+import { ShopPage } from './<#= Project.PagesFolder #>/ShopPage';
+<# } #>
 import { RequireAuth } from './<#= Project.ComponentsFolder #>/RequireAuth';
 <# if (tenants) { #>
 import { TenantSwitcher } from './<#= Project.ComponentsFolder #>/TenantSwitcher';
@@ -121,6 +124,9 @@ export function App() {
         <Routes>
 <# } #>
           <Route path="/login" element={<LoginPage />} />
+<# if (Project.WantsVisitorShop) { #>
+          <Route path="/shop" element={auth.isLoggedIn ? <Navigate to="/shopping-cart" replace /> : <ShopPage />} />
+<# } #>
           <Route path="/" element={<RequireAuth>{open.length > 0 ? <Navigate to={`/${open[0].path}`} replace /> : <p>No screen is open to your role.</p>}</RequireAuth>} />
           {screens.map((s) => (
             <Route key={s.path} path={`/${s.path}`} element={<RequireAuth roles={rolesOf(s)}>{s.element}</RequireAuth>} />

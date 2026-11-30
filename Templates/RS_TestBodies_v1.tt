@@ -50,6 +50,8 @@
             modules.Add("ledger_routes");
         if (RustStockTests.Applies(Database, Project))
             modules.Add("stock_routes");
+        if (RustCartTests.Applies(Database, Project))
+            modules.Add("cart_routes");
         if (RustCatalogTests.Applies(Database, Project))
             modules.Add("catalog_routes");
         if (RustRateDocumentTests.Applies(Database, Project))

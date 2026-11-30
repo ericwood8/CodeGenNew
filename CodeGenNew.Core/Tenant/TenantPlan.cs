@@ -48,6 +48,9 @@ public sealed record TenantOwnedShape(TableModel Table, ColumnModel Column)
 /// <c>NoTenantTables</c> leaves a table out; <c>TenantMembershipShape=UserTenant:UserId:TenantId:Role</c> names the junction that lets one person work in several tenants. </summary>
 public static class TenantPlan
 {
+    private static bool JunctionHasSide(this ProjectSettings project, TableModel junction, string? table) =>
+        table is not null && junction.JunctionForeignKeys.Any(f => f.ReferencedTable.EqualsIgnoreCase(table));
+
     /// <summary> The place in a dashboard statement (<see cref="DashboardPlan.BuildFor"/>) where the API puts the caller's tenant key, or NULL for a caller in no tenant. </summary>
     public const string DashboardToken = "{tenant}";
 
@@ -138,6 +141,18 @@ public static class TenantPlan
         bool points = table.ForeignKeys.Any(f => f.ReferencingColumns.Count == 1 && f.ReferencingColumns[0].EqualsIgnoreCase(column.Name) && f.ReferencedTable.EqualsIgnoreCase(tenantName));
         return points ? new TenantOwnedShape(table, column) : null;
     }
+
+    /// <summary> Whether this side of a junction table is the tenant table itself: the caller links their own tenant only (a platform administrator any tenant, unless <see cref="JunctionKeyIsTenant"/>). </summary>
+    public static bool IsTenantSide(ForeignKeyModel side, ProjectSettings project) =>
+        HasApiTenancy(project) && project.TenantTable is { } name && side.ReferencedTable.EqualsIgnoreCase(name);
+
+    /// <summary> Whether one of the two keys of a junction table is its tenant column (a membership table). Its rows are then the caller's tenant's, so a caller in no tenant reaches none of them. </summary>
+    public static bool JunctionKeyIsTenant(TableModel junction, ProjectSettings project) =>
+        HasApiTenancy(project) && OwnedBy(junction, project) is { } owned && junction.JunctionForeignKeys.Any(f => f.ReferencingColumns[0].EqualsIgnoreCase(owned.Column.Name));
+
+    /// <summary> Whether a junction table links the people of the user table to tenants. The people side then takes members of the caller's tenant only, and no generic junction test is written: an unlinked person is no longer found. </summary>
+    public static bool LinksPeopleToTenants(TableModel junction, ProjectSettings project) =>
+        project.TenantMembership is not null && project.JunctionHasSide(junction, project.UserTable) && junction.JunctionForeignKeys.Any(f => IsTenantSide(f, project));
 
     /// <summary> The tenant column of an editable child table (<c>EditableChildren</c>), or null when the child is not tenant-owned. The parent's save stamps it on every child row, the way an ordinary create does. </summary>
     public static ColumnModel? ChildTenantColumn(ChildForeignKeyModel child, ProjectSettings project)

@@ -51,12 +51,15 @@
     // the administrator sees the sessions and tokens of TokenTables (WinUI3_Tokens)
     var tokenPages = TokenDesktopCode.DesktopPages(Database, Project);
     var usagePages = UsageScreens.DesktopPages(Database, Project);   // the administrator sees the usage of the tenant (WinUI3_Usage)
+    var cart = CartScreens.For(Database, Project);   // CartTable: the shopping cart page, and the add to cart bar above the product list (WinUI3_Cart)
+    bool HasBar(TableModel t) => cart != null && cart.ProductTable.EqualsIgnoreCase(t.TableName) && !SingleRowPlan.Applies(t, Project, "WinUI3");
+    const string cartItem = "        NavView.MenuItems.Add(new NavigationViewItem { Content = \"Shopping Cart\", Tag = \"ShoppingCart\" });";
     bool roleMenu = TenantPlan.HasDesktopRoles(Project) || features || tokenPages.Count > 0 || usagePages.Count > 0;
     var sb = new StringBuilder();
     void Line(string text = "") => sb.Append(text).Append('\n');
 
     Line($"using {viewNamespace};");
-    if (dashboard || stripTables.Count > 0 || roleMenu)
+    if (dashboard || stripTables.Count > 0 || roleMenu || screens.Any(HasBar))
     {
         Line("using System.Linq;");
         Line("using Microsoft.UI.Xaml;");
@@ -92,6 +95,8 @@
         Line(features ? "            if ((roles is null || DesktopSession.HasRole(roles)) && (feature is null || DesktopFeatures.Enabled(feature)))" : "            if (roles is null || DesktopSession.HasRole(roles))");
         Line("                NavView.MenuItems.Add(new NavigationViewItem { Content = label, Tag = tag });");
         Line("        }");
+        if (cart != null)
+            Line(cartItem);
         if (members)
             Line(membersLine);
         if (subscription)
@@ -118,6 +123,8 @@
             Line($"        NavView.MenuItems.Add(new NavigationViewItem {{ Content = \"{JunctionPlan.Label(t.TableName)}\", Tag = \"{t.TableName}Links\" }});");
         if (approvals)
             Line($"        NavView.MenuItems.Add(new NavigationViewItem {{ Content = \"{ApprovalWords.Title}\", Tag = \"Approvals\" }});");
+        if (cart != null)
+            Line(cartItem);
         if (members)
             Line(membersLine);
         if (subscription)
@@ -151,8 +158,25 @@
         Line("    }");
         Line();
     }
+    if (screens.Any(HasBar))
+    {
+        Line("    // The add to cart bar above the product list.");
+        Line("    private UIElement WithCartBar(UIElement page)");
+        Line("    {");
+        Line("        var host = new Grid();");
+        Line("        host.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });");
+        Line("        host.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });");
+        Line("        host.Children.Add(new AddToCartBar(new ShoppingCartService(_context)));");
+        Line("        Grid.SetRow((FrameworkElement)page, 1);");
+        Line("        host.Children.Add(page);");
+        Line("        return host;");
+        Line("    }");
+        Line();
+    }
     Line("    private void ShowPage(string tag)");
     Line("    {");
+    if (cart is { Shape.Settles: true })
+        Line("        ShoppingCartService.Watch(_context);   // CartCommitStatus, CartReleaseStatus: holds are settled after an order is saved");
     Line("        MainContent.Content = tag switch");
     Line("        {");
     if (dashboard)
@@ -160,6 +184,8 @@
     foreach (var t in screens)
         Line(SingleRowPlan.Applies(t, Project, "WinUI3")
             ? $"            \"{t.TableName}\" => new {t.TableName}Page(_context),"   // the table's one row as a form (WinUI3_SingleRowScreen)
+            : HasBar(t)
+                ? $"            \"{t.TableName}\" => WithCartBar(new {t.TableName}ListPage(_context)),"
             : stripTables.Contains(t.TableName)
                 ? $"            \"{t.TableName}\" => WithStrip(\"{t.TableName}\", new {t.TableName}ListPage(_context)),"
                 : $"            \"{t.TableName}\" => new {t.TableName}ListPage(_context),");
@@ -167,6 +193,8 @@
         Line($"            \"{t.TableName}Links\" => new {DesktopJunctionPage.PageName(t.TableName)}(_context),");
     if (approvals)
         Line("            \"Approvals\" => new ApprovalsPage(new ApprovalService(_context), ApprovalService.Tables),");
+    if (cart != null)
+        Line("            \"ShoppingCart\" => new ShoppingCartPage(new ShoppingCartService(_context)),");
     if (members)
         Line($"            \"Members\" => new {DesktopMembersCode.PageName}(_context),");
     if (subscription)

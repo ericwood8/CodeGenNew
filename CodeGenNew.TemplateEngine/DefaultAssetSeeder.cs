@@ -232,7 +232,7 @@ public static class DefaultAssetSeeder
         "BLZ_Usage_v1.tt", "BLZ_Usage_v1.tt.config",
         "UNO_Usage_v1.tt", "UNO_Usage_v1.tt.config",
         "WinUI3_Usage_v1.tt", "WinUI3_Usage_v1.tt.config",
-        "API_RowShapes_v1.tt", "API_RowShapes_v1.tt.config",
+        "API_RowShapes_v1.tt", "API_RowShapes_v1.tt.config", "API_Cart_v1.tt", "API_Cart_v1.tt.config", "API_TestCart_v1.tt", "API_TestCart_v1.tt.config", "PY_TestCart_v1.tt", "PY_TestCart_v1.tt.config", "RS_TestCart_v1.tt", "RS_TestCart_v1.tt.config", "PY_Cart_v1.tt", "PY_Cart_v1.tt.config", "RS_Cart_v1.tt", "RS_Cart_v1.tt.config", "TSX_Cart_v1.tt", "TSX_Cart_v1.tt.config", "TS_Cart_v1.tt", "TS_Cart_v1.tt.config", "BLZ_Cart_v1.tt", "BLZ_Cart_v1.tt.config", "BLZ_CartTest_v1.tt", "BLZ_CartTest_v1.tt.config", "WinUI3_Cart_v1.tt", "WinUI3_Cart_v1.tt.config", "UNO_Cart_v1.tt", "UNO_Cart_v1.tt.config",
         "WinUI3_Content_v1.tt", "WinUI3_Content_v1.tt.config",
         "WinUI3_Assets_v1.tt", "WinUI3_Assets_v1.tt.config",
         "API_Tenants_v1.tt", "API_Tenants_v1.tt.config",

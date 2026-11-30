@@ -334,6 +334,8 @@
                     H($"                    <button *ngIf=\"{(writeRoles.Count > 0 ? "canWrite && " : "")}{ContentScreens.ShownTs(contentButtons, action, variable)}\" (click)=\"{action.Route}({variable}.{keyProp}!)\" class=\"btn-action\">{action.Caption}</button>");
             if (assetTable is not null)
                 H($"                    <button (click)=\"download({variable}.{keyProp}!, {variable}.{JsonNames.Camel(assetTable.FileName.Name)})\" class=\"btn-action\">{AssetScreens.DownloadCaption}</button>");
+            if (CartScreens.RowButton(Project, Model.TableName) is { } cartRow)   // CartTable: put the product, or the saved list, in a cart
+                H("                    " + (cartRow.IsList ? $"<app-add-list-to-cart-button [list]=\"{variable}.{keyProp}!\" [customer]=\"{variable}.{JsonNames.Camel(cartRow.Buyer!.Name)}!\"></app-add-list-to-cart-button>" : $"<app-add-to-cart-button [product]=\"{variable}.{keyProp}!\"></app-add-to-cart-button>"));
             H($"                    <button{writeOnly} (click)=\"delete({variable}.{keyProp}!)\" class=\"btn-action delete\">Delete</button>");
             H("                </td>");
         }
@@ -817,6 +819,7 @@
         T("import { FormsModule } from '@angular/forms';");
         if (UsesCurrencyBox()) T("import { CurrencyInputDirective } from '../currency-input';");
         if (approvalSegment is not null) T("import { ApprovalPanelComponent } from '../approvals/approval-panel.component';");
+        if (CartScreens.RowButton(Project, Model.TableName) is { } rowImport) T($"import {{ {(rowImport.IsList ? "AddListToCartButtonComponent" : "AddToCartButtonComponent")} }} from '../add-to-cart-bar/add-to-cart-button.component';");
         if (!nameActive && !oneRow) T("import { MatPaginatorModule } from '@angular/material/paginator';");
         if (chooseColumns) T($"import {{ GridColumns{(columnList.Any(c => c.Cut) ? ", cutText" : "")} }} from '../../grid-columns';");
         if (softScreen || validOnScreen) T("import { RowShapeDialogComponent, ShapeColumn } from '../row-shape-dialog';");
@@ -827,7 +830,7 @@
         T($"  selector: 'app-{screenStem}',");
         if (Project.AngularStandaloneFlag) T("  standalone: true,");
         T($"  changeDetection: ChangeDetectionStrategy.{Project.AngularEagerStrategy}, // plain properties change inside subscribe callbacks: keep eager checking when OnPush is the default (Angular 22)");
-        T("  imports: [ CommonModule, FormsModule" + (UsesCurrencyBox() ? ", CurrencyInputDirective" : "") + (approvalSegment is not null ? ", ApprovalPanelComponent" : "") + (softScreen || validOnScreen ? ", RowShapeDialogComponent" : "") + (nameActive || oneRow ? "" : ", MatPaginatorModule") + " ],");
+        T("  imports: [ CommonModule, FormsModule" + (UsesCurrencyBox() ? ", CurrencyInputDirective" : "") + (approvalSegment is not null ? ", ApprovalPanelComponent" : "") + (softScreen || validOnScreen ? ", RowShapeDialogComponent" : "") + (CartScreens.RowButton(Project, Model.TableName) is { } cartShown ? (cartShown.IsList ? ", AddListToCartButtonComponent" : ", AddToCartButtonComponent") : "") + (nameActive || oneRow ? "" : ", MatPaginatorModule") + " ],");
         T($"  templateUrl: './{screenStem}.component.html',");
         T($"  styleUrl: './{screenStem}.component.css'");
         T("})");

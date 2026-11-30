@@ -151,6 +151,7 @@ public static class Program
             PartyPlan.Remember(pair, project);
             ManufacturerNumberPlan.Remember(pair, project);
             CodeGenNew.Core.OrderQuantity.OrderQuantityPlan.Remember(pair, project);
+            CodeGenNew.Core.Cart.CartScreens.Remember(pair, project);
         }
 
         // spCanDelete is a SQL Server stored procedure of the author's own tooling; PostgreSQL and MySQL have no such check.

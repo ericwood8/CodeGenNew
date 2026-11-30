@@ -1,0 +1,28 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#
+    // ==========================================================================================
+    // Generates: ShoppingCartPageTests.cs   (the output folder is the Blazor page test project)
+    // Written only for a project with CartTable and BlazorTests.
+    // Full notes: Docs/TemplateNotes/API_Cart_v1.md
+    // ==========================================================================================
+    if (CartScreens.For(Database, Project) is { } plan)
+    {
+#>
+@@@FILE ShoppingCartPageTests.cs@@@
+<#= CartBlazorCode.Test(plan, BlazorNames.Namespace(Project)) #>
+<#
+        if (plan.HasVisitors)
+        {
+#>
+@@@FILE ShopPageTests.cs@@@
+<#= CartVisitorCode.BlazorTest(plan, BlazorNames.Namespace(Project)) #>
+<#
+        }
+#>
+<#
+    }
+#>

@@ -20,6 +20,10 @@
     {
         Error($"API_JunctionTest needs an API for both sides of [{Model.TableName}] ({junction.AnchorRole} and {junction.TargetRole}) to take the rows to link from.");
     }
+    else if (TenantPlan.LinksPeopleToTenants(Model, Project))
+    {
+        WriteLine($"// No tests for the links of {Model.TableName}: they tie people to tenants, and a person who is unlinked is no longer found by that tenant.");
+    }
     else
     {
         string projectName = Project.ProjectName ?? "MyApp";

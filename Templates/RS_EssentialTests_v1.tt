@@ -216,11 +216,11 @@ impl Client {
         self.pool.clone()
     }
 <#
-        if (!tenants && Project.InboundTables.Length > 0)
+        if (!tenants && (Project.InboundTables.Length > 0 || Project.CartAnonymous))
         {
 #>
 
-    /// The same client, its requests carrying one more header (the signature of an inbound message).
+    /// The same client, its requests carrying one more header (the signature of an inbound message, a visitor's session key).
     pub fn with_header(&self, name: &str, value: &str) -> Client {
         let mut headers = self.headers.clone();
         headers.push((name.to_string(), value.to_string()));

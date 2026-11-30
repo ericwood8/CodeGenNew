@@ -1,0 +1,278 @@
+"""Plays the cart with a sign-in over a scratch SQLite copy of Schemas/cart.sql plus a user table, for the ASP.NET, Python and Rust APIs.
+
+  python cart_auth_run.py [--kind person|owner|parent|tenant|host] [--stack api,python,rust] [--port 5199] [--python <python with the generated requirements>] [--no-generate]
+
+person: CartUserBuyerColumn (a person who is a customer reaches only that customer's carts) and anonymous carts beside the sign-in.
+owner: a product table limited to an owner (OwnedTables): a person buys only their owner's products.
+parent: buyers and suppliers have an owner, so carts, orders, lists and products are owned through them.
+tenant: every cart table belongs to a tenant; a person of one tenant reaches no cart, product or order of the other.
+host: the tenant tables with anonymous carts; a visitor's tenant is the one the host name (north.localhost) names.
+
+The administrator's name and password are made up for the run; the other people are rows that copy the administrator's password hash. Prints one line per check."""
+import argparse
+import os
+import secrets
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import httpx
+
+from common import cli_dir
+from live_party_run import TOOLS
+from rate_auth_run import serve
+
+CARTS = "/api/shopcarts"
+SETTINGS = ["CartTable=ShopCart", "CartOrderTable=ShopOrder", "CartOrderLineTable=ShopOrderLine", "SavedListTables=ShopList:ShopListItem",
+            "PriceListTables=ShopPrice:ShopPriceListId:ShopProductId:MinQuantity:UnitPrice:ShopPriceList", "AccessMode=Ef", "ApiAuth=true", "UserTable=ShopUser", "UserNameColumn=Login", "UserAdminColumn=IsAdministrator"]
+KINDS = {
+    "person": ["CartUserBuyerColumn=ShopBuyerId", "CartAnonymous=true", "StockTables=ShopStockLevel:ShopProductId"],
+    "owner": ["OwnedTables=ShopProduct:SellerId", "UserOwnerColumn=SellerId", "OwnedChildren=false"],
+    "parent": ["OwnedTables=ShopBuyer:SellerId,ShopSupplier:SellerId", "UserOwnerColumn=SellerId"],
+    "tenant": ["TenantTable=Tenant", "TenantMembership=UserTenant:ShopUserId:MemberTenantId"],
+    "host": ["TenantTable=Tenant", "TenantMembership=UserTenant:ShopUserId:MemberTenantId", "TenantHostColumn=Slug", "CartAnonymous=true"],
+}
+USERS = """
+CREATE TABLE ShopUser (
+    ShopUserId INTEGER PRIMARY KEY AUTOINCREMENT,
+    Login VARCHAR(30) NOT NULL UNIQUE,
+    PasswordHash VARCHAR(200) NOT NULL DEFAULT 'x',
+    ShopBuyerId INTEGER NULL REFERENCES ShopBuyer (ShopBuyerId),
+    SellerId INTEGER NULL,
+    IsAdministrator BOOLEAN NOT NULL DEFAULT 0
+);
+"""
+TENANT_TABLES = ["ShopBuyer", "ShopProduct", "ShopPriceList", "ShopPrice", "ShopOrder", "ShopOrderLine", "ShopCart", "ShopCartItem", "ShopList", "ShopListItem"]
+
+
+def schema(kind):
+    text = (TOOLS / "Schemas" / "cart.sql").read_text(encoding="utf-8") + USERS
+    if kind == "parent":
+        # buyers and suppliers have an owner; carts, orders and lists belong to their buyer's, products to their supplier's
+        text = "CREATE TABLE ShopSupplier (ShopSupplierId INTEGER PRIMARY KEY AUTOINCREMENT, Name VARCHAR(60) NOT NULL, SellerId INTEGER NOT NULL);\n" + text
+        text = text.replace("CREATE TABLE ShopProduct (", "CREATE TABLE ShopProduct (\n    ShopSupplierId INTEGER NOT NULL DEFAULT 1 REFERENCES ShopSupplier (ShopSupplierId),", 1)
+        text = text.replace("CREATE TABLE ShopBuyer (", "CREATE TABLE ShopBuyer (\n    SellerId INTEGER NOT NULL DEFAULT 7,", 1)
+        text = text.replace("ShopBuyerId INTEGER NULL REFERENCES ShopBuyer (ShopBuyerId),\n    SessionKey", "ShopBuyerId INTEGER NOT NULL REFERENCES ShopBuyer (ShopBuyerId),\n    SessionKey")
+        text = text.replace("INSERT INTO ShopBuyer (Name)", "INSERT INTO ShopSupplier (Name, SellerId) VALUES ('Own', 7), ('Other', 8);\nINSERT INTO ShopBuyer (Name)", 1)
+        return text + "UPDATE ShopBuyer SET SellerId = 8 WHERE ShopBuyerId = 2;\nUPDATE ShopProduct SET ShopSupplierId = 2 WHERE ShopProductId = 3;\n"
+    if kind in ("person", "owner"):
+        return text + "ALTER TABLE ShopProduct ADD COLUMN SellerId INTEGER NOT NULL DEFAULT 7;\nUPDATE ShopProduct SET SellerId = 8 WHERE ShopProductId = 3;\n"
+    text += """
+CREATE TABLE Tenant (TenantId INTEGER PRIMARY KEY AUTOINCREMENT, Name VARCHAR(60) NOT NULL, Slug VARCHAR(20) NULL);
+CREATE TABLE UserTenant (UserTenantId INTEGER PRIMARY KEY AUTOINCREMENT, ShopUserId INTEGER NOT NULL REFERENCES ShopUser (ShopUserId), MemberTenantId INTEGER NOT NULL REFERENCES Tenant (TenantId), Role VARCHAR(20) NULL, Since INTEGER NOT NULL DEFAULT 2026);
+INSERT INTO Tenant (Name, Slug) VALUES ('North', 'north'), ('South', 'south');
+"""
+    return text + "".join(f"ALTER TABLE {table} ADD COLUMN TenantId INTEGER NOT NULL DEFAULT 1 REFERENCES Tenant (TenantId);\n" for table in TENANT_TABLES)
+
+
+def login(base, name, password):
+    token = httpx.post(base + "/api/auth/login", json={"userName": name, "password": password}, timeout=60).raise_for_status().json()["token"]
+    return httpx.Client(base_url=base, timeout=120, headers={"Authorization": "Bearer " + token})
+
+
+def checks(kind, stack, base, database, password):
+    failures = []
+
+    def check(label, ok, detail=""):
+        print(stack, kind, "ok  " if ok else "FAIL", label, "" if ok else str(detail)[:400])
+        if not ok:
+            failures.append(label)
+
+    def problem(reply, status, kind_, words=""):
+        return reply.status_code == status and kind_ in reply.text and words in reply.json().get("detail", "")
+
+    def write(sql, *values):
+        with sqlite3.connect(database) as db:
+            return db.execute(sql, values).lastrowid
+
+    hashed = sqlite3.connect(database).execute("SELECT PasswordHash FROM ShopUser").fetchone()[0]
+
+    def person(name, buyer=None, seller=None):
+        return write("INSERT INTO ShopUser (Login, PasswordHash, ShopBuyerId, SellerId, IsAdministrator) VALUES (?, ?, ?, ?, 0)", name, hashed, buyer, seller)
+
+    anonymous = httpx.Client(base_url=base, timeout=120)
+    check("a customer's cart needs a sign-in", anonymous.post(f"{CARTS}/open", params={"customer": 1}).status_code == 401)
+
+    def put(client, cart, product, quantity=10, headers=None):
+        return client.put(f"{CARTS}/{cart}/products/{product}", json={"quantity": quantity}, headers=headers)
+
+    if kind == "person":
+        person("buyer", buyer=1)
+        admin, buyer = login(base, os.environ["API_USER"], password), login(base, "buyer", password)
+        check("an administrator is no customer", admin.get(f"{CARTS}/mine").json() == {"customer": None})
+        check("a person who is a customer is told which", buyer.get(f"{CARTS}/mine").json() == {"customer": 1})
+        mine = buyer.post(f"{CARTS}/open")
+        check("and opens that customer's cart without naming it", mine.status_code == 200 and mine.json()["customer"] == 1, mine.text)
+        check("another customer is not found", problem(buyer.post(f"{CARTS}/open", params={"customer": 2}), 404, "cart-unknown")
+              and problem(buyer.get(f"{CARTS}/choices", params={"customer": 2}), 404, "cart-unknown"))
+        theirs = admin.post(f"{CARTS}/open", params={"customer": 2}).json()["id"]
+        check("nor another customer's cart", problem(buyer.get(f"{CARTS}/{theirs}/view"), 404, "cart-unknown") and problem(put(buyer, theirs, 1), 404, "cart-unknown"))
+        cart = mine.json()["id"]
+        check("their own cart is filled", put(buyer, cart, 1).status_code == 200, put(buyer, cart, 1).text)
+        guest = anonymous.post(f"{CARTS}/open-anonymous")
+        check("a visitor gets a cart without a sign-in", guest.status_code == 200, guest.text)
+        key, visit = {"X-Cart-Session": guest.json()["session"]}, guest.json()["cart"]["id"]
+        filled = put(anonymous, visit, 2, 5, key)
+        check("and fills it with the key", filled.status_code == 200, filled.text)
+        check("but reaches no customer's cart", problem(anonymous.get(f"{CARTS}/{cart}/view"), 404, "cart-unknown"))
+        check("and a visitor takes no cart for a customer", anonymous.post(f"{CARTS}/{visit}/claim", params={"customer": 1}, headers=key).status_code == 401)
+        claimed = buyer.post(f"{CARTS}/{visit}/claim", headers=key)
+        check("the customer who signs in takes the visitor's cart into the open one", claimed.status_code == 200 and claimed.json()["cart"]["id"] == cart
+              and {row["product"] for row in claimed.json()["cart"]["lines"]} == {1, 2}, claimed.text)
+        check("a visitor searches the catalog without a sign-in", anonymous.get(f"{CARTS}/catalog", params={"search": "wire"}).status_code == 200)
+        answers = [anonymous.get(f"{CARTS}/catalog") for _ in range(70)]
+        check("and too many requests from one address are refused", answers[-1].status_code == 429 and "cart-too-many" in answers[-1].text, (answers[-1].status_code, answers[-1].text))
+        check("while a signed-in person is not counted", buyer.get(f"{CARTS}/catalog").status_code == 200)
+    elif kind == "owner":
+        person("seller", seller=7)
+        admin, seller = login(base, os.environ["API_USER"], password), login(base, "seller", password)
+        cart = seller.post(f"{CARTS}/open", params={"customer": 1}).json()["id"]
+        check("a product of the caller's owner is added", put(seller, cart, 1).status_code == 200, put(seller, cart, 1).text)
+        check("a product of another owner is not found", problem(put(seller, cart, 3), 404, "cart-unknown"), put(seller, cart, 3).text)
+        pasted = seller.post(f"{CARTS}/{cart}/quick-order", json={"text": "NUT-x2,2\nBOLT-1,100"})
+        check("nor matched by its number", pasted.status_code == 200 and [row["reason"] for row in pasted.json()["unmatched"]] == ["No product has this number."], pasted.text)
+        check("the administrator buys every product", put(admin, cart, 3).status_code == 200, put(admin, cart, 3).text)
+        refused = seller.post(f"{CARTS}/{cart}/checkout")
+        check("and the seller does not check out a line they may not buy", problem(refused, 400, "cart-invalid"), refused.text)
+    elif kind == "parent":
+        person("seller", seller=7)
+        admin, seller = login(base, os.environ["API_USER"], password), login(base, "seller", password)
+        mine = seller.post(f"{CARTS}/open", params={"customer": 1})
+        check("a cart of the seller's own customer is opened", mine.status_code == 200, mine.text)
+        cart = mine.json()["id"]
+        check("another seller's customer is not found", problem(seller.post(f"{CARTS}/open", params={"customer": 2}), 404, "cart-unknown"))
+        theirs = admin.post(f"{CARTS}/open", params={"customer": 2}).json()["id"]
+        check("nor that customer's cart", problem(seller.get(f"{CARTS}/{theirs}/view"), 404, "cart-unknown") and problem(put(seller, theirs, 1), 404, "cart-unknown"))
+        check("nor its orders and lists", seller.get(f"{CARTS}/choices", params={"customer": 2}).json() == {"orders": [], "lists": []})
+        check("a product of the seller's supplier is added", put(seller, cart, 1).status_code == 200, put(seller, cart, 1).text)
+        check("a product of another's supplier is not found", problem(put(seller, cart, 3), 404, "cart-unknown"), put(seller, cart, 3).text)
+        check("a saved list of the customer is added", seller.post(f"{CARTS}/{cart}/add-list", params={"list": 1}).status_code == 200)
+        bought = seller.post(f"{CARTS}/{cart}/checkout")
+        check("and the cart checked out", bought.status_code == 200, bought.text)
+        check("the order is among the customer's", bought.json().get("order") in [row["id"] for row in seller.get(f"{CARTS}/choices", params={"customer": 1}).json()["orders"]])
+    elif kind == "host":
+        for name, tenant in (("north", 1), ("south", 2)):
+            write("INSERT INTO UserTenant (ShopUserId, MemberTenantId) VALUES (?, ?)", person(name), tenant)
+        write("INSERT INTO ShopProduct (ItemNumber, Description, ListPrice, TenantId) VALUES ('SOUTH-1', 'Southern wire', 4, 2)")
+        southern = sqlite3.connect(database).execute("SELECT ShopProductId FROM ShopProduct WHERE ItemNumber = 'SOUTH-1'").fetchone()[0]
+        north, south = login(base, "north", password), login(base, "south", password)
+        north_host, south_host = {"Host": "north.localhost"}, {"Host": "south.localhost"}
+        offered = anonymous.get(f"{CARTS}/catalog", headers=north_host)
+        check("a visitor sees the products of the host's tenant", offered.status_code == 200 and "WIRE-1" in offered.text and "SOUTH-1" not in offered.text, offered.text)
+        theirs = anonymous.get(f"{CARTS}/catalog", headers=south_host)
+        check("and another host's tenant sells its own", theirs.status_code == 200 and [row["number"] for row in theirs.json()] == ["SOUTH-1"], theirs.text)
+        nowhere = anonymous.get(f"{CARTS}/catalog")
+        check("a host that names no tenant has no shop", nowhere.status_code == 404 and "no shop" in nowhere.text, nowhere.text)
+        guest = anonymous.post(f"{CARTS}/open-anonymous", headers=north_host)
+        check("a visitor gets a cart", guest.status_code == 200, guest.text)
+        key, visit = guest.json()["session"], guest.json()["cart"]["id"]
+        here, there = {**north_host, "X-Cart-Session": key}, {**south_host, "X-Cart-Session": key}
+        check("in the host's tenant", sqlite3.connect(database).execute("SELECT TenantId FROM ShopCart WHERE ShopCartId = ?", (visit,)).fetchone() == (1,))
+        filled = put(anonymous, visit, 1, 10, here)
+        check("which is filled with that tenant's products", filled.status_code == 200, filled.text)
+        check("and not with another's", problem(put(anonymous, visit, southern, 1, here), 404, "cart-unknown"), put(anonymous, visit, southern, 1, here).text)
+        check("with its line in the tenant too", sqlite3.connect(database).execute("SELECT DISTINCT TenantId FROM ShopCartItem WHERE ShopCartId = ?", (visit,)).fetchall() == [(1,)])
+        check("the key opens nothing on another tenant's host", problem(anonymous.get(f"{CARTS}/{visit}/view", headers=there), 404, "cart-unknown"))
+        check("and another tenant's person does not take the cart", problem(south.post(f"{CARTS}/{visit}/claim", params={"customer": 1}, headers={"X-Cart-Session": key}), 404, "cart-unknown"))
+        claimed = north.post(f"{CARTS}/{visit}/claim", params={"customer": 1}, headers={"X-Cart-Session": key})
+        check("the tenant's own person does", claimed.status_code == 200 and claimed.json()["cart"]["customer"] == 1, claimed.text)
+    else:
+        for name, tenant in (("north", 1), ("south", 2)):
+            key = person(name)
+            write("INSERT INTO UserTenant (ShopUserId, MemberTenantId) VALUES (?, ?)", key, tenant)
+        write("INSERT INTO ShopBuyer (Name, TenantId) VALUES ('Southern', 2)")
+        north, south = login(base, "north", password), login(base, "south", password)
+        mine = north.post(f"{CARTS}/open", params={"customer": 1})
+        check("a cart is opened in the caller's tenant", mine.status_code == 200, mine.text)
+        cart = mine.json()["id"]
+        check("another tenant finds neither the customer nor the cart", problem(south.post(f"{CARTS}/open", params={"customer": 1}), 404, "cart-unknown")
+              and problem(south.get(f"{CARTS}/{cart}/view"), 404, "cart-unknown") and problem(put(south, cart, 1), 404, "cart-unknown"))
+        theirs = south.post(f"{CARTS}/open", params={"customer": 3}).json()["id"]
+        check("nor the other tenant's products", problem(put(south, theirs, 1), 404, "cart-unknown"), put(south, theirs, 1).text)
+        check("nor its orders and lists", south.get(f"{CARTS}/choices", params={"customer": 1}).json() == {"orders": [], "lists": []}
+              and problem(south.post(f"{CARTS}/{theirs}/reorder", params={"order": 1}), 404, "cart-unknown"))
+        check("the tenant's own products are added", put(north, cart, 1).status_code == 200 and north.post(f"{CARTS}/{cart}/add-list", params={"list": 1}).status_code == 200, put(north, cart, 1).text)
+        bought = north.post(f"{CARTS}/{cart}/checkout")
+        check("and checked out", bought.status_code == 200, bought.text)
+        stamps = sqlite3.connect(database).execute("SELECT DISTINCT TenantId FROM ShopCart WHERE ShopCartId = ? UNION SELECT TenantId FROM ShopCartItem WHERE ShopCartId = ? UNION SELECT TenantId FROM ShopOrder WHERE ShopOrderId = ? "
+                                                   "UNION SELECT TenantId FROM ShopOrderLine WHERE ShopOrderId = ?", (cart, cart, bought.json().get("order"), bought.json().get("order"))).fetchall()
+        check("with every new row in that tenant", stamps == [(1,)], stamps)
+    return failures
+
+
+def play(kind, stack, work, database, port, python):
+    with sqlite3.connect(database) as db:
+        db.execute("PRAGMA foreign_keys = OFF")
+        for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").fetchall():
+            db.execute(f'DROP TABLE "{name}"')
+        db.executescript(schema(kind))
+    user, password = "zz_" + secrets.token_hex(3), secrets.token_urlsafe(18)
+    environment = dict(os.environ, Jwt__Key=secrets.token_urlsafe(48), ASPNETCORE_ENVIRONMENT="Development")
+    command, folder, env = serve(stack, work, port, python, environment)
+    log = work / f"serve_{stack}.log"
+    with open(log, "w") as out:
+        server = subprocess.Popen(command, cwd=folder, env=env, stdout=out, stderr=subprocess.STDOUT)
+        try:
+            deadline = time.time() + 600
+            while time.time() < deadline and server.poll() is None:
+                try:
+                    socket.create_connection(("localhost", port), timeout=1).close()
+                    break
+                except OSError:
+                    time.sleep(2)
+            if server.poll() is not None:
+                print(stack, "the server stopped:", "\n".join(log.read_text(errors="replace").splitlines()[-15:]))
+                return True
+            time.sleep(2)
+            base = f"http://localhost:{port}"
+            httpx.post(base + "/api/auth/first-person", json={"userName": user, "password": password}, timeout=60).raise_for_status()
+            os.environ["API_USER"] = user
+            return bool(checks(kind, stack, base, database, password))
+        finally:
+            subprocess.run(["taskkill", "/PID", str(server.pid), "/T", "/F"], capture_output=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--kind", choices=list(KINDS), default="person")
+    parser.add_argument("--stack", default="api,python,rust")
+    parser.add_argument("--port", type=int, default=5199)
+    parser.add_argument("--python", default=sys.executable)
+    parser.add_argument("--dir", default=None)
+    parser.add_argument("--cli-dir")
+    parser.add_argument("--no-generate", action="store_true")
+    args = parser.parse_args()
+    cli_dir(args.cli_dir)
+    work = Path(args.dir or Path(tempfile.gettempdir()) / f"cart_auth_{args.kind}")
+    name = "CartAuth" + args.kind.title()
+    database = work / f"{name}.db"
+    stacks = [s.strip() for s in args.stack.split(",") if s.strip()]
+    if not args.no_generate:
+        work.mkdir(parents=True, exist_ok=True)
+        source = TOOLS / "Schemas" / f"cart_auth_{args.kind}.tmp.sql"
+        source.write_text(schema(args.kind), encoding="utf-8")
+        try:
+            command = [sys.executable, str(TOOLS / "new_scratch_project.py"), name, "--schema", source.stem, "--stack", ",".join(stacks), "--dir", str(work), "--build-cli"]
+            for setting in SETTINGS + KINDS[args.kind]:
+                command += ["--set", setting]
+            result = subprocess.run(command, capture_output=True, text=True)
+        finally:
+            source.unlink(missing_ok=True)
+        print((result.stdout.strip().splitlines() or [""])[-1])
+        print("\n".join(line.strip() for line in result.stdout.splitlines() if line.strip().startswith(("Error", "Warning")))[:1500])
+        if result.returncode != 0:
+            print(result.stderr[-1500:] or result.stdout[-1500:])
+            return 1
+    failed = False
+    for stack in stacks:
+        failed = play(args.kind, stack, work / "out", database, args.port, args.python) or failed
+    print("FAILED" if failed else "ALL OK")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

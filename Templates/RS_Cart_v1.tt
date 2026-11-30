@@ -1,0 +1,22 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#
+    // ==========================================================================================
+    // Generates: src/routes/cart_routes.rs   (whole-database; the output folder is the Rust API's folder; written only for a project with CartTable)
+    // The cart routes: open, set and remove a product, quick order, reorder, saved lists, checkout and expiry.
+    // Full notes: Docs/TemplateNotes/API_Cart_v1.md
+    // ==========================================================================================
+
+    var problems = CartPlan.Problems(Database, Project);
+    if (problems.Count > 0)
+    {
+        Error(string.Join(" | ", problems));
+    }
+    else if (CartPlan.For(Database, Project) is not null)
+    {
+        Write("@@@FILE src/routes/" + RustCartWriter.Module + ".rs@@@\n" + RustCartWriter.File(Database, Project));
+    }
+#>

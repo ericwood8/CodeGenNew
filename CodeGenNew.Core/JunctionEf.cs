@@ -18,6 +18,8 @@ public sealed class JunctionEf
     private readonly ForeignKeyModel _targetForeignKey;
     private readonly bool _tenanted;
     private readonly TenantOwnedShape? _owned;
+    private readonly bool _anchorIsTenantKey;
+    private readonly bool _targetIsTenantKey;
 
     /// <summary> With a <paramref name="project"/> that has a tenant API the calls check that the rows they name are visible to the caller (the context shows only the caller's tenant's rows) and stamp the
     /// caller's tenant on a link row of a tenant-owned junction table; without one the statements are the plain ones. </summary>
@@ -31,6 +33,8 @@ public sealed class JunctionEf
         _targetForeignKey = model.JunctionForeignKeys[1];
         _anchor = model.Columns.First(c => c.Name.EqualsIgnoreCase(anchorFk.ReferencingColumns[0]));
         _target = model.Columns.First(c => c.Name.EqualsIgnoreCase(_targetForeignKey.ReferencingColumns[0]));
+        _anchorIsTenantKey = _owned is not null && _owned.Column.Name.EqualsIgnoreCase(_anchor.Name);
+        _targetIsTenantKey = _owned is not null && _owned.Column.Name.EqualsIgnoreCase(_target.Name);
     }
 
     /// <summary> The lines that answer 404 unless the anchor (and the target) row is one the caller can see. </summary>
@@ -38,11 +42,16 @@ public sealed class JunctionEf
     {
         if (!_tenanted)
             yield break;
-        yield return $"if (!await {contextExpression}.Set<{_anchorForeignKey.ReferencedTable}>().AnyAsync(r => r.{_anchorForeignKey.ReferencedColumns[0]} == {anchorExpression}))";
+        // a key that is the tenant column takes the caller's own tenant only
+        yield return _anchorIsTenantKey
+            ? $"if ({anchorExpression} != {contextExpression}.CurrentTenantId)"
+            : $"if (!await {contextExpression}.Set<{_anchorForeignKey.ReferencedTable}>().AnyAsync(r => r.{_anchorForeignKey.ReferencedColumns[0]} == {anchorExpression}))";
         yield return "    return NotFound();";
         if (targetExpression is null)
             yield break;
-        yield return $"if (!await {contextExpression}.Set<{_targetForeignKey.ReferencedTable}>().AnyAsync(r => r.{_targetForeignKey.ReferencedColumns[0]} == {targetExpression}))";
+        yield return _targetIsTenantKey
+            ? $"if ({targetExpression} != {contextExpression}.CurrentTenantId)"
+            : $"if (!await {contextExpression}.Set<{_targetForeignKey.ReferencedTable}>().AnyAsync(r => r.{_targetForeignKey.ReferencedColumns[0]} == {targetExpression}))";
         yield return "    return NotFound();";
     }
 
@@ -61,7 +70,7 @@ public sealed class JunctionEf
         lines.AddRange(new[]
         {
             $"var linked = {contextExpression}.Set<{Entity}>().Where(j => j.{_anchor.CSharpName()} == {anchorExpression}).Select(j => j.{_target.CSharpName()});",
-            $"var rows = await {contextExpression}.Set<{targetEntity}>()",
+            $"var rows = await {contextExpression}.Set<{targetEntity}>()" + (_targetIsTenantKey ? $".Where(t => t.{targetKey} == {contextExpression}.CurrentTenantId)" : ""),
             $"    .OrderBy(t => t.{orderBy})",
             $"    .Select(t => new {itemType} {{ {string.Join(", ", initializers)} }})",
             "    .ToListAsync();"
@@ -106,7 +115,7 @@ public sealed class JunctionEf
             initializers.Add($"{createDate.CSharpName()} = {createDate.CSharpBase()}.Now");
         if (_model.Junction!.CreateUserColumn is { } createUser)
             initializers.Add($"{createUser.CSharpName()} = \"\"");
-        if (_owned is not null)
+        if (_owned is not null && !_anchorIsTenantKey && !_targetIsTenantKey)
             initializers.Add($"{_owned.Column.CSharpName()} = {contextExpression}.CurrentTenantId!.Value");
 
         var lines = Visible(contextExpression, anchorExpression, targetExpression).ToList();

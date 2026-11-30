@@ -172,6 +172,7 @@
         T("import { startTransition, useActionState, useEffect, useOptimistic, useRef, useState } from 'react';");
         T($"import {{ SubmitButton }} from '../{componentsFolder}/SubmitButton';");
         T($"import {{ firstBroken, snapshotOf, type StoredValues }} from '../{componentsFolder}/storedValues';");
+        if (CartScreens.RowButton(Project, Model.TableName) is { } rowImport) T($"import {{ {(rowImport.IsList ? "AddListToCartButton" : "AddToCartButton")} }} from './AddToCartBar';");
         T(ManufacturerNumberScreens.HasBox(Model, Project) ? "import { useNavigate, useParams, useSearchParams } from 'react-router-dom';" : "import { useNavigate, useSearchParams } from 'react-router-dom';");
         T($"import type {{ {baseName} }} from '../{modelsFolder}/{stem}';");
         T($"import {{ {apiVar} }} from '../{apiFolder}/{apiFile}';");
@@ -1108,6 +1109,8 @@
         if (TableShapes.For(Model, Project).Content is { } contentButtons)
             foreach (var action in ContentScreens.Actions)
                 T("                {" + (gated ? "canWrite && " : "") + $"{ContentScreens.ShownTs(contentButtons, action, variable)} && <button type=\"button\" onClick={{() => void {action.Route}({variable}.{keyProp}!)}}>{action.Caption}</button>}}");
+        if (CartScreens.RowButton(Project, Model.TableName) is { } cartRow)   // CartTable: put the product, or the saved list, in a cart
+            T("                " + (cartRow.IsList ? $"<AddListToCartButton list={{{variable}.{keyProp}!}} customer={{{variable}.{JsonNames.Camel(cartRow.Buyer!.Name)}!}} />" : $"<AddToCartButton product={{{variable}.{keyProp}!}} />"));
         T("                " + Gate($"<button type=\"button\" onClick={{() => void remove({variable}.{keyProp}!)}}>Delete</button>"));
         T("              </td>");
         T("            </tr>");

@@ -37,7 +37,7 @@ public partial class ProjectSettings
     [
         "ProjectName", "ViewNamespace", "ViewModelNamespace", "ContextName", "ContextNamespace", "ApiNamespace",
         "EnumNamespace", "RepoNamespace", "EntityNamespace", "MinYear", "MaxYear", "ViewsFolder", "ViewModelsFolder", "CurrencyCode", "MaxGridColumns",
-        "Usings", "DetailMasterTables", "EnumTables", "ToggleSwitchColumns", "RadioButtonColumns", "EnumMaxRows", "EnumNameSuffixes", "HiddenParents", "ModelFileOverrides", "ChildGridTitles", "EditableChildren", "SeedTables", "BaseEntity", "BaseNameActiveEntity", "NoLookupParents", "TypeAheadRows", "TypeAheadParents", "NoRepositoryTables", "NoApiTables", "NoNavigationTables", "NamingStyle", "Acronyms", "Screens", "NoCloneTables", "ApiAnnotations", "NonNegativeColumns", "NotFutureDateColumns", "DatePairs", "NoDatePairs", "PlainTextColumns", "EmailColumns", "UrlColumns", "MoneyColumns", "NotMoneyColumns", "ValidatorNamespace", "ApplicationNamespace", "FakerNamespace", "ErdTables", "OnlyTables", "ApiDocs", "ApiHttp", "ApiFakers", "ProjectDocs", "ApiValidation", "ApiCsv", "OData", "ODataTables", "ODataMaxTop", "ODataPageSize", "ODataExpandDepth", "ODataScreens", "EfConfigurations", "ApiProduction", "ApiTelemetry", "ApiTests", "ApiTestContainers", "ApiTestSchema", "BlazorTests", "DesktopTests", "ApiAuth", "OwnedTables", "OwnerColumn", "OwnedChildren", "RequiredMarks","AuthRoleClaim", "AuthOwnerClaim", "AuthAdminRole", "UserTable", "UserNameColumn", "PasswordHashColumn", "UserOwnerColumn", "UserRoleColumn", "UserAdminColumn", "UserRoleWhenTrue", "UserRoleWhenFalse", "ChangeGates", "GuardedColumns", "RowApprovals", "ApproverTable", "LogTables", "QueueTables", "InboundTables", "InboundSecret", "InboundSourceSecrets", "InboundEditTables", "InboundMaxBytes", "InboundToleranceSeconds", "InboundClientTables", "InboundClientPerMinute", "InboundClientMaxBytes", "PartitionTables", "PartitionMonthsAhead", "PartitionKeepMonths", "TokenTables", "TokenAnonymousSpend", "UsageTables", "UsageLimits", "UsageRollup", "UsageRollupDays", "UsageRollupHours", "UsageRefuse", "QueueMaxRetries", "QueueClaimMinutes", "ArchiveTables", "ArchiveBatchSize", "ArchiveRunAt", "TreeTables", "ContentTables", "ContentPublicColumns", "AssetTables", "AssetStoreFolder", "AssetMaxBytes", "AssetAllowedTypes", "PolymorphicLinks", "DefaultRowTables", "PartyTables", "ManufacturerNumberTables", "OrderQuantityTables", "RateTables", "PriceListTables", "BankAccountTables", "InstallmentTables", "PaymentTermsTables", "LedgerTables", "StockTables", "StockHoldMinutes", "StockSweepMinutes", "FacetTables", "FacetFullText", "RateInverse", "BaseCurrency", "RateDocuments", "TaxLines", "AllowanceCharges", "DocumentTotals", "SnapshotColumns", "SoftDeleteTables", "EffectiveDatedTables", "TenantTable", "TenantColumn", "NoTenantTables", "TenantMembership", "TenantHostColumn", "SubscriptionTable", "PlanTable", "PlanLimitTable", "PlanLimits", "SubscriptionActiveStatuses", "SubscriptionRequired", "SubscriptionWebhookSecret", "SubscriptionPlanChoice", "SubscriptionPeriodDays", "WriteRoles", "TableWriteRoles", "Permissions", "PermissionTables", "FeatureTables", "FeaturePlanTable", "FeatureScreens", "FeatureFields", "FeatureCacheSeconds", "FeatureRefreshSeconds", "ReadRoles", "TableReadRoles", "Dtos", "Dashboard", "DashboardStrip", "DashboardMeasures", "NoDashboardTables", "AccessMode", "DtoNamespace", "FSharpNamespace", "ReplicationTargets", "TemporalTables", "KeySequenceTables", "KeySequenceTable", "BulkUpdateColumns", "BulkUpdateExpression", "ApiFolder", "ModelsFolder", "ServicesFolder", "ComponentsFolder", "PagesFolder", "DbSetNames", "AngularVersion", "Toasts", "Auth", "DockerUpstreamVariable", "ListProtocol", "PageParameter", "PageSizeParameter", "SortParameter", "SearchParameter", "PageBase", "ItemsMember", "TotalMember", "DefaultSorts", "SearchColumns", "IgnoredColumns", "KeyColumns", "SingleRowTables", "ListingName", "ListingFolder", "ListingPattern", "WinUI3Grid", "GridGroupBy", "GridExportTables", "GridTotalColumns", "GridFrozenColumns",
+        "Usings", "DetailMasterTables", "EnumTables", "ToggleSwitchColumns", "RadioButtonColumns", "EnumMaxRows", "EnumNameSuffixes", "HiddenParents", "ModelFileOverrides", "ChildGridTitles", "EditableChildren", "SeedTables", "BaseEntity", "BaseNameActiveEntity", "NoLookupParents", "TypeAheadRows", "TypeAheadParents", "NoRepositoryTables", "NoApiTables", "NoNavigationTables", "NamingStyle", "Acronyms", "Screens", "NoCloneTables", "ApiAnnotations", "NonNegativeColumns", "NotFutureDateColumns", "DatePairs", "NoDatePairs", "PlainTextColumns", "EmailColumns", "UrlColumns", "MoneyColumns", "NotMoneyColumns", "ValidatorNamespace", "ApplicationNamespace", "FakerNamespace", "ErdTables", "OnlyTables", "ApiDocs", "ApiHttp", "ApiFakers", "ProjectDocs", "ApiValidation", "ApiCsv", "OData", "ODataTables", "ODataMaxTop", "ODataPageSize", "ODataExpandDepth", "ODataScreens", "EfConfigurations", "ApiProduction", "ApiTelemetry", "ApiTests", "ApiTestContainers", "ApiTestSchema", "BlazorTests", "DesktopTests", "ApiAuth", "OwnedTables", "OwnerColumn", "OwnedChildren", "RequiredMarks","AuthRoleClaim", "AuthOwnerClaim", "AuthAdminRole", "UserTable", "UserNameColumn", "PasswordHashColumn", "UserOwnerColumn", "UserRoleColumn", "UserAdminColumn", "UserRoleWhenTrue", "UserRoleWhenFalse", "ChangeGates", "GuardedColumns", "RowApprovals", "ApproverTable", "LogTables", "QueueTables", "InboundTables", "InboundSecret", "InboundSourceSecrets", "InboundEditTables", "InboundMaxBytes", "InboundToleranceSeconds", "InboundClientTables", "InboundClientPerMinute", "InboundClientMaxBytes", "PartitionTables", "PartitionMonthsAhead", "PartitionKeepMonths", "TokenTables", "TokenAnonymousSpend", "UsageTables", "UsageLimits", "UsageRollup", "UsageRollupDays", "UsageRollupHours", "UsageRefuse", "QueueMaxRetries", "QueueClaimMinutes", "ArchiveTables", "ArchiveBatchSize", "ArchiveRunAt", "TreeTables", "ContentTables", "ContentPublicColumns", "AssetTables", "AssetStoreFolder", "AssetMaxBytes", "AssetAllowedTypes", "PolymorphicLinks", "DefaultRowTables", "PartyTables", "ManufacturerNumberTables", "OrderQuantityTables", "CartTable", "CartItemTable", "CartOrderTable", "CartOrderLineTable", "CartExpiryDays", "SavedListTables", "CartAnonymous", "CartUserBuyerColumn", "CartHoldDays", "CartCommitStatus", "CartReleaseStatus", "CartSweepMinutes", "CartVisitorPerMinute", "RateTables", "PriceListTables", "BankAccountTables", "InstallmentTables", "PaymentTermsTables", "LedgerTables", "StockTables", "StockHoldMinutes", "StockSweepMinutes", "FacetTables", "FacetFullText", "RateInverse", "BaseCurrency", "RateDocuments", "TaxLines", "AllowanceCharges", "DocumentTotals", "SnapshotColumns", "SoftDeleteTables", "EffectiveDatedTables", "TenantTable", "TenantColumn", "NoTenantTables", "TenantMembership", "TenantHostColumn", "SubscriptionTable", "PlanTable", "PlanLimitTable", "PlanLimits", "SubscriptionActiveStatuses", "SubscriptionRequired", "SubscriptionWebhookSecret", "SubscriptionPlanChoice", "SubscriptionPeriodDays", "WriteRoles", "TableWriteRoles", "Permissions", "PermissionTables", "FeatureTables", "FeaturePlanTable", "FeatureScreens", "FeatureFields", "FeatureCacheSeconds", "FeatureRefreshSeconds", "ReadRoles", "TableReadRoles", "Dtos", "Dashboard", "DashboardStrip", "DashboardMeasures", "NoDashboardTables", "AccessMode", "DtoNamespace", "FSharpNamespace", "ReplicationTargets", "TemporalTables", "KeySequenceTables", "KeySequenceTable", "BulkUpdateColumns", "BulkUpdateExpression", "ApiFolder", "ModelsFolder", "ServicesFolder", "ComponentsFolder", "PagesFolder", "DbSetNames", "AngularVersion", "Toasts", "Auth", "DockerUpstreamVariable", "ListProtocol", "PageParameter", "PageSizeParameter", "SortParameter", "SearchParameter", "PageBase", "ItemsMember", "TotalMember", "DefaultSorts", "SearchColumns", "IgnoredColumns", "KeyColumns", "SingleRowTables", "ListingName", "ListingFolder", "ListingPattern", "WinUI3Grid", "GridGroupBy", "GridExportTables", "GridTotalColumns", "GridFrozenColumns",
         "Stacks", "PlanAlso", "OutputApi", "OutputWinUI3", "OutputReact", "OutputAngular", "OutputBlazor", "OutputUno", "OutputRust", "OutputPython", "OutputApiTests", "OutputBlazorTests", "OutputWinUI3Tests", "OutputUnoTests", "RustCrateName", "RustPort", "RustTests", "PythonTests", "OutputSql", "AppNamespace", "DatabaseProvider", "MySqlFlavour", "DatabaseServer", "DatabaseName", "DatabaseUser", "ApiPort", "DevPort", "ProjectTitle",
         "BuildApi", "BuildWinUI3", "BuildReact", "BuildAngular", "BuildBlazor", "BuildUno", "BuildPython", "BuildRust", "TestApi", "TestWinUI3", "TestReact", "TestAngular", "TestBlazor", "TestUno", "TestPython", "TestRust"
     ];
@@ -335,6 +335,7 @@ public partial class ProjectSettings
             if (TenantPlan.HasDesktopSignIn(this) && TokenTables.Length > 0) yield return "WinUI3_Tokens";
             if (ApiAuth && ApiTests && TokenTables.Length > 0) yield return "API_TestTokens";
             if (ApiAuth && ApiTests && UsageTables.Length > 0) yield return "API_TestUsage";
+            if (ApiTests && CartTable.Length > 0) yield return "API_TestCart";
             if (ApiAuth && ApiTests && ContentPlan.ApprovalTables(this).Count > 0) yield return "API_TestContentApprovals";
             if (ApiTests && InboundTables.Length > 0) yield return "API_TestInbound";
             if (Auth && ApiAuth && UsageTables.Length > 0 && TenantPlan.IsEnabled(this)) { yield return "TSX_Usage"; yield return "TS_Usage"; yield return "BLZ_Usage"; yield return "UNO_Usage"; }
@@ -342,6 +343,7 @@ public partial class ProjectSettings
             if (ArchiveTables.Length > 0) yield return "SP_ArchiveJob";
             if (PartitionTables.Length > 0) yield return "SP_PartitionJob";
             if (RowShapePlan.Any(this)) yield return "API_RowShapes";
+            if (CartTable.Length > 0) { yield return "API_Cart"; yield return "PY_Cart"; yield return "RS_Cart"; yield return "TSX_Cart"; yield return "TS_Cart"; yield return "BLZ_Cart"; if (BlazorTests) yield return "BLZ_CartTest"; yield return "WinUI3_Cart"; yield return "UNO_Cart"; }
             if (PolymorphicLinks.Length > 0) { yield return "PY_Links"; yield return "RS_Links"; }
             if (AssetTables.Length > 0) { yield return "PY_Assets"; yield return "RS_Assets"; if (PythonTests) yield return "PY_TestAssets"; if (RustTests) yield return "RS_TestAssets"; }
             if (ContentTables.Length > 0) yield return "WinUI3_Content";
@@ -393,6 +395,7 @@ public partial class ProjectSettings
                 if (RateTables.Length > 0) yield return "RS_TestRates";
                 if (LedgerTables.Length > 0) yield return "RS_TestLedger";
                 if (StockTables.Length > 0) yield return "RS_TestStock";
+                if (CartTable.Length > 0) yield return "RS_TestCart";
                 if (FacetTables.Length > 0) yield return "RS_TestCatalog";
                 if (TaxLines.Length > 0) yield return "RS_TestTax";
                 if (AllowanceCharges.Length > 0) yield return "RS_TestAllowance";
@@ -411,6 +414,7 @@ public partial class ProjectSettings
             if (PythonTests && RateTables.Length > 0) yield return "PY_TestRates";
             if (PythonTests && LedgerTables.Length > 0) yield return "PY_TestLedger";
             if (PythonTests && StockTables.Length > 0) yield return "PY_TestStock";
+            if (PythonTests && CartTable.Length > 0) yield return "PY_TestCart";
             if (PythonTests && FacetTables.Length > 0) yield return "PY_TestCatalog";
             if (PythonTests && TaxLines.Length > 0) yield return "PY_TestTax";
             if (PythonTests && AllowanceCharges.Length > 0) yield return "PY_TestAllowance";
@@ -785,6 +789,57 @@ public partial class ProjectSettings
     /// product columns, then the minimum and multiple columns of the product; only the table is needed when the columns have the usual names). Empty when not set. </summary>
     public string[] OrderQuantityTables => Items("OrderQuantityTables");
 
+    /// <summary> The cart table (<c>CartTable=Cart</c>): with it the API has the cart routes (add and remove, quick order, checkout, expiry) and every front end has a cart page. Empty when not set. </summary>
+    public string CartTable => Explicit("CartTable")?.Trim() ?? "";
+
+    /// <summary> The cart's line table; the cart table's name with <c>Item</c> when not set. </summary>
+    public string CartItemTable => Explicit("CartItemTable")?.Trim() ?? "";
+
+    /// <summary> The order table a cart is checked out into and an order is copied back from. Empty: no checkout and no reorder. </summary>
+    public string CartOrderTable => Explicit("CartOrderTable")?.Trim() ?? "";
+
+    /// <summary> The order's line table; the order table's name with <c>Line</c> when not set. </summary>
+    public string CartOrderLineTable => Explicit("CartOrderLineTable")?.Trim() ?? "";
+
+    /// <summary> How many days an open cart may sit untouched before the expiry marks it abandoned. </summary>
+    public int CartExpiryDays => int.TryParse(Explicit("CartExpiryDays"), out int days) && days > 0 ? days : Cart.CartPlan.DefaultExpiryDays;
+
+    /// <summary> A buyer's saved lists (<c>SavedListTables=SavedList:SavedListItem</c>: the list table and its item table), put into a cart by one route. Empty when not set. </summary>
+    public string[] SavedListTables => Items("SavedListTables");
+
+    /// <summary> <c>CartAnonymous=true</c>: a visitor who has not signed in has a cart, known by a session key the API makes and keeps the hash of. </summary>
+    public bool CartAnonymous => Flag("CartAnonymous");
+
+    /// <summary> The column of the user table that says which buyer a person is (<c>CartUserBuyerColumn=CustomerId</c>): such a person reaches only that buyer's carts. Empty when not set. </summary>
+    public string CartUserBuyerColumn => Explicit("CartUserBuyerColumn")?.Trim() ?? "";
+
+    /// <summary> How many days the stock a checkout holds for its order is kept (<c>CartHoldDays</c>, default 7). </summary>
+    public int CartHoldDays => PositiveInt("CartHoldDays", Cart.CartPlan.DefaultHoldDays);
+
+    /// <summary> The order status that commits the stock held for the order (<c>CartCommitStatus=shipped</c>). Empty: nothing is committed by itself. </summary>
+    public string CartCommitStatus => Explicit("CartCommitStatus")?.Trim() ?? "";
+
+    /// <summary> The order status that releases the stock held for the order (<c>CartReleaseStatus=cancelled</c>). </summary>
+    public string CartReleaseStatus => Explicit("CartReleaseStatus")?.Trim() ?? "";
+
+    /// <summary> How often, in minutes, the generated API runs the cart expiry on its own (<c>CartSweepMinutes=60</c>; none by default). </summary>
+    public int CartSweepMinutes => PositiveInt("CartSweepMinutes", 0);
+
+    /// <summary> Whether the web front ends get the signed-out shop page: anonymous carts beside a sign-in. </summary>
+    public bool WantsVisitorShop => CartAnonymous && CartTable.Length > 0 && Auth && ApiAuth;
+
+    /// <summary> Whether the cart's visitor routes check a sign-in of a project with tenants, which needs the database (the Rust public router then takes the pool). </summary>
+    public bool WantsHostVisitors => CartAnonymous && CartTable.Length > 0 && ApiAuth && TenantTable is not null;
+
+    /// <summary> How many requests a minute one address may make to the visitor routes of the cart (<c>CartVisitorPerMinute</c>, default 60). </summary>
+    public int CartVisitorPerMinute => PositiveInt("CartVisitorPerMinute", 60);
+
+    /// <summary> Whether the project asks that an order's status settles the stock held for it. </summary>
+    public bool WantsCartSettle => CartTable.Length > 0 && (CartCommitStatus.Length > 0 || CartReleaseStatus.Length > 0);
+
+    /// <summary> Whether the project asks for the scheduled cart expiry. </summary>
+    public bool WantsCartSchedule => CartSweepMinutes > 0 && CartTable.Length > 0;
+
     /// <summary> Exchange rate tables (<c>RateTables=ExchangeRate:FromCurrency:ToCurrency:Rate:RateDate</c>: the table, the two currency columns, the rate and the day it holds from). Empty when not set. </summary>
     public string[] RateTables => Items("RateTables");
 
@@ -823,7 +878,7 @@ public partial class ProjectSettings
     public bool WantsStockSchedule => StockSweepMinutes > 0 && StockTables.Length > 0;
 
     /// <summary> Whether the generated API starts any background work: the usage roll-up or the stock sweep. </summary>
-    public bool WantsSchedule => WantsUsageSchedule || WantsStockSchedule;
+    public bool WantsSchedule => WantsUsageSchedule || WantsStockSchedule || WantsCartSchedule;
 
     /// <summary> Payment means whose due date is worked out from the document's date and the payment terms (<c>PaymentTermsTables=Table:DocumentColumn:DocumentTable:DocumentDateColumn[:TermsColumn[:DueColumn[:TermsTable[:DaysColumn]]]]</c>). </summary>
     public string[] PaymentTermsTables => Items("PaymentTermsTables");

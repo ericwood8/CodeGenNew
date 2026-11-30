@@ -273,6 +273,8 @@
         string heading = SingleRowPlan.Heading(title, oneRow);
         L($"<PageTitle>{heading}</PageTitle>");
         L();
+        if (!replaced && CartScreens.IsProductTable(Project, Model.TableName))
+            L($"<{ns}.Components.AddToCartBar />");   // BLZ_Cart: puts an item of this list in a customer's cart
         if (Project.DashboardStrip)
             L($"<DashboardStrip Table=\"{Model.TableName}\" />");   // BLZ_Dashboard: shows nothing for a table with no cards
         L($"<h1>{heading}</h1>");
@@ -485,6 +487,8 @@
             }
         if (TableShapes.For(Model, Project).Asset is not null)
             L($"                    <button type=\"button\" @onclick=\"() => DownloadAsync(item)\">{AssetScreens.DownloadCaption}</button>");
+        if (CartScreens.RowButton(Project, Model.TableName) is { } cartRow)   // CartTable: put the product, or the saved list, in a cart
+            L("                    " + (cartRow.IsList ? $"<{ns}.Components.AddListToCartButton List=\"(int)item.{Model.PrimaryKeyColumns[0].CSharpName()}\" Customer=\"(int)item.{cartRow.Buyer!.CSharpName()}\" />" : $"<{ns}.Components.AddToCartButton Product=\"(int)item.{Model.PrimaryKeyColumns[0].CSharpName()}\" />"));
         L(Gate("                    ", "<button type=\"button\" @onclick=\"() => DeleteAsync(item)\">Delete</button>"));
         L("                </td>");
         }

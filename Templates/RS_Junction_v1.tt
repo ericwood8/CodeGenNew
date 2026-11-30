@@ -44,6 +44,18 @@
     string anchorKey = di.Quote(anchorFk.ReferencedDbColumns[0]);
     string targetKey = di.Quote(targetKeyDb);
 
+    // how each side is limited to the caller: by its tenant column, as the tenant table itself, or (a membership table) to its members
+    bool keyIsTenant = TenantPlan.JunctionKeyIsTenant(Model, Project);
+    bool people = TenantPlan.LinksPeopleToTenants(Model, Project);
+    (string Owned, string Column) Limit(ForeignKeyModel side, string table) =>
+        TenantPlan.IsTenantSide(side, Project)
+            ? (keyIsTenant ? "true" : "!user.is_platform()", RustTable.Raw(di.Quote(side.ReferencedDbColumns[0])))
+            : ($"crate::tenancy::owns({table}_TABLE)", "crate::tenancy::TENANT_COLUMN");
+    var anchorLimit = Limit(anchorFk, "ANCHOR");
+    var targetLimit = Limit(junction.TargetForeignKey, "TARGET");
+    bool anchorIsPeople = people && anchorFk.ReferencedTable.EqualsIgnoreCase(Project.UserTable);
+    bool targetIsPeople = people && junction.TargetForeignKey.ReferencedTable.EqualsIgnoreCase(Project.UserTable);
+
     var insertColumns = new List<string> { anchorColumn, targetColumn };
     var insertValues = new List<string> { di.Placeholder(1), di.Placeholder(2) };
     if (createDate is not null)
@@ -90,8 +102,10 @@
     {
         Line($"const TARGETS: &str = {RustTable.Raw($"SELECT {string.Join(", ", shown)} FROM {targets}")};");
         Line($"const TARGETS_ORDER: &str = {RustTable.Raw($"ORDER BY {di.Quote(orderColumn)}, {di.Quote(targetKeyDb)}")};");
-        Line($"const ANCHOR_TABLE: &str = \"{anchorFk.ReferencedDbTable}\";");
-        Line($"const TARGET_TABLE: &str = \"{junction.TargetForeignKey.ReferencedDbTable}\";");
+        if (!TenantPlan.IsTenantSide(anchorFk, Project))
+            Line($"const ANCHOR_TABLE: &str = \"{anchorFk.ReferencedDbTable}\";");
+        if (!TenantPlan.IsTenantSide(junction.TargetForeignKey, Project))
+            Line($"const TARGET_TABLE: &str = \"{junction.TargetForeignKey.ReferencedDbTable}\";");
         Line($"const ANCHOR_COUNT: &str = {RustTable.Raw($"SELECT COUNT(*) FROM {anchors} WHERE {anchorKey} = {di.Placeholder(1)}")};");
         Line($"const TARGET_COUNT: &str = {RustTable.Raw($"SELECT COUNT(*) FROM {targets} WHERE {targetKey} = {di.Placeholder(1)}")};");
     }
@@ -159,8 +173,9 @@
         {
             Line($"/// Whether the caller can see this row of the {side} side of the junction: a tenant-owned table shows only the caller's tenant's rows.");
             Line($"async fn sees_{side}(pool: &Pool, user: &CurrentUser, id: &{type}) -> ApiResult<bool> {{");
-            Line($"    let owned = crate::tenancy::owns({table}_TABLE);");
-            Line($"    let sql = if owned {{ format!(\"{{{table}_COUNT}} AND {{}} = {{}}\", crate::tenancy::TENANT_COLUMN, \"{di.Placeholder(2)}\") }} else {{ {table}_COUNT.to_string() }};");
+            var limit = side == "anchor" ? anchorLimit : targetLimit;
+            Line($"    let owned = {limit.Owned};");
+            Line($"    let sql = if owned {{ format!(\"{{{table}_COUNT}} AND {{}} = {{}}\", {limit.Column}, \"{di.Placeholder(2)}\") }} else {{ {table}_COUNT.to_string() }};");
             Line("    // the text is built from constants and the tenant column name, never from the request");
             Line("    let query = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(sql)).bind(id);");
             Line("    let query = if owned { query.bind(user.tenant_id) } else { query };");
@@ -172,6 +187,14 @@
         Line("    if !sees_anchor(pool, user, anchor).await? || (match target { Some(id) => !sees_target(pool, user, id).await?, None => false }) {");
         Line("        return Err(ApiError::NotFound);");
         Line("    }");
+        if (anchorIsPeople)
+            Line("    crate::tenancy::refuse_non_member(pool, *anchor, user).await?;");
+        if (targetIsPeople)
+        {
+            Line("    if let Some(id) = target {");
+            Line("        crate::tenancy::refuse_non_member(pool, *id, user).await?;");
+            Line("    }");
+        }
         Line("    Ok(())");
         Line("}");
         Line();
@@ -182,12 +205,12 @@
         Line("    // the text is built from constants and the tenant column name, never from the request");
         Line("    let mut conditions: Vec<String> = Vec::new();");
         Line("    let mut binds = 0;");
-        Line("    if crate::tenancy::owns(ANCHOR_TABLE) {");
-        Line("        conditions.push(format!(\"a.{} = {}\", crate::tenancy::TENANT_COLUMN, TENANT_PLACEHOLDERS[binds]));");
+        Line($"    if {anchorLimit.Owned} {{");
+        Line($"        conditions.push(format!(\"a.{{}} = {{}}\", {anchorLimit.Column}, TENANT_PLACEHOLDERS[binds]));");
         Line("        binds += 1;");
         Line("    }");
-        Line("    if crate::tenancy::owns(TARGET_TABLE) {");
-        Line("        conditions.push(format!(\"t.{} = {}\", crate::tenancy::TENANT_COLUMN, TENANT_PLACEHOLDERS[binds]));");
+        Line($"    if {targetLimit.Owned} {{");
+        Line($"        conditions.push(format!(\"t.{{}} = {{}}\", {targetLimit.Column}, TENANT_PLACEHOLDERS[binds]));");
         Line("        binds += 1;");
         Line("    }");
         Line("    let filter = if conditions.is_empty() { String::new() } else { format!(\" WHERE {}\", conditions.join(\" AND \")) };");
@@ -215,10 +238,18 @@
     if (tenanted)
         Line("    require_sides(&pool, &user, &anchor_id, None).await?;");
     Line($"    let linked: Vec<{targetType}> = sqlx::query_scalar(LINKED).bind(&anchor_id).fetch_all(&pool).await?;");
-    if (tenanted)
+    if (tenanted && targetIsPeople)
     {
-        Line("    let owned = crate::tenancy::owns(TARGET_TABLE);");
-        Line($"    let sql = if owned {{ format!(\"{{TARGETS}} WHERE {{}} = {{}} {{TARGETS_ORDER}}\", crate::tenancy::TENANT_COLUMN, \"{di.Placeholder(1)}\") }} else {{ format!(\"{{TARGETS}} {{TARGETS_ORDER}}\") }};");
+        Line("    let mut builder = sqlx::QueryBuilder::new(TARGETS);");
+        Line("    builder.push(\" WHERE 1 = 1\");");
+        Line($"    crate::tenancy::Tenancy::of_members(&user).apply(&mut builder, {RustTable.Raw(di.Quote(targetKeyDb))});");
+        Line("    builder.push(\" \").push(TARGETS_ORDER);");
+        Line("    let rows = builder.build().fetch_all(&pool).await?;");
+    }
+    else if (tenanted)
+    {
+        Line($"    let owned = {targetLimit.Owned};");
+        Line($"    let sql = if owned {{ format!(\"{{TARGETS}} WHERE {{}} = {{}} {{TARGETS_ORDER}}\", {targetLimit.Column}, \"{di.Placeholder(1)}\") }} else {{ format!(\"{{TARGETS}} {{TARGETS_ORDER}}\") }};");
         Line("    // the text is built from constants and the tenant column name, never from the request");
         Line("    let query = sqlx::query(sqlx::AssertSqlSafe(sql));");
         Line("    let rows = (if owned { query.bind(user.tenant_id) } else { query }).fetch_all(&pool).await?;");

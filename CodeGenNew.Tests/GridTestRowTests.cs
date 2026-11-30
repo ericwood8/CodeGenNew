@@ -129,6 +129,23 @@ public class GridTestRowTests
     }
 
     [TestMethod]
+    public void The_marker_is_not_put_in_a_column_of_choices_and_is_short_in_a_short_column()
+    {
+        var orders = Sample.Table("Order",
+        [
+            Sample.Column("OrderId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1),
+            Sample.Column("Status", SqlDbType.VarChar, characters: 12, ordinal: 2, choices: ["draft", "placed"]),
+            Sample.Column("CurrencyCode", SqlDbType.Char, characters: 3, ordinal: 3)
+        ]);
+        var form = FormModel.For(orders, Project());
+
+        var row = GridTestRow.For(form, ChosenGridColumns.For(form))!;
+
+        Assert.AreEqual(GridTestRow.ShortMarkerText, row.Marker);
+        Expect.Contains(row.Literal, "currencyCode: 'Zq7'");
+    }
+
+    [TestMethod]
     public void A_grid_with_no_required_text_or_whole_number_column_has_no_row_to_look_for()
     {
         var flags = Sample.Table("Flag",

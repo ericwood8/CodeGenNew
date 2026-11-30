@@ -188,6 +188,9 @@ public class AuthHandler : DelegatingHandler
     <p class="hint"><#= UserScreenWords.FirstPersonHint #></p>
 }
 <# } #>
+<# if (Project.WantsVisitorShop) { #>
+<p><a href="shop">Browse products without signing in</a></p>
+<# } #>
 <form class="login" @onsubmit="SignInAsync">
     @if (message is not null)
     {
@@ -305,7 +308,12 @@ public class AuthHandler : DelegatingHandler
 <# } else { #>
             await Session.LoginAsync(Http, userName.Trim(), password);
 <# } #>
+<# if (Project.WantsVisitorShop) { #>
+            // a cart filled before signing in waits on the shopping cart page
+            Navigation.NavigateTo(ShoppingCartClient.Visit is null ? "/" : "shopping-cart", replace: true);
+<# } else { #>
             Navigation.NavigateTo("/", replace: true);
+<# } #>
         }
         catch (LoginException ex)
         {

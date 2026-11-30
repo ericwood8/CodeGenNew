@@ -39,6 +39,10 @@
     if (Project.Dashboard)
         modules.Add("dashboard");
     modules = modules.OrderBy(m => m, StringComparer.Ordinal).ToList();
+    // the junction routes come before the tables' own: GET /<table>/junction would be read as a key of a table that is its own junction
+    modules = modules.OrderBy(m => junctionModules.Contains(m) ? 0 : 1).ToList();
+    if (CartPlan.For(Database, Project) is not null)
+        modules.Insert(0, PythonCartWriter.Module);   // /choices comes before a cart's /{id}
     // the CSV routes (PY_Csv) come first: a table's /{id} route would otherwise read export.csv as a key
     if (Project.ApiCsv)
         modules.Insert(0, "csv_files");
@@ -82,10 +86,12 @@
         Line($"    {module}.router,");
     Line("]");
     var contentModules = Project.ApiAuth ? tables.Where(t => TableShapes.For(t.Model, Project).Content is not null).Select(t => t.Module).ToList() : [];
+    if (Project.ApiAuth && CartPlan.For(Database, Project) is { Session: not null })
+        contentModules.Add(PythonCartWriter.Module);   // the routes an anonymous cart is used through
     if (contentModules.Count > 0)
     {
         Line();
-        Line("# The public reads of the content tables: main.py includes them without the sign-in check.");
+        Line("# Routes main.py includes without the sign-in check (public reads, anonymous carts).");
         Line("public_routers = [");
         foreach (string module in contentModules)
             Line($"    {module}.public_router,");
@@ -100,9 +106,17 @@
             foreach (var ledger in StockPlan.SweptLedgers(Database, Project))
                 if (tables.FirstOrDefault(t => t.Class == PythonTable.Of(ledger, Project).Class) is { } swept)
                     jobs.Add($"{swept.Module}.{PythonStockWriter.SweepJob}");
+        if (Project.WantsCartSchedule && CartPlan.For(Database, Project) is not null)
+            jobs.Add(PythonCartWriter.Module + ".cart_sweep_every");
         Line();
-        Line("# Jobs main.py runs while the API is up (UsageRollupHours, StockSweepMinutes).");
+        Line("# Jobs main.py runs while the API is up (UsageRollupHours, StockSweepMinutes, CartSweepMinutes).");
         Line($"startup = [{string.Join(", ", jobs)}]");
+    }
+    if (Project.WantsCartSettle && CartPlan.For(Database, Project) is { Settles: true })
+    {
+        Line();
+        Line("# Run around every request by main.py: the stock held for an order is settled after a change to it.");
+        Line($"middleware = [{PythonCartWriter.Module}.settle_after]");
     }
     Write(sb.ToString());
 #>

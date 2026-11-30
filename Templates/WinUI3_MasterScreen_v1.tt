@@ -139,6 +139,9 @@
             actionWidth = (int.Parse(actionWidth) + 110).ToString();   // the Download button
         if (defaultRow is not null)
             actionWidth = (int.Parse(actionWidth) + 120).ToString();   // the Make default button
+        var cartRow = logOnly ? null : CartScreens.RowButton(Project, Model.TableName);   // CartTable: put the product, or the saved list, in a cart
+        if (cartRow is not null)
+            actionWidth = (int.Parse(actionWidth) + 130).ToString();
 
         // The Actions cell of a row: the buttons of the row, written once for the ListView row and for the TableView's Actions column.
         var actions = new System.Text.StringBuilder();
@@ -166,6 +169,8 @@
                 A(44, Btn(DefaultRowScreens.Caption, "OnMakeDefaultClick", " Visibility=\"{x:Bind MakeDefaultVisibility}\""));
             if (assetShape is not null)
                 A(44, Btn(AssetScreens.DownloadCaption, "OnDownloadClick"));
+            if (cartRow is not null)
+                A(44, Btn(cartRow.IsList ? CartScreens.AddAll : CartScreens.Add, "OnAddToCartClick"));
             A(44, Btn("Delete", "OnDeleteClick", writeBinding));
             A(40, "</StackPanel>");
         }
@@ -587,6 +592,10 @@ public sealed partial class <#= table #>ListPage : Page
 <# } } #>
 <# if (defaultRow is not null) { #>
     private async void OnMakeDefaultClick(object sender, RoutedEventArgs e) => await ViewModel.MakeDefaultAsync((<#= keyCs #>)((Button)sender).Tag);
+
+<# } #>
+<# if (cartRow is not null) { #>
+    private async void OnAddToCartClick(object sender, RoutedEventArgs e) => await ShoppingRows.<#= cartRow.IsList ? "AddListAsync" : "AddProductAsync" #>(XamlRoot, new ShoppingCartService(_context), System.Convert.ToInt32(((Button)sender).Tag));
 
 <# } #>
     private async void OnDeleteClick(object sender, RoutedEventArgs e)

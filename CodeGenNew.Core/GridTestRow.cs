@@ -17,18 +17,23 @@ public sealed record GridTestRow(string Literal, string Marker, string KeyText =
     /// <summary> The text the marked cell shows. </summary>
     public const string MarkerText = "Sample row";
 
+    /// <summary> The marker of a text column too short for <see cref="MarkerText"/>; a column that cannot hold this one is not marked. </summary>
+    public const string ShortMarkerText = "Zq7";
+
     /// <summary> The marker of a grid with no plain text column: a whole number a required integer column shows as it is (small enough for every integer type). </summary>
     public const string MarkerNumber = "42";
 
     private const string ShowModal = "HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };";
 
-    /// <summary> The row, or null when the grid has no column whose text a test can look for (a required, plain text column the grid starts with, not a parent's name; failing that, a required whole-number column). </summary>
+    /// <summary> The row, or null when the grid has no column whose text a test can look for (a required, plain text column the grid starts with, not a parent's name and not one of fixed choices, which the dialog shows as a drop-down; failing that, a required whole-number column). </summary>
     public static GridTestRow? For(FormModel form, ChosenGridColumns chosen)
     {
         if (form.KeyColumn is null)
             return null;
-        bool Plain(ChosenColumn c) => c.Initial && !c.Cut && !c.Column.IsNullable && !c.Column.IsPrimaryKey && form.ParentOf(c.Column) is null && form.Field(c.Column).IsRequired;
-        var marked = chosen.Offered.FirstOrDefault(c => Plain(c) && c.Column.IsStringColumn && !c.Column.IsLongTextColumn && c.Column.Notation is null);
+        bool Plain(ChosenColumn c) => c.Initial && !c.Cut && !c.Column.IsNullable && !c.Column.IsPrimaryKey && !c.Column.HasChoices && form.ParentOf(c.Column) is null && form.Field(c.Column).IsRequired;
+        bool Holds(ColumnModel c, string text) => c.CharacterLength <= 0 || c.CharacterLength >= text.Length;
+        var texts = chosen.Offered.Where(c => Plain(c) && c.Column.IsStringColumn && !c.Column.IsLongTextColumn && c.Column.Notation is null).ToList();
+        var marked = texts.FirstOrDefault(c => Holds(c.Column, MarkerText)) ?? texts.FirstOrDefault(c => Holds(c.Column, ShortMarkerText));
         bool number = marked is null;
         marked ??= chosen.Offered.FirstOrDefault(c => Plain(c) && c.Column.IsIntegerColumn && !c.Column.IsCurrencyColumn && !c.Column.IsMoneyColumn
             && !c.Column.IsBooleanColumn && !c.Column.IsDateColumn && !c.Column.IsStringColumn);
@@ -37,14 +42,15 @@ public sealed record GridTestRow(string Literal, string Marker, string KeyText =
 
         string keyProp = JsonNames.Camel(form.KeyColumn.Name);
         string markedProp = JsonNames.Camel(marked.Column.Name);
-        string markedValue = number ? MarkerNumber : $"'{MarkerText}'";
+        string marker = number ? MarkerNumber : Holds(marked.Column, MarkerText) ? MarkerText : ShortMarkerText;
+        string markedValue = number ? marker : $"'{marker}'";
         var members = new List<string> { form.TextKey ? $"{keyProp}: '{ApiSampleValues.KeyText(form.KeyColumn)}'" : $"{keyProp}: 1" };
         foreach (string member in form.NewRowTypeScript.Where(m => !m.StartsWith(keyProp + ":")))
             members.Add(member.StartsWith(markedProp + ":") ? $"{markedProp}: {markedValue}" : member);
         if (!members.Any(m => m.StartsWith(markedProp + ":")))
             return null;
         var guids = form.Table.Columns.Where(c => c.IsGuidColumn).Select(c => JsonNames.Camel(c.Name)).ToHashSet();
-        return new GridTestRow("{ " + string.Join(", ", members) + " }", number ? MarkerNumber : MarkerText, form.TextKey ? ApiSampleValues.KeyText(form.KeyColumn) : "1")
+        return new GridTestRow("{ " + string.Join(", ", members) + " }", marker, form.TextKey ? ApiSampleValues.KeyText(form.KeyColumn) : "1")
         {
             Json = "{ " + string.Join(", ", members.Select(m => JsonMember(m, guids))) + " }"
         };

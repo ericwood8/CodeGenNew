@@ -103,11 +103,11 @@ public static class RustOrderQuantityWriter
     private const string CodeText = """"
 /// The smallest quantity and the multiple a product is ordered in; `first` is the smallest quantity both allow and `text` names the rule (empty when the product has none).
 #[derive(serde::Serialize)]
-struct OrderRule {
+pub(crate) struct OrderRule {
     minimum: Option<f64>,
     multiple: Option<f64>,
     first: Option<f64>,
-    text: String,
+    pub(crate) text: String,
 }
 
 impl OrderRule {
@@ -127,7 +127,7 @@ impl OrderRule {
     }
 
     /// Whether the quantity is at least the minimum and a whole number of the multiple; nothing is rounded.
-    fn allows(&self, quantity: f64) -> bool {
+    pub(crate) fn allows(&self, quantity: f64) -> bool {
         let enough = self.minimum.is_none_or(|least| quantity >= least - 1e-9);
         let whole = self.multiple.is_none_or(|step| (quantity / step - (quantity / step).round()).abs() < 1e-9);
         enough && whole
@@ -135,7 +135,7 @@ impl OrderRule {
 }
 
 §PRICEFN/// The order rule of a product: no rule when the product is not given or not found.
-async fn order_rule_of(pool: &Pool, product: Option<§LINKTYPE>§TENANTPARAM§CTXPARAM) -> ApiResult<OrderRule> {
+pub(crate) async fn order_rule_of(pool: &Pool, product: Option<§LINKTYPE>§TENANTPARAM§CTXPARAM) -> ApiResult<OrderRule> {
     let Some(product) = product else { return Ok(OrderRule::of(None, None)) };
 §CHOOSE    let mut builder = sqlx::QueryBuilder::<Db>::new(§SELECT);
     builder.push_bind(product);

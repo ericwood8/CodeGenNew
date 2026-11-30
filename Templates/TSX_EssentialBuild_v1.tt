@@ -51,7 +51,12 @@ export default defineConfig({
   server: {
     port: <#= Project.DevPort("React") #>,
     proxy: {
+<# if (Project.WantsHostVisitors) { #>
+      // the browser's host goes on to the API, which reads a visitor's tenant from it (TenantHostColumn); try one as http://<tenant>.localhost
+      '/api': { target: 'http://localhost:<#= Project.ApiPort #>', changeOrigin: false },
+<# } else { #>
       '/api': 'http://localhost:<#= Project.ApiPort #>',
+<# } #>
 <# if (Project.OData) { #>
       '/odata': 'http://localhost:<#= Project.ApiPort #>',
 <# } #>

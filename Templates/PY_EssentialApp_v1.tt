@@ -410,6 +410,10 @@ register_error_handlers(app)
 # The front ends' dev servers call this API from another origin; CORS_ORIGINS (comma separated) names the origins of a deployment.
 origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()] or [<#= origins #>]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"], expose_headers=["Location"<#= Project.AssetTables.Length > 0 ? ", \"Content-Disposition\"" : "" #>])
+<# if (Project.WantsCartSettle) { #>
+for step in getattr(routes, "middleware", []):
+    app.middleware("http")(step)   # CartCommitStatus, CartReleaseStatus
+<# } #>
 
 <#
     if (auth)
@@ -433,9 +437,9 @@ app.include_router(people_router)
 <# if (Project.ApiAuth && Project.TokenTables.Length > 0 && Project.TokenAnonymousSpend.Length > 0) { #>
 app.include_router(token_public_router)
 <# } #>
-<# if (Project.ContentTables.Length > 0) { #>
+<# if (Project.ContentTables.Length > 0 || Project.CartAnonymous) { #>
 for router in getattr(routes, "public_routers", []):
-    app.include_router(router)   # the public reads of the content tables
+    app.include_router(router)   # public reads and anonymous carts
 <# } #>
 for router in routes.routers:
     app.include_router(router, dependencies=[Depends(require_user)])

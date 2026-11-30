@@ -248,7 +248,7 @@ describe('auth', () => {
 });
 @@@FILE src/<#= pagesFolder #>/LoginPage.tsx@@@
 import { useActionState, <# if (tenants || people) { #>useEffect, <# } #>useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { <# if (Project.WantsVisitorShop) { #>Link, <# } #>useNavigate } from 'react-router-dom';
 import { <# if (people) { #>createFirstPerson, firstPersonOpen, <# } #>LoginError, <# if (tenants) { #>signInTenants, <# } #>useAuth } from '../<#= apiFolder #>/auth';
 import { SubmitButton } from '../<#= componentsFolder #>/SubmitButton';
 import '../<#= componentsFolder #>/auth.css';
@@ -305,7 +305,14 @@ export function LoginPage() {
 <# } else { #>
       await login(userName, password);
 <# } #>
+<# if (Project.WantsVisitorShop) { #>
+      // a cart filled before signing in waits on the shopping cart page
+      let waiting = false;
+      try { waiting = localStorage.getItem('cartVisit') !== null; } catch { /* storage unavailable */ }
+      navigate(waiting ? '/shopping-cart' : '/', { replace: true });
+<# } else { #>
       navigate('/', { replace: true });
+<# } #>
     } catch (error) {
       setPassword('');
 <# if (people) { #>
@@ -358,6 +365,9 @@ export function LoginPage() {
         </div>
 <# } #>
         {message && <p className="error" role="alert">{message}</p>}
+<# if (Project.WantsVisitorShop) { #>
+        <p><Link to="/shop">Browse products without signing in</Link></p>
+<# } #>
         <SubmitButton disabled={!userName || !password}><# if (people) { #>{first ? '<#= UserScreenWords.FirstPersonButton #>' : 'Sign in'}<# } else { #>Sign in<# } #></SubmitButton>
       </form>
     </div>

@@ -114,8 +114,8 @@ pub fn app(pool: Pool, frontend: Option<PathBuf>) -> Router {
 <# if (Project.InboundTables.Length > 0) { #>
     let router = router.merge(routes::inbound::public_router());   // the signed receive routes of the inbound tables: not signed in
 <# } #>
-<# if (auth && Project.ContentTables.Length > 0) { #>
-    let router = router.merge(routes::public_router());   // the public reads of the content tables: not signed in
+<# if (auth && (Project.ContentTables.Length > 0 || Project.CartAnonymous)) { #>
+    let router = router.merge(routes::public_router(<#= Project.WantsHostVisitors ? "pool.clone()" : "" #>));   // public reads and anonymous carts: not behind the sign-in check
 <# } #>
 <#
     if (Project.ApiDocs)
@@ -129,6 +129,9 @@ pub fn app(pool: Pool, frontend: Option<PathBuf>) -> Router {
 <#
     }
 #>
+<# if (Project.WantsCartSettle) { #>
+    let router = routes::settling(router, pool.clone());   // CartCommitStatus, CartReleaseStatus
+<# } #>
     let mut app = router.with_state(pool);
     if let Some(folder) = frontend {
         let index = folder.join("index.html");
@@ -154,7 +157,7 @@ pub async fn serve(listener: tokio::net::TcpListener, frontend: Option<PathBuf>)
 #>
     let pool = support::connect().await?;
 <# if (Project.WantsSchedule) { #>
-    routes::start_background(pool.clone());   // UsageRollupHours, StockSweepMinutes
+    routes::start_background(pool.clone());   // UsageRollupHours, StockSweepMinutes, CartSweepMinutes
 <# } #>
 <#
     if (auth || Project.InboundClientTables.Length > 0)

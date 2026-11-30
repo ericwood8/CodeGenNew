@@ -1,0 +1,606 @@
+namespace CodeGenNew.Core.Cart;
+
+/// <summary> The Blazor files of the cart (BLZ_Cart): the client, the shopping cart page, the "add to cart" bar of the product list and the page's tests. </summary>
+public static class CartBlazorCode
+{
+    private static string Fill(string text, CartScreenPlan plan, string ns)
+    {
+        string Block(string source, string name, bool keep)
+        {
+            string open = "«" + name + "\n", close = "»" + name + "\n";
+            while (source.IndexOf(open, StringComparison.Ordinal) is var from and >= 0)
+            {
+                int to = source.IndexOf(close, from, StringComparison.Ordinal);
+                string inside = source[(from + open.Length)..to];
+                source = source[..from] + (keep ? inside : "") + source[(to + close.Length)..];
+            }
+            return source;
+        }
+        text = Block(Block(Block(Block(Block(text.Replace("\r\n", "\n"), "ORDERS", plan.HasOrders), "LISTS", plan.HasLists), "PERSON", plan.HasPerson), "STAFF", !plan.HasPerson), "VISITORS", plan.HasVisitors);
+        return TemplateText.FillAll(text, [
+            ("§NS", ns), ("§ROUTE", plan.Route), ("§BUYERS", plan.BuyerRoute), ("§TITLE", CartScreens.Title), ("§CUSTOMERWORD", plan.BuyerWord), ("§FIND", CartScreens.FindCustomer), ("§CHOOSE", CartScreens.Choose),
+            ("§NUMBER", CartScreens.Number), ("§QUANTITY", CartScreens.Quantity), ("§ADDALL", CartScreens.AddAll), ("§ADDED", CartScreens.Added), ("§ADD", CartScreens.Add), ("§UPDATE", CartScreens.Update), ("§REMOVE", CartScreens.Remove),
+            ("§PASTEHINT", CartScreens.PasteHint), ("§PASTEBUTTON", CartScreens.PasteButton), ("§PASTE", CartScreens.Paste), ("§NOTADDED", CartScreens.NotAdded), ("§ORDER", CartScreens.Order), ("§REORDER", CartScreens.Reorder),
+            ("§LIST", CartScreens.SavedList), ("§CHECKOUT", CartScreens.Checkout), ("§TOTAL", CartScreens.Total), ("§EMPTY", CartScreens.Empty), ("§AVAILABLE", CartScreens.Available), ("§PRICE", CartScreens.UnitPrice),
+            ("§LINETOTAL", CartScreens.LineTotal), ("§DESCRIPTION", CartScreens.Description), ("§NOMATCH", CartWords.NoMatch),
+            ("§CLAIMHINT", CartScreens.ClaimHint), ("§CLAIMBUTTON", CartScreens.ClaimButton), ("§SESSION", CartWords.SessionHeader)]);
+    }
+
+    public static string Client(CartScreenPlan plan, string ns) => Fill(ClientText, plan, ns);
+
+    public static string Page(CartScreenPlan plan, string ns) => Fill(PageText, plan, ns);
+
+    public static string Bar(CartScreenPlan plan, string ns) => Fill(BarText, plan, ns);
+
+    public static string RowButton(CartScreenPlan plan, string ns) => Fill(RowButtonText.Replace("§NOCUSTOMER", CartScreens.NoCustomer), plan, ns);
+
+    public static string ListButton(CartScreenPlan plan, string ns) => Fill(ListButtonText.Replace("§NOTALL", CartScreens.NotAll), plan, ns);
+
+    private const string RowButtonText = """"
+@using §NS.Services
+@inject ShoppingCartClient Client
+
+@* On a product row: puts the product, in the quantity the bar was last given, in the chosen customer's open cart. *@
+<button type="button" @onclick="AddAsync">§ADD</button>
+<span role="status">@message</span>
+
+@code {
+    [Parameter] public int Product { get; set; }
+    private string message = "";
+
+    private async Task AddAsync()
+    {
+        if (ShoppingCartClient.Chosen is not { } customer)
+        {
+            message = "§NOCUSTOMER";
+            return;
+        }
+        try
+        {
+            var cart = await Client.OpenAsync(customer);
+            await Client.SetAsync(cart.Id, Product, ShoppingCartClient.Quantity);
+            message = "§ADDED";
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            message = ex.Message;
+        }
+    }
+}
+"""";
+
+    private const string ListButtonText = """"
+@using §NS.Services
+@inject ShoppingCartClient Client
+
+@* On a saved list row: puts every product of the list in the open cart of the list's customer. *@
+<button type="button" @onclick="AddAsync">§ADDALL</button>
+<span role="status">@message</span>
+
+@code {
+    [Parameter] public int List { get; set; }
+    [Parameter] public int Customer { get; set; }
+    private string message = "";
+
+    private async Task AddAsync()
+    {
+        try
+        {
+            var cart = await Client.OpenAsync(Customer);
+            var result = await Client.AddListAsync(cart.Id, List);
+            ShoppingCartClient.Chosen = Customer;
+            message = result.Unmatched.Count == 0 ? "§ADDED" : $"{result.Unmatched.Count} §NOTALL: {result.Unmatched[0].Reason}";
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            message = ex.Message;
+        }
+    }
+}
+"""";
+
+    public static string Test(CartScreenPlan plan, string ns) => Fill(TestText, plan, ns);
+
+    private const string ClientText = """"
+using System.Net.Http.Json;
+
+namespace §NS.Services;
+
+public record ShoppingLine(int Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available);
+
+public record ShoppingCart(int Id, int Customer, string Status, string? Currency, decimal Total, List<ShoppingLine> Lines);
+
+public record ShoppingUnmatched(int Line, string Text, string Reason);
+
+public record ShoppingResult(ShoppingCart Cart, List<ShoppingUnmatched> Unmatched);
+
+public record ShoppingOrder(int Id, DateTime? PlacedOn, decimal? Total);
+
+public record ShoppingList(int Id, string Name, int Lines);
+
+public record ShoppingChoices(List<ShoppingOrder> Orders, List<ShoppingList> Lists);
+
+public record ShoppingCustomer(int Id, string Name);
+
+public record ShoppingPlaced(int Order);
+«VISITORS
+
+public record ShoppingOffered(int Product, string Number, string Description, decimal? Price);
+
+/// <summary> The cart of a visitor who has not signed in, and the session key that opens it. </summary>
+public record ShoppingVisit(int Id, string Session);
+
+public record ShoppingVisitCart(int Id, string Status, string? Currency, decimal Total, List<ShoppingLine> Lines);
+
+public record ShoppingOpened(string Session, ShoppingVisitCart Cart);
+
+/// <summary> Keeps the visit in the browser, so a reload does not lose the cart; where the browser refuses, it lasts as long as the page. </summary>
+public static class ShoppingVisitStore
+{
+    public static async Task ReadAsync(Microsoft.JSInterop.IJSRuntime js)
+    {
+        if (ShoppingCartClient.Visit is not null)
+            return;
+        try
+        {
+            var saved = await Microsoft.JSInterop.JSRuntimeExtensions.InvokeAsync<string?>(js, "localStorage.getItem", "cartVisit");
+            if (saved is { Length: > 0 })
+                ShoppingCartClient.Visit = System.Text.Json.JsonSerializer.Deserialize<ShoppingVisit>(saved);
+        }
+        catch (Exception) { }
+    }
+
+    public static async Task WriteAsync(Microsoft.JSInterop.IJSRuntime js)
+    {
+        try
+        {
+            if (ShoppingCartClient.Visit is { } visit)
+                await Microsoft.JSInterop.JSRuntimeExtensions.InvokeVoidAsync(js, "localStorage.setItem", "cartVisit", System.Text.Json.JsonSerializer.Serialize(visit));
+            else
+                await Microsoft.JSInterop.JSRuntimeExtensions.InvokeVoidAsync(js, "localStorage.removeItem", "cartVisit");
+        }
+        catch (Exception) { }
+    }
+}
+»VISITORS
+
+/// <summary> The cart routes. Every route that fills the cart sets a product's quantity, so a request sent twice changes nothing. A refusal is thrown as an <see cref="ApiException"/> that holds the API's sentence. </summary>
+public class ShoppingCartClient(HttpClient http)
+{
+    private const string Url = "§ROUTE";
+
+    /// <summary> The customer last worked with, shared by the cart page and the bar of the product list. </summary>
+    public static int? Chosen { get; set; }
+
+    /// <summary> The quantity the bar was last given, which the button of a product row adds. </summary>
+    public static decimal Quantity { get; set; } = 1;
+«VISITORS
+
+    /// <summary> The cart filled before signing in; null when there is none. </summary>
+    public static ShoppingVisit? Visit { get; set; }
+
+    private async Task<T> Visiting<T>(HttpMethod method, string address, object? body = null)
+    {
+        using var request = new HttpRequestMessage(method, address);
+        request.Headers.Add("§SESSION", Visit!.Session);
+        if (body is not null)
+            request.Content = JsonContent.Create(body);
+        return await Read<T>(await http.SendAsync(request));
+    }
+
+    public async Task<List<ShoppingOffered>> CatalogAsync(string search) =>
+        await Read<List<ShoppingOffered>>(await http.GetAsync($"{Url}/catalog{(search.Length == 0 ? "" : "?search=" + Uri.EscapeDataString(search))}"));
+
+    public async Task VisitOpenAsync()
+    {
+        var opened = await Read<ShoppingOpened>(await http.PostAsync($"{Url}/open-anonymous", null));
+        Visit = new ShoppingVisit(opened.Cart.Id, opened.Session);
+    }
+
+    public Task<ShoppingVisitCart> VisitViewAsync() => Visiting<ShoppingVisitCart>(HttpMethod.Get, $"{Url}/{Visit!.Id}/view");
+
+    public Task<ShoppingVisitCart> VisitSetAsync(int product, decimal quantity) => Visiting<ShoppingVisitCart>(HttpMethod.Put, $"{Url}/{Visit!.Id}/products/{product}", new { quantity });
+
+    public Task<ShoppingVisitCart> VisitRemoveAsync(int product) => Visiting<ShoppingVisitCart>(HttpMethod.Delete, $"{Url}/{Visit!.Id}/products/{product}");
+
+    public Task<ShoppingResult> ClaimAsync(int customer) => Visiting<ShoppingResult>(HttpMethod.Post, $"{Url}/{Visit!.Id}/claim?customer={customer}");
+»VISITORS
+
+    private static async Task<T> Read<T>(HttpResponseMessage response)
+    {
+        if (!response.IsSuccessStatusCode)
+            throw new ApiException((int)response.StatusCode, await ApiSupport.ProblemDetailAsync(response) ?? "The request failed.");
+        return (await response.Content.ReadFromJsonAsync<T>())!;
+    }
+
+«STAFF
+    public async Task<List<ShoppingCustomer>> CustomersAsync(string search) =>
+        await Read<List<ShoppingCustomer>>(await http.GetAsync($"§BUYERS/lookup?take=100{(search.Length == 0 ? "" : "&search=" + Uri.EscapeDataString(search))}"));
+»STAFF
+«PERSON
+    private record Own(int? Customer);
+
+    /// <summary> A person who is a customer is offered that customer only, already chosen. </summary>
+    public async Task<List<ShoppingCustomer>> CustomersAsync(string search)
+    {
+        var own = await Read<Own>(await http.GetAsync($"{Url}/mine"));
+        if (own.Customer is { } mine)
+            Chosen = mine;
+        string query = own.Customer is { } only ? $"ids={only}" : "take=100" + (search.Length == 0 ? "" : "&search=" + Uri.EscapeDataString(search));
+        return await Read<List<ShoppingCustomer>>(await http.GetAsync($"§BUYERS/lookup?{query}"));
+    }
+»PERSON
+
+    public async Task<ShoppingCart> OpenAsync(int customer) => await Read<ShoppingCart>(await http.PostAsync($"{Url}/open?customer={customer}", null));
+
+    public async Task<ShoppingCart> ViewAsync(int cart) => await Read<ShoppingCart>(await http.GetAsync($"{Url}/{cart}/view"));
+
+    public async Task<ShoppingCart> SetAsync(int cart, int product, decimal quantity) => await Read<ShoppingCart>(await http.PutAsJsonAsync($"{Url}/{cart}/products/{product}", new { quantity }));
+
+    public async Task<ShoppingCart> RemoveAsync(int cart, int product) => await Read<ShoppingCart>(await http.DeleteAsync($"{Url}/{cart}/products/{product}"));
+
+    public async Task<ShoppingResult> QuickOrderAsync(int cart, string text) => await Read<ShoppingResult>(await http.PostAsJsonAsync($"{Url}/{cart}/quick-order", new { text }));
+
+    public async Task<ShoppingChoices> ChoicesAsync(int customer) => await Read<ShoppingChoices>(await http.GetAsync($"{Url}/choices?customer={customer}"));
+«ORDERS
+
+    public async Task<ShoppingResult> ReorderAsync(int cart, int order) => await Read<ShoppingResult>(await http.PostAsync($"{Url}/{cart}/reorder?order={order}", null));
+
+    public async Task<ShoppingPlaced> CheckoutAsync(int cart) => await Read<ShoppingPlaced>(await http.PostAsync($"{Url}/{cart}/checkout", null));
+»ORDERS
+«LISTS
+
+    public async Task<ShoppingResult> AddListAsync(int cart, int list) => await Read<ShoppingResult>(await http.PostAsync($"{Url}/{cart}/add-list?list={list}", null));
+»LISTS
+}
+"""";
+
+    private const string PageText = """"
+@page "/shopping-cart"
+@using §NS.Services
+@inject ShoppingCartClient Client
+«VISITORS
+@inject Microsoft.JSInterop.IJSRuntime Js
+»VISITORS
+
+<PageTitle>§TITLE</PageTitle>
+
+<h1>§TITLE</h1>
+<p>
+    <label>§FIND <input type="search" value="@search" @oninput="FindAsync" /></label>
+    <label>§CUSTOMERWORD
+        <select aria-label="§CUSTOMERWORD" value="@(ShoppingCartClient.Chosen?.ToString() ?? "")" @onchange="ChooseAsync">
+            <option value="">§CHOOSE</option>
+            @foreach (var c in customers)
+            {
+                <option value="@c.Id">@c.Name</option>
+            }
+        </select>
+    </label>
+</p>
+@if (message.Length > 0)
+{
+    <p role="alert">@message</p>
+}
+«VISITORS
+@if (ShoppingCartClient.Visit is not null && cart is not null)
+{
+    <p role="status">§CLAIMHINT <button type="button" class="take-visit" @onclick="TakeVisitAsync">§CLAIMBUTTON</button></p>
+}
+»VISITORS
+@if (cart is not null)
+{
+    @if (cart.Lines.Count == 0)
+    {
+        <p>§EMPTY</p>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr><th>§NUMBER</th><th>§DESCRIPTION</th><th>§QUANTITY</th><th>§PRICE</th><th>§LINETOTAL</th><th>§AVAILABLE</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var line in cart.Lines)
+                {
+                    <tr @key="line.Product">
+                        <td>@line.Number</td>
+                        <td>@line.Description</td>
+                        <td><input type="number" min="0" aria-label="§QUANTITY @line.Number" value="@quantities[line.Product]" @onchange="e => Typed(line.Product, e)" /></td>
+                        <td>@line.UnitPrice.ToString("N2")</td>
+                        <td>@line.LineTotal.ToString("N2")</td>
+                        <td>@line.Available</td>
+                        <td>
+                            <button type="button" class="update" @onclick="() => ActAsync(async () => Show(await Client.SetAsync(cart.Id, line.Product, quantities[line.Product])))">§UPDATE</button>
+                            <button type="button" @onclick="() => ActAsync(async () => Show(await Client.RemoveAsync(cart.Id, line.Product)))">§REMOVE</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    <p><strong>§TOTAL: @cart.Total.ToString("N2") @cart.Currency</strong></p>
+    <p>
+        <label>§NUMBER <input aria-label="§NUMBER" @bind="number" @bind:event="oninput" /></label>
+        <label>§QUANTITY <input type="number" min="0" aria-label="§QUANTITY" @bind="quantity" /></label>
+        <button type="button" disabled="@string.IsNullOrWhiteSpace(number)" @onclick="AddNumberAsync">§ADD</button>
+    </p>
+    <fieldset>
+        <legend>§PASTE</legend>
+        <textarea aria-label="§PASTE" rows="6" cols="50" placeholder="§PASTEHINT" @bind="text" @bind:event="oninput"></textarea>
+        <br />
+        <button type="button" class="add-pasted" disabled="@string.IsNullOrWhiteSpace(text)" @onclick="() => ActAsync(async () => Filled(await Client.QuickOrderAsync(cart.Id, text)))">§PASTEBUTTON</button>
+    </fieldset>
+    @if (unmatched.Count > 0)
+    {
+        <div role="status">
+            <strong>§NOTADDED</strong>
+            <ul>
+                @foreach (var u in unmatched)
+                {
+                    <li>@u.Line. @u.Text: @u.Reason</li>
+                }
+            </ul>
+        </div>
+    }
+«ORDERS
+    <p>
+        <label>§ORDER
+            <select aria-label="§ORDER" @bind="order">
+                <option value=""></option>
+                @foreach (var o in choices.Orders)
+                {
+                    <option value="@o.Id">@o.Id @o.PlacedOn?.ToString("yyyy-MM-dd") @o.Total?.ToString("N2")</option>
+                }
+            </select>
+        </label>
+        <button type="button" disabled="@(order.Length == 0)" @onclick="() => ActAsync(async () => Filled(await Client.ReorderAsync(cart.Id, int.Parse(order))))">§REORDER</button>
+    </p>
+»ORDERS
+«LISTS
+    <p>
+        <label>§LIST
+            <select aria-label="§LIST" @bind="list">
+                <option value=""></option>
+                @foreach (var l in choices.Lists)
+                {
+                    <option value="@l.Id">@l.Name (@l.Lines)</option>
+                }
+            </select>
+        </label>
+        <button type="button" disabled="@(list.Length == 0)" @onclick="() => ActAsync(async () => Filled(await Client.AddListAsync(cart.Id, int.Parse(list))))">§ADDALL</button>
+    </p>
+»LISTS
+«ORDERS
+    <button type="button" class="checkout" disabled="@(cart.Lines.Count == 0)" @onclick="CheckoutAsync">§CHECKOUT</button>
+»ORDERS
+}
+
+@code {
+    private string search = "", number = "", text = "", message = "";
+    private decimal quantity = 1;
+    private List<ShoppingCustomer> customers = [];
+    private ShoppingCart? cart;
+    private ShoppingChoices choices = new([], []);
+    private List<ShoppingUnmatched> unmatched = [];
+    private readonly Dictionary<int, decimal> quantities = [];
+«ORDERS
+    private string order = "";
+»ORDERS
+«LISTS
+    private string list = "";
+»LISTS
+
+    protected override async Task OnInitializedAsync()
+    {
+«VISITORS
+        await ShoppingVisitStore.ReadAsync(Js);
+»VISITORS
+        await ActAsync(async () => customers = await Client.CustomersAsync(""));
+        await LoadAsync();
+    }
+«VISITORS
+
+    // the cart filled before signing in goes to the chosen customer; one that is gone is forgotten
+    private Task TakeVisitAsync() => ActAsync(async () =>
+    {
+        try
+        {
+            Filled(await Client.ClaimAsync(ShoppingCartClient.Chosen!.Value));
+        }
+        catch (ApiException ex) when (ex.Status == 404)
+        {
+            message = ex.Message;
+        }
+        ShoppingCartClient.Visit = null;
+        await ShoppingVisitStore.WriteAsync(Js);
+    });
+»VISITORS
+
+    private Task FindAsync(ChangeEventArgs e)
+    {
+        search = e.Value?.ToString() ?? "";
+        return ActAsync(async () => customers = await Client.CustomersAsync(search));
+    }
+
+    private Task ChooseAsync(ChangeEventArgs e)
+    {
+        ShoppingCartClient.Chosen = int.TryParse(e.Value?.ToString(), out int id) ? id : null;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        cart = null;
+        unmatched = [];
+        choices = new([], []);
+        if (ShoppingCartClient.Chosen is not { } customer)
+            return;
+        await ActAsync(async () =>
+        {
+            Show(await Client.OpenAsync(customer));
+            choices = await Client.ChoicesAsync(customer);
+        });
+    }
+
+    private void Show(ShoppingCart next)
+    {
+        cart = next;
+        quantities.Clear();
+        foreach (var line in next.Lines)
+            quantities[line.Product] = line.Quantity;
+    }
+
+    private void Typed(int product, ChangeEventArgs e)
+    {
+        if (decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out decimal typed))
+            quantities[product] = typed;
+    }
+
+    private void Filled(ShoppingResult result)
+    {
+        Show(result.Cart);
+        unmatched = result.Unmatched;
+    }
+
+    // every action says what went wrong, and a refused one reads the cart again (its prices may have changed)
+    private async Task ActAsync(Func<Task> work)
+    {
+        message = "";
+        try
+        {
+            await work();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            message = ex.Message;
+            if (cart is not null)
+            {
+                try { Show(await Client.ViewAsync(cart.Id)); }
+                catch (Exception again) when (again is ApiException or HttpRequestException) { }
+            }
+        }
+    }
+
+    private Task AddNumberAsync() => ActAsync(async () =>
+    {
+        var result = await Client.QuickOrderAsync(cart!.Id, $"{number}\t{quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+        Filled(result);
+        if (result.Unmatched.Count == 0)
+            number = "";
+    });
+«ORDERS
+
+    private Task CheckoutAsync() => ActAsync(async () =>
+    {
+        var placed = await Client.CheckoutAsync(cart!.Id);
+        await LoadAsync();
+        message = $"Order {placed.Order} was placed.";
+    });
+»ORDERS
+}
+"""";
+
+    private const string BarText = """"
+@using §NS.Services
+@inject ShoppingCartClient Client
+
+@* Above the product list: puts an item, by its number, in a customer's open cart. *@
+<p class="add-to-cart">
+    <label>§CUSTOMERWORD
+        <select aria-label="§CUSTOMERWORD for the cart" value="@(ShoppingCartClient.Chosen?.ToString() ?? "")" @onchange="Choose">
+            <option value="">§CHOOSE</option>
+            @foreach (var c in customers)
+            {
+                <option value="@c.Id">@c.Name</option>
+            }
+        </select>
+    </label>
+    <label>§NUMBER <input aria-label="§NUMBER to add" @bind="number" @bind:event="oninput" /></label>
+    <label>§QUANTITY <input type="number" min="0" aria-label="§QUANTITY to add" @bind="ShoppingCartClient.Quantity" /></label>
+    <button type="button" class="add-to-cart-button" disabled="@(ShoppingCartClient.Chosen is null || string.IsNullOrWhiteSpace(number))" @onclick="AddAsync">§ADD</button>
+    <a href="shopping-cart">§TITLE</a>
+    <span role="status">@message</span>
+</p>
+
+@code {
+    private List<ShoppingCustomer> customers = [];
+    private string number = "", message = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { customers = await Client.CustomersAsync(""); }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or System.Text.Json.JsonException) { }   // the list page works without the bar
+    }
+
+    private void Choose(ChangeEventArgs e) => ShoppingCartClient.Chosen = int.TryParse(e.Value?.ToString(), out int id) ? id : null;
+
+    private async Task AddAsync()
+    {
+        message = "";
+        try
+        {
+            var cart = await Client.OpenAsync(ShoppingCartClient.Chosen!.Value);
+            var result = await Client.QuickOrderAsync(cart.Id, $"{number}\t{ShoppingCartClient.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+            message = result.Unmatched.Count > 0 ? result.Unmatched[0].Reason : "§ADDED";
+            if (result.Unmatched.Count == 0)
+                number = "";
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            message = ex.Message;
+        }
+    }
+}
+"""";
+
+    private const string TestText = """"
+using Bunit;
+using §NS.Pages;
+using §NS.Services;
+
+namespace §NS.Tests;
+
+[TestClass]
+public class ShoppingCartPageTests : PageTestContext
+{
+    private static string Cart(int quantity) =>
+        "{ \"id\": 7, \"customer\": 1, \"status\": \"open\", \"currency\": \"USD\", \"total\": " + quantity * 2 + ", \"lines\": [ { \"product\": 3, \"number\": \"A-1\", \"description\": \"Wire\", \"quantity\": " + quantity + ", \"unitPrice\": 2, \"lineTotal\": " + quantity * 2 + ", \"available\": null } ] }";
+
+    private IRenderedComponent<ShoppingCartPage> Open()
+    {
+        ShoppingCartClient.Chosen = 1;
+        Api.Answer("/lookup", "[ { \"id\": 1, \"name\": \"Ace\" } ]");
+«PERSON
+        Api.Answer("/mine", "{ \"customer\": null }");
+»PERSON
+        Api.Answer("/choices", "{ \"orders\": [], \"lists\": [] }");
+        Api.AnswerWrite(HttpMethod.Post, "/open", Cart(5));
+        var page = Render<ShoppingCartPage>();
+        page.WaitForAssertion(() => StringAssert.Contains(page.Markup, "A-1"));
+        return page;
+    }
+
+    [TestMethod]
+    public void Shows_the_lines_of_the_customer_and_sets_a_new_quantity()
+    {
+        Api.AnswerWrite(HttpMethod.Put, "/products/3", Cart(8));
+        var page = Open();
+        page.Find("input[aria-label='§QUANTITY A-1']").Change("8");
+        page.Find("button.update").Click();
+        page.WaitForAssertion(() => StringAssert.Contains(page.Markup, "§TOTAL: 16.00 USD"));
+        Assert.IsTrue(Api.Requests.Any(r => r.Method == HttpMethod.Put && r.Path.EndsWith("/7/products/3") && r.Body.Contains("8")));
+    }
+
+    [TestMethod]
+    public void Says_which_pasted_lines_were_not_added_and_why()
+    {
+        Api.AnswerWrite(HttpMethod.Post, "/quick-order", "{ \"cart\": " + Cart(5) + ", \"unmatched\": [ { \"line\": 2, \"text\": \"NOPE,1\", \"reason\": \"§NOMATCH\" } ] }");
+        var page = Open();
+        page.Find("textarea").Input("A-1,5\nNOPE,1");
+        page.Find("button.add-pasted").Click();
+        page.WaitForAssertion(() => StringAssert.Contains(page.Markup, "2. NOPE,1: §NOMATCH"));
+    }
+}
+"""";
+}

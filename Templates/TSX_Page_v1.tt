@@ -139,6 +139,7 @@
         if (form.FeatureFlags.Count > 0) T($"import {{ useFeature }} from '../{apiFolder}/features';");   // FeatureFields: a field shows only while its flag is on
         T($"import {{ ApiError }} from '../{apiFolder}/client';");
         if (approvalSegment is not null) T("import { ApprovalPanel } from './ApprovalPanel';");
+        if (CartScreens.RowButton(Project, Model.TableName) is { } rowButton) T($"import {{ {(rowButton.IsList ? "AddListToCartButton" : "AddToCartButton")} }} from './AddToCartBar';");
         if (!nameActive && !oneRow) T($"import {{ PaginationBar }} from '../{componentsFolder}/PaginationBar';");
         if (softScreen || validOnScreen) T($"import {{ RowShapeDialog }} from '../{componentsFolder}/RowShapeDialog';");
         if (odata && (softScreen || validOnScreen || contentScreen)) T($"import {{ {shapeApi} }} from '../{apiFolder}/{ReactNames.ApiFile(Model.TableName)}';");   // the OData page reads the deleted rows and the rows valid on a day, and publishes, through the REST api
@@ -956,6 +957,8 @@
                 T("                {" + (gated ? "canWrite && " : "") + $"{ContentScreens.ShownTs(contentButtons, action, variable)} && <button type=\"button\" onClick={{() => void {action.Route}({variable}.{keyProp}!)}}>{action.Caption}</button>}}");
         if (TableShapes.For(Model, Project).Asset is { } assetRow)
             T($"                <button type=\"button\" onClick={{() => void download({variable}.{keyProp}!, {variable}.{JsonNames.Camel(assetRow.FileName.Name)})}}>{AssetScreens.DownloadCaption}</button>");
+        if (CartScreens.RowButton(Project, Model.TableName) is { } cartRow)   // CartTable: put the product, or the saved list, in a cart
+            T("                " + (cartRow.IsList ? $"<AddListToCartButton list={{{variable}.{keyProp}!}} customer={{{variable}.{JsonNames.Camel(cartRow.Buyer!.Name)}!}} />" : $"<AddToCartButton product={{{variable}.{keyProp}!}} />"));
         T("                " + Gate($"<button type=\"button\" onClick={{() => void remove({variable}.{keyProp}!)}}>Delete</button>"));
         T("              </td>");
         T("            </tr>");

@@ -135,6 +135,59 @@ CREATE TABLE dbo.CartItem (
 );
 GO
 
+-- 4. Where the expiry moves an abandoned cart and its lines: the same columns and keys, and the day they were moved
+IF OBJECT_ID('dbo.CartArchive', 'U') IS NULL
+CREATE TABLE dbo.CartArchive (
+    CartId INT NOT NULL CONSTRAINT PK_CartArchive PRIMARY KEY,
+    CustomerId INT NULL,
+    SessionKey VARCHAR(64) NULL,
+    CurrencyCode CHAR(3) NOT NULL,
+    Status VARCHAR(12) NOT NULL,
+    CreatedOn DATETIME NOT NULL,
+    LastTouchedOn DATETIME NOT NULL,
+    SalesOrderId INT NULL,
+    ArchivedOn DATETIME NOT NULL CONSTRAINT DF_CartArchive_ArchivedOn DEFAULT GETDATE()
+);
+GO
+
+IF OBJECT_ID('dbo.CartItemArchive', 'U') IS NULL
+CREATE TABLE dbo.CartItemArchive (
+    CartItemId INT NOT NULL CONSTRAINT PK_CartItemArchive PRIMARY KEY,
+    CartId INT NOT NULL,
+    ItemId INT NOT NULL,
+    Quantity INT NOT NULL,
+    UnitPrice DECIMAL(12,2) NOT NULL,
+    AddedOn DATETIME NOT NULL,
+    ArchivedOn DATETIME NOT NULL CONSTRAINT DF_CartItemArchive_ArchivedOn DEFAULT GETDATE()
+);
+GO
+
+-- 4. The customer a signed-in person is (CartUserBuyerColumn); NULL for staff, who act for any customer
+IF COL_LENGTH('dbo.Employee', 'CustomerId') IS NULL
+    ALTER TABLE dbo.Employee ADD CustomerId INT NULL CONSTRAINT FK_Employee_Customer REFERENCES dbo.Customer (CustomerId);
+GO
+
+-- 54. A buyer's saved lists of items, to put back in a cart
+IF OBJECT_ID('dbo.SavedList', 'U') IS NULL
+CREATE TABLE dbo.SavedList (
+    SavedListId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SavedList PRIMARY KEY,
+    CustomerId INT NOT NULL CONSTRAINT FK_SavedList_Customer REFERENCES dbo.Customer (CustomerId),
+    Name VARCHAR(100) NOT NULL,
+    CreatedOn DATETIME NOT NULL CONSTRAINT DF_SavedList_CreatedOn DEFAULT GETDATE(),
+    CONSTRAINT UQ_SavedList_Name UNIQUE (CustomerId, Name)
+);
+GO
+
+IF OBJECT_ID('dbo.SavedListItem', 'U') IS NULL
+CREATE TABLE dbo.SavedListItem (
+    SavedListItemId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SavedListItem PRIMARY KEY,
+    SavedListId INT NOT NULL CONSTRAINT FK_SavedListItem_SavedList REFERENCES dbo.SavedList (SavedListId),
+    ItemId INT NOT NULL CONSTRAINT FK_SavedListItem_Item REFERENCES dbo.Item (ItemId),
+    Quantity INT NOT NULL CONSTRAINT CK_SavedListItem_Quantity CHECK (Quantity > 0),
+    CONSTRAINT UQ_SavedListItem_Product UNIQUE (SavedListId, ItemId)
+);
+GO
+
 -- 6. Session and token rows: only the hash is kept
 IF OBJECT_ID('dbo.AuthToken', 'U') IS NULL
 CREATE TABLE dbo.AuthToken (

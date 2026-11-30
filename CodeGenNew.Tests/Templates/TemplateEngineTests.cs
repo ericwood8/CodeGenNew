@@ -409,17 +409,17 @@ public class TemplateCatalogTests
 
         var groups = offered.GroupBy(t => t.SubmenuGroup).ToDictionary(g => g.Key!, g => g.Count());
         Assert.AreEqual(23, groups["SP"]);
-        Assert.AreEqual(35, groups["API"]);
+        Assert.AreEqual(37, groups["API"]);
         Assert.AreEqual(27, groups["CS"]);
-        Assert.AreEqual(28, groups["TS"]);
-        Assert.AreEqual(27, groups["WinUI3"]);
+        Assert.AreEqual(29, groups["TS"]);
+        Assert.AreEqual(28, groups["WinUI3"]);
         Assert.AreEqual(2, groups["FS"]);
         Assert.AreEqual(5, groups["MD"]);
-        Assert.AreEqual(27, groups["TSX"]);
+        Assert.AreEqual(28, groups["TSX"]);
         Assert.AreEqual(1, groups["PROTO"]);
-        Assert.AreEqual(50, groups["RS"]);
-        Assert.AreEqual(29, groups["BLZ"]);
-        Assert.AreEqual(42, groups["PY"]);
+        Assert.AreEqual(52, groups["RS"]);
+        Assert.AreEqual(31, groups["BLZ"]);
+        Assert.AreEqual(44, groups["PY"]);
         Assert.IsTrue(offered.All(t => !t.IsSuperseded));
     }
 }

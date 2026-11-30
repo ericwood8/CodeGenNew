@@ -275,7 +275,7 @@ async fn resolve_hold(pool: &Pool, hold: &HoldRow, status: &str, now: chrono::Na
 }
 
 /// Gives back every hold (of one item, or of all) whose time has run out; the number of holds closed.
-async fn expire_holds(pool: &Pool, item: Option<i64>) -> ApiResult<i64> {
+pub async fn expire_holds(pool: &Pool, item: Option<i64>) -> ApiResult<i64> {
     let now = chrono::Local::now().naive_local();
     let due: Vec<HoldTuple> = match item {
         Some(item) => sqlx::query_as::<Db, HoldTuple>(§SQL_HOLD_DUE_ITEM).bind(HELD).bind(now).bind(item).fetch_all(pool).await?,
@@ -290,7 +290,7 @@ async fn expire_holds(pool: &Pool, item: Option<i64>) -> ApiResult<i64> {
     Ok(closed)
 }
 
-async fn close_hold(pool: &Pool, id: i64, status: &str, sell: bool) -> ApiResult<Json<serde_json::Value>> {
+pub async fn close_hold(pool: &Pool, id: i64, status: &str, sell: bool) -> ApiResult<Json<serde_json::Value>> {
     let Some(row) = sqlx::query_as::<Db, HoldTuple>(§SQL_HOLD).bind(id).fetch_optional(pool).await? else {
         return Err(ApiError::Rejected(404, "§UNKNOWNTYPE", "§UNKNOWNTITLE", "§W_RESMISSING".into()));
     };

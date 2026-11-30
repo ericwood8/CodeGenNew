@@ -78,7 +78,8 @@ public static class PriceScreens
         "  const [priceQuantity, setPriceQuantity] = useState('');",
         "  const [priceCurrency, setPriceCurrency] = useState('');",
         "  const [priceDay, setPriceDay] = useState('');",
-        "  const [priceGroup, setPriceGroup] = useState('');",
+        // a list table with no customer group has no box to type one in, so it has no setter
+        names.Group ? "  const [priceGroup, setPriceGroup] = useState('');" : "  const priceGroup = '';",
         "  const [priceText, setPriceText] = useState('');",
         "  const findPrice = () => {",
         "    const item = priceItem.trim();",

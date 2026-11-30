@@ -31,6 +31,9 @@ public static class BlazorMenu
                 _ => AngularNames.ODataRoute(m.Table!.TableName)
             }, m.Label, m.Roles, m.Kind == ScreenMenuKind.Screen ? FeatureScreens.FlagOf(project, m.Table!.TableName) : null))
             .ToList();
+        // CartTable: the shopping cart (BLZ_Cart)
+        if (Cart.CartScreens.For(database, project) is not null)
+            entries.Add(new BlazorMenuEntry(Cart.CartScreens.Path, Cart.CartScreens.Title, []));
         // administrators say who works in the tenant (BLZ_People)
         if (project.Auth && PeoplePlan.For(database, project) is { HasMembers: true })
             entries.Add(new BlazorMenuEntry("members", MemberWords.Menu, [project.AuthAdminRole]));

@@ -121,6 +121,11 @@
         Line();
         Line("        RowShapeApi.Register(app);");
     }
+    if (CartPlan.For(Database, Project) is not null)
+    {
+        Line();
+        Line("        CartRoutes.Register(app);");
+    }
     if (Project.Dashboard)
     {
         Line();

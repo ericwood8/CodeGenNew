@@ -757,3 +757,10 @@ GO
 -- one price row with an order rule of its own
 UPDATE dbo.PriceListLine SET OrderMultiple = 5 WHERE PriceListLineId = 3 AND MinimumOrderQuantity IS NULL AND OrderMultiple IS NULL;
 GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.SavedList)
+BEGIN
+    INSERT INTO dbo.SavedList (CustomerId, Name) SELECT MIN(CustomerId), 'Weekly restock' FROM dbo.Cart WHERE CustomerId IS NOT NULL;
+    INSERT INTO dbo.SavedListItem (SavedListId, ItemId, Quantity) SELECT l.SavedListId, c.ItemId, c.Quantity FROM dbo.SavedList l CROSS JOIN (SELECT TOP (2) ItemId, 2 AS Quantity FROM dbo.Item ORDER BY ItemId) c WHERE l.Name = 'Weekly restock';
+END
+GO

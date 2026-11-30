@@ -1,0 +1,16 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#
+    // ==========================================================================================
+    // Generates: tests/conftest.py and tests/test_cart.py   (whole-database; the output folder is the Python API's folder)
+    // pytest tests of the cart routes over a customer and a product each case adds (PythonTests=true; not for SQL Server).
+    // Full notes: Docs/TemplateNotes/API_Cart_v1.md
+    // ==========================================================================================
+    if (PythonCartTests.Applies(Database, Project))
+    {
+        Write("@@@FILE tests/conftest.py@@@\n" + PythonApprovalTests.Conftest(Project, Database.Dialect));
+        Write("@@@FILE tests/test_cart.py@@@\n" + PythonCartTests.File(Database, Project));
+    }
+#>

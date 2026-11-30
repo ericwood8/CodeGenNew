@@ -36,6 +36,8 @@
     var routeModules = modules.Concat(Database.Tables.Where(t => t.IsJunctionTable && !FeatureFlagTables.IsPlanLinkTable(Project, t.TableName)).Select(t => RustNames.Snake(t.TableName) + "_junction")).ToList();
     if (Project.Dashboard)
         routeModules.Add("dashboard");
+    if (CartPlan.For(Database, Project) is not null)
+        routeModules.Add(RustCartWriter.Module);
     routeModules = routeModules.OrderBy(m => m, StringComparer.Ordinal).ToList();
     if (Project.ApiCsv)
         routeModules.Add("csv_files");
@@ -86,14 +88,17 @@
     Line("}");
     // ContentTables: the public reads of a content table are left out of the sign-in check, so main.rs merges them after it
     var contentModules = Project.ApiAuth ? modules.Where(m => Database.PythonRustApiTables(Project).Any(t => RustNames.Snake(t.TableName) == m && TableShapes.For(t, Project).Content is not null)).ToList() : [];
+    if (Project.ApiAuth && CartPlan.For(Database, Project) is { Session: not null })
+        contentModules.Add(RustCartWriter.Module);   // the routes an anonymous cart is used through
     if (contentModules.Count > 0)
     {
         Line();
-        Line("/// The public reads of the content tables, merged after the sign-in check.");
-        Line("pub fn public_router() -> Router<Pool> {");
+        Line("/// Routes merged after the sign-in check (public reads, anonymous carts).");
+        bool pooled = Project.WantsHostVisitors && contentModules.Contains(RustCartWriter.Module);
+        Line(pooled ? "pub fn public_router(pool: Pool) -> Router<Pool> {" : "pub fn public_router() -> Router<Pool> {");
         Line("    Router::new()");
         foreach (string m in contentModules)
-            Line($"        .merge({m}::public_router())");
+            Line($"        .merge({m}::public_router({(pooled && m == RustCartWriter.Module ? "pool" : "")}))");
         Line("}");
     }
     if (Project.WantsSchedule)
@@ -105,13 +110,25 @@
             foreach (var ledger in StockPlan.SweptLedgers(Database, Project))
                 if (routeModules.Contains(RustTable.Of(ledger, Project).Module))
                     starts.Add($"{RustTable.Of(ledger, Project).Module}::{RustStockWriter.SweepFunction}");
+        if (Project.WantsCartSchedule && CartPlan.For(Database, Project) is not null)
+            starts.Add(RustCartWriter.Module + "::start_cart_sweep");
         Line();
-        Line("/// Starts the work that runs while the API is up (UsageRollupHours, StockSweepMinutes).");
+        Line("/// Starts the work that runs while the API is up (UsageRollupHours, StockSweepMinutes, CartSweepMinutes).");
         Line("pub fn start_background(pool: Pool) {");
         if (starts.Count == 0)
             Line("    let _ = pool;");
         for (int i = 0; i < starts.Count; i++)
             Line($"    {starts[i]}({(i == starts.Count - 1 ? "pool" : "pool.clone()")});");
+        Line("}");
+    }
+    // CartCommitStatus, CartReleaseStatus: the stock held for an order is settled after a write under the orders route
+    if (Project.WantsCartSettle)
+    {
+        bool settles = CartPlan.For(Database, Project) is { Settles: true };
+        Line();
+        Line("/// Settles the stock holds after a change to an order.");
+        Line($"pub fn settling(router: Router<Pool>, {(settles ? "pool" : "_pool")}: Pool) -> Router<Pool> {{");
+        Line(settles ? $"    router.layer(axum::middleware::from_fn_with_state(pool, {RustCartWriter.Module}::settle_after))" : "    router");
         Line("}");
     }
     Write(sb.ToString());

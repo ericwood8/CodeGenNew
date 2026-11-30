@@ -1,0 +1,15 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#
+    // ==========================================================================================
+    // Generates: tests/api/cart_routes.rs   (whole-database; the output folder is the Rust crate's folder)
+    // Tests of the cart routes over a customer and a product each case adds (RustTests=true).
+    // Full notes: Docs/TemplateNotes/API_Cart_v1.md
+    // ==========================================================================================
+    if (RustCartTests.Applies(Database, Project))
+    {
+        Write("@@@FILE tests/api/cart_routes.rs@@@\n" + RustCartTests.File(Database, Project));
+    }
+#>

@@ -151,7 +151,7 @@ def checks(stack, base):
     return failures
 
 
-def play(stack, work, port, python, environment):
+def play(stack, work, port, python, environment, plays=None):
     command, folder, env = serve(stack, work, port, python, dict(environment, ASPNETCORE_ENVIRONMENT="Development"))
     log = work / f"serve_{stack}.log"
     with open(log, "w") as out:
@@ -168,7 +168,7 @@ def play(stack, work, port, python, environment):
                 print(stack, "the server stopped:", "\n".join(log.read_text(errors="replace").splitlines()[-15:]))
                 return True
             time.sleep(2)
-            return bool(checks(stack, f"http://localhost:{port}"))
+            return bool((plays or checks)(stack, f"http://localhost:{port}"))
         finally:
             subprocess.run(["taskkill", "/PID", str(server.pid), "/T", "/F"], capture_output=True)
 

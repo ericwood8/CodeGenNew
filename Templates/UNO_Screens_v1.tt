@@ -32,6 +32,11 @@
         .Select(m => (Tag: m.Kind switch { ScreenMenuKind.Dashboard => "Dashboard", ScreenMenuKind.Approvals => "Approvals", ScreenMenuKind.Screen => m.Table!.TableName, ScreenMenuKind.Junction => m.Table!.TableName + "Links", _ => m.Table!.TableName + "OData" }, m.Label, m.Roles,
             Feature: m.Kind == ScreenMenuKind.Screen ? FeatureScreens.FlagOf(Project, m.Table!.TableName) : null))
         .ToList();
+    // CartTable: the shopping cart page, and the add to cart bar above the product list (UNO_Cart)
+    var cart = CartScreens.For(Database, Project);
+    bool HasBar(TableModel t) => cart != null && cart.ProductTable.EqualsIgnoreCase(t.TableName) && !SingleRowPlan.Applies(t, Project, "Uno");
+    if (cart != null)
+        menu.Add((Tag: "ShoppingCart", Label: CartScreens.Title, Roles: (IReadOnlyList<string>)new string[0], Feature: (string?)null));
     // administrators say who works in the tenant on the members page, the last screen (UNO_People)
     bool membersPage = Project.Auth && PeoplePlan.For(Database, Project) is { HasMembers: true };
     if (membersPage)
@@ -61,7 +66,7 @@
 
     L("@@@FILE MainPage.Screens.cs@@@");
     L($"using {viewNamespace};");
-    if (stripTables.Count > 0)
+    if (stripTables.Count > 0 || screens.Any(t => CartScreens.For(Database, Project) is { } c && c.ProductTable.EqualsIgnoreCase(t.TableName)))
         L("using Microsoft.UI.Xaml;");
     L("using Microsoft.UI.Xaml.Controls;");
     L();
@@ -136,6 +141,21 @@
         L("    }");
         L();
     }
+    if (screens.Any(HasBar))
+    {
+        L("    // The add to cart bar above the product list.");
+        L("    private UIElement WithCartBar(UIElement page)");
+        L("    {");
+        L("        var host = new Grid();");
+        L("        host.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });");
+        L("        host.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });");
+        L("        host.Children.Add(new AddToCartBar(_api.ShoppingCart));");
+        L("        Grid.SetRow((FrameworkElement)page, 1);");
+        L("        host.Children.Add(page);");
+        L("        return host;");
+        L("    }");
+        L();
+    }
     L("    private void ShowPage(string tag)");
     L("    {");
     L("        MainContent.Content = tag switch");
@@ -144,8 +164,11 @@
         L("            \"Dashboard\" => new DashboardPage(_api.Dashboard, GoTo),");
     if (approvals)
         L("            \"Approvals\" => new ApprovalsPage(_api.Approvals, ApprovalsClient.Tables),");
+    if (cart != null)
+        L("            \"ShoppingCart\" => new ShoppingCartPage(_api.ShoppingCart),");
     foreach (var t in screens)
-        L(SingleRowPlan.Applies(t, Project, "Uno")
+        L(HasBar(t) ? $"            \"{t.TableName}\" => WithCartBar(new {t.TableName}ListPage(_api)),"
+            : SingleRowPlan.Applies(t, Project, "Uno")
             ? $"            \"{t.TableName}\" => new {t.TableName}Page(_api),"   // the table's one row as a form (UNO_SingleRowScreen)
             : Project.ODataReplacesScreens && odataScreens.Any(o => o.TableName == t.TableName)
                 ? $"            \"{t.TableName}\" => {Strip(t, $"new {t.TableName}ODataListPage(_api)")},"   // ODataScreens=Replace: the OData page takes the REST page's place
@@ -200,6 +223,11 @@
     {
         L("    private ApprovalsClient? _approvals;");
         L("    public ApprovalsClient Approvals => _approvals ??= new(http);");
+    }
+    if (cart != null)
+    {
+        L("    private ShoppingCartClient? _shoppingCart;");
+        L("    public ShoppingCartClient ShoppingCart => _shoppingCart ??= new(http);");
     }
     if (dashboard)
     {

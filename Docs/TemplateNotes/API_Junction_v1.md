@@ -34,3 +34,5 @@ itself has - generate that first.
 
 
 **Tenants.** With `TenantTable` and `ApiAuth` (and `AccessMode=Ef`) the list answers 404 unless the anchor row is one the caller can see, and a link or unlink unless both rows are (the context shows only the caller's tenant's rows), so a link cannot join another tenant's rows (`JunctionEf`).
+
+**A junction with the tenant table as a side** (membership). The caller links their own tenant only, and the Python and Rust routes limit that side too. When the tenant column is one of the two keys, its value must be the caller's tenant, it is written once, and a caller in no tenant gets 404; with a column of another name a platform administrator may name any tenant. When the other side is the user table of `TenantMembership`, it takes members of the caller's tenant only, so nobody takes in another tenant's person, and no generated junction test is written (an unlinked person is no longer found). The WinUI3 editor reads the database itself and relies on the context's filter.

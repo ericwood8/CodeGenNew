@@ -56,7 +56,7 @@ rust_decimal = { version = "1.43.0", features = ["serde-with-float"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 <#
-    if (Project.ApiAuth || Project.InboundTables.Length > 0)
+    if (Project.ApiAuth || Project.InboundTables.Length > 0 || Project.CartAnonymous)
     {
 #>
 sha2 = "0.10"

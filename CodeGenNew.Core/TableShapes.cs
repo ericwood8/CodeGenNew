@@ -128,6 +128,12 @@ public sealed class TableShapes
     /// <summary> The table as the product table that holds the order rule of such a line table. </summary>
     public OrderRuleProductShape? OrderRuleProduct => Shape<OrderRuleProductShape>();
 
+    /// <summary> The table as the cart of <c>CartTable</c> or its line table. </summary>
+    public CartTableShape? CartTable => Shape<CartTableShape>();
+
+    /// <summary> The table as a saved list table or its item table (<c>SavedListTables</c>). </summary>
+    public SavedListTableShape? SavedList => Shape<SavedListTableShape>();
+
     /// <summary> The table as a polymorphic link table: a type and an id that name a row of any of several tables (<c>PolymorphicLinks</c>). </summary>
     public LinkShape? Link => Shape<LinkShape>();
 
@@ -175,7 +181,7 @@ public sealed class TableShapes
 
     private static readonly Type[] Known = [typeof(SoftDeleteShape), typeof(QueueShape), typeof(InboundShape), typeof(TokenShape), typeof(UsageShape), typeof(LogShape), typeof(TreeShape), typeof(ContentShape), typeof(AssetShape), typeof(EffectiveShape), typeof(DefaultRowShape), typeof(ExtensionShape), typeof(TaxLineShape), typeof(NameActiveShape), typeof(TenantOwnedShape), typeof(JunctionShape), typeof(UserTableShape), typeof(OwnerLinkShape), typeof(OwnerColumnShape), typeof(TenantTableShape),
         typeof(RateShape), typeof(PriceListShape), typeof(PriceListHeadShape), typeof(SingleRowShape), typeof(TemporalShape), typeof(KeySequenceShape)];
-    private static readonly Type[] NeedDatabase = [typeof(TenantMembershipShape), typeof(ApprovalTableShape), typeof(ApprovalSide), typeof(SnapshotShape), typeof(RateDocumentShape), typeof(PartyRootShape), typeof(PartyIdentifierShape), typeof(ManufacturerNumberShape), typeof(ManufacturerNumberListShape), typeof(OrderQuantityShape), typeof(OrderRuleProductShape),
+    private static readonly Type[] NeedDatabase = [typeof(TenantMembershipShape), typeof(ApprovalTableShape), typeof(ApprovalSide), typeof(SnapshotShape), typeof(RateDocumentShape), typeof(PartyRootShape), typeof(PartyIdentifierShape), typeof(ManufacturerNumberShape), typeof(ManufacturerNumberListShape), typeof(OrderQuantityShape), typeof(OrderRuleProductShape), typeof(CartTableShape), typeof(SavedListTableShape),
         typeof(LinkShape), typeof(LinkedShape), typeof(ArchiveJob), typeof(PartitionJob), typeof(TaxCategoryShape), typeof(PermissionTableShape), typeof(FeatureTableShape), typeof(SubscriptionModel), typeof(SubscriptionPlanShape),
         typeof(PlanLimitModel)];
 
@@ -257,6 +263,10 @@ public sealed class TableShapes
         if (shape == typeof(OrderQuantityShape)) return OrderQuantityPlan.For(_table, _project, database);
         if (shape == typeof(OrderRuleProductShape))
             return OrderQuantityPlan.All(database, _project).Where(s => IsThis(s.Product)).ToList() is { Count: > 0 } lines ? new OrderRuleProductShape(lines) : null;
+        if (shape == typeof(CartTableShape))
+            return Cart.CartPlan.For(database, _project) is { } cart && (IsThis(cart.Cart) || IsThis(cart.Item)) ? new CartTableShape(cart, IsThis(cart.Item)) : null;
+        if (shape == typeof(SavedListTableShape))
+            return Cart.CartPlan.For(database, _project)?.Lists is { } lists && (IsThis(lists.List) || IsThis(lists.Item)) ? new SavedListTableShape(lists, IsThis(lists.Item)) : null;
         if (shape == typeof(LinkShape)) return PolymorphicPlan.LinkOf(_table, _project, database);
         if (shape == typeof(LinkedShape)) return PolymorphicPlan.TargetOf(_table, _project, database);
         if (shape == typeof(ArchiveJob)) return ArchivePlan.Entries(_project).Any(e => IsThis(e.Table)) ? ArchivePlan.Resolve(database, _project).Jobs.FirstOrDefault(j => IsThis(j.Table)) : null;
@@ -307,6 +317,12 @@ public sealed record ManufacturerNumberListShape(ManufacturerNumberShape Product
 
 /// <summary> The table holds the order rule that the line tables of <see cref="Lines"/> follow. </summary>
 public sealed record OrderRuleProductShape(IReadOnlyList<OrderQuantityShape> Lines);
+
+/// <summary> The table is the cart of <see cref="Cart"/>, or (<see cref="IsLine"/>) its line table. </summary>
+public sealed record CartTableShape(Cart.CartShape Cart, bool IsLine);
+
+/// <summary> The table is a saved list table, or (<see cref="IsItem"/>) its item table. </summary>
+public sealed record SavedListTableShape(Cart.SavedListShape Lists, bool IsItem);
 
 /// <summary> The table is the category table of the tax lines in <see cref="Line"/>. </summary>
 public sealed record TaxCategoryShape(TaxLineShape Line);

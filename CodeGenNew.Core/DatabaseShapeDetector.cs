@@ -31,7 +31,7 @@ public static class DatabaseShapeDetector
         {
             foreach (var s in TableShapeDetector.Of(table, project))
                 yield return new(table.TableName, s);
-            foreach (var s in new[] { Polymorphic(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
+            foreach (var s in new[] { Polymorphic(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Cart(table, database, project), SavedList(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
                 Approval(table, database, project), RateDocument(table, database, project), DocumentTotals(table, database, project) })
                 if (s is not null)
                     yield return new(table.TableName, s);
@@ -179,6 +179,34 @@ public static class DatabaseShapeDetector
         string columns = string.Join(" and ", new[] { rule.Minimum?.Name, rule.Multiple?.Name }.OfType<string>());
         return Payment("OrderQuantityTables", "Order quantity rules", table.TableName, $"{rule.Product.TableName} has {columns}, which the quantity of {table.TableName} can be checked against",
             p => OrderQuantity.OrderQuantityPlan.Problems(database, p), table.TableName, project, project.OrderQuantityTables);
+    }
+
+    /// <summary> A cart: a table named so, with a status and a line table of its own, that the cart routes can serve. </summary>
+    private static ShapeSuggestion? Cart(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (Core.Cart.CartPlan.IsListed(project) || !table.TableName.EndsWith("Cart", StringComparison.OrdinalIgnoreCase)
+            || !database.Tables.Any(t => t.TableName.EqualsIgnoreCase(table.TableName + "Item")))
+            return null;
+        var listed = project.WithOverrides([new("CartTable", table.TableName)]);
+        var problems = Core.Cart.CartPlan.Problems(database, listed).Where(p => !p.EndsWith("AccessMode=Ef.", StringComparison.Ordinal)).ToList();
+        string why = $"{table.TableName} and {table.TableName}Item look like a cart (name the order tables too as CartOrderTable and CartOrderLineTable for checkout and reorder)";
+        return new ShapeSuggestion("Shopping cart", "CartTable", table.TableName, problems.Count == 0, problems.Count == 0 ? why : $"{why}, but {problems[0]}");
+    }
+
+    /// <summary> A buyer's saved lists, in a database that has a cart: a table named *List with an *ListItem table of products and quantities. </summary>
+    private static ShapeSuggestion? SavedList(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (project.SavedListTables.Length > 0 || !table.TableName.EndsWith("List", StringComparison.OrdinalIgnoreCase) || !table.TableName.Contains("Saved", StringComparison.OrdinalIgnoreCase) && !table.TableName.Contains("Favorite", StringComparison.OrdinalIgnoreCase))
+            return null;
+        var items = database.Tables.FirstOrDefault(t => t.TableName.EqualsIgnoreCase(table.TableName + "Item"));
+        var cart = database.Tables.FirstOrDefault(t => t.TableName.EndsWith("Cart", StringComparison.OrdinalIgnoreCase) && database.Tables.Any(i => i.TableName.EqualsIgnoreCase(t.TableName + "Item")));
+        if (items is null || cart is null)
+            return null;
+        string entry = $"{table.TableName}:{items.TableName}";
+        var listed = project.WithOverrides([new("CartTable", project.CartTable.Length > 0 ? project.CartTable : cart.TableName), new("SavedListTables", entry)]);
+        string? problem = Core.Cart.CartPlan.Problems(database, listed).FirstOrDefault(p => p.StartsWith("SavedListTables", StringComparison.Ordinal));
+        string why = $"{entry.Replace(":", " and ")} look like lists a buyer saves to put in the cart";
+        return new ShapeSuggestion("Saved lists", "SavedListTables", entry, problem is null, problem is null ? why : $"{why}, but {problem}");
     }
 
     private static readonly string[] RateFromNames = [RatePlan.DefaultFrom, "FromCurrencyCode", "BaseCurrency", "BaseCurrencyCode", "SourceCurrency"];

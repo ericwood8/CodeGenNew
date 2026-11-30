@@ -38,6 +38,15 @@
     var createUser = junction.CreateUserColumn;
     bool tenanted = PythonTenantWriter.Applies(Project);   // TenantTable: the rows of a tenant-owned side (tenancy.py) are the caller's tenant's only
     var anchorFk = Model.JunctionForeignKeys[0];
+    // a side that is the tenant table, and in a membership table the side of the people
+    bool anchorIsTenant = TenantPlan.IsTenantSide(anchorFk, Project), targetIsTenant = TenantPlan.IsTenantSide(junction.TargetForeignKey, Project);
+    string tenantScope = TenantPlan.JunctionKeyIsTenant(Model, Project) ? "only_tenant" : "only_own_tenant";
+    bool people = TenantPlan.LinksPeopleToTenants(Model, Project);
+    bool anchorIsPeople = people && anchorFk.ReferencedTable.EqualsIgnoreCase(Project.UserTable), targetIsPeople = people && junction.TargetForeignKey.ReferencedTable.EqualsIgnoreCase(Project.UserTable);
+    string SideScope(bool isTenant, bool isPeople) => isTenant ? tenantScope : isPeople ? "only_members" : null;
+    string anchorScope = SideScope(anchorIsTenant, anchorIsPeople), targetScope = SideScope(targetIsTenant, targetIsPeople);
+    var tenancyImports = new[] { "TENANT_COLUMN", "TENANT_OWNED", "only_members", "only_own_tenant", "only_tenant" }
+        .Where(n => n is "TENANT_COLUMN" or "TENANT_OWNED" or "only_tenant" || n == anchorScope || n == targetScope);
 
     var readRoles = WriteRolePlan.ReadFor(Project, Model);
     var writeRoles = WriteRolePlan.WriteFor(Project, Model);
@@ -63,7 +72,7 @@
         Line("from app.auth import " + string.Join(", ", new[] { tenanted ? "CurrentUser" : null, readRoles.Count > 0 || writeRoles.Count > 0 ? "require_roles" : null, tenanted ? "require_user" : null }.OfType<string>()));
     Line("from app.db import get_session");
     if (tenanted)
-        Line("from app.routes.tenancy import TENANT_COLUMN, TENANT_OWNED, only_tenant");
+        Line("from app.routes.tenancy import " + string.Join(", ", tenancyImports));
     Line("from app.support import ApiError");
     Line();
     Line("router = APIRouter()");
@@ -136,6 +145,16 @@
         Line("    query = select(source.c[key]).where(source.c[key] == value)");
         Line("    if name in TENANT_OWNED:");
         Line("        query = only_tenant(query, source.c[TENANT_COLUMN], user)");
+        if (anchorScope != null)
+        {
+            Line("    elif name == ANCHOR_TABLE:");
+            Line($"        query = {anchorScope}(query, source.c[key], user)");
+        }
+        if (targetScope != null)
+        {
+            Line("    elif name == TARGET_TABLE:");
+            Line($"        query = {targetScope}(query, source.c[key], user)");
+        }
         Line("    return session.scalar(query) is not None");
         Line();
         Line();
@@ -167,6 +186,10 @@
             Line("        statement = only_tenant(statement, ANCHORS.c[TENANT_COLUMN], user)");
             Line("    if TARGET_TABLE in TENANT_OWNED:");
             Line("        statement = only_tenant(statement, TARGETS.c[TENANT_COLUMN], user)");
+            if (anchorScope != null)
+                Line($"    statement = {anchorScope}(statement, ANCHORS.c[{Str(anchorKeyDb)}], user)");
+            if (targetScope != null)
+                Line($"    statement = {targetScope}(statement, TARGETS.c[{Str(targetKeyDb)}], user)");
         }
         Line("    rows = session.execute(statement).all()");
         Line("    links = [");
@@ -188,6 +211,8 @@
         Line($"    statement = select({string.Join(", ", selected)})");
         Line("    if TARGET_TABLE in TENANT_OWNED:");
         Line("        statement = only_tenant(statement, TARGETS.c[TENANT_COLUMN], user)");
+        if (targetScope != null)
+            Line($"    statement = {targetScope}(statement, TARGETS.c[{Str(targetKeyDb)}], user)");
         Line($"    rows = session.execute(statement.order_by(TARGETS.c[{Str(orderColumn)}], TARGETS.c[{Str(targetKeyDb)}])).all()");
     }
     else
