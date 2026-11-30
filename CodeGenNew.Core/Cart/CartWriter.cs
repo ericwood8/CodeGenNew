@@ -215,6 +215,9 @@ public static class CartWriter
         {
             if (!s.Settles)
                 return "";
+            // a shipment's writes also move the order's status
+            var under = new[] { o!.Table }.Concat(Shipping.ShipmentPlan.MovingTables(database, project, o.Table)).Select(t => $"http.Request.Path.StartsWithSegments(\"{ApiRequests.Route(t)}\")").ToList();
+            string movesOrder = under.Count == 1 ? under[0] : "(" + string.Join(" || ", under) + ")";
             var h = s.Stock!.Reservation;
             string hold = h.Table.TableName, shape = s.Stock.Ledger.Table.TableName + "Shape", orderKey = o!.Key.CSharpBase();
             string Step(string? status, string method) => status is null ? "" : $"            if (status == \"{status.ToLowerInvariant()}\")\n            {{\n                await {shape}.{method}(context, hold.Id);\n                settled++;\n            }}\n";
@@ -240,7 +243,7 @@ public static class CartWriter
     // after a write under the orders route the holds are settled, before the answer is sent
     private static Task SettleAfterOrderAsync(HttpContext http, RequestDelegate next)
     {
-        if (!HttpMethods.IsGet(http.Request.Method) && http.Request.Path.StartsWithSegments("{{ApiRequests.Route(o.Table)}}"))
+        if (!HttpMethods.IsGet(http.Request.Method) && {{movesOrder}})
             http.Response.OnStarting(async () =>
             {
                 if (http.Response.StatusCode >= 400)

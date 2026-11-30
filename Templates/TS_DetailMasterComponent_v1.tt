@@ -180,6 +180,9 @@
         H("    <!-- Heading -->");
         H($"    <h1>{title.Pluralize()}</h1>");
         H($"    <button{writeOnly} (click)=\"add()\" class=\"btn\">Add New</button>");
+        bool shipBox = CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project);   // ShipmentTables: the shipping bar
+        if (shipBox)
+            foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.AngularBox()) H(line);
         if (softScreen) H("    <button type=\"button\" (click)=\"shapeView = 'deleted'\" class=\"btn\">Show deleted</button>");
         if (validOnScreen) H("    <button type=\"button\" (click)=\"shapeView = 'validOn'\" class=\"btn\">Valid on...</button>");
         if (softScreen || validOnScreen)
@@ -1084,6 +1087,11 @@
                 T("    if (this.sort && !this.columns.has(this.sort.column)) this.clearSort();");
             }
             T("  }");
+            T();
+        }
+        if (shipBox)
+        {
+            foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.AngularHandlers(odata ? "shapeService" : "service")) T(line);
             T();
         }
         var adds = form.NewRowTypeScript;

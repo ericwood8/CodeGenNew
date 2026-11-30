@@ -159,9 +159,14 @@
             }
         }
     }
-    string insertFn = totalsNames is not null || feederNames is not null ? "insert_with_totals" : "repo::insert";
-    string updateFn = totalsNames is not null || feederNames is not null ? "update_with_totals" : "repo::update";
-    string deleteFn = feederNames is not null ? "delete_with_totals" : "repo::delete";
+    // ShipmentTables: the shipments, their items, the order and its lines are saved in a transaction that also checks the shipped quantities; the shipment has the routes open, ship-open, slip and tracking
+    var shipNames = !tenantTable && !log && RatePlan.Remembered(Project) is { } shipDatabase ? RustShipmentWriter.NamesFor(Model, Project, shipDatabase) : null;
+    bool shipRoutes = shipNames?.Role == RustShipmentWriter.Role.Shipment;
+    if (shipNames is not null && (totalsNames is not null || feederNames is not null))
+        Error("ShipmentTables: the Rust API cannot save " + Model.TableName + " with both a shipment check and DocumentTotals yet.");
+    string insertFn = shipNames is not null ? "insert_with_shipping" : totalsNames is not null || feederNames is not null ? "insert_with_totals" : "repo::insert";
+    string updateFn = shipNames is not null ? "update_with_shipping" : totalsNames is not null || feederNames is not null ? "update_with_totals" : "repo::update";
+    string deleteFn = shipNames is not null && shipNames.Role != RustShipmentWriter.Role.Order ? "delete_with_shipping" : feederNames is not null ? "delete_with_totals" : "repo::delete";
     var docRateTable = docPlan is null ? null : RustTable.Of(docPlan.Rates.Table, Project);
     var docNames = docPlan is null ? null : new RustRateDocumentWriter.Names(t.Struct, t.FieldOf(docPlan.Currency).Name, t.FieldOf(docPlan.Rate).Name, t.FieldOf(docPlan.Rate).BaseType, t.FieldOf(docPlan.Amount).Name,
         t.FieldOf(docPlan.Amount).BaseType, t.FieldOf(docPlan.BaseAmount).Name, t.FieldOf(docPlan.BaseAmount).BaseType, docPlan.Day is null ? null : t.FieldOf(docPlan.Day).Name, docPlan.Day is null ? null : t.FieldOf(docPlan.Day).BaseType,
@@ -187,7 +192,7 @@
     Line($"@@@FILE src/routes/{t.Module}.rs@@@");
     Line("use axum::{");
     Line(userArgument.Length > 0 || softByUser ? "    Extension, Json, Router," : "    Json, Router,");
-    Line(search || t.LookupSql is not null || effNames is not null || contentPlan is not null || partyNames is not null || rateNames is not null || priceNames is not null || payNames?.HasRoute == true || stockRoutes || catalogRoutes || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null ? "    extract::{Path, Query, State}," : "    extract::{Path, State},");
+    Line(search || t.LookupSql is not null || effNames is not null || contentPlan is not null || partyNames is not null || rateNames is not null || priceNames is not null || payNames?.HasRoute == true || stockRoutes || catalogRoutes || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null || shipRoutes ? "    extract::{Path, Query, State}," : "    extract::{Path, State},");
     if (!log)
     {
         Line("    http::StatusCode,");
@@ -195,7 +200,7 @@
     }
     else if (ledger || stockRoutes)
         Line("    response::{IntoResponse, Response},");
-    bool usesPost = t.Clone is not null || treePlan is not null || softRoutes || contentPlan is not null || defNames is not null;
+    bool usesPost = t.Clone is not null || treePlan is not null || softRoutes || contentPlan is not null || defNames is not null || shipRoutes;
     bool usesDb = orderNames is not null || treePlan is not null || effNames is not null || contentPlan is not null || defNames is not null || makerNames is not null || idNames is not null || partyNames is not null || rateNames is not null || priceNames is not null || payNames?.HasRoute == true || catalogRoutes || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null;
     Line(log ? (ledger || stockRoutes ? "    routing::{get, post}," : "    routing::get,") : roles ? (usesPost ? "    routing::{MethodRouter, get, post}," : "    routing::{MethodRouter, get},") : (usesPost ? "    routing::{get, post}," : "    routing::get,"));
     if (roles || softAdmin)
@@ -314,6 +319,8 @@
         sb.Append(RustAllowanceWriter.RouteLine(t.Route, readLayer));
     if (totalsNames is not null)
         sb.Append(RustTotalsWriter.RouteLine(t.Route));
+    if (shipRoutes)
+        sb.Append(RustShipmentWriter.RouteLines(t.Route, readLayer, writeLayer));
     if (contentPlan is not null)
     {
         sb.Append(RustContentWriter.StatusRouteLines(t.Route, writeLayer));
@@ -370,6 +377,12 @@
     }
     if (totalsNames is not null)
         Line(RustTotalsWriter.Header(totalsNames, scoped || tenanted ? userArgument : "", scoped || tenanted ? filterArguments : null));
+    if (shipNames is not null)
+    {
+        if (shipRoutes)
+            Line(RustShipmentWriter.Shared(shipNames));
+        Line(RustShipmentWriter.Wrappers(shipNames, t));
+    }
     if (feederNames is not null)
         Line(RustTotalsWriter.Feeder(feederNames, feedsLines ? feederNames.Lines : feederNames.Extra!, feedsLines ? feederNames.LineKey : feederNames.ExtraDocument!, t.Key.Name, keyType, textKey ? "&id" : "id", totalsHeaderModule));
     if (allowNames is not null)
@@ -914,6 +927,8 @@
             Line("    check_order_quantity(&pool, None, &ordered).await?;");
         }
         Line(gated ? "    let mut copy = repo::clone_row(&pool, id).await?.ok_or(ApiError::NotFound)?;" : "    let copy = repo::clone_row(&pool, id).await?.ok_or(ApiError::NotFound)?;");
+        if (shipNames is not null && shipNames.Role != RustShipmentWriter.Role.Order)
+            Line(RustShipmentWriter.CloneLines(shipNames, t));
         if (gated)
             Line($"    after_clone_{t.Module}(&pool, &user, &mut copy).await?;");
         if (people)

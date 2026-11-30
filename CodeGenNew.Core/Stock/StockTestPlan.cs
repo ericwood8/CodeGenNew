@@ -29,7 +29,7 @@ public sealed record StockTestPlan(StockShape Shape, string ItemRow, string Ledg
     }
 
     // a column that may be empty is left out when it is a key to another row or unique; a required foreign key adds its parent first, and a required unique text gets a value of its own
-    private static string? RowOf(TableModel table, DatabaseModel database, ProjectSettings project, int depth)
+    internal static string? RowOf(TableModel table, DatabaseModel database, ProjectSettings project, int depth)
     {
         if (depth > MaxDepth || table.PrimaryKeyColumns is not [{ IsIdentity: true } key] || project.NoApiFor(table.TableName, table.LookupShape))
             return null;

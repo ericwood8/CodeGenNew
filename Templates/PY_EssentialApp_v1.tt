@@ -175,6 +175,10 @@ engine = create_engine(
     database_url(),
     pool_pre_ping=True,
     connect_args={"check_same_thread": False} if str(database_url()).startswith("sqlite") else {},
+<# if (dialect == SqlDialect.MySql && Project.ShipmentTables.Length > 0) { #>
+    # ShipmentTables: the check of a save reads what other saves committed while it waited for the order, as it does on the other databases
+    isolation_level="READ COMMITTED",
+<# } #>
 )
 
 <# if (dialect == SqlDialect.Sqlite) { #>

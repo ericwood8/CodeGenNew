@@ -1,0 +1,15 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#
+    // ==========================================================================================
+    // Generates: ShippingRuleTests.cs   (the test project; see OutputRoot in API_TestShipment_v1.tt.config)
+    // Tests of the shipment rules and routes over an order each case adds (ApiTests=true with ShipmentTables).
+    // Full notes: Docs/TemplateNotes/API_RowShapes_v1.md
+    // ==========================================================================================
+    if (CodeGenNew.Core.Shipping.ShippingRuleTests.Applies(Database, Project))
+    {
+        Write("@@@FILE ShippingRuleTests.cs@@@\n" + CodeGenNew.Core.Shipping.ShippingRuleTests.ClassText(Database, Project));
+    }
+#>

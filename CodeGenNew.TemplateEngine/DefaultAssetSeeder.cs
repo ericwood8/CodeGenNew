@@ -285,6 +285,7 @@ public static class DefaultAssetSeeder
         "PY_TestLedger_v1.tt", "PY_TestLedger_v1.tt.config",
         "RS_TestStock_v1.tt", "RS_TestStock_v1.tt.config",
         "PY_TestStock_v1.tt", "PY_TestStock_v1.tt.config",
+        "API_TestShipment_v1.tt", "API_TestShipment_v1.tt.config", "PY_TestShipment_v1.tt", "PY_TestShipment_v1.tt.config", "RS_TestShipment_v1.tt", "RS_TestShipment_v1.tt.config",
         "RS_TestCatalog_v1.tt", "RS_TestCatalog_v1.tt.config",
         "PY_TestCatalog_v1.tt", "PY_TestCatalog_v1.tt.config",
         "RS_TestTax_v1.tt", "RS_TestTax_v1.tt.config",

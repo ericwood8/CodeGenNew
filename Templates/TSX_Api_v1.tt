@@ -60,7 +60,8 @@
         void L(string s = "") => o.Append(s).Append('\n');
 
         L($"@@@FILE {apiFolder}/{stem}Api.ts@@@");
-        L(TableShapes.For(Model, Project).Asset is not null ? "import { downloadFile, fetchBlob, lookupQuery, request, uploadFile } from './client';" : "import { lookupQuery, request } from './client';");
+        L(TableShapes.For(Model, Project).Asset is not null ? "import { downloadFile, fetchBlob, lookupQuery, request, uploadFile } from './client';"
+            : CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project) ? "import { fetchBlob, lookupQuery, request } from './client';" : "import { lookupQuery, request } from './client';");
         L($"import type {{ {baseName} }} from '../{modelsFolder}/{stem}';");
         L();
         L($"const apiUrl = '{apiPrefix}/{stem.Pluralize()}';");
@@ -215,6 +216,8 @@
             L("  // a payment ledger (LedgerTables): what a document has been paid");
             L(PaymentScreens.ReactApiLine(PaymentScreens.Paid));
         }
+        if (CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project))
+            foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactApiLines()) L(line);
         if (StockScreens.HasBox(Model, Project))
         {
             L();

@@ -347,6 +347,9 @@
         var priceNames = !oneRow && !nameActive && PriceScreens.HasBox(Model, Project) ? PriceScreens.CsNames(Model, Project) : null;   // PriceListTables: a lookup of the price in force, over the REST route on the OData page too
         if (priceNames is { } priceBox)
             foreach (string line in PriceScreens.BlazorBox(priceBox)) L(line);
+        bool shipBox = !oneRow && !nameActive && CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project);   // ShipmentTables: the shipping bar
+        if (shipBox)
+            foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.BlazorBox()) L(line);
         bool paymentBox = !oneRow && !nameActive && PaymentScreens.HasBox(Model, Project);   // InstallmentTables: what the installments of a document come to, over the REST route on the OData page too
         if (paymentBox)
             foreach (string line in PaymentScreens.BlazorBox()) L(line);
@@ -1648,6 +1651,8 @@
             foreach (string line in RateScreens.BlazorHandlers("Client", rateHandlers)) L(line);
         if (priceNames is { } priceHandlers)
             foreach (string line in PriceScreens.BlazorHandlers("Client", priceHandlers)) L(line);
+        if (shipBox)
+            foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.BlazorHandlers(odata ? "ShapeClient" : "Client")) L(line);
         if (paymentBox)
             foreach (string line in PaymentScreens.BlazorHandlers("Client")) L(line);
         if (paidBox)

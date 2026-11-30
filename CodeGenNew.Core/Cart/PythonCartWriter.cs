@@ -787,7 +787,10 @@ public static class PythonCartWriter
             L("    \"\"\"After a write under the orders route the holds are settled, before the answer is sent.\"\"\"");
             L("    response = await call_next(request)");
             L("    path = request.url.path.lower()");
-            L($"    if request.method != \"GET\" and response.status_code < 400 and (path == \"{order!.Route.ToLowerInvariant()}\" or path.startswith(\"{order!.Route.ToLowerInvariant()}/\")):");
+            // a shipment's writes also move the order's status
+            var under = new[] { order!.Route }.Concat(Shipping.ShipmentPlan.MovingTables(database, project, o!.Table).Select(t => PythonTable.Of(t, project).Route))
+                .Select(route => $"path == \"{route.ToLowerInvariant()}\" or path.startswith(\"{route.ToLowerInvariant()}/\")");
+            L($"    if request.method != \"GET\" and response.status_code < 400 and ({string.Join(" or ", under)}):");
             L("        try:");
             L("            await asyncio.to_thread(_settle_once)");
             L("        except Exception:");

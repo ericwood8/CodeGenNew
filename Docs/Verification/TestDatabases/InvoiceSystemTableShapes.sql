@@ -86,7 +86,7 @@ IF OBJECT_ID('dbo.SalesOrder', 'U') IS NULL
 CREATE TABLE dbo.SalesOrder (
     SalesOrderId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SalesOrder PRIMARY KEY,
     CustomerId INT NOT NULL CONSTRAINT FK_SalesOrder_Customer REFERENCES dbo.Customer (CustomerId),
-    Status VARCHAR(12) NOT NULL CONSTRAINT DF_SalesOrder_Status DEFAULT 'draft' CONSTRAINT CK_SalesOrder_Status CHECK (Status IN ('draft', 'placed', 'shipped', 'cancelled')),
+    Status VARCHAR(12) NOT NULL CONSTRAINT DF_SalesOrder_Status DEFAULT 'draft' CONSTRAINT CK_SalesOrder_Status CHECK (Status IN ('draft', 'placed', 'part-shipped', 'shipped', 'cancelled')),
     CurrencyCode CHAR(3) NOT NULL CONSTRAINT DF_SalesOrder_Currency DEFAULT 'USD',
     PlacedOn DATETIME NULL,
     Total DECIMAL(12,2) NOT NULL CONSTRAINT DF_SalesOrder_Total DEFAULT 0,
@@ -498,6 +498,14 @@ CREATE TABLE dbo.ShipmentItem (
     Quantity INT NOT NULL CONSTRAINT CK_ShipmentItem_Quantity CHECK (Quantity > 0),
     CONSTRAINT UQ_ShipmentItem UNIQUE (ShipmentId, SalesOrderLineId)
 );
+GO
+
+-- a database made before orders could be partly shipped
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_SalesOrder_Status' AND definition NOT LIKE '%part-shipped%')
+BEGIN
+    ALTER TABLE dbo.SalesOrder DROP CONSTRAINT CK_SalesOrder_Status;
+    ALTER TABLE dbo.SalesOrder ADD CONSTRAINT CK_SalesOrder_Status CHECK (Status IN ('draft', 'placed', 'part-shipped', 'shipped', 'cancelled'));
+END
 GO
 
 -- 21. Addresses with a type and one default per customer and type

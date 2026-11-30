@@ -501,6 +501,9 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, IHostEn
         var problem = exception switch
         {
             DbUpdateConcurrencyException => ApiProblems.Problem(StatusCodes.Status409Conflict, "<#= ProblemTypes.ChangedByElse #>", "Changed by someone else", "The row was changed or removed since it was read. Load it again."),
+<# if (Project.ShipmentTables.Length > 0) { #>
+            ShipmentRuleException rule => ApiProblems.Problem(StatusCodes.Status409Conflict, "<#= CodeGenNew.Core.Shipping.ShipmentWords.RuleType #>", "<#= CodeGenNew.Core.Shipping.ShipmentWords.RuleTitle #>", rule.Message),
+<# } #>
             DbUpdateException update => ApiProblems.Describe(update),
 <# if (dialect == SqlDialect.Sqlite) { #>
             Microsoft.Data.Sqlite.SqliteException refused when ApiProblems.IsRefusal(refused) => ApiProblems.Describe(new DbUpdateException(refused.Message, refused)),

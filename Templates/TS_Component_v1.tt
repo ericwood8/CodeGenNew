@@ -227,6 +227,9 @@
         var priceNames = !oneRow && PriceScreens.HasBox(Model, Project) ? PriceScreens.Names(Model, Project) : null;   // PriceListTables: a lookup of the price in force, over the REST route on the OData screen too
         if (priceNames is { } priceBox)
             foreach (string line in PriceScreens.AngularBox(priceBox)) H(line);
+        bool shipBox = !oneRow && CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project);   // ShipmentTables: the shipping bar
+        if (shipBox)
+            foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.AngularBox()) H(line);
         bool paymentBox = !oneRow && PaymentScreens.HasBox(Model, Project);   // InstallmentTables: what the installments of a document come to, over the REST route on the OData screen too
         if (paymentBox)
             foreach (string line in PaymentScreens.AngularBox()) H(line);
@@ -1126,6 +1129,8 @@
             foreach (string line in RateScreens.AngularHandlers(rateHandlers)) T(line);
         if (priceNames is { } priceHandlers)
             foreach (string line in PriceScreens.AngularHandlers(priceHandlers)) T(line);
+        if (shipBox)
+            foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.AngularHandlers(odata ? "shapeService" : "service")) T(line);
         if (paymentBox)
             foreach (string line in PaymentScreens.AngularHandlers()) T(line);
         if (paidBox)

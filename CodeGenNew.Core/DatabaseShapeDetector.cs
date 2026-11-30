@@ -6,6 +6,7 @@ using CodeGenNew.Core.Party;
 using CodeGenNew.Core.Payment;
 using CodeGenNew.Core.Price;
 using CodeGenNew.Core.Rate;
+using CodeGenNew.Core.Shipping;
 using CodeGenNew.Core.Stock;
 using CodeGenNew.Core.Tax;
 using CodeGenNew.Core.Totals;
@@ -31,7 +32,7 @@ public static class DatabaseShapeDetector
         {
             foreach (var s in TableShapeDetector.Of(table, project))
                 yield return new(table.TableName, s);
-            foreach (var s in new[] { Polymorphic(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Cart(table, database, project), SavedList(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
+            foreach (var s in new[] { Polymorphic(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Cart(table, database, project), SavedList(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Shipments(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
                 Approval(table, database, project), RateDocument(table, database, project), DocumentTotals(table, database, project) })
                 if (s is not null)
                     yield return new(table.TableName, s);
@@ -426,6 +427,20 @@ public static class DatabaseShapeDetector
         }
         string entry = table.TableName + (plain ? "" : $":{item.Name}:{onHand.Name}:{reserved.Name}:{ledger}:{holds}");
         return Payment("StockTables", "Inventory and stock reservation", entry, $"{onHand.Name} and {reserved.Name} per {item.Name} with {ledger} and {holds} look like a stock level with its ledger and holds", p => StockPlan.Problems(database, p), table.TableName, project, project.StockTables);
+    }
+
+    private static readonly string[] ShipmentNames = ["Shipment", "Delivery", "Despatch", "Dispatch", "Parcel", "Consignment"];
+
+    /// <summary> A table named like a shipment with a <c>&lt;Table&gt;Item</c> table whose rows each ship a quantity of a line of the shipment's order. </summary>
+    private static ShapeSuggestion? Shipments(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (ShipmentPlan.IsShipment(table.TableName, project) || !ShipmentNames.Any(table.TableName.ContainsIgnoreCase))
+            return null;
+        var entry = new ShipmentPlan.Entry(table.TableName, table.TableName + "Item", ShipmentPlan.DefaultQuantity, ShipmentPlan.DefaultQuantity);
+        if (ShipmentPlan.Resolve(entry, project, database, out _) is not { } shape)
+            return null;
+        return Payment("ShipmentTables", "Shipments and split fulfilment", $"{table.TableName}:{shape.Item.TableName}", $"{shape.Item.TableName} ships a quantity of {shape.Line.TableName} rows of one {shape.OrderTable.TableName}",
+            p => ShipmentPlan.Problems(database, p), table.TableName, project, project.ShipmentTables);
     }
 
     /// <summary> A document line with a key to a tax category table, a tax rate, a taxable amount and a tax amount. </summary>

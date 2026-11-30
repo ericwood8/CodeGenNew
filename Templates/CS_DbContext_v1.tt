@@ -4,6 +4,7 @@
 <#@ import namespace="System.Linq" #>
 <#@ import namespace="System.Collections.Generic" #>
 <#@ import namespace="System.Text" #>
+<#@ import namespace="CodeGenNew.Core.Shipping" #>
 <#@ import namespace="CodeGenNew.Core.Totals" #>
 <#@ import namespace="CodeGenNew.Core" #>
 <#
@@ -62,31 +63,44 @@
     // DocumentTotals: a save that touches a header, its lines or its allowance rows writes the totals again in the same transaction
     var totalsShapes = DocumentTotalsPlan.All(Project, Database).ToList();
     bool totals = totalsShapes.Count > 0;
+    // ShipmentTables: a save is checked against the ordered quantities and writes the order's status in the same transaction
+    var shipmentShapes = ShipmentPlan.All(Database, Project).ToList();
+    bool shipments = shipmentShapes.Count > 0;
+    bool wraps = totals || shipments;
     void TotalsStart(bool asynchronous)
     {
+        string wait = asynchronous ? "await " : "";
+        if (totals)
+            Line(asynchronous
+                ? "        var totalsPending = await DocumentTotals.CollectAsync(this, cancellationToken);"
+                : "        var totalsPending = DocumentTotals.Collect(this);");
+        if (shipments)
+            Line(asynchronous
+                ? "        var shippingPending = await Shipping.CollectAsync(this, cancellationToken);"
+                : "        var shippingPending = Shipping.Collect(this);");
+        string any = totals && shipments ? "(totalsPending.Any || shippingPending.Any)" : totals ? "totalsPending.Any" : "shippingPending.Any";
         Line(asynchronous
-            ? "        var totalsPending = await DocumentTotals.CollectAsync(this, cancellationToken);"
-            : "        var totalsPending = DocumentTotals.Collect(this);");
-        Line(asynchronous
-            ? "        await using var totalsTransaction = totalsPending.Any && Database.CurrentTransaction is null ? await Database.BeginTransactionAsync(cancellationToken) : null;"
-            : "        using var totalsTransaction = totalsPending.Any && Database.CurrentTransaction is null ? Database.BeginTransaction() : null;");
-        Line(asynchronous
-            ? "        await DocumentTotals.LockAsync(this, totalsPending, cancellationToken);"
-            : "        DocumentTotals.Lock(this, totalsPending);");
+            ? "        await using var saveTransaction = " + any + " && Database.CurrentTransaction is null ? await Database.BeginTransactionAsync(cancellationToken) : null;"
+            : "        using var saveTransaction = " + any + " && Database.CurrentTransaction is null ? Database.BeginTransaction() : null;");
+        if (totals)
+            Line("        " + wait + "DocumentTotals.Lock" + (asynchronous ? "Async(this, totalsPending, cancellationToken);" : "(this, totalsPending);"));
+        if (shipments)
+            Line("        " + wait + "Shipping.Lock" + (asynchronous ? "Async(this, shippingPending, cancellationToken);" : "(this, shippingPending);"));
     }
     void TotalsEnd(bool asynchronous)
     {
+        string wait = asynchronous ? "await " : "";
+        if (totals)
+            Line("        " + wait + "DocumentTotals.Apply" + (asynchronous ? "Async(this, totalsPending, cancellationToken);" : "(this, totalsPending);"));
+        if (shipments)
+            Line("        " + wait + "Shipping.Apply" + (asynchronous ? "Async(this, shippingPending, cancellationToken);" : "(this, shippingPending);"));
         if (asynchronous)
         {
-            Line("        await DocumentTotals.ApplyAsync(this, totalsPending, cancellationToken);");
-            Line("        if (totalsTransaction is not null)");
-            Line("            await totalsTransaction.CommitAsync(cancellationToken);");
+            Line("        if (saveTransaction is not null)");
+            Line("            await saveTransaction.CommitAsync(cancellationToken);");
         }
         else
-        {
-            Line("        DocumentTotals.Apply(this, totalsPending);");
-            Line("        totalsTransaction?.Commit();");
-        }
+            Line("        saveTransaction?.Commit();");
     }
     // a role table with a nullable tenant column that is listed in NoTenantTables: a tenant reads its own roles and the shared ones
     var sharedRoles = tenancy ? PermissionTables.SharedRoleTenant(Database, Project) : null;
@@ -259,7 +273,7 @@
             Line("    {");
             if (desktop)
                 Line("        StampTenant();");
-            if (totals)
+            if (wraps)
                 TotalsStart(false);
             if (people is not null)
             {
@@ -272,7 +286,7 @@
             }
             if (creators)
                 Line("        var tenants = AddedTenants();");
-            if (totals)
+            if (wraps)
             {
                 Line("        int saved = base.SaveChanges(acceptAllChangesOnSuccess);");
                 if (people is not null || creators)
@@ -296,7 +310,7 @@
             Line("    {");
             if (desktop)
                 Line("        StampTenant();");
-            if (totals)
+            if (wraps)
                 TotalsStart(true);
             if (people is not null)
             {
@@ -309,7 +323,7 @@
             }
             if (creators)
                 Line("        var tenants = AddedTenants();");
-            if (totals)
+            if (wraps)
             {
                 Line("        int saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);");
                 if (people is not null || creators)
@@ -330,7 +344,7 @@
             Line("    }");
         }
     }
-    if (totals && !(tenancy && (TenantPlan.HasDesktopSignIn(Project) || people is not null)))
+    if (wraps && !(tenancy && (TenantPlan.HasDesktopSignIn(Project) || people is not null)))
     {
         Line();
         Line("    public override int SaveChanges(bool acceptAllChangesOnSuccess)");
@@ -491,6 +505,8 @@
     }
     if (totals)
         Line(DocumentTotalsWriter.Context(totalsShapes, contextType).TrimEnd('\n'));
+    if (shipments)
+        Line(ShipmentWriter.Context(shipmentShapes, contextType, Project).TrimEnd('\n'));
     if (textColumns.Count > 0)
     {
         Line();

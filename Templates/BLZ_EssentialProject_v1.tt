@@ -130,6 +130,12 @@ await builder.Build().RunAsync();
                 if (box.validity.valid && box.matches(':invalid')) box.setCustomValidity('');
         }, true);
     </script>
+<# if (Project.ShipmentTables.Length > 0) { #>
+    <script>
+        // Shipments (ShipmentTables): the page hands the packing slip over and the browser shows it in a window of its own, to print.
+        window.codegenOpenPage = html => window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank');
+    </script>
+<# } #>
 <# if (Project.AssetTables.Length > 0) { #>
     <script>
         // An asset table (AssetTables): the page hands the bytes of a downloaded file over and the browser saves them under the name the server gave.

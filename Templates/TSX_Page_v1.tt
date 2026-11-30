@@ -298,6 +298,9 @@
         bool catalogBox = !oneRow && CatalogScreens.HasBox(Model, Project);   // FacetTables: a keyword, the facets and the page of products that match, over the REST route on the OData page too
         if (catalogBox)
             foreach (string line in CatalogScreens.ReactHandlers(apiVar, setList)) T(line);
+        bool shipBox = !oneRow && CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project);   // ShipmentTables: the shipping bar
+        if (shipBox)
+            foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactHandlers(apiVar)) T(line);
         bool paymentBox = !oneRow && PaymentScreens.HasBox(Model, Project);   // InstallmentTables: what the installments of a document come to, over the REST route on the OData page too
         if (paymentBox)
             foreach (string line in PaymentScreens.ReactHandlers(apiVar)) T(line);
@@ -861,6 +864,8 @@
             foreach (string line in PriceScreens.ReactBox(priceBox)) T(line);
         if (catalogBox)
             foreach (string line in CatalogScreens.ReactBox()) T(line);
+        if (shipBox)
+            foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactBox()) T(line);
         if (paymentBox)
             foreach (string line in PaymentScreens.ReactBox()) T(line);
         if (taxBox)

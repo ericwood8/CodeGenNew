@@ -217,6 +217,8 @@ public static class ApiClientCode
             foreach (string line in PaymentScreens.CsClientLines("{Url}")) L(line);
         if (PaymentScreens.HasPaidBox(table, project))
             foreach (string line in PaymentScreens.CsClientLines("{Url}", PaymentScreens.Paid)) L(line);
+        if (Shipping.ShipmentScreens.HasBox(table, project))
+            foreach (string line in Shipping.ShipmentScreens.CsClientLines("{Url}")) L(line);
         if (StockScreens.HasBox(table, project))
             foreach (string line in StockScreens.CsClientLines("{Url}", StockScreens.Placed(table, project))) L(line);
         if (Catalog.CatalogScreens.HasBox(table, project))

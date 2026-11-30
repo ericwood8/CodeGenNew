@@ -170,6 +170,8 @@
     var payNames = tenantTable ? null : PythonPaymentWriter.NamesFor(log ? null : PaymentPlan.BankFor(Model, Project), log ? null : PaymentPlan.InstallmentFor(Model, Project), log ? null : PaymentPlan.DueFor(Model, Project), t, Project, log ? LedgerPlan.For(Model, Project) : null);   // LedgerTables: a log table that also has POST record and GET paid
     var stockNames = tenantTable || !log ? null : PythonStockWriter.LedgerNames(StockPlan.ForLedger(Model, Project), t, Project);   // StockTables: the ledger table also has the stock routes
     var stockLevel = log || tenantTable ? null : PythonStockWriter.LevelFor(StockPlan.ForLevel(Model, Project), t);   // StockTables: the level table refuses a change of the quantities by hand
+    // ShipmentTables: the shipment's module checks every write of the shipments, their items, the order and its lines, and has the routes open, ship-open, slip and tracking
+    var shippingNames = log || tenantTable ? null : PythonShipmentWriter.NamesFor(ShipmentPlan.ForShipment(Model, Project), Project);
     var catalogNames = log || tenantTable ? null : PythonCatalogWriter.NamesFor(CatalogPlan.ForProduct(Model, Project), t, Project);   // FacetTables: the product table also has the facets and narrow routes
     string TenantRefusal(string row) => tenantTable ? $"    refuse_other_tenant_row({row}.{key}, user)"
         : people ? $"    refuse_non_member(session, {row}.{key}, user)"
@@ -224,6 +226,8 @@
         foreach (string word in PythonTaxWriter.DateWords(taxNames))
             if (!clonedDates.Contains(word))
                 clonedDates.Add(word);
+    if (shippingNames?.Shape.ShippedOn is not null && !clonedDates.Contains("datetime"))
+        clonedDates.Add("datetime");
     clonedDates.Sort(StringComparer.Ordinal);
     if (clonedDates.Count > 0)
         Line($"from datetime import {string.Join(", ", clonedDates)}");
@@ -235,14 +239,16 @@
         Line("from decimal import Decimal");
     if (tenantTable)
         Line("from typing import Any");
-    if (textKey || makerRedirect)
+    if (shippingNames is not null)
+        Line("from html import escape");
+    if (textKey || makerRedirect || shippingNames is not null)
         Line("from urllib.parse import quote");
     bool uuidFilter = search && t.KeyFilters.Any(k => k.Field.Annotation == "UUID");
     if (guidKey)
         Line("from uuid import UUID, uuid4");
     else if (uuidFilter)
         Line("from uuid import UUID");
-    if (clonedDates.Count > 0 || tenantTable || textKey || makerRedirect || guidKey || uuidFilter || contentNames is not null || docNames is not null || taxNames is not null || allowNames is not null || totalsNames is not null || payNames?.UsesDecimal == true || orderNames is not null)
+    if (shippingNames is not null || clonedDates.Count > 0 || tenantTable || textKey || makerRedirect || guidKey || uuidFilter || contentNames is not null || docNames is not null || taxNames is not null || allowNames is not null || totalsNames is not null || payNames?.UsesDecimal == true || orderNames is not null)
         Line();
     bool castsEnum = search && t.Filters.Any(f => f.Field.Column.DbCastType is not null);
     var sqlalchemy = new List<string> { "select" };
@@ -287,9 +293,15 @@
         foreach (string word in PythonCatalogWriter.SqlAlchemyWords)
             if (!sqlalchemy.Contains(word))
                 sqlalchemy.Add(word);
+    if (shippingNames is not null)
+        foreach (string word in new[] { "event", "func", "inspect", "update as sql_update" })
+            if (!sqlalchemy.Contains(word))
+                sqlalchemy.Add(word);
     if (stockNames?.At is { Group: not null })
         Line("import uuid");   // the value the two ledger rows of a transfer share
-    Line("from fastapi import " + string.Join(", ", new[] { "APIRouter", "Depends" }.Concat(search || priceNames is not null || effNames is not null || contentNames is not null || rateNames is not null || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null || payNames?.HasRoute == true || stockNames is not null || catalogNames is not null ? ["Query"] : []).Concat(log && payNames?.Kind != PythonPaymentWriter.Kind.Ledger ? [] : ["Response"])));
+    Line("from fastapi import " + string.Join(", ", new[] { "APIRouter", "Depends" }.Concat(search || priceNames is not null || effNames is not null || contentNames is not null || rateNames is not null || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null || payNames?.HasRoute == true || stockNames is not null || catalogNames is not null || shippingNames is not null ? ["Query"] : []).Concat(log && payNames?.Kind != PythonPaymentWriter.Kind.Ledger ? [] : ["Response"])));
+    if (shippingNames is not null)
+        Line("from fastapi.responses import HTMLResponse");
     if (makerRedirect)
         Line("from fastapi.responses import RedirectResponse");
     if (tenantTable)
@@ -349,6 +361,9 @@
     if (catalogNames is not null)
         foreach (var related in catalogNames.Related)
             Line($"from app.models.{related.Module} import {related.Class}");
+    if (shippingNames is not null)
+        foreach (var import in PythonShipmentWriter.Imports(shippingNames))
+            Line(import);
     if (makerNames?.Numbers is { } makerNumbers)
         Line($"from app.models.{makerNumbers.Module} import {makerNumbers.Class}");
     if (orderNames is not null && orderNames.Product.Class != t.Class)
@@ -580,6 +595,12 @@
         Line();
         Line(PythonStockWriter.LedgerHelper(stockNames).TrimEnd('\n'));
     }
+    if (shippingNames is not null)
+    {
+        Line();
+        Line();
+        Line(PythonShipmentWriter.Helpers(shippingNames).TrimEnd('\n'));
+    }
     if (stockLevel is not null)
     {
         Line();
@@ -714,6 +735,12 @@
         Line();
     }
 
+    if (shippingNames is not null)
+    {
+        Line();
+        Line(PythonShipmentWriter.Routes(shippingNames, readDepends, userParameter, writeDepends).TrimEnd('\n'));
+        Line();
+    }
     if (totalsNames is not null)
     {
         Line();

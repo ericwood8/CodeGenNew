@@ -1178,7 +1178,10 @@ public static class RustCartWriter
             L("/// After a write under the orders route the holds are settled, before the answer is sent.");
             L("pub async fn settle_after(State(pool): State<Pool>, request: axum::extract::Request, next: axum::middleware::Next) -> axum::response::Response {");
             L("    let path = request.uri().path().to_ascii_lowercase();");
-            L($"    let writes = request.method() != axum::http::Method::GET && (path == \"{path}\" || path.starts_with(\"{path}/\"));");
+            // a shipment's writes also move the order's status
+            var under = new[] { path }.Concat(Shipping.ShipmentPlan.MovingTables(database, project, o!.Table).Select(t => RustTable.Of(t, project).Route.ToLowerInvariant()))
+                .Select(route => $"path == \"{route}\" || path.starts_with(\"{route}/\")");
+            L($"    let writes = request.method() != axum::http::Method::GET && ({string.Join(" || ", under)});");
             L("    let response = next.run(request).await;");
             L("    if writes && response.status().as_u16() < 400 && settle_orders(&pool).await.is_err() {");
             L("        eprintln!(\"The stock holds of the orders were not settled; POST expire settles them.\");");

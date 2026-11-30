@@ -424,6 +424,13 @@ public sealed partial class <#= table #>DetailMasterDialog : ContentDialog
             if (!await ViewModel.SaveAsync())
                 args.Cancel = true;
         }
+<# if (RatePlan.Remembered(Project) is { } shipDatabase && CodeGenNew.Core.Shipping.ShipmentPlan.Touching(Model, Project, shipDatabase).Count > 0) { #>
+        catch (ShipmentRuleException refused)
+        {
+            ViewModel.ErrorMessage = refused.Message;   // ShipmentTables: the rules refused the save and nothing was written
+            args.Cancel = true;
+        }
+<# } #>
         finally
         {
             deferral.Complete();

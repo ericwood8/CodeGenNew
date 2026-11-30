@@ -959,11 +959,20 @@
         T("  };");
         T();
 
+        bool shipBox = CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project);   // ShipmentTables: the shipping bar
+        if (shipBox)
+        {
+            foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactHandlers(apiVar)) T(line);
+            T();
+        }
+
         // ================= render
         T("  return (");
         T("    <div className=\"rail\">");
         T($"      <h1>{title.Pluralize()}</h1>");
         T("      " + Gate("<button type=\"button\" onClick={add}>Add New</button>"));
+        if (shipBox)
+            foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactBox()) T(line);
         if (softScreen) T("      <button type=\"button\" onClick={() => setShapeView('deleted')}>Show deleted</button>");
         if (validOnScreen) T("      <button type=\"button\" onClick={() => setShapeView('validOn')}>Valid on...</button>");
         if (nameActive)

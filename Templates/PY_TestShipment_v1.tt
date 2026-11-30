@@ -1,0 +1,16 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#
+    // ==========================================================================================
+    // Generates: tests/conftest.py and tests/test_shipments.py   (whole-database; the output folder is the Python API's folder)
+    // pytest tests of the shipment rules and routes, over an order each case adds (PythonTests=true; not for SQL Server).
+    // Full notes: Docs/TemplateNotes/API_RowShapes_v1.md
+    // ==========================================================================================
+    if (PythonShipmentTests.Applies(Database, Project))
+    {
+        Write("@@@FILE tests/conftest.py@@@\n" + PythonApprovalTests.Conftest(Project, Database.Dialect));
+        Write("@@@FILE tests/test_shipments.py@@@\n" + PythonShipmentTests.File(Database, Project));
+    }
+#>

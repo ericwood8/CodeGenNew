@@ -380,6 +380,12 @@ public static class RowShapeWriter
             maps.Append(Fill(StockWriter.MapLines(stockLedger, project.StockSweepMinutes > 0)));
         }
 
+        if (Shipping.ShipmentPlan.ForShipment(table, project, database) is { } shipping)
+        {
+            o.Append(Shipping.ShipmentWriter.Code(shipping, contextType));
+            maps.Append(Fill(Shipping.ShipmentWriter.MapLines(shipping)));
+        }
+
         if (CatalogPlan.ForProduct(table, project, database) is { } catalog)
         {
             o.Append(CatalogWriter.Code(catalog, contextType));

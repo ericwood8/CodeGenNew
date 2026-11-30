@@ -129,7 +129,11 @@
     Line("}");
     Line();
 
+    // ShipmentTables: the shipments, their items, the order and its lines are saved in a transaction that also checks the shipped quantities, so the plain insert and update are not called
+    bool shipping = RatePlan.Remembered(Project) is { } shipDatabase && CodeGenNew.Core.Shipping.ShipmentPlan.Touching(Model, Project, shipDatabase).Count > 0;
     // insert and update: one statement with RETURNING, or (MySQL) the statement and a read of the row by its key
+    if (shipping)
+        Line("#[allow(dead_code)]");
     Line($"pub async fn insert(pool: &Pool, row: &{t.Struct}) -> Result<{t.Struct}, sqlx::Error> {{");
     if (mysql)
     {
@@ -158,6 +162,8 @@
         Line("}");
         Line();
     }
+    if (shipping)
+        Line("#[allow(dead_code)]");
     Line($"pub async fn update(pool: &Pool, id: {keyArg}, row: &{t.Struct}) -> Result<Option<{t.Struct}>, sqlx::Error> {{");
     if (mysql)
     {
@@ -173,10 +179,12 @@
     Line();
     if (t.SoftFlag is not null)
         Line("#[allow(dead_code)] // the delete route flags the row (soft_delete) instead");
+    if (shipping)
+        Line("#[allow(dead_code)]");
     Line($"pub async fn delete(pool: &Pool, id: {keyArg}) -> Result<u64, sqlx::Error> {{");
     Line("    Ok(sqlx::query(DELETE).bind(id).execute(pool).await?.rows_affected())");
     Line("}");
-    if (RustTotalsWriter.InTransaction(Model, Project))
+    if (shipping || RustTotalsWriter.InTransaction(Model, Project))
     {
         // DocumentTotals: the header, its lines and its allowance rows are saved in a transaction that also writes the totals
         Line();
@@ -206,6 +214,8 @@
             Line($"    sqlx::query_as::<_, {t.Struct}>(UPDATE){Binds(t.Updated)}.bind(id).fetch_optional(&mut **tx).await");
         Line("}");
         Line();
+        if (shipping)
+            Line("#[allow(dead_code)] // an order is deleted without a check");
         Line($"pub async fn delete_in(tx: &mut sqlx::Transaction<'_, Db>, id: {keyArg}) -> Result<u64, sqlx::Error> {{");
         Line("    Ok(sqlx::query(DELETE).bind(id).execute(&mut **tx).await?.rows_affected())");
         Line("}");
