@@ -199,7 +199,7 @@ public partial class MainViewModel : ObservableObject
             var options = new GenerateOptions
             {
                 Project = project, Stacks = project.Stacks, OutputDirectory = _settings.OutputDirectory, DatabaseName = _connectionRequest.DatabaseName, Schema = table.SchemaName,
-                Tables = [table.TableName], WithDatabaseTemplates = true
+                Tables = (string[])[table.TableName], WithDatabaseTemplates = true
             };
             StatusMessage = $"Generating {string.Join(", ", project.Stacks)} with {table.TableName} as {suggestion.Shape.ToLowerInvariant()}...";
             var report = await Task.Run(() => ProjectGenerator.RunAsync(provider, _settings.TemplatesDirectory, options));

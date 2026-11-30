@@ -140,7 +140,7 @@ public static class PaymentWriter
         string lateIf = "if (latePercent is not null && row." + due + " is { } dueDay && day > " + Day("dueDay") + ")";
         string late = s.LatePercent is null ? "" : lateIf + "\n        {\n            penalty = Math.Round(total * latePercent.Value / 100m, scale, MidpointRounding.AwayFromZero);\n            rule = \"" + PaymentWords.RuleLate + "\";\n        }\n";
         string tail = early.Length > 0 && late.Length > 0 ? early + "        else " + late : early + late;
-        int scale = s.Total.Scale ?? 2;
+        int scale = s.Total!.Scale ?? 2;
         string assignText = string.Join("\n                ", assigns);
         return $$"""
     /// <summary> What is payable on a day (today without one): the total less the early-payment discount while the discount days of the terms last, plus the late penalty once the due day has passed. </summary>
