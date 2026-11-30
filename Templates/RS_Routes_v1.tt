@@ -305,7 +305,7 @@
     if (payNames?.HasRoute == true)
         sb.Append(RustPaymentWriter.RouteLine(t.Route, readLayer, payNames));
     if (stockRoutes)
-        sb.Append(RustStockWriter.RouteLines(t.Route, readLayer));
+        sb.Append(RustStockWriter.RouteLines(t.Route, readLayer, stockLedger!.Place is not null));
     if (catalogRoutes)
         sb.Append(RustCatalogWriter.RouteLines(t.Route, readLayer));
     if (taxNames?.Document is not null)

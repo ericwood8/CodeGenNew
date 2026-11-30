@@ -346,7 +346,8 @@ public static class CartPlan
             .FirstOrDefault(s => s.Table.ForeignKeys.Any(f => f.ReferencingColumns.Count == 1 && f.ReferencingColumns[0].EqualsIgnoreCase(s.Item.Name) && f.ReferencedTable.EqualsIgnoreCase(product.TableName)));
         if (prices is null && price is null)
             return Fail($"CartTable: {product.TableName} needs a price column (ListPrice) or a price list of PriceListTables.", out problem);
-        var stock = database.Tables.Select(t => StockPlan.ForLevel(t, project, database)).OfType<StockShape>().FirstOrDefault(s => s.ItemTable.TableName.EqualsIgnoreCase(product.TableName));
+        // the products' stock: a table with no location when there is one, else the stock per location, which a checkout takes from the locations with the most
+        var stock = database.Tables.Select(t => StockPlan.ForLevel(t, project, database)).OfType<StockShape>().Where(s => s.ItemTable.TableName.EqualsIgnoreCase(product.TableName)).OrderBy(s => s.Place is null ? 0 : 1).FirstOrDefault();
 
         if (OwnerProblem(database, cart, buyer, project, out var cartOwner, out var cartThrough) is { } ownerProblem)
             return Fail($"CartTable: {ownerProblem}.", out problem);

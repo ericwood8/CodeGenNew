@@ -28,6 +28,8 @@ public sealed record CartTestPlan(CartShape Shape, string BuyerRoute, string Buy
     public IReadOnlyList<CartTestParent> Parents { get; init; } = [];
     public CartTestPrices? Prices { get; init; }
     public CartTestSettle? Settle { get; init; }
+    /// <summary> With stock per location: the parent token of the location the tests receive stock at. </summary>
+    public string? PlaceToken { get; init; }
     public string Currency { get; init; } = "USD";
     /// <summary> The rows belong to a tenant: the tests work in one, and a visitor (whose tenant is the host name's) is not played. </summary>
     public bool Tenanted { get; init; }
@@ -86,9 +88,13 @@ public sealed record CartTestPlan(CartShape Shape, string BuyerRoute, string Buy
             settle = new CartTestSettle(ApiRequests.Route(orders.Table), JsonNames.Camel(status.Name), s.CommitStatus ?? s.ReleaseStatus!);
 
         string? ledger = s.HoldsStock ? ApiRequests.Route(s.Stock!.Ledger.Table) : null;
+        string? place = null;
+        if (ledger is not null && s.Stock!.Place is { } at && (place = Parent(database, s.Stock.Level, at.Level, project, parents)) is null)
+            ledger = null;
         return new CartTestPlan(s, ApiRequests.Route(s.BuyerTable), buyerBody, JsonNames.Camel(s.BuyerKey.Name), ApiRequests.Route(s.Product), productBody, JsonNames.Camel(s.ProductKey.Name), JsonNames.Camel(number.Name), ApiRequests.Route(s.Cart), ledger)
         {
             Parents = parents,
+            PlaceToken = place,
             Prices = priced,
             Settle = settle,
             Currency = currency,

@@ -219,7 +219,7 @@
         {
             L();
             L("  // a stock table (StockTables): the stock of an item, a stock-take that writes an adjustment row, and the items at or under their reorder level");
-            foreach (string line in StockScreens.ReactApiLines()) L(line);
+            foreach (string line in StockScreens.ReactApiLines(placed: StockScreens.Placed(Model, Project))) L(line);
         }
         if (CatalogScreens.HasBox(Model, Project))
         {

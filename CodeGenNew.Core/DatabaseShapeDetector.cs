@@ -404,14 +404,26 @@ public static class DatabaseShapeDetector
         var reserved = FindColumn(table.Columns, [StockPlan.DefaultReserved, "QtyReserved", "Allocated"], c => !c.IsNullable && c.IsIntegerColumn);
         if (onHand is null || reserved is null || onHand.Name.EqualsIgnoreCase(reserved.Name))
             return null;
-        var item = table.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1).Select(f => table.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(f.ReferencingColumns[0]))).FirstOrDefault(c => c is { IsIntegerColumn: true, IsNullable: false });
+        // a key to a table of places (a location, warehouse, bin, shop or site) says the stock is kept per location
+        bool Places(ForeignKeyModel f) => new[] { "Location", "Warehouse", "Bin", "Site", "Shop", "Store" }.Any(w => f.ReferencedTable.EndsWith(w, StringComparison.OrdinalIgnoreCase));
+        ColumnModel? Column(ForeignKeyModel f) => table.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(f.ReferencingColumns[0])) is { IsIntegerColumn: true, IsNullable: false } c ? c : null;
+        var keys = table.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && Column(f) is not null).ToList();
+        var location = keys.Where(Places).Select(Column).FirstOrDefault();
+        var item = keys.Where(f => location is null || !Places(f)).Select(Column).FirstOrDefault();
         if (item is null)
             return null;
-        string stem = table.TableName.EndsWith("Level", StringComparison.OrdinalIgnoreCase) && table.TableName.Length > 5 ? table.TableName[..^5] : table.TableName;
+        string stem = location is null
+            ? table.TableName.EndsWith("Level", StringComparison.OrdinalIgnoreCase) && table.TableName.Length > 5 ? table.TableName[..^5] : table.TableName
+            : StockPlan.PlaceStem(table.TableName);
         string ledger = stem + "Ledger", holds = stem + "Reservation";
         if (!database.Tables.Any(t => t.TableName.EqualsIgnoreCase(ledger)) || !database.Tables.Any(t => t.TableName.EqualsIgnoreCase(holds)))
             return null;
         bool plain = item.Name.EqualsIgnoreCase(StockPlan.DefaultItem) && onHand.Name.EqualsIgnoreCase(StockPlan.DefaultOnHand) && reserved.Name.EqualsIgnoreCase(StockPlan.DefaultReserved);
+        if (location is not null)
+        {
+            string placed = $"{table.TableName}:{location.Name}" + (plain ? "" : $":{item.Name}:{onHand.Name}:{reserved.Name}:{ledger}:{holds}");
+            return Payment("StockLocationTables", "Stock per location", placed, $"{onHand.Name} and {reserved.Name} per {item.Name} and {location.Name} with {ledger} and {holds} look like stock kept for each location", p => StockPlan.Problems(database, p), table.TableName, project, project.StockLocationTables);
+        }
         string entry = table.TableName + (plain ? "" : $":{item.Name}:{onHand.Name}:{reserved.Name}:{ledger}:{holds}");
         return Payment("StockTables", "Inventory and stock reservation", entry, $"{onHand.Name} and {reserved.Name} per {item.Name} with {ledger} and {holds} look like a stock level with its ledger and holds", p => StockPlan.Problems(database, p), table.TableName, project, project.StockTables);
     }

@@ -235,7 +235,7 @@
             foreach (string line in PaymentScreens.AngularBox(PaymentScreens.Paid)) H(line);
         bool stockBox = !oneRow && StockScreens.HasBox(Model, Project);   // StockTables: the stock of an item, a stock-take and the low stock list
         if (stockBox)
-            foreach (string line in StockScreens.AngularBox()) H(line);
+            foreach (string line in StockScreens.AngularBox(StockScreens.Placed(Model, Project))) H(line);
         bool catalogBox = !oneRow && CatalogScreens.HasBox(Model, Project);   // FacetTables: a keyword, the facets and the page of products that match, over the REST route on the OData screen too
         if (catalogBox)
             foreach (string line in CatalogScreens.AngularBox()) H(line);
@@ -1131,7 +1131,7 @@
         if (paidBox)
             foreach (string line in PaymentScreens.AngularHandlers(PaymentScreens.Paid)) T(line);
         if (stockBox)
-            foreach (string line in StockScreens.AngularHandlers()) T(line);
+            foreach (string line in StockScreens.AngularHandlers(StockScreens.Placed(Model, Project))) T(line);
         if (catalogBox)
             foreach (string line in CatalogScreens.AngularHandlers(!nameActive)) T(line);
         if (taxBox)

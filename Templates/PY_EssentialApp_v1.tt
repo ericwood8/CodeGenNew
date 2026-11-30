@@ -29,9 +29,12 @@ from collections.abc import Iterator
 <# if (dialect == SqlDialect.PostgreSql) { #>
 from sqlalchemy import String, cast, create_engine, func
 <# } else { #>
-from sqlalchemy import create_engine<#= dialect == SqlDialect.Sqlite ? ", event" : "" #>
+from sqlalchemy import create_engine<#= dialect is SqlDialect.Sqlite or SqlDialect.MySql ? ", event" : "" #>
 <# } #>
 from sqlalchemy.engine import URL
+<# if (dialect == SqlDialect.MySql) { #>
+from sqlalchemy.exc import IntegrityError
+<# } #>
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 <# if (dialect == SqlDialect.PostgreSql) { #>
 from sqlalchemy.types import TypeDecorator, UserDefinedType
@@ -180,6 +183,17 @@ engine = create_engine(
 @event.listens_for(engine, "reset")
 def roll_back_on_return(connection, record, state) -> None:
     connection.rollback()
+
+<# } #>
+
+<# if (dialect == SqlDialect.MySql) { #>
+
+# MySQL (3819) and MariaDB (4025) report a broken CHECK as an operational error; it is an integrity error here, as on the other databases, so a route answers it as it answers any refused row.
+@event.listens_for(engine, "handle_error")
+def check_violation_is_integrity(context) -> None:
+    original = context.original_exception
+    if getattr(original, "args", None) and original.args[0] in (3819, 4025):
+        raise IntegrityError(context.statement, context.parameters, original) from original
 
 <# } #>
 

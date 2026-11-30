@@ -355,7 +355,7 @@
             foreach (string line in PaymentScreens.BlazorBox(PaymentScreens.Paid)) L(line);
         bool stockBox = !oneRow && !nameActive && StockScreens.HasBox(Model, Project);   // StockTables: the stock of an item, a stock-take and the low stock list
         if (stockBox)
-            foreach (string line in StockScreens.BlazorBox()) L(line);
+            foreach (string line in StockScreens.BlazorBox(StockScreens.Placed(Model, Project))) L(line);
         bool catalogBox = !oneRow && !nameActive && CatalogScreens.HasBox(Model, Project);   // FacetTables: a keyword, the facets and the page of products that match
         if (catalogBox)
             foreach (string line in CatalogScreens.BlazorBox()) L(line);
@@ -1653,7 +1653,7 @@
         if (paidBox)
             foreach (string line in PaymentScreens.BlazorHandlers("Client", PaymentScreens.Paid)) L(line);
         if (stockBox)
-            foreach (string line in StockScreens.BlazorHandlers("Client")) L(line);
+            foreach (string line in StockScreens.BlazorHandlers("Client", StockScreens.Placed(Model, Project))) L(line);
         if (catalogBox)
             foreach (string line in CatalogScreens.BlazorHandlers("Client", keyColumn.CSharpBase(), aheadParents.Count > 0)) L(line);
         if (taxBox)

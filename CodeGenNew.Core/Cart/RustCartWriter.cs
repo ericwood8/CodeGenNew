@@ -165,43 +165,83 @@ public static class RustCartWriter
             L("    let mut short = Vec::new();");
             L("    for (product, quantity) in wanted {");
             L("        let quantity = quantity.ceil() as i64;");
-            L($"        let mut builder = {Start($"UPDATE {level.Table} SET {Q(stock.Reserved)} = {Q(stock.Reserved)} + ")};");
-            L($"        builder.push_bind(quantity){Push($" WHERE {Q(stock.Item)} = ")}.push_bind(product){Push($" AND {Q(stock.OnHand)} - {Q(stock.Reserved)} >= ")}.push_bind(quantity);");
-            L("        if builder.build().execute(&mut *transaction).await?.rows_affected() == 0 {");
-            L("            short.push(product);");
-            L("            continue;");
-            L("        }");
-            var holdColumns = new List<ColumnModel> { h.Item, h.Quantity, h.Status, h.Created, h.Expires };
+            var place = stock.Place;
+            string indent = place is null ? "        " : "            ";
+            string take = place is null ? "quantity" : "take";
+            if (place is not null)
+            {
+                string signed = $"CAST({{0}} AS {(mySql ? "SIGNED" : "BIGINT")})";
+                string free = $"{Q(stock.OnHand)} - {Q(stock.Reserved)}";
+                L("        // from the location with the most available, and the next when one is not enough");
+                L("        let mut left = quantity;");
+                L("        for _ in 0..100 {");
+                L("            if left <= 0 {");
+                L("                break;");
+                L("            }");
+                L($"            let mut builder = {Start($"SELECT {string.Format(signed, Q(place.Level))}, {string.Format(signed, free)} FROM {level.Table} WHERE {Q(stock.Item)} = ")};");
+                L($"            builder.push_bind(product){Push($" AND {free} > 0 ORDER BY {free} DESC, {Q(place.Level)} LIMIT 1")};");
+                L("            let Some((location, free)) = builder.build_query_as::<(i64, i64)>().fetch_optional(&mut *transaction).await? else {");
+                L("                break;");
+                L("            };");
+                L("            let take = left.min(free);");
+            }
+            L($"{indent}let mut builder = {Start($"UPDATE {level.Table} SET {Q(stock.Reserved)} = {Q(stock.Reserved)} + ")};");
+            L($"{indent}builder.push_bind({take}){Push($" WHERE {Q(stock.Item)} = ")}.push_bind(product){(place is null ? "" : Push($" AND {Q(place.Level)} = ") + ".push_bind(location)")}{Push($" AND {Q(stock.OnHand)} - {Q(stock.Reserved)} >= ")}.push_bind({take});");
+            L($"{indent}if builder.build().execute(&mut *transaction).await?.rows_affected() == 0 {{");
+            if (place is null)
+            {
+                L("            short.push(product);");
+                L("            continue;");
+                L("        }");
+            }
+            else
+            {
+                L("                continue;   // another checkout took some of it: look again");
+                L("            }");
+            }
+            var holdColumns = place is null ? new List<ColumnModel> { h.Item, h.Quantity, h.Status, h.Created, h.Expires } : new List<ColumnModel> { h.Item, place.Hold, h.Quantity, h.Status, h.Created, h.Expires };
             if (h.Reference is not null)
                 holdColumns.Add(h.Reference);
-            L($"        let mut builder = {Start($"INSERT INTO {hold.Table} ({string.Join(", ", holdColumns.Select(Q))}) VALUES (")};");
-            L("        let mut values = builder.separated(\", \");");
-            L("        values.push_bind(product);");
-            L("        values.push_bind(quantity);");
-            L($"        values.push_bind(\"{Stock.StockPlan.Held}\");");
-            L($"        values.push_bind({Now(hold, h.Created)});");
-            L($"        values.push_bind({Now(hold, h.Expires)} + chrono::Duration::days({project.CartHoldDays}));");
+            L($"{indent}let mut builder = {Start($"INSERT INTO {hold.Table} ({string.Join(", ", holdColumns.Select(Q))}) VALUES (")};");
+            L($"{indent}let mut values = builder.separated(\", \");");
+            L($"{indent}values.push_bind(product);");
+            if (place is not null)
+                L($"{indent}values.push_bind(location);");
+            L($"{indent}values.push_bind({take});");
+            L($"{indent}values.push_bind(\"{Stock.StockPlan.Held}\");");
+            L($"{indent}values.push_bind({Now(hold, h.Created)});");
+            L($"{indent}values.push_bind({Now(hold, h.Expires)} + chrono::Duration::days({project.CartHoldDays}));");
             if (h.Reference is not null)
-                L("        values.push_bind(reference.clone());");
-            L("        values.push_unseparated(\")\");");
-            L("        builder.build().execute(&mut *transaction).await?;");
-            var rowColumns = new List<ColumnModel> { l.Item, l.Kind, l.Quantity, l.Stamp };
+                L($"{indent}values.push_bind(reference.clone());");
+            L($"{indent}values.push_unseparated(\")\");");
+            L($"{indent}builder.build().execute(&mut *transaction).await?;");
+            var rowColumns = place is null ? new List<ColumnModel> { l.Item, l.Kind, l.Quantity, l.Stamp } : new List<ColumnModel> { l.Item, place.Ledger, l.Kind, l.Quantity, l.Stamp };
             if (l.Reference is not null)
                 rowColumns.Add(l.Reference);
             if (l.Expires is not null)
                 rowColumns.Add(l.Expires);
-            L($"        let mut builder = {Start($"INSERT INTO {ledger.Table} ({string.Join(", ", rowColumns.Select(Q))}) VALUES (")};");
-            L("        let mut values = builder.separated(\", \");");
-            L("        values.push_bind(product);");
-            L($"        values.push_bind(\"{Stock.StockPlan.Reservation}\");");
-            L("        values.push_bind(quantity);");
-            L($"        values.push_bind({Now(ledger, l.Stamp)});");
+            L($"{indent}let mut builder = {Start($"INSERT INTO {ledger.Table} ({string.Join(", ", rowColumns.Select(Q))}) VALUES (")};");
+            L($"{indent}let mut values = builder.separated(\", \");");
+            L($"{indent}values.push_bind(product);");
+            if (place is not null)
+                L($"{indent}values.push_bind(location);");
+            L($"{indent}values.push_bind(\"{Stock.StockPlan.Reservation}\");");
+            L($"{indent}values.push_bind({take});");
+            L($"{indent}values.push_bind({Now(ledger, l.Stamp)});");
             if (l.Reference is not null)
-                L("        values.push_bind(reference.clone());");
+                L($"{indent}values.push_bind(reference.clone());");
             if (l.Expires is not null)
-                L($"        values.push_bind({Now(ledger, l.Expires)} + chrono::Duration::days({project.CartHoldDays}));");
-            L("        values.push_unseparated(\")\");");
-            L("        builder.build().execute(&mut *transaction).await?;");
+                L($"{indent}values.push_bind({Now(ledger, l.Expires)} + chrono::Duration::days({project.CartHoldDays}));");
+            L($"{indent}values.push_unseparated(\")\");");
+            L($"{indent}builder.build().execute(&mut *transaction).await?;");
+            if (place is not null)
+            {
+                L("            left -= take;");
+                L("        }");
+                L("        if left > 0 {");
+                L("            short.push(product);");
+                L("        }");
+            }
             L("    }");
             L("    if !short.is_empty() {");
             L("        // leaving here rolls the order and the holds back");
@@ -654,9 +694,10 @@ public static class RustCartWriter
         L("async fn view(pool: &Pool, cart: &CartRow) -> ApiResult<CartView> {");
         string number = s.Number is null ? "''" : $"COALESCE(p.{Q(s.Number)}, '')";
         string description = s.Description is null ? "''" : $"COALESCE(p.{Q(s.Description)}, '')";
-        string available = s.Stock is { } stock
-            ? $"(SELECT CAST(k.{Q(stock.OnHand)} - k.{Q(stock.Reserved)} AS {big}) FROM {RustTable.Of(stock.Level, project).Table} k WHERE k.{Q(stock.Item)} = l.{Q(s.ItemProduct)} LIMIT 1)"
-            : $"CAST(NULL AS {big})";
+        string available = s.Stock is not { } stock ? $"CAST(NULL AS {big})"
+            : stock.Place is null
+                ? $"(SELECT CAST(k.{Q(stock.OnHand)} - k.{Q(stock.Reserved)} AS {big}) FROM {RustTable.Of(stock.Level, project).Table} k WHERE k.{Q(stock.Item)} = l.{Q(s.ItemProduct)} LIMIT 1)"
+                : $"(SELECT CAST(SUM(k.{Q(stock.OnHand)} - k.{Q(stock.Reserved)}) AS {big}) FROM {RustTable.Of(stock.Level, project).Table} k WHERE k.{Q(stock.Item)} = l.{Q(s.ItemProduct)})";
         string select = $"SELECT CAST(l.{Q(s.ItemProduct)} AS {big}), {number}, {description}, CAST(l.{Q(s.Quantity)} AS {real}), CAST(l.{Q(s.UnitPrice)} AS {real}), {available} FROM {item.Table} l INNER JOIN {product.Table} p ON p.{Q(s.ProductKey)} = l.{Q(s.ItemProduct)} WHERE l.{Q(s.ItemCart)} = ";
         L($"    let mut builder = {Start(select)};");
         L($"    builder.push_bind(cart.id){Push($" ORDER BY l.{Q(s.ItemKey)}")};");

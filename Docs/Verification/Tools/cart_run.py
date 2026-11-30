@@ -33,6 +33,26 @@ SETTINGS = ["CartTable=ShopCart", "CartOrderTable=ShopOrder", "CartOrderLineTabl
             "StockTables=ShopStockLevel:ShopProductId", "CartAnonymous=true", "CartHoldDays=3",
             "CartCommitStatus=shipped", "CartReleaseStatus=cancelled"]
 CARTS = "/api/shopcarts"
+
+# --placed: the stock is kept for each product and location, and a checkout takes it from the locations with the most
+PLACES = (1, 2)
+PLACED = False
+
+
+def placed_schema(schema):
+    """cart.sql with its stock tables kept per location, and two locations."""
+    column = "\n    ShopStockPlaceId INTEGER NOT NULL REFERENCES ShopStockPlace (ShopStockPlaceId),"
+    schema = schema.replace("CREATE TABLE ShopStockLevel (", "CREATE TABLE ShopStockPlace (\n    ShopStockPlaceId INTEGER PRIMARY KEY AUTOINCREMENT,\n    Name VARCHAR(40) NOT NULL\n);\n"
+                            "INSERT INTO ShopStockPlace (Name) VALUES ('North'), ('South');\nCREATE TABLE ShopStockLevel (", 1)
+    for table in ("ShopStockLevel", "ShopStockLedger", "ShopStockReservation"):
+        head = f"CREATE TABLE {table} (\n    {table}Id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        assert head in schema, table
+        schema = schema.replace(head, head + column, 1)
+    level = "ShopProductId INTEGER NOT NULL UNIQUE REFERENCES ShopProduct (ShopProductId),"
+    assert level in schema
+    schema = schema.replace(level, "ShopProductId INTEGER NOT NULL REFERENCES ShopProduct (ShopProductId),", 1)
+    return schema.replace("    ReorderLevel INTEGER NOT NULL DEFAULT 0\n);", "    ReorderLevel INTEGER NOT NULL DEFAULT 0,\n    UNIQUE (ShopProductId, ShopStockPlaceId)\n);", 1)
+
 PASTE = "WIRE-1, 15\n111\tx\nbolt-1 x 100\n\nNOPE,1\nTWIN, 2\nNUT-x2 x4\nNOPRICE,1\nWIRE-1, 5\njust words"
 
 
@@ -109,10 +129,17 @@ def checks(stack, base):
     check("a changed price stops the first checkout", problem(refused, 409, "cart-price-changed"), refused.text)
     check("and the cart now holds today's price", lines(client.get(f"{CARTS}/{cart}/view").json())["WIRE-1/1"] == (20, 3.00))
     def receive(product, quantity):
-        client.post("/api/shopstockledgers/receive", json={"item": product, "quantity": quantity}).raise_for_status()
+        # per location half goes to each, so a line of the order needs both
+        parts = [(PLACES[0], quantity // 2), (PLACES[1], quantity - quantity // 2)] if PLACED else [(None, quantity)]
+        for place, part in parts:
+            body = {"item": product, "quantity": part, **({} if place is None else {"location": place})}
+            answer = client.post("/api/shopstockledgers/receive", json=body)
+            assert answer.is_success, (body, answer.text)
 
     def stock(product):
-        return client.get("/api/shopstockledgers/available", params={"item": product}).raise_for_status().json()
+        levels = [client.get("/api/shopstockledgers/available", params={"item": product, **({} if place is None else {"location": place})}).raise_for_status().json()
+                  for place in (PLACES if PLACED else (None,))]
+        return {key: sum(level[key] for level in levels) for key in ("onHand", "reserved", "available")}
 
     receive(1, 20)
     receive(2, 99)
@@ -132,7 +159,12 @@ def checks(stack, base):
         check("and its lines copy the product", copied == [("WIRE-1", "Wire", 20, 3.00), ("BOLT-1", "Bolt", 100, 0.30), ("NUT-x2", "Nut", 8, 0.25)], copied)
         check("the stock of each product is held for the order", [(stock(p)["reserved"], stock(p)["available"]) for p in (1, 2, 3)] == [(20, 0), (100, 10), (8, 0)], [stock(p) for p in (1, 2, 3)])
         holds = client.get("/api/shopstockreservations").raise_for_status().json()
-        check("with the order named on each hold", sorted(h["reference"] for h in holds) == [f"order {order}"] * 3, holds)
+        check("with the order named on each hold", sorted(h["reference"] for h in holds) == [f"order {order}"] * (6 if PLACED else 3), holds)
+        if PLACED:
+            split = {p: sorted((h["shopStockPlaceId"], h["quantity"]) for h in holds if h["shopProductId"] == p) for p in (1, 2, 3)}
+            check("a line is taken from the location with the most and the rest from the next", split == {1: [(1, 10), (2, 10)], 2: [(1, 44), (2, 56)], 3: [(1, 4), (2, 4)]}, split)
+            view = client.get(f"{CARTS}/{cart}/view").json()
+            check("and the cart shows what an item has over its locations", [line["available"] for line in view["lines"] if line["product"] == 2] == [10], view)
         made = row("shopcarts", cart)
         check("the cart is converted and names the order", (made["status"], made["shopOrderId"]) == ("converted", order), made)
     check("a converted cart takes nothing more", problem(put(1, 10), 409, "cart-closed") and problem(client.post(f"{CARTS}/{cart}/checkout"), 409, "cart-closed"))
@@ -254,7 +286,16 @@ def main():
     parser.add_argument("--python", default=sys.executable)
     parser.add_argument("--dir", default=str(Path(tempfile.gettempdir()) / "cart_run"))
     parser.add_argument("--no-generate", action="store_true")
+    parser.add_argument("--placed", action="store_true", help="stock per location (SQLite only)")
     args = parser.parse_args()
+    global PLACED, TABLES
+    PLACED = args.placed
+    settings = list(SETTINGS)
+    if PLACED:
+        if args.kind:
+            parser.error("--placed runs over SQLite")
+        TABLES += ",ShopStockPlace"
+        settings = [s for s in settings if not s.startswith("StockTables=")] + ["StockLocationTables=ShopStockLevel:ShopStockPlaceId:ShopProductId"]
     if args.kind:
         if not args.host or not args.db:
             parser.error("a live database needs --host and --db")
@@ -263,9 +304,14 @@ def main():
     database = work / f"{NAME}.db"
     stacks = [s.strip() for s in args.stack.split(",") if s.strip()]
     schema = (TOOLS / "Schemas" / "cart.sql").read_text(encoding="utf-8")
+    if PLACED:
+        schema = placed_schema(schema)
     if not args.no_generate:
-        command = [sys.executable, str(TOOLS / "new_scratch_project.py"), NAME, "--schema", "cart", "--stack", ",".join(stacks), "--dir", str(work), "--build-cli"]
-        for setting in SETTINGS:
+        if PLACED:
+            work.mkdir(parents=True, exist_ok=True)
+            (work / "cart_placed.sql").write_text(schema, encoding="utf-8")
+        command = [sys.executable, str(TOOLS / "new_scratch_project.py"), NAME, "--schema", str(work / "cart_placed.sql") if PLACED else "cart", "--stack", ",".join(stacks), "--dir", str(work), "--build-cli"]
+        for setting in settings:
             command += ["--set", setting]
         result = subprocess.run(command, capture_output=True, text=True)
         print((result.stdout.strip().splitlines() or [""])[-1])

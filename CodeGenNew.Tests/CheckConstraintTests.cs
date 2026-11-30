@@ -27,6 +27,7 @@ public class CheckConstraintTests
     [DataRow("(`rating` between 1 and 5)", "rating", 1.0, false, 5.0, false)]
     [DataRow("(`credit_limit` >= 0)", "credit_limit", 0.0, false, null, false)]
     [DataRow("([Level]=(3))", "Level", 3.0, false, 3.0, false)]
+    [DataRow("(`latitude` between -(90) and 90)", "latitude", -90.0, false, 90.0, false)]
     public void A_plain_range_check_gives_its_limits(string definition, string column, double min, bool minStrict, double? max, bool maxStrict)
     {
         var range = CheckConstraintParser.ParseRange(definition, column);

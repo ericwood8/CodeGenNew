@@ -49,7 +49,7 @@ A table in `LogTables` (an insert-only ledger, `LogTablePlan`) gets the reading 
 
 The names the tax, allowance and totals writers work from are built in Core, not in the template: `RustTaxWriter.NamesFor`, `RustAllowanceWriter.NamesFor` and `RustTotalsWriter.NamesFor` (one call per document shape) read the shape, the `RustTable` of each table and the dialect that quotes the column names, and the template only calls them.
 
-`StockTables` is built here too (`RustStockWriter`): the ledger table router gets the nine stock routes over raw sqlx statements in a transaction (numbers cast to 64-bit, times as naive date-times); the level table router gets `check_stock_new`, `check_stock_changes` and `check_stock_delete`.
+`StockTables` is built here too (`RustStockWriter`): the ledger table router gets the nine stock routes over raw sqlx statements in a transaction (numbers cast to 64-bit, times as naive date-times); the level table router gets `check_stock_new`, `check_stock_changes` and `check_stock_delete`. With `StockLocationTables` the routes take a location and there is a tenth, `transfer`.
 
 With `StockSweepMinutes` the ledger module also has `start_stock_sweep`, which `RS_Mod` calls from `start_background` (`expire_holds` every N minutes, the first run one interval after the start; run it in one instance only).
 

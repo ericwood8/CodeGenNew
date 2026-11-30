@@ -78,10 +78,10 @@ public sealed class TableShapes
     public DueDateShape? DueDate => Shape<DueDateShape>();
     public LedgerShape? Ledger => Shape<LedgerShape>();
 
-    /// <summary> The table as the stock level table of <c>StockTables</c> (its saves and deletes may not change the quantities); null when it is not. </summary>
+    /// <summary> The table as a stock level table of <c>StockTables</c> or <c>StockLocationTables</c> (its saves and deletes may not change the quantities); null when it is not. Stock per location has <c>Place</c> set. </summary>
     public StockShape? StockLevel => Shape<StockShape>();
 
-    /// <summary> The table as the ledger of a stock table (<c>StockTables</c>): the table that carries the stock routes; null when it is not. </summary>
+    /// <summary> The table as the ledger of a stock table (<c>StockTables</c> or <c>StockLocationTables</c>): the table that carries the stock routes; null when it is not. </summary>
     public StockLedgerOf? StockLedger => Shape<StockLedgerOf>();
 
     /// <summary> The table as the table of price lists that a price table (<c>PriceListTables</c>) points at; null when it is not. </summary>

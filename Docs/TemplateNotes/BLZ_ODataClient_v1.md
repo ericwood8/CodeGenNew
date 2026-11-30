@@ -16,7 +16,7 @@ For a table with a `GuardedColumns` rule (`ApiAuth=true`) the class also has `Ge
 
 `LedgerTables`: the client of a ledger table has `PaidAsync` over the table's `paid` route (`PaymentScreens.CsClientLines`).
 
-`StockTables`: the client of the stock ledger has `StockAvailableAsync`, `StockAdjustAsync` and `StockLowAsync`.
+`StockTables`: the client of the stock ledger has `StockAvailableAsync`, `StockAdjustAsync` and `StockLowAsync`. With `StockLocationTables` they take a location, and there is `StockTransferAsync`.
 
 A product table of `FacetTables` gets `CatalogFacetsAsync` and `CatalogNarrowAsync` over the REST routes.
 

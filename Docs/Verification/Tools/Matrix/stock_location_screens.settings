@@ -1,0 +1,12 @@
+# stock per location in every API stack and the stock box with its location and transfer in the Blazor, Uno and WinUI3 front ends: python matrix_check.py StockPlace --settings-file Matrix/stock_location_screens.settings (React and Angular are separate runs: add --stack react or angular with --frontend)
+@schema=stock_location
+@stack=api,python,rust,blazor,uno,winui3
+StockLocationTables=ItemLocationStock:StockLocationId
+TreeTables=StockLocation
+ApiAnnotations=true
+AccessMode=Ef
+ApiTests=true
+PythonTests=true
+RustTests=true
+BlazorTests=true
+DesktopTests=true

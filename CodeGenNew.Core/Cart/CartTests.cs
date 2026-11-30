@@ -26,10 +26,21 @@ public static class CartApiTests
             ("§PRODUCTROUTE", plan.ProductRoute), ("§PRODUCTBODY", Quote(plan.ProductBody)), ("§PRODUCTKEY", plan.ProductKeyJson), ("§NUMBERKEY", plan.NumberJson), ("§CARTROUTE", plan.CartRoute), ("§LEDGERROUTE", plan.LedgerRoute ?? ""),
             ("§PRICE", CartTestPlan.Price.ToString()), ("§NOMATCH", CartWords.NoMatch), ("§T_CLOSED", CartWords.ClosedType), ("§T_SHORT", CartWords.ShortStockType), ("§T_UNKNOWN", CartWords.UnknownType), ("§HEADER", CartWords.SessionHeader),
             ("§ANONYMOUS", project.ApiAuth ? "ApiFixture.Anonymous()" : "ApiFixture.Client"),
+            .. PlaceValues(plan),
             ("§PARENTLINES", string.Concat(plan.Parents.Select(p => $"        body = body.Replace(\"{p.Token}\", (await ApiFixture.ExistingKeyAsync(\"{p.Route}\", \"{p.KeyJson}\", 1, \"{p.Table}\")).ToString());\n"))),
             .. PriceValues(plan, Quote), ("§CURRENCY", plan.Currency), ("§ORDERROUTE", plan.Settle?.OrderRoute ?? ""), ("§STATUSKEY", plan.Settle?.StatusJson ?? ""), ("§STATUS", plan.Settle?.Status ?? ""),
             ("§OWNERVALUE", plan.OwnerValue), ("§ISSUER", $"{project.ProjectName ?? "MyApp"}.Api"), ("§AUDIENCE", project.ProjectName ?? "MyApp"), ("§ROLECLAIM", project.AuthRoleClaim), ("§ADMIN", project.AuthAdminRole), ("§OWNERCLAIM", project.AuthOwnerClaim),
         ]) + "\n";
+    }
+
+    // stock per location: the location of a receipt and of the stock read is a listed one
+    private static (string, string)[] PlaceValues(CartTestPlan plan)
+    {
+        if (plan.PlaceToken is not { } token)
+            return [("§CSLOCATION", ""), ("§CSQUERY", "")];
+        var place = plan.Parents.First(p => p.Token == token);
+        string key = $"(await ApiFixture.ExistingKeyAsync(\"{place.Route}\", \"{place.KeyJson}\", 1, \"{place.Table}\"))";
+        return [("§CSLOCATION", ", location = " + key), ("§CSQUERY", "&location={" + key + "}")];
     }
 
     // the tokens of a price list, the same in the three stacks; quote writes a body as the stack's string
@@ -165,7 +176,7 @@ public class CartApiTests
         var (_, product, _, cart) = await StartAsync();
         await PutAsync(cart, product, 2);
 «HOLDS
-        await ReadAsync(await ApiFixture.Client.PostAsJsonAsync("§LEDGERROUTE/receive", new { item = product, quantity = 2 }), HttpStatusCode.Created);
+        await ReadAsync(await ApiFixture.Client.PostAsJsonAsync("§LEDGERROUTE/receive", new { item = product, quantity = 2§CSLOCATION }), HttpStatusCode.Created);
 »HOLDS
         var made = await ReadAsync(await ApiFixture.Client.PostAsync($"§CARTROUTE/{cart}/checkout", null));
         Assert.IsGreaterThan(0, made.GetProperty("order").GetInt32());
@@ -194,9 +205,9 @@ public class CartApiTests
     {
         var (_, product, _, cart) = await StartAsync();
         await PutAsync(cart, product, 2);
-        await ReadAsync(await ApiFixture.Client.PostAsJsonAsync("§LEDGERROUTE/receive", new { item = product, quantity = 2 }), HttpStatusCode.Created);
+        await ReadAsync(await ApiFixture.Client.PostAsJsonAsync("§LEDGERROUTE/receive", new { item = product, quantity = 2§CSLOCATION }), HttpStatusCode.Created);
         int order = (await ReadAsync(await ApiFixture.Client.PostAsync($"§CARTROUTE/{cart}/checkout", null))).GetProperty("order").GetInt32();
-        async Task<long> HeldAsync() => (await ReadAsync(await ApiFixture.Client.GetAsync($"§LEDGERROUTE/available?item={product}"))).GetProperty("reserved").GetInt64();
+        async Task<long> HeldAsync() => (await ReadAsync(await ApiFixture.Client.GetAsync($"§LEDGERROUTE/available?item={product}§CSQUERY"))).GetProperty("reserved").GetInt64();
         Assert.AreEqual(2, await HeldAsync());
         var row = System.Text.Json.Nodes.JsonNode.Parse((await ReadAsync(await ApiFixture.Client.GetAsync($"§ORDERROUTE/{order}"))).GetRawText())!.AsObject();
         row["§STATUSKEY"] = "§STATUS";
@@ -266,6 +277,7 @@ public static class PythonCartTests
             ("§PARENTS", "[" + string.Join(", ", plan.Parents.Select(p => $"({PythonNames.Str(p.Token)}, {PythonNames.Str(p.Route)}, {PythonNames.Str(p.KeyJson)})")) + "]"),
             .. CartApiTests.PriceValues(plan, PythonNames.Str), ("§CURRENCY", plan.Currency), ("§ORDERROUTE", plan.Settle?.OrderRoute ?? ""), ("§STATUSKEY", plan.Settle?.StatusJson ?? ""), ("§STATUS", plan.Settle?.Status ?? ""),
             ("§SIGNOUT\n", project.ApiAuth ? "    app.dependency_overrides.pop(require_user, None)\n" : ""),
+            ("§PYLOCATION", plan.PlaceToken is null ? "" : $", \"location\": int(filled(shop.client, \"{plan.PlaceToken}\"))"),
             ("§BUYERROUTE", PythonNames.Str(plan.BuyerRoute)), ("§BUYERBODY", PythonNames.Str(plan.BuyerBody)), ("§BUYERKEY", plan.BuyerKeyJson), ("§PRODUCTROUTE", PythonNames.Str(plan.ProductRoute)), ("§PRODUCTBODY", PythonNames.Str(plan.ProductBody)),
             ("§PRODUCTKEY", plan.ProductKeyJson), ("§NUMBERKEY", plan.NumberJson), ("§CARTROUTE", PythonNames.Str(plan.CartRoute)), ("§LEDGERROUTE", plan.LedgerRoute ?? ""), ("§PRICE", CartTestPlan.Price.ToString()),
             ("§NOMATCH", CartWords.NoMatch), ("§T_CLOSED", CartWords.ClosedType), ("§T_SHORT", CartWords.ShortStockType), ("§HEADER", CartWords.SessionHeader),
@@ -393,7 +405,7 @@ def test_a_checkout_makes_one_order_and_closes_the_cart(shop):
     _, product, _, cart = shop.start()
     shop.put(cart, product, 2)
 «HOLDS
-    assert shop.client.post("§LEDGERROUTE/receive", json={"item": product, "quantity": 2}).status_code == 201
+    assert shop.client.post("§LEDGERROUTE/receive", json={"item": product, "quantity": 2§PYLOCATION}).status_code == 201
 »HOLDS
     made = shop.client.post(f"{CARTS}/{cart}/checkout")
     assert made.status_code == 200 and made.json()["order"] > 0, made.text
@@ -416,9 +428,9 @@ def test_a_checkout_with_too_little_stock_is_refused_and_leaves_the_cart_open(sh
 def test_an_order_that_is_§STATUS_no_longer_holds_stock(shop):
     _, product, _, cart = shop.start()
     shop.put(cart, product, 2)
-    assert shop.client.post("§LEDGERROUTE/receive", json={"item": product, "quantity": 2}).status_code == 201
+    assert shop.client.post("§LEDGERROUTE/receive", json={"item": product, "quantity": 2§PYLOCATION}).status_code == 201
     order = shop.client.post(f"{CARTS}/{cart}/checkout").json()["order"]
-    held = lambda: shop.client.get("§LEDGERROUTE/available", params={"item": product}).json()["reserved"]
+    held = lambda: shop.client.get("§LEDGERROUTE/available", params={"item": product§PYLOCATION}).json()["reserved"]
     assert held() == 2
     row = shop.client.get(f"§ORDERROUTE/{order}").json()
     saved = shop.client.put(f"§ORDERROUTE/{order}", json={**row, "§STATUSKEY": "§STATUS"})
@@ -468,6 +480,8 @@ public static class RustCartTests
             ("§PRODUCTKEY", plan.ProductKeyJson), ("§NUMBERKEY", plan.NumberJson), ("§CARTROUTE", RustNames.Str(plan.CartRoute)), ("§LEDGERROUTE", plan.LedgerRoute ?? ""), ("§PRICE", CartTestPlan.Price.ToString()),
             ("§NOMATCH", CartWords.NoMatch), ("§T_CLOSED", CartWords.ClosedType), ("§T_SHORT", CartWords.ShortStockType), ("§HEADER", CartWords.SessionHeader.ToLowerInvariant()),
             ("§ANONYMOUS", project.ApiAuth ? "api.anonymous()" : "api.clone()"),
+            ("§RSLOCATION", plan.PlaceToken is null ? "" : $", \"location\": filled(&api, \"{plan.PlaceToken}\").await.parse::<i64>().unwrap_or(0)"), ("§RSQUERY", plan.PlaceToken is null ? "" : "&location={}"),
+            ("§RSARG", plan.PlaceToken is null ? "" : $", filled(&api, \"{plan.PlaceToken}\").await"),
             ("§PARENTS", string.Join(", ", plan.Parents.Select(p => $"({RustNames.Str(p.Token)}, {RustNames.Str(p.Route)}, {RustNames.Str(p.KeyJson)})"))),
             .. CartApiTests.PriceValues(plan, RustTable.Raw), ("§CURRENCY", plan.Currency), ("§ORDERROUTE", plan.Settle?.OrderRoute ?? ""), ("§STATUSKEY", plan.Settle?.StatusJson ?? ""), ("§STATUS", plan.Settle?.Status ?? ""),
             ("§OWNERVALUE", plan.OwnerValue), ("§ADMIN", project.AuthAdminRole),
@@ -600,7 +614,7 @@ async fn a_checkout_makes_one_order_and_closes_the_cart() {
     let (_, product, _, cart) = start(&api).await;
     put(&api, &cart, &product, 2).await;
 «HOLDS
-    let received = api.post("§LEDGERROUTE/receive", &json!({ "item": product, "quantity": 2 })).await;
+    let received = api.post("§LEDGERROUTE/receive", &json!({ "item": product, "quantity": 2§RSLOCATION })).await;
     assert_eq!(received.status, StatusCode::CREATED, "{}", received.body);
 »HOLDS
     let made = api.send(Method::POST, &format!("{CARTS}/{cart}/checkout"), None).await;
@@ -629,10 +643,10 @@ async fn an_order_that_is_§STATUS_no_longer_holds_stock() {
     let Some(api) = Client::start().await else { return };
     let (_, product, _, cart) = start(&api).await;
     put(&api, &cart, &product, 2).await;
-    api.post("§LEDGERROUTE/receive", &json!({ "item": product, "quantity": 2 })).await;
+    api.post("§LEDGERROUTE/receive", &json!({ "item": product, "quantity": 2§RSLOCATION })).await;
     let made = api.send(Method::POST, &format!("{CARTS}/{cart}/checkout"), None).await;
     let order = made.json()["order"].clone();
-    let held = format!("§LEDGERROUTE/available?item={product}");
+    let held = format!("§LEDGERROUTE/available?item={product}§RSQUERY"§RSARG);
     assert_eq!(api.get(&held).await.json()["reserved"], json!(2), "{}", made.body);
     let mut row = api.get(&format!("§ORDERROUTE/{order}")).await.json();
     row["§STATUSKEY"] = json!("§STATUS");

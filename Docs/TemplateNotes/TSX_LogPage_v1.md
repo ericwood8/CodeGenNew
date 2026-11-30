@@ -28,4 +28,4 @@ Checked with `Docs/Verification/Tools/Schemas/log_table.sql`: the API over a scr
 
 `LedgerTables`: the page of a ledger table has a document box and a `Show paid` button that answer what the document has been paid over the table's `paid` route, and a test that asks for it (`PaymentScreens.ReactHandlers`, `ReactBox` and `ReactBoxTests` with `PaymentScreens.Paid`).
 
-`StockTables`: the page of the stock ledger has the stock box (`StockScreens.ReactBox`): item and counted boxes, `Show stock`, `Stock-take` (reads the list again) and `Low stock`, with a vitest test.
+`StockTables`: the page of the stock ledger has the stock box (`StockScreens.ReactBox`): item and counted boxes, `Show stock`, `Stock-take` (reads the list again) and `Low stock`, with a vitest test. With `StockLocationTables` the box also has `Location`, `To` and `Quantity` boxes and `Transfer`.

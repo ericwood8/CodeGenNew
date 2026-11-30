@@ -597,6 +597,20 @@ SELECT v.I, l.StorageLocationId, lot.LotId, v.K, v.Q, v.G, v.R, v.D FROM (VALUES
 JOIN dbo.StorageLocation l ON l.Code = v.L LEFT JOIN dbo.Lot lot ON lot.ItemId = v.I AND lot.LotNumber = v.T
 WHERE v.I IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.LocationStockLedger x WHERE x.Reference = v.R AND x.StorageLocationId = l.StorageLocationId AND x.Kind = v.K);
 
+-- The holds behind what the seeded levels have reserved, and an opening count for what the seeded ledger does not explain, so that the level agrees with the ledger
+INSERT INTO dbo.LocationStockReservation (ItemId, StorageLocationId, Quantity, Status, Reference, CreatedOn, ExpiresOn)
+SELECT s.ItemId, s.StorageLocationId, s.Reserved, 'held', 'SEED-HOLD', GETDATE(), DATEADD(YEAR, 5, GETDATE()) FROM dbo.ItemLocationStock s
+WHERE s.Reserved > 0 AND NOT EXISTS (SELECT 1 FROM dbo.LocationStockReservation r WHERE r.ItemId = s.ItemId AND r.StorageLocationId = s.StorageLocationId);
+
+INSERT INTO dbo.LocationStockLedger (ItemId, StorageLocationId, Kind, Quantity, Reference, OccurredOn)
+SELECT r.ItemId, r.StorageLocationId, 'reservation', r.Quantity, r.Reference, r.CreatedOn FROM dbo.LocationStockReservation r
+WHERE r.Reference = 'SEED-HOLD' AND r.Status = 'held' AND NOT EXISTS (SELECT 1 FROM dbo.LocationStockLedger x WHERE x.ItemId = r.ItemId AND x.StorageLocationId = r.StorageLocationId AND x.Kind = 'reservation');
+
+INSERT INTO dbo.LocationStockLedger (ItemId, StorageLocationId, Kind, Quantity, Reference, OccurredOn)
+SELECT s.ItemId, s.StorageLocationId, 'adjustment', s.OnHand - ISNULL(t.Total, 0), 'OPENING', '2026-09-30T00:00:00' FROM dbo.ItemLocationStock s
+OUTER APPLY (SELECT SUM(x.Quantity) AS Total FROM dbo.LocationStockLedger x WHERE x.ItemId = s.ItemId AND x.StorageLocationId = s.StorageLocationId AND x.Kind IN ('receipt', 'sale', 'return', 'adjustment', 'transfer-in', 'transfer-out')) t
+WHERE s.OnHand - ISNULL(t.Total, 0) <> 0 AND NOT EXISTS (SELECT 1 FROM dbo.LocationStockLedger x WHERE x.ItemId = s.ItemId AND x.StorageLocationId = s.StorageLocationId AND x.Reference = 'OPENING');
+
 -- Packing units, transport legs, tracking events and endorsements
 INSERT INTO dbo.HandlingUnit (ShipmentId, ParentHandlingUnitId, UnitType, Code, LengthCm, WidthCm, HeightCm, WeightKg, SealNumber, AllowsHazardous)
 SELECT @s1, NULL, 'pallet', 'PAL-0001', 120.00, 80.00, 150.00, 220.500, 'SEAL-7781', 0

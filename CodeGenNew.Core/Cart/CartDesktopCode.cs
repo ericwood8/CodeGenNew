@@ -694,7 +694,9 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         if (s.Stock is { } stock)
         {
             L($"        var stock = await _context.Set<{stock.Level.TableName}>().AsNoTracking().Where(x => ids.Contains(x.{N(stock.Item)})).Select(x => new {{ x.{N(stock.Item)}, x.{N(stock.OnHand)}, x.{N(stock.Reserved)} }}).ToListAsync();");
-            available = $"stock.Where(x => x.{N(stock.Item)} == line.{N(s.ItemProduct)}).Select(x => (long?)(x.{N(stock.OnHand)} - x.{N(stock.Reserved)})).FirstOrDefault()";
+            available = stock.Place is null
+                ? $"stock.Where(x => x.{N(stock.Item)} == line.{N(s.ItemProduct)}).Select(x => (long?)(x.{N(stock.OnHand)} - x.{N(stock.Reserved)})).FirstOrDefault()"
+                : $"stock.Any(x => x.{N(stock.Item)} == line.{N(s.ItemProduct)}) ? stock.Where(x => x.{N(stock.Item)} == line.{N(s.ItemProduct)}).Sum(x => (long)(x.{N(stock.OnHand)} - x.{N(stock.Reserved)})) : (long?)null";
         }
         L("        var views = lines.Select(line =>");
         L("        {");
@@ -929,15 +931,18 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
             L($"            var item = held.{N(h.Item)};");
             L($"            var quantity = held.{N(h.Quantity)};");
             L($"            var key = held.{N(h.Key)};");
+            string atHold = held.Place is { } where ? $" && x.{N(where.Level)} == location" : "";
+            if (held.Place is { } holdPlace)
+                L($"            var location = held.{N(holdPlace.Hold)};");
             L("            await using var transaction = await context.Database.BeginTransactionAsync();");
             L($"            string state = sell ? \"{Stock.StockPlan.Committed}\" : \"{Stock.StockPlan.Released}\";");
             string resolved = h.Resolved is null ? "" : $".SetProperty(x => x.{N(h.Resolved)}, (DateTime?)now)";
             L($"            if (await context.Set<{hold}>().Where(x => x.{N(h.Key)} == key && x.{N(h.Status)} == \"{Stock.StockPlan.Held}\").ExecuteUpdateAsync(set => set.SetProperty(x => x.{N(h.Status)}, state){resolved}) == 0)\n                continue;");
             L("            int moved = sell");
-            L($"                ? await context.Set<{level}>().Where(x => x.{N(held.Item)} == item && x.{N(held.Reserved)} >= quantity && x.{N(held.OnHand)} >= quantity).ExecuteUpdateAsync(set => set.SetProperty(x => x.{N(held.OnHand)}, x => x.{N(held.OnHand)} - quantity).SetProperty(x => x.{N(held.Reserved)}, x => x.{N(held.Reserved)} - quantity))");
-            L($"                : await context.Set<{level}>().Where(x => x.{N(held.Item)} == item && x.{N(held.Reserved)} >= quantity).ExecuteUpdateAsync(set => set.SetProperty(x => x.{N(held.Reserved)}, x => x.{N(held.Reserved)} - quantity));");
+            L($"                ? await context.Set<{level}>().Where(x => x.{N(held.Item)} == item{atHold} && x.{N(held.Reserved)} >= quantity && x.{N(held.OnHand)} >= quantity).ExecuteUpdateAsync(set => set.SetProperty(x => x.{N(held.OnHand)}, x => x.{N(held.OnHand)} - quantity).SetProperty(x => x.{N(held.Reserved)}, x => x.{N(held.Reserved)} - quantity))");
+            L($"                : await context.Set<{level}>().Where(x => x.{N(held.Item)} == item{atHold} && x.{N(held.Reserved)} >= quantity).ExecuteUpdateAsync(set => set.SetProperty(x => x.{N(held.Reserved)}, x => x.{N(held.Reserved)} - quantity));");
             L("            if (moved == 0)\n                continue;");
-            string note = l.Reference is null ? "" : $", {N(l.Reference)} = held.{N(h.Reference!)}";
+            string note = (held.Place is { } noted ? $", {N(noted.Ledger)} = location" : "") + (l.Reference is null ? "" : $", {N(l.Reference)} = held.{N(h.Reference!)}");
             L($"            context.Set<{ledger}>().Add(new {ledger} {{ {N(l.Item)} = item, {N(l.Kind)} = \"{Stock.StockPlan.Release}\", {N(l.Quantity)} = -quantity, {N(l.Stamp)} = now{note} }});");
             L("            if (sell)");
             L($"                context.Set<{ledger}>().Add(new {ledger} {{ {N(l.Item)} = item, {N(l.Kind)} = \"{Stock.StockPlan.Sale}\", {N(l.Quantity)} = -quantity, {N(l.Stamp)} = now{note} }});");
@@ -980,6 +985,29 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
             L("        {");
             L($"            var item = ({held.Item.CSharpBase()})wanted.Key;");
             L($"            var quantity = ({held.QuantityType})Math.Ceiling(wanted.Sum(x => (decimal)x.{N(s.Quantity)}));");
+            if (held.Place is { } place)
+            {
+                // from the location with the most available, and the next when one is not enough
+                string free = $"x.{N(held.OnHand)} - x.{N(held.Reserved)}";
+                string reference = h.Reference is null ? "" : $", {N(h.Reference)} = reference";
+                string ledgerNote = (l.Reference is null ? "" : $", {N(l.Reference)} = reference") + (l.Expires is null ? "" : $", {N(l.Expires)} = expires");
+                L("            var left = quantity;");
+                L("            for (int attempt = 0; left > 0 && attempt < 100; attempt++)");
+                L("            {");
+                L($"                var best = await _context.Set<{held.Level.TableName}>().AsNoTracking().Where(x => x.{N(held.Item)} == item && {free} > 0).OrderByDescending(x => {free}).ThenBy(x => x.{N(place.Level)}).Select(x => new {{ Location = x.{N(place.Level)}, Available = {free} }}).FirstOrDefaultAsync();");
+                L("                if (best is null)\n                    break;");
+                L("                var location = best.Location;");
+                L("                var take = Math.Min(left, best.Available);");
+                L($"                if (await _context.Set<{held.Level.TableName}>().Where(x => x.{N(held.Item)} == item && x.{N(place.Level)} == location && {free} >= take).ExecuteUpdateAsync(set => set.SetProperty(x => x.{N(held.Reserved)}, x => x.{N(held.Reserved)} + take)) == 0)\n                    continue;");
+                L($"                _context.Set<{h.Table.TableName}>().Add(new {h.Table.TableName} {{ {N(h.Item)} = item, {N(place.Hold)} = location, {N(h.Quantity)} = take, {N(h.Status)} = \"{Stock.StockPlan.Held}\", {N(h.Created)} = now, {N(h.Expires)} = expires{reference} }});");
+                L($"                _context.Set<{l.Table.TableName}>().Add(new {l.Table.TableName} {{ {N(l.Item)} = item, {N(place.Ledger)} = location, {N(l.Kind)} = \"{Stock.StockPlan.Reservation}\", {N(l.Quantity)} = take, {N(l.Stamp)} = now{ledgerNote} }});");
+                L("                left -= take;");
+                L("            }");
+                L("            if (left > 0)\n                missing.Add(wanted.Key);");
+                L("        }");
+                Finish();
+                return;
+            }
             L($"            if (await _context.Set<{held.Level.TableName}>().Where(x => x.{N(held.Item)} == item && x.{N(held.OnHand)} - x.{N(held.Reserved)} >= quantity).ExecuteUpdateAsync(set => set.SetProperty(x => x.{N(held.Reserved)}, x => x.{N(held.Reserved)} + quantity)) == 0)");
             L("            {");
             L("                missing.Add(wanted.Key);");
@@ -988,10 +1016,16 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
             L($"            _context.Set<{h.Table.TableName}>().Add(new {h.Table.TableName} {{ {N(h.Item)} = item, {N(h.Quantity)} = quantity, {N(h.Status)} = \"{Stock.StockPlan.Held}\", {N(h.Created)} = now, {N(h.Expires)} = expires{(h.Reference is null ? "" : $", {N(h.Reference)} = reference")} }});");
             L($"            _context.Set<{l.Table.TableName}>().Add(new {l.Table.TableName} {{ {N(l.Item)} = item, {N(l.Kind)} = \"{Stock.StockPlan.Reservation}\", {N(l.Quantity)} = quantity, {N(l.Stamp)} = now{(l.Reference is null ? "" : $", {N(l.Reference)} = reference")}{(l.Expires is null ? "" : $", {N(l.Expires)} = expires")} }});");
             L("        }");
-            string numbers = s.Number is null ? "missing.Select(x => x.ToString())" : $"await _context.Set<{product}>().Where(x => missing.Contains(x.{N(s.ProductKey)})).Select(x => {Text(s.Number, "x")}).ToListAsync()";
-            L("        if (missing.Count > 0)");
-            L($"            throw Refuse(\"{CartWords.ShortStock}\" + string.Join(\", \", {numbers}) + \".\");");
-            L("        await _context.SaveChangesAsync();");
+            Finish();
+
+            // a product that could not be held undoes the order
+            void Finish()
+            {
+                string numbers = s.Number is null ? "missing.Select(x => x.ToString())" : $"await _context.Set<{product}>().Where(x => missing.Contains(x.{N(s.ProductKey)})).Select(x => {Text(s.Number, "x")}).ToListAsync()";
+                L("        if (missing.Count > 0)");
+                L($"            throw Refuse(\"{CartWords.ShortStock}\" + string.Join(\", \", {numbers}) + \".\");");
+                L("        await _context.SaveChangesAsync();");
+            }
         }
     }
 

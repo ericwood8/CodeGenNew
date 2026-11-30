@@ -1131,11 +1131,42 @@ CREATE TABLE dbo.LocationStockLedger (
     ItemId INT NOT NULL CONSTRAINT FK_LocationStockLedger_Item REFERENCES dbo.Item (ItemId),
     StorageLocationId INT NOT NULL CONSTRAINT FK_LocationStockLedger_Location REFERENCES dbo.StorageLocation (StorageLocationId),
     LotId INT NULL CONSTRAINT FK_LocationStockLedger_Lot REFERENCES dbo.Lot (LotId),
-    Kind VARCHAR(12) NOT NULL CONSTRAINT CK_LocationStockLedger_Kind CHECK (Kind IN ('receipt', 'sale', 'return', 'adjustment', 'transfer-out', 'transfer-in')),
-    Quantity INT NOT NULL CONSTRAINT CK_LocationStockLedger_Quantity CHECK (Quantity <> 0),
+    Kind VARCHAR(12) NOT NULL CONSTRAINT CK_LocationStockLedger_Kind CHECK (Kind IN ('receipt', 'sale', 'return', 'adjustment', 'reservation', 'release', 'transfer-out', 'transfer-in')),
+    Quantity INT NOT NULL,
     TransferGroup UNIQUEIDENTIFIER NULL,
     Reference VARCHAR(60) NULL,
-    OccurredOn DATETIME NOT NULL CONSTRAINT DF_LocationStockLedger_OccurredOn DEFAULT GETDATE()
+    OccurredOn DATETIME NOT NULL CONSTRAINT DF_LocationStockLedger_OccurredOn DEFAULT GETDATE(),
+    CONSTRAINT CK_LocationStockLedger_Quantity CHECK (Quantity <> 0 OR Kind = 'adjustment')
+);
+GO
+
+-- a database made before stock could be held per location: the ledger takes holds, and a stock-take that finds no difference
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_LocationStockLedger_Kind' AND definition NOT LIKE '%reservation%')
+BEGIN
+    ALTER TABLE dbo.LocationStockLedger DROP CONSTRAINT CK_LocationStockLedger_Kind;
+    ALTER TABLE dbo.LocationStockLedger ADD CONSTRAINT CK_LocationStockLedger_Kind CHECK (Kind IN ('receipt', 'sale', 'return', 'adjustment', 'reservation', 'release', 'transfer-out', 'transfer-in'));
+END
+GO
+
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_LocationStockLedger_Quantity' AND definition NOT LIKE '%adjustment%')
+BEGIN
+    ALTER TABLE dbo.LocationStockLedger DROP CONSTRAINT CK_LocationStockLedger_Quantity;
+    ALTER TABLE dbo.LocationStockLedger ADD CONSTRAINT CK_LocationStockLedger_Quantity CHECK (Quantity <> 0 OR Kind = 'adjustment');
+END
+GO
+
+-- A hold on the stock of one location
+IF OBJECT_ID('dbo.LocationStockReservation', 'U') IS NULL
+CREATE TABLE dbo.LocationStockReservation (
+    LocationStockReservationId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_LocationStockReservation PRIMARY KEY,
+    ItemId INT NOT NULL CONSTRAINT FK_LocationStockReservation_Item REFERENCES dbo.Item (ItemId),
+    StorageLocationId INT NOT NULL CONSTRAINT FK_LocationStockReservation_Location REFERENCES dbo.StorageLocation (StorageLocationId),
+    Quantity INT NOT NULL CONSTRAINT CK_LocationStockReservation_Quantity CHECK (Quantity > 0),
+    Status VARCHAR(10) NOT NULL CONSTRAINT DF_LocationStockReservation_Status DEFAULT 'held' CONSTRAINT CK_LocationStockReservation_Status CHECK (Status IN ('held', 'committed', 'released', 'expired')),
+    Reference VARCHAR(60) NULL,
+    CreatedOn DATETIME NOT NULL CONSTRAINT DF_LocationStockReservation_CreatedOn DEFAULT GETDATE(),
+    ExpiresOn DATETIME NOT NULL,
+    ResolvedOn DATETIME NULL
 );
 GO
 

@@ -92,6 +92,7 @@ public static partial class CheckConstraintParser
         string text = Cast.Replace(definition, "");
         text = CheckKeywordPrefix().Replace(text, "");
         text = IdentifierQuotes().Replace(text, "");
+        text = NegatedNumber().Replace(text, "-$1");   // MySQL writes -90 as -(90)
         text = Parentheses().Replace(text, " ");
         text = Whitespace().Replace(text, " ").Trim().ToLowerInvariant();
         text = Between.Replace(text, m => $"{m.Groups["col"].Value} >= {m.Groups["lo"].Value} and {m.Groups["col"].Value} <= {m.Groups["hi"].Value}");
@@ -183,6 +184,8 @@ public static partial class CheckConstraintParser
     private static partial Regex IdentifierQuotes();
     [GeneratedRegex(@"[()]")]
     private static partial Regex Parentheses();
+    [GeneratedRegex(@"-\(\s*(\d+(?:\.\d+)?)\s*\)")]
+    private static partial Regex NegatedNumber();
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
     [GeneratedRegex(@"\bor\b|\bcheck\b|[()\s]", RegexOptions.IgnoreCase, "en-US")]

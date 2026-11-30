@@ -388,7 +388,14 @@ public static class PythonCartWriter
         L($"    products = {{row.{P(s.ProductKey)}: row for row in session.scalars(select({product.Class}).where({product.Class}.{P(s.ProductKey)}.in_(ids)))}}");
         if (s.Stock is { } stock)
         {
-            L($"    stock = {{row.{F(level!, stock.Item)}: row.{F(level!, stock.OnHand)} - row.{F(level!, stock.Reserved)} for row in session.scalars(select({level!.Class}).where({level.Class}.{F(level, stock.Item)}.in_(ids)))}}");
+            if (stock.Place is null)
+                L($"    stock = {{row.{F(level!, stock.Item)}: row.{F(level!, stock.OnHand)} - row.{F(level!, stock.Reserved)} for row in session.scalars(select({level!.Class}).where({level.Class}.{F(level, stock.Item)}.in_(ids)))}}");
+            else
+            {
+                L("    stock: dict = {}");
+                L($"    for row in session.scalars(select({level!.Class}).where({level.Class}.{F(level, stock.Item)}.in_(ids))):   # what an item has at all its locations");
+                L($"        stock[row.{F(level, stock.Item)}] = stock.get(row.{F(level, stock.Item)}, 0) + row.{F(level, stock.OnHand)} - row.{F(level, stock.Reserved)}");
+            }
         }
         L("    views = []");
         L("    for line in lines:");
@@ -825,12 +832,39 @@ public static class PythonCartWriter
             L("    short = []");
             L("    for item_id in sorted(wanted):");
             L("        quantity = ceil(wanted[item_id])");
-            L($"        held = session.execute(update({level.Class}).where({levelItem} == item_id, {on} - {reserved} >= quantity).values({F(level, stock.Reserved)}={reserved} + quantity))");
-            L("        if held.rowcount == 0:");
-            L("            short.append(item_id)");
-            L("            continue");
-            L($"        session.add({holdTable!.Class}({F(holdTable, h.Item)}=item_id, {F(holdTable, h.Quantity)}=quantity, {F(holdTable, h.Status)}=\"{Stock.StockPlan.Held}\", {F(holdTable, h.Created)}=now, {F(holdTable, h.Expires)}=expires{(h.Reference is null ? "" : $", {F(holdTable, h.Reference)}=reference")}))");
-            L($"        session.add({ledgerTable!.Class}({F(ledgerTable, l.Item)}=item_id, {F(ledgerTable, l.Kind)}=\"{Stock.StockPlan.Reservation}\", {F(ledgerTable, l.Quantity)}=quantity, {F(ledgerTable, l.Stamp)}=now{(l.Reference is null ? "" : $", {F(ledgerTable, l.Reference)}=reference")}{(l.Expires is null ? "" : $", {F(ledgerTable, l.Expires)}=expires")}))");
+            string holdRest = $"{F(holdTable!, h.Status)}=\"{Stock.StockPlan.Held}\", {F(holdTable!, h.Created)}=now, {F(holdTable!, h.Expires)}=expires{(h.Reference is null ? "" : $", {F(holdTable!, h.Reference)}=reference")}";
+            string ledgerRest = $"{F(ledgerTable!, l.Stamp)}=now{(l.Reference is null ? "" : $", {F(ledgerTable!, l.Reference)}=reference")}{(l.Expires is null ? "" : $", {F(ledgerTable!, l.Expires)}=expires")}";
+            if (stock.Place is not { } place)
+            {
+                L($"        held = session.execute(update({level.Class}).where({levelItem} == item_id, {on} - {reserved} >= quantity).values({F(level, stock.Reserved)}={reserved} + quantity))");
+                L("        if held.rowcount == 0:");
+                L("            short.append(item_id)");
+                L("            continue");
+                L($"        session.add({holdTable!.Class}({F(holdTable, h.Item)}=item_id, {F(holdTable, h.Quantity)}=quantity, {holdRest}))");
+                L($"        session.add({ledgerTable!.Class}({F(ledgerTable, l.Item)}=item_id, {F(ledgerTable, l.Kind)}=\"{Stock.StockPlan.Reservation}\", {F(ledgerTable, l.Quantity)}=quantity, {ledgerRest}))");
+            }
+            else
+            {
+                // from the location with the most available, and the next when one is not enough
+                string at = $"{level.Class}.{F(level, place.Level)}";
+                L("        left = quantity");
+                L("        for _ in range(100):");
+                L("            if left <= 0:");
+                L("                break");
+                L($"            best = session.execute(select({at}, {on} - {reserved}).where({levelItem} == item_id, {on} - {reserved} > 0).order_by(({on} - {reserved}).desc(), {at})).first()");
+                L("            if best is None:");
+                L("                break");
+                L("            location, free = best");
+                L("            take = min(left, free)");
+                L($"            held = session.execute(update({level.Class}).where({levelItem} == item_id, {at} == location, {on} - {reserved} >= take).values({F(level, stock.Reserved)}={reserved} + take), execution_options={{\"synchronize_session\": False}})");
+                L("            if held.rowcount == 0:");
+                L("                continue   # another checkout took some of it: look again");
+                L($"            session.add({holdTable!.Class}({F(holdTable, h.Item)}=item_id, {F(holdTable, place.Hold)}=location, {F(holdTable, h.Quantity)}=take, {holdRest}))");
+                L($"            session.add({ledgerTable!.Class}({F(ledgerTable, l.Item)}=item_id, {F(ledgerTable, place.Ledger)}=location, {F(ledgerTable, l.Kind)}=\"{Stock.StockPlan.Reservation}\", {F(ledgerTable, l.Quantity)}=take, {ledgerRest}))");
+                L("            left -= take");
+                L("        if left > 0:");
+                L("            short.append(item_id)");
+            }
             L("    if short:");
             L(s.Number is null ? "        names = [str(item_id) for item_id in short]"
                 : $"        names = [text or \"\" for text in session.scalars(select({product.Class}.{P(s.Number)}).where({product.Class}.{P(s.ProductKey)}.in_(short)))]");

@@ -3,40 +3,83 @@ using CodeGenNew.Core.Naming;
 
 namespace CodeGenNew.Core.Stock;
 
-/// <summary> What the generated stock tests of the Python and Rust APIs send (PY_TestStock, RS_TestStock): an item row with an example value for every column that must have one, and the routes. The tests add an item of their own
-/// for each case and leave it in the scratch database, since a ledger is never deleted. </summary>
-public sealed record StockTestPlan(StockShape Shape, string ItemBody, string ItemRoute, string LedgerRoute, string ItemKeyJson)
+/// <summary> What the generated stock tests of the Python and Rust APIs send (PY_TestStock, RS_TestStock): the rows they add (an item, and for stock per location two locations) and the route of the ledger. The tests add rows of their own
+/// for each case and leave them in the scratch database, since a ledger is never deleted. A row is a JSON object the test reads: its <c>route</c>, its <c>key</c>, its <c>body</c>, the <c>unique</c> text members to fill with a value of their own
+/// (with its length) and the <c>parents</c>: members that take the key of a row added first, itself such an object. </summary>
+public sealed record StockTestPlan(StockShape Shape, string ItemRow, string LedgerRoute, string? PlaceRow = null)
 {
-    /// <summary> The plan of the first stock table the tests can fill, or null: an item column that must have a value, other than the key, is a foreign key, in a unique index or without an example. </summary>
-    public static StockTestPlan? For(DatabaseModel database, ProjectSettings project)
+    private const int MaxDepth = 3, MaxUniqueLength = 12;
+
+    /// <summary> The plan of the first stock table the tests can fill, or null: an item (and, with <paramref name="placed"/>, a location) needs a value the tests cannot make. </summary>
+    public static StockTestPlan? For(DatabaseModel database, ProjectSettings project, bool placed = false)
     {
         foreach (var table in database.Tables.OrderBy(t => t.TableName, StringComparer.OrdinalIgnoreCase))
         {
-            if (StockPlan.ForLevel(table, project, database) is not { } shape || !shape.ItemKey.IsIdentity || !shape.Ledger.Key.IsIdentity)
+            if (StockPlan.ForLevel(table, project, database) is not { } shape || !shape.ItemKey.IsIdentity || !shape.Ledger.Key.IsIdentity || (shape.Place is not null) != placed)
                 continue;
-            if (ItemBodyOf(shape, project) is { } body)
-                return new StockTestPlan(shape, body, ApiRequests.Route(shape.ItemTable), ApiRequests.Route(shape.Ledger.Table), JsonNames.Camel(shape.ItemKey.Name));
+            if (RowOf(shape.ItemTable, database, project, 0) is not { } item)
+                continue;
+            var plan = new StockTestPlan(shape, item, ApiRequests.Route(shape.Ledger.Table));
+            if (shape.Place is not { } place)
+                return plan;
+            if (RowOf(place.Table, database, project, 0) is { } at)
+                return plan with { PlaceRow = at };
         }
         return null;
     }
 
-    private static string? ItemBodyOf(StockShape shape, ProjectSettings project)
+    // a column that may be empty is left out when it is a key to another row or unique; a required foreign key adds its parent first, and a required unique text gets a value of its own
+    private static string? RowOf(TableModel table, DatabaseModel database, ProjectSettings project, int depth)
     {
-        var parts = new List<string>();
-        foreach (var c in ApiSampleValues.BodyColumns(shape.ItemTable))
+        if (depth > MaxDepth || table.PrimaryKeyColumns is not [{ IsIdentity: true } key] || project.NoApiFor(table.TableName, table.LookupShape))
+            return null;
+        List<string> body = [], unique = [], parents = [];
+        foreach (var c in ApiSampleValues.BodyColumns(table))
         {
-            string value;
-            if (c == shape.ItemKey)
-                value = "0";
-            else if (c.IsInUniqueIndex || shape.ItemTable.ForeignKeys.Any(f => f.ReferencingColumns.Any(r => r.EqualsIgnoreCase(c.Name))))
-                return null;
+            string name = ApiSampleValues.Json(JsonNames.Camel(c.Name));
+            if (c.Name.EqualsIgnoreCase(key.Name))
+            {
+                body.Add(name + ": 0");
+                continue;
+            }
+            var foreign = table.ForeignKeys.FirstOrDefault(f => f.ReferencingColumns.Any(r => r.EqualsIgnoreCase(c.Name)));
+            if (c.IsNullable)
+            {
+                if (foreign is null && !c.IsInUniqueIndex)
+                    body.Add(name + ": " + c.ValidExample(project, table.TableName));
+                continue;
+            }
+            if (foreign is not null)
+            {
+                if (foreign.ReferencingColumns.Count != 1 || foreign.ReferencedTable.EqualsIgnoreCase(table.TableName)
+                    || database.Tables.FirstOrDefault(t => t.TableName.EqualsIgnoreCase(foreign.ReferencedTable)) is not { } parent || RowOf(parent, database, project, depth + 1) is not { } row)
+                    return null;
+                parents.Add(name + ": " + row);
+            }
+            else if (c.IsInUniqueIndex && c.IsStringColumn)
+            {
+                if (c.RuleOf(project, table.TableName) is { Choices: not null } or { Shape: not TextShape.None })
+                    return null;
+                int length = c.CharacterLength is > 0 and < MaxUniqueLength ? c.CharacterLength : MaxUniqueLength;
+                unique.Add(name + ": " + length);
+            }
+            else if (c.IsInUniqueIndex && !table.ForeignKeys.Any(f => f.ReferencingColumns.Count == 1 && table.Indexes.Any(i => i.IsUnique && i.Columns.Any(x => x.EqualsIgnoreCase(c.DbName)) && i.Columns.Any(x => x.EqualsIgnoreCase(f.ReferencingColumns[0])))))
+            {
+                return null;   // a unique number or date on its own would repeat
+            }
             else
-                value = c.ValidExample(project, shape.ItemTable.TableName);
-            if (value == "null" && !c.IsNullable)
-                return null;
-            parts.Add(ApiSampleValues.Json(JsonNames.Camel(c.Name)) + ": " + value);
+            {
+                string value = c.ValidExample(project, table.TableName);
+                if (value == "null")
+                    return null;
+                body.Add(name + ": " + value);
+            }
         }
-        return "{ " + string.Join(", ", parts) + " }";
+        static string Object(List<string> parts) => parts.Count == 0 ? "{}" : "{ " + string.Join(", ", parts) + " }";
+        return Object([
+            "\"route\": " + ApiSampleValues.Json(ApiRequests.Route(table)), "\"key\": " + ApiSampleValues.Json(JsonNames.Camel(key.Name)),
+            "\"body\": " + Object(body), "\"unique\": " + Object(unique), "\"parents\": " + Object(parents),
+        ]);
     }
 
     public string LedgerKeyJson => JsonNames.Camel(Shape.Ledger.Key.Name);

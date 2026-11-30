@@ -352,16 +352,30 @@ public static class CartWriter
             string ledgerRef = l.Reference is null ? "" : $", {N(l.Reference)} = reference";
             string expires = l.Expires is null ? "" : $", {N(l.Expires)} = expires";
             string numbers = s.Number is null ? "short_.Select(x => x.ToString())" : $"await context.Set<{product}>().Where(x => short_.Contains(x.{N(s.ProductKey)})).Select(x => x.{N(s.Number)}{(s.Number.IsNullable ? " ?? \"\"" : "")}).ToListAsync()";
-            return $$"""
-        // the stock of each product is held for the order; one guarded update each, in product order, so two checkouts never take the last one
-        var now = DateTime.Now;
-        var expires = now.AddDays({{project.CartHoldDays}});
-        string reference = {{reference}};
-        var short_ = new List<{{productType}}>();
-        foreach (var wanted in lines.GroupBy(x => x.{{N(s.ItemProduct)}}).OrderBy(g => g.Key))
-        {
-            var item = ({{itemType}})wanted.Key;
-            var quantity = ({{q}})Math.Ceiling(wanted.Sum(x => (decimal)x.{{N(s.Quantity)}}));
+            // stock per location: from the location with the most available, and the next when one is not enough; each part is a hold of its own
+            string at = stock.Place is { } place ? N(place.Level) : "";
+            string holdLines = stock.Place is { } held
+                ? $$"""
+            var left = quantity;
+            for (int attempt = 0; left > 0 && attempt < 100; attempt++)
+            {
+                var best = await context.Set<{{level}}>().AsNoTracking().Where(x => x.{{N(stock.Item)}} == item && x.{{N(stock.OnHand)}} - x.{{N(stock.Reserved)}} > 0)
+                    .OrderByDescending(x => x.{{N(stock.OnHand)}} - x.{{N(stock.Reserved)}}).ThenBy(x => x.{{at}}).Select(x => new { Location = x.{{at}}, Available = x.{{N(stock.OnHand)}} - x.{{N(stock.Reserved)}} }).FirstOrDefaultAsync();
+                if (best is null)
+                    break;
+                var location = best.Location;
+                var take = Math.Min(left, best.Available);
+                if (await context.Set<{{level}}>().Where(x => x.{{N(stock.Item)}} == item && x.{{at}} == location && x.{{N(stock.OnHand)}} - x.{{N(stock.Reserved)}} >= take)
+                    .ExecuteUpdateAsync(set => set.SetProperty(x => x.{{N(stock.Reserved)}}, x => x.{{N(stock.Reserved)}} + take)) == 0)
+                    continue;   // another checkout took some of it: look again
+                context.Set<{{h.Table.TableName}}>().Add(new {{h.Table.TableName}} { {{N(h.Item)}} = item, {{N(held.Hold)}} = location, {{N(h.Quantity)}} = take, {{N(h.Status)}} = "{{Stock.StockPlan.Held}}", {{N(h.Created)}} = now, {{N(h.Expires)}} = expires{{holdRef}} });
+                context.Set<{{l.Table.TableName}}>().Add(new {{l.Table.TableName}} { {{N(l.Item)}} = item, {{N(held.Ledger)}} = location, {{N(l.Kind)}} = "{{Stock.StockPlan.Reservation}}", {{N(l.Quantity)}} = take, {{N(l.Stamp)}} = now{{ledgerRef}}{{expires}} });
+                left -= take;
+            }
+            if (left > 0)
+                short_.Add(wanted.Key);
+"""
+                : $$"""
             if (await context.Set<{{level}}>().Where(x => x.{{N(stock.Item)}} == item && x.{{N(stock.OnHand)}} - x.{{N(stock.Reserved)}} >= quantity)
                 .ExecuteUpdateAsync(set => set.SetProperty(x => x.{{N(stock.Reserved)}}, x => x.{{N(stock.Reserved)}} + quantity)) == 0)
             {
@@ -370,7 +384,18 @@ public static class CartWriter
             }
             context.Set<{{h.Table.TableName}}>().Add(new {{h.Table.TableName}} { {{N(h.Item)}} = item, {{N(h.Quantity)}} = quantity, {{N(h.Status)}} = "{{Stock.StockPlan.Held}}", {{N(h.Created)}} = now, {{N(h.Expires)}} = expires{{holdRef}} });
             context.Set<{{l.Table.TableName}}>().Add(new {{l.Table.TableName}} { {{N(l.Item)}} = item, {{N(l.Kind)}} = "{{Stock.StockPlan.Reservation}}", {{N(l.Quantity)}} = quantity, {{N(l.Stamp)}} = now{{ledgerRef}}{{expires}} });
-        }
+""";
+            return $$"""
+        // the stock of each product is held for the order; guarded updates in product order, so two checkouts never take the last one
+        var now = DateTime.Now;
+        var expires = now.AddDays({{project.CartHoldDays}});
+        string reference = {{reference}};
+        var short_ = new List<{{productType}}>();
+        foreach (var wanted in lines.GroupBy(x => x.{{N(s.ItemProduct)}}).OrderBy(g => g.Key))
+        {
+            var item = ({{itemType}})wanted.Key;
+            var quantity = ({{q}})Math.Ceiling(wanted.Sum(x => (decimal)x.{{N(s.Quantity)}}));
+{{holdLines}}        }
         if (short_.Count > 0)   // leaving here rolls the order back
             return Results.Problem(statusCode: 409, type: "{{CartWords.ShortStockType}}", title: "{{CartWords.ShortStockTitle}}", detail: "{{CartWords.ShortStock}}" + string.Join(", ", {{numbers}}) + ".");
         await context.SaveChangesAsync();
@@ -525,7 +550,9 @@ public static class CartRoutes
         if (s.Stock is { } stock)
         {
             available = $"        var stock = await context.Set<{stock.Level.TableName}>().AsNoTracking().Where(x => productIds.Contains(x.{N(stock.Item)}))\n            .Select(x => new {{ x.{N(stock.Item)}, x.{N(stock.OnHand)}, x.{N(stock.Reserved)} }}).ToListAsync();\n";
-            availableValue = $"stock.Where(x => x.{N(stock.Item)} == line.{N(s.ItemProduct)}).Select(x => (long?)(x.{N(stock.OnHand)} - x.{N(stock.Reserved)})).FirstOrDefault()";
+            availableValue = stock.Place is null
+                ? $"stock.Where(x => x.{N(stock.Item)} == line.{N(s.ItemProduct)}).Select(x => (long?)(x.{N(stock.OnHand)} - x.{N(stock.Reserved)})).FirstOrDefault()"
+                : $"stock.Any(x => x.{N(stock.Item)} == line.{N(s.ItemProduct)}) ? stock.Where(x => x.{N(stock.Item)} == line.{N(s.ItemProduct)}).Sum(x => (long)(x.{N(stock.OnHand)} - x.{N(stock.Reserved)})) : (long?)null";
         }
         b.Append($$"""
     private static async Task<CartView> ViewAsync({{contextType}} context, {{cart}} cart)

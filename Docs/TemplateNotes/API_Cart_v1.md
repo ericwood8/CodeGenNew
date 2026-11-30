@@ -29,7 +29,7 @@ With `CartAnonymous`, `GET catalog?search=` answers a visitor the products (numb
 
 **Order rules** of `OrderQuantityTables` apply to cart lines and order lines.
 
-**Stock** (`StockTables`) is shown on the cart and held at checkout: one reservation per product, with the order named, kept `CartHoldDays` days (7). A product without enough stock, or without a level row, refuses the whole checkout (409 `cart-short-stock`, naming the products). A cart in progress ties up no stock. Committing or releasing a hold is done on the stock ledger.
+**Stock** (`StockTables`, or `StockLocationTables` when the products have no stock without a location: the cart shows what all the locations have, and checkout takes each product from the location with the most available and the next when one is not enough, one hold for each location used) is shown on the cart and held at checkout: one reservation per product, with the order named, kept `CartHoldDays` days (7). A product without enough stock, or without a level row, refuses the whole checkout (409 `cart-short-stock`, naming the products). A cart in progress ties up no stock. Committing or releasing a hold is done on the stock ledger.
 
 **The order** gets the customer, the currency, the time, the total, and the status `placed` (the column's default when the table's checks do not allow `placed`). Order line columns named like a product column are copied from the product.
 

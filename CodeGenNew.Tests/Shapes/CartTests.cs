@@ -97,4 +97,21 @@ public class CartTests
         foreach (string name in new[] { "API_Cart", "PY_Cart", "RS_Cart", "TSX_Cart", "TS_Cart", "BLZ_Cart", "WinUI3_Cart", "UNO_Cart" })
             CollectionAssert.Contains(names, name);
     }
+
+    [TestMethod]
+    public void A_cart_over_stock_per_location_takes_it_from_the_location_with_the_most()
+    {
+        var shop = Shop();
+        var keys = new List<ForeignKeyModel> { Sample.ForeignKey("ItemId", "Item", "ItemId"), Sample.ForeignKey("PlaceId", "Place", "PlaceId") };
+        var place = Sample.Table("Place", [Key("PlaceId"), Words("Name", 2)], []);
+        var level = Sample.Table("ItemPlaceStock", [Key("ItemPlaceStockId"), Number("ItemId", 2), Number("PlaceId", 3), Number("OnHand", 4), Number("Reserved", 5)], keys);
+        var ledger = Sample.Table("PlaceStockLedger", [Key("PlaceStockLedgerId"), Number("ItemId", 2), Number("PlaceId", 3), Words("Kind", 4), Number("Quantity", 5), Sample.Column("OccurredOn", SqlDbType.DateTime, ordinal: 6)], keys);
+        var holds = Sample.Table("PlaceStockReservation", [Key("PlaceStockReservationId"), Number("ItemId", 2), Number("PlaceId", 3), Number("Quantity", 4), Words("Status", 5),
+            Sample.Column("CreatedOn", SqlDbType.DateTime, ordinal: 6), Sample.Column("ExpiresOn", SqlDbType.DateTime, ordinal: 7)], keys);
+        var database = new DatabaseModel { DatabaseName = "Shop", SchemaName = "dbo", Tables = [.. shop.Tables, place, level, ledger, holds] };
+        var project = Project(("CartTable", "Cart"), ("StockLocationTables", "ItemPlaceStock:PlaceId"));
+        var cart = CartPlan.For(database, project)!;
+        Assert.AreEqual("ItemPlaceStock", cart.Stock!.Level.TableName);
+        Assert.AreEqual("PlaceId", cart.Stock.Place!.Level.Name);
+    }
 }

@@ -1,8 +1,9 @@
 """Plays the stock checks over a scratch SQLite copy of Schemas/stock.sql for the ASP.NET, Python and Rust APIs.
 
-  python stock_sqlite_run.py [--stack api,python,rust] [--set KEY=VALUE] [--check script[:argument]] [--port 5197] [--python <python with the generated requirements>]
+  python stock_sqlite_run.py [--placed] [--stack api,python,rust] [--set KEY=VALUE] [--check script[:argument]] [--port 5197] [--python <python with the generated requirements>]
 
-Generates StockTables=StockLevel into a scratch folder and database, starts the API and runs stock_check.py over HTTP. Prints one line per check script and one line with the result."""
+Generates StockTables=StockLevel into a scratch folder and database, starts the API and runs stock_check.py over HTTP. With --placed it generates stock per location
+(Schemas/stock_location.sql, StockLocationTables) and runs stock_location_check.py. Prints one line per check script and one line with the result."""
 import argparse
 import os
 import sys
@@ -15,11 +16,13 @@ from live_party_run import TOOLS
 from rate_sqlite_run import play
 
 SETTINGS = ["StockTables=StockLevel"]
+PLACED_SETTINGS = ["StockLocationTables=ItemLocationStock:StockLocationId", "TreeTables=StockLocation", "ApiAnnotations=true"]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--schema", default="stock")
+    parser.add_argument("--schema")
+    parser.add_argument("--placed", action="store_true", help="stock per location")
     parser.add_argument("--stack", default="api,python,rust")
     parser.add_argument("--set", action="append", default=[], help="KEY=VALUE project setting; repeat")
     parser.add_argument("--check", action="append", default=[], help="a check script, optionally :argument; repeat (default stock_check.py)")
@@ -33,9 +36,10 @@ def main():
     work = Path(args.dir)
     database = work / "StockSqlite.db"
     os.environ["STOCK_SQLITE"] = str(database)   # stock_check.py moves the end of a hold into the past through this file
+    args.schema = args.schema or ("stock_location" if args.placed else "stock")
     schema = (TOOLS / "Schemas" / f"{args.schema}.sql").read_text(encoding="utf-8")
-    checks = args.check or ["stock_check.py"]
-    settings = {item.partition("=")[0]: item.partition("=")[2] for item in SETTINGS + args.set}
+    checks = args.check or ["stock_location_check.py" if args.placed else "stock_check.py"]
+    settings = {item.partition("=")[0]: item.partition("=")[2] for item in (PLACED_SETTINGS if args.placed else SETTINGS) + args.set}
     if not args.no_generate:
         command = [sys.executable, str(TOOLS / "new_scratch_project.py"), "StockSqlite", "--schema", args.schema, "--stack", "api,python,rust", "--dir", str(work)]
         for key, value in settings.items():

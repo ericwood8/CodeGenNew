@@ -280,13 +280,15 @@
             if (!sqlalchemy.Contains(word))
                 sqlalchemy.Add(word);
     if (stockNames is not null)
-        foreach (string word in new[] { "func", "update" })
+        foreach (string word in stockNames.At is { Maximum: null } or { LeadTime: null } ? new[] { "func", "literal", "update" } : new[] { "func", "update" })
             if (!sqlalchemy.Contains(word))
                 sqlalchemy.Add(word);
     if (catalogNames is not null)
         foreach (string word in PythonCatalogWriter.SqlAlchemyWords)
             if (!sqlalchemy.Contains(word))
                 sqlalchemy.Add(word);
+    if (stockNames?.At is { Group: not null })
+        Line("import uuid");   // the value the two ledger rows of a transfer share
     Line("from fastapi import " + string.Join(", ", new[] { "APIRouter", "Depends" }.Concat(search || priceNames is not null || effNames is not null || contentNames is not null || rateNames is not null || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null || payNames?.HasRoute == true || stockNames is not null || catalogNames is not null ? ["Query"] : []).Concat(log && payNames?.Kind != PythonPaymentWriter.Kind.Ledger ? [] : ["Response"])));
     if (makerRedirect)
         Line("from fastapi.responses import RedirectResponse");

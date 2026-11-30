@@ -245,7 +245,7 @@
         if (PaymentScreens.HasPaidBox(Model, Project))
             foreach (string line in PaymentScreens.AngularServiceLines("apiUrl", PaymentScreens.Paid)) L(line);
         if (StockScreens.HasBox(Model, Project))
-            foreach (string line in StockScreens.AngularServiceLines("apiUrl")) L(line);
+            foreach (string line in StockScreens.AngularServiceLines("apiUrl", StockScreens.Placed(Model, Project))) L(line);
         if (CatalogScreens.HasBox(Model, Project))
             foreach (string line in CatalogScreens.AngularServiceLines("apiUrl")) L(line);
         if (TaxScreens.HasBox(Model, Project))

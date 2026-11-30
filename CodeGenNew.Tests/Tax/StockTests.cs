@@ -179,4 +179,110 @@ public class StockTests
         Assert.Contains("rows_affected()", rust);
         Assert.Contains("stock_reserve", RustStockWriter.RouteLines("/api/stockledgers", ""));
     }
+
+    private static DatabaseModel Placed(bool locationOnHolds = true)
+    {
+        var places = Sample.Table("StockLocation", [Sample.Column("StockLocationId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1), Sample.Column("Name", SqlDbType.VarChar, characters: 80, ordinal: 2)], []);
+        List<ForeignKeyModel> keys = [Sample.ForeignKey("ItemId", "StockItem", "StockItemId"), Sample.ForeignKey("StockLocationId", "StockLocation", "StockLocationId")];
+        ColumnModel Number(string name, int ordinal, bool nullable = false) => Sample.Column(name, SqlDbType.Int, nullable: nullable, ordinal: ordinal);
+        var level = Sample.Table("ItemLocationStock",
+            [Sample.Column("ItemLocationStockId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1), Number("ItemId", 2), Number("StockLocationId", 3), Number("OnHand", 4), Number("Reserved", 5),
+             Number("MinQuantity", 6), Number("MaxQuantity", 7, nullable: true), Number("ReorderQuantity", 8), Number("LeadTimeDays", 9, nullable: true)],
+            keys, indexes: [new IndexModel("UX_Item", true, ["ItemId", "StockLocationId"])]);
+        var ledger = Sample.Table("LocationStockLedger",
+            [Sample.Column("LocationStockLedgerId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1), Number("ItemId", 2), Number("StockLocationId", 3), Sample.Column("Kind", SqlDbType.VarChar, characters: 12, ordinal: 4), Number("Quantity", 5),
+             Sample.Column("OccurredOn", SqlDbType.DateTime, ordinal: 6), Sample.Column("TransferGroup", SqlDbType.UniqueIdentifier, nullable: true, ordinal: 7)], keys);
+        var holds = Sample.Table("LocationStockReservation",
+            [Sample.Column("LocationStockReservationId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1), Number("ItemId", 2), .. (locationOnHolds ? [Number("StockLocationId", 3)] : Array.Empty<ColumnModel>()), Number("Quantity", 4),
+             Sample.Column("Status", SqlDbType.VarChar, characters: 10, ordinal: 5), Sample.Column("CreatedOn", SqlDbType.DateTime, ordinal: 6), Sample.Column("ExpiresOn", SqlDbType.DateTime, ordinal: 7)], keys);
+        return new() { DatabaseName = "Shop", SchemaName = "dbo", Tables = [Items(), places, level, ledger, holds] };
+    }
+
+    private static ProjectSettings PlacedProject() =>
+        ProjectSettings.FromValues(new Dictionary<string, string> { ["ProjectName"] = "Shop", ["StockLocationTables"] = "ItemLocationStock:StockLocationId", ["AccessMode"] = "Ef" });
+
+    [TestMethod]
+    public void Stock_per_location_names_its_ledger_and_holds_and_reads_the_columns_of_the_level()
+    {
+        var database = Placed();
+        var shape = StockPlan.ForLevel(database.Tables.Single(t => t.TableName == "ItemLocationStock"), PlacedProject(), database)!;
+        Assert.AreEqual("LocationStockLedger", shape.Ledger.Table.TableName, "a leading Item is left out of the name");
+        Assert.AreEqual("LocationStockReservation", shape.Reservation.Table.TableName);
+        Assert.AreEqual("StockLocation", shape.Place!.Table.TableName);
+        Assert.AreEqual("MinQuantity", shape.Reorder!.Name);
+        Assert.AreEqual("MaxQuantity", shape.Place.Maximum!.Name);
+        Assert.AreEqual("ReorderQuantity", shape.Place.OrderQuantity!.Name);
+        Assert.AreEqual("LeadTimeDays", shape.Place.LeadTime!.Name);
+        Assert.AreEqual("TransferGroup", shape.Place.TransferGroup!.Name);
+        Assert.HasCount(0, StockPlan.Problems(database, PlacedProject()));
+        Assert.HasCount(0, StockPlan.MissingIndexes(database, PlacedProject()));
+        Assert.IsTrue(LogTablePlan.IsListed("LocationStockLedger", PlacedProject()));
+        Assert.Contains("need the location column", StockPlan.Problems(Placed(locationOnHolds: false), PlacedProject()).Single());
+    }
+
+    [TestMethod]
+    public void Every_route_of_stock_per_location_filters_by_it_and_a_transfer_writes_two_rows()
+    {
+        var database = Placed();
+        var project = PlacedProject();
+        var shape = StockPlan.ForLedger(database.Tables.Single(t => t.TableName == "LocationStockLedger"), project, database)!;
+        Assert.Contains("§R/transfer", StockWriter.MapLines(shape));
+        string code = StockWriter.Code(shape, "ShopContext", 30);
+        Assert.Contains("x.ItemId == item && x.StockLocationId == location", code);
+        Assert.Contains("\"transfer-out\"", code);
+        Assert.Contains("\"transfer-in\"", code);
+        Assert.Contains("Guid.NewGuid()", code);
+        Assert.Contains("row.MaxQuantity < row.MinQuantity", StockWriter.LevelCode(shape, "ShopContext"));
+        var names = PythonStockWriter.LedgerNames(shape, PythonTable.Of(shape.Ledger.Table, project), project)!;
+        Assert.Contains("def stock_transfer", PythonStockWriter.LedgerRoutes(names, "/api/locationstockledgers", "", "", ""));
+        Assert.Contains("stock_transfer", RustStockWriter.RouteLines("/api/locationstockledgers", "", placed: true));
+        Assert.Contains("async fn stock_transfer", RustStockWriter.Code(shape, RustTable.Of(shape.Ledger.Table, project), project, DialectInfo.For(SqlDialect.Sqlite)));
+        Assert.IsTrue(StockScreens.Placed(shape.Ledger.Table, project));
+        Assert.Contains(StockScreens.TransferCaption, StockScreens.DesktopBox(placed: true));
+    }
+
+    [TestMethod]
+    public void The_detector_suggests_stock_per_location()
+    {
+        var found = DatabaseShapeDetector.Of(Placed(), ProjectSettings.FromValues(new Dictionary<string, string> { ["ProjectName"] = "Shop", ["AccessMode"] = "Ef" })).Select(d => d.Suggestion).ToList();
+        var stock = found.Single(s => s.Setting == "StockLocationTables");
+        Assert.AreEqual("ItemLocationStock:StockLocationId", stock.Item);
+        Assert.IsTrue(stock.Fits, stock.Note);
+    }
+
+    [TestMethod]
+    public void A_lot_of_the_ledger_is_checked_against_the_item_and_written_on_receipts_counts_and_transfers()
+    {
+        var database = Placed();
+        var project = PlacedProject();
+        var lots = Sample.Table("Lot", [Sample.Column("LotId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1), Sample.Column("ItemId", SqlDbType.Int, ordinal: 2)], []);
+        var old = database.Tables.Single(t => t.TableName == "LocationStockLedger");
+        var ledger = Sample.Table("LocationStockLedger", [.. old.Columns, Sample.Column("LotId", SqlDbType.Int, nullable: true, ordinal: 8)], [.. old.ForeignKeys, Sample.ForeignKey("LotId", "Lot", "LotId")]);
+        var withLots = new DatabaseModel { DatabaseName = "Shop", SchemaName = "dbo", Tables = [.. database.Tables.Where(t => t != old), ledger, lots] };
+        var shape = StockPlan.ForLedger(ledger, project, withLots)!;
+        Assert.AreEqual("ItemId", shape.Place!.Lot!.Item!.Name);
+        string code = StockWriter.Code(shape, "ShopContext", 30);
+        Assert.Contains("x.LotId == lot && x.ItemId == item", code);
+        Assert.Contains("LotId = lot", code);
+        var names = PythonStockWriter.LedgerNames(shape, PythonTable.Of(ledger, project), project)!;
+        Assert.Contains("def check_lot", PythonStockWriter.LedgerHelper(names));
+        Assert.Contains("async fn check_lot", RustStockWriter.Code(shape, RustTable.Of(ledger, project), project, DialectInfo.For(SqlDialect.Sqlite)));
+        var plain = StockPlan.ForLedger(Placed().Tables.Single(t => t.TableName == "LocationStockLedger"), project, Placed())!;
+        Assert.IsNull(plain.Place!.Lot, "a ledger without a lot column takes none");
+        Assert.DoesNotContain("LotId", StockWriter.Code(plain, "ShopContext", 30));
+    }
+
+    [TestMethod]
+    public void A_test_row_adds_its_parents_first_and_takes_a_unique_text_of_its_own()
+    {
+        var warehouse = Sample.Table("Warehouse", [Sample.Column("WarehouseId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1), Sample.Column("Name", SqlDbType.VarChar, characters: 60, ordinal: 2)], []);
+        var places = Sample.Table("StockLocation",
+            [Sample.Column("StockLocationId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1), Sample.Column("WarehouseId", SqlDbType.Int, ordinal: 2, inUniqueIndex: true), Sample.Column("Code", SqlDbType.VarChar, characters: 20, ordinal: 3, inUniqueIndex: true)],
+            [Sample.ForeignKey("WarehouseId", "Warehouse", "WarehouseId")], indexes: [new IndexModel("UQ_Location", true, ["WarehouseId", "Code"])]);
+        var database = Placed();
+        var withParents = new DatabaseModel { DatabaseName = "Shop", SchemaName = "dbo", Tables = [.. database.Tables.Where(t => t.TableName != "StockLocation"), places, warehouse] };
+        var plan = StockTestPlan.For(withParents, PlacedProject(), placed: true)!;
+        Assert.Contains("\"unique\": { \"code\": 12 }", plan.PlaceRow!);
+        Assert.Contains("\"parents\": { \"warehouseId\": { \"route\": \"/api/warehouses\"", plan.PlaceRow!);
+    }
 }
