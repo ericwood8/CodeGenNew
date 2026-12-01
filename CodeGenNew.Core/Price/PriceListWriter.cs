@@ -5,16 +5,21 @@ namespace CodeGenNew.Core.Price;
 public static class PriceListWriter
 {
     /// <summary> <c>CheckPriceAsync</c>, <c>FindPriceAsync</c> and <c>PriceOnAsync</c>. </summary>
-    public static string Code(PriceListShape s, string contextType)
+    public static string Code(PriceListShape s, string contextType, PriceAccess? access = null)
     {
         string item = s.Item.CSharpBase();
         string group = s.Group is null ? "" : "\n        listed = held is null ? listed.Where(l => l." + s.Group.CSharpName() + " == null) : listed.Where(l => l." + s.Group.CSharpName() + " != null && l." + s.Group.CSharpName() + "!.ToUpper() == held);";
         bool scoped = s.Owner is not null || s.ListOwner is not null;
+        // HiddenPriceText refuses a caller who may not see prices; PriceGroupColumn prices a signed-in buyer by their own group
+        bool asks = access is { Hides: true } or { OwnGroup: true };
+        string seen = access is { Hides: true } ? $"\n        if (!({PriceAccessCode.Sees(access)}))\n            return PriceHidden();" : "";
+        string ownGroup = access is { OwnGroup: true } && s.Group is not null ? "\n        if (await PriceBuyerAsync(context, http) is { } own)\n            customerGroup = await BuyerGroupAsync(context, own);" : "";
         string scopeLists = s.ListOwner is null ? "" : $"\n            if (visible is not null)\n                listed = listed.Where(l => visible.Contains(l.{s.ListOwner.CSharpName()}));";
         string scopeRows = s.Owner is null ? "" : $"\n            if (visible is not null)\n                rows = rows.Where(x => visible.Contains(x.{s.Owner.CSharpName()})).ToList();";
         var values = new (string Token, string Value)[]
         {
-            ("§SCOPEPARAM", scoped ? ", int[]? visible" : ""), ("§SCOPELISTS", scopeLists), ("§SCOPEROWS", scopeRows), ("§SCOPEARG", scoped ? ", visible" : ""), ("§HTTPPARAM", scoped ? "HttpContext http, " : ""),
+            ("§SCOPEPARAM", scoped ? ", int[]? visible" : ""), ("§SCOPELISTS", scopeLists), ("§SCOPEROWS", scopeRows), ("§SCOPEARG", scoped ? ", visible" : ""), ("§HTTPPARAM", scoped || asks ? "HttpContext http, " : ""), ("§SEEN", seen + ownGroup),
+            ("§ACCESS", asks ? PriceAccessCode.Members(access!, contextType) : ""),
             ("§SCOPEVALUE", scoped ? "\n        int[]? visible = (await http.RequestServices.GetRequiredService<IOwnerScope>().VisibleOwnersAsync(http.User, http.RequestAborted))?.ToArray();" : ""),
             ("§CTX", contextType), ("§T", s.Table.TableName), ("§LT", s.ListTable.TableName), ("§K", s.Key.CSharpName()), ("§LK", s.ListKey.CSharpName()), ("§LIST", s.List.CSharpName()), ("§ITEM", s.Item.CSharpName()),
             ("§MIN", s.MinQuantity.CSharpName()), ("§PRICE", s.Price.CSharpName()), ("§CUR", s.Currency.CSharpName()), ("§FROM", s.ValidFrom.CSharpName()), ("§TO", s.ValidTo.CSharpName()), ("§IT", item),
@@ -27,15 +32,17 @@ public static class PriceListWriter
     }
 
     /// <summary> The route that answers the price in force, mapped next to the table's other routes. </summary>
-    public static string MapLine(PriceListShape s) =>
-        "        app.MapGet(\"§R/price\", (" + (s.Owner is not null || s.ListOwner is not null ? "HttpContext http, " : "") + "[FromServices] §CTX context, [FromQuery(Name = \"item\")] " + s.Item.CSharpBase() + "? item, [FromQuery(Name = \"quantity\")] decimal? quantity, [FromQuery(Name = \"on\")] DateTime? day, [FromQuery(Name = \"currency\")] string? currency"
-        + (s.Group is null ? "" : ", [FromQuery(Name = \"group\")] string? customerGroup") + ") => PriceOnAsync(" + (s.Owner is not null || s.ListOwner is not null ? "http, " : "") + "context, item, quantity, day, currency" + (s.Group is null ? "" : ", customerGroup") + "))§AUTH;\n";
+    public static string MapLine(PriceListShape s, PriceAccess? access = null) =>
+        "        app.MapGet(\"§R/price\", (" + (NeedsHttp(s, access) ? "HttpContext http, " : "") + "[FromServices] §CTX context, [FromQuery(Name = \"item\")] " + s.Item.CSharpBase() + "? item, [FromQuery(Name = \"quantity\")] decimal? quantity, [FromQuery(Name = \"on\")] DateTime? day, [FromQuery(Name = \"currency\")] string? currency"
+        + (s.Group is null ? "" : ", [FromQuery(Name = \"group\")] string? customerGroup") + ") => PriceOnAsync(" + (NeedsHttp(s, access) ? "http, " : "") + "context, item, quantity, day, currency" + (s.Group is null ? "" : ", customerGroup") + "))§AUTH;\n";
+
+    private static bool NeedsHttp(PriceListShape s, PriceAccess? access) => s.Owner is not null || s.ListOwner is not null || access is { Hides: true } or { OwnGroup: true };
 
     /// <summary> The lines a save runs before it writes the row. </summary>
     public const string SaveLines = "        if (await CheckPriceAsync(context, row) is { } priceProblem)\n            return priceProblem;\n";
 
     private const string Text = """
-    /// <summary> The minimum quantity is above zero, the price is not negative, and no other row of the list holds a price for the item from the same quantity (409). </summary>
+§ACCESS    /// <summary> The minimum quantity is above zero, the price is not negative, and no other row of the list holds a price for the item from the same quantity (409). </summary>
     public static async Task<IResult?> CheckPriceAsync(§CTX context, §T row)
     {
 §LISTCHECK        if ((decimal)row.§MIN <= 0)
@@ -69,7 +76,7 @@ public static class PriceListWriter
         decimal wanted = quantity ?? 1m;
         if (wanted <= 0)
             return RowShapeProblems.PriceInvalid("§W_QTY");
-        string asked = currency.Trim().ToUpperInvariant();§GROUPVALUE§SCOPEVALUE
+        string asked = currency.Trim().ToUpperInvariant();§SEEN§GROUPVALUE§SCOPEVALUE
         var row = await FindPriceAsync(context, item.Value, wanted, (day ?? DateTime.Today).Date, asked, §GROUPARG§SCOPEARG);
         return row is null ? RowShapeProblems.PriceMissing(§MISSING) : Results.Ok(row);
     }

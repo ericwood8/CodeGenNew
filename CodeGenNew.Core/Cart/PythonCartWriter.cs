@@ -1,5 +1,6 @@
 using System.Text;
 using CodeGenNew.Core.OrderQuantity;
+using CodeGenNew.Core.Price;
 using CodeGenNew.Core.Python;
 using CodeGenNew.Core.Tenant;
 
@@ -27,10 +28,14 @@ public static class PythonCartWriter
         bool owned = s.Owner is not null || o?.Owner is not null || lists?.Owner is not null || s.ProductOwner is not null || prices_ is { Owner: not null } or { ListOwner: not null }
             || s.OwnerThrough is not null || o?.Through is not null || lists?.Through is not null || s.ProductThrough is not null;
         bool tenanted = s.Tenanted || s.ProductTenant is not null || s.BuyerTenant is not null || prices_ is { IsLimited: true };
-        // the signed-in caller is needed to narrow what a route reads
-        bool who = project.ApiAuth && (owned || tenanted || person is not null);
+        // HiddenPriceText and PriceGroupColumn: who sees the cart's prices and which price list is theirs
+        var access = PriceAccessPlan.For(database, project);
+        bool hides = access is { Hides: true };
+        // the signed-in caller is needed to narrow what a route reads, and to know whether they see prices
+        bool narrowedByCaller = project.ApiAuth && (owned || tenanted || person is not null);
+        bool who = narrowedByCaller || hides;
         // a visitor of a project with tenants works in the tenant the host name names
-        bool byHost = guests && project.ApiAuth && who && project.TenantTable is not null;
+        bool byHost = guests && project.ApiAuth && narrowedByCaller && project.TenantTable is not null;
         var userTable = person is null ? null : PythonTable.Of(person.Table, project);
         var archive = s.Archive is null || (s.Touched ?? s.Created) is null ? null : s.Archive;
         var archiveCart = archive is null ? null : PythonTable.Of(archive.Cart, project);
@@ -116,6 +121,9 @@ public static class PythonCartWriter
         if (holds is not null)
             L($"from app.routes.{ledgerTable!.Module} import {(s.Settles ? "close_hold, expire_holds" : "expire_holds")}");
         L("from app.support import ApiError");
+        if (access is not null)
+            foreach (string line in PythonPriceAccess.Imports(access, project))
+                L(line);
         L();
         L("router = APIRouter()");
         if (guests && project.ApiAuth)
@@ -265,6 +273,14 @@ public static class PythonCartWriter
             L();
             L();
         }
+        if (access is not null)
+            foreach (string line in PythonPriceAccess.Helpers(access, project).TrimEnd('\n').Split('\n'))
+                L(line);
+        if (access is not null)
+        {
+            L();
+            L();
+        }
         L($"def products_of(statement{userParam}):");
         L("    \"\"\"Only the products the caller may buy.\"\"\"");
         Lines(Mine(s.ProductOwner, product, s.ProductTenant, via: s.ProductThrough));
@@ -272,6 +288,8 @@ public static class PythonCartWriter
         L();
         L();
         L($"def find_cart(session: Session, key{userParam}, need_open: bool = False) -> {cart.Class}:");
+        if (hides)
+            L("    need_prices(session, user)");
         L($"    statement = select({cart.Class}).where({cart.Class}.{C(s.Key)} == key)");
         Lines(Mine(s.Owner, cart, s.Tenant, via: s.OwnerThrough));
         L("    cart = session.scalars(statement).first()");
@@ -327,7 +345,7 @@ public static class PythonCartWriter
                 L("        return statement");
                 L();
             }
-            L($"    row = find_price(session, product, quantity, date.today(), {currency}.strip().upper(), None{(scopeLines.Count > 0 ? ", scope" : "")})");
+            L($"    row = find_price(session, product, quantity, date.today(), {currency}.strip().upper(), {(access?.Group is null ? "None" : $"buyer_group(session, cart.{C(s.Buyer)})")}{(scopeLines.Count > 0 ? ", scope" : "")})");
             L("    if row is not None:");
             L($"        return Decimal(str(row.{F(priceTable!, prices.Price)}))");
         }
@@ -471,6 +489,8 @@ public static class PythonCartWriter
         string findArgs = "session, id" + userArg;
         L($"@router.post(\"{route}/{CartWords.OpenRoute}\")");
         L($"def open_cart(customer: int | None = Query(None), currency: str | None = Query(None), session: Session = Depends(get_session){userDepends}):");
+        if (hides)
+            L("    need_prices(session, user)");
         if (person is not null)
             L("    customer = own_customer(session, user, customer)");
         if (s.Tenant is not null)
@@ -518,6 +538,8 @@ public static class PythonCartWriter
         {
             L($"@router.get(\"{route}/{CartWords.MineRoute}\")");
             L("def own(session: Session = Depends(get_session), user: CurrentUser = Depends(require_user)):");
+            if (hides)
+                L("    need_prices(session, user)");
             L("    return {\"customer\": mine(session, user)}");
             L();
             L();
@@ -525,6 +547,8 @@ public static class PythonCartWriter
         L($"@router.get(\"{route}/{CartWords.ChoicesRoute}\")");
         L($"def choices(customer: int | None = Query(None), session: Session = Depends(get_session){userDepends}):");
         L("    \"\"\"What a customer's cart can be filled from: the orders and the saved lists.\"\"\"");
+        if (hides)
+            L("    need_prices(session, user)");
         if (person is not null)
             L("    customer = own_customer(session, user, customer)");
         L("    if customer is None:");
@@ -886,7 +910,7 @@ public static class PythonCartWriter
                 fields.Add($"{C(s.Touched)}={Today(s.Touched)}");
             var searched = new[] { s.Number, s.Description }.OfType<ColumnModel>().Select(c => $"func.lower({product.Class}.{P(c)}).contains(wanted)").ToList();
             L($"@{openRouter}.get(\"{route}/{CartWords.CatalogRoute}\")");
-            L($"def catalog(search: str | None = Query(None), session: Session = Depends(get_session){(byHost ? ", user=Depends(optional_user)" : "")}):");
+            L($"def catalog(search: str | None = Query(None), session: Session = Depends(get_session){(byHost ? ", user=Depends(optional_user)" : hides ? ", caller=Depends(optional_user)" : "")}):");
             L("    \"\"\"The products a visitor may search: number, description and today's price for one.\"\"\"");
             if (who && !byHost)
                 L("    user = None");
@@ -900,15 +924,25 @@ public static class PythonCartWriter
             }
             L($"    rows = session.scalars(statement.order_by({product.Class}.{P(s.Number ?? s.ProductKey)}).limit({CartWords.CatalogTake})).all()");
             L(s.Currency is null ? $"    cart = {cart.Class}()" : $"    cart = {cart.Class}({C(s.Currency)}=\"{currencyDefault}\")");
+            string asker = byHost ? "user" : "caller";
+            if (access is { OwnGroup: true } && (hides || byHost))
+            {
+                L($"    own = None if {asker} is None else price_buyer(session, {asker})");
+                L($"    if own is not None:\n        cart.{C(s.Buyer)} = own");
+            }
+            if (hides)
+                L($"    sees = sees_prices(session, {asker})");
             L("    return [{\"product\": row." + P(s.ProductKey) + ", \"number\": " + (s.Number is null ? "\"\"" : $"row.{P(s.Number)} or \"\"") + ", \"description\": " + (s.Description is null ? "\"\"" : $"row.{P(s.Description)} or \"\""));
-            L($"             , \"price\": price_of(session, cart, row.{P(s.ProductKey)}, Decimal(1){userArg})}} for row in rows]");
+            L($"             , \"price\": price_of(session, cart, row.{P(s.ProductKey)}, Decimal(1){userArg}){(hides ? $" if sees else None, \"priceText\": None if sees else {Rust.RustNames.Str(access!.HiddenText!)}" : "")}}} for row in rows]");
             L();
             L();
             L($"@{openRouter}.post(\"{route}/{CartWords.GuestRoute}\")");
             if (byHost && s.Tenant is not null)
                 fields.Add($"{C(s.Tenant)}=user.tenant_id");
-            L($"def open_guest(currency: str | None = Query(None), session: Session = Depends(get_session){(byHost ? ", user=Depends(optional_user)" : "")}):");
+            L($"def open_guest(currency: str | None = Query(None), session: Session = Depends(get_session){(byHost || hides ? ", user=Depends(optional_user)" : "")}):");
             L("    \"\"\"A new cart for a visitor, with the session key that opens it again; only the key's hash is stored.\"\"\"");
+            if (hides)
+                L("    need_prices(session, user)");
             L("    key = secrets.token_hex(32)");
             L($"    cart = {cart.Class}({string.Join(", ", fields)})");
             L("    session.add(cart)");

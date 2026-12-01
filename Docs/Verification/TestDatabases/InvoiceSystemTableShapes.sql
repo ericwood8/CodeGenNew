@@ -167,6 +167,11 @@ IF COL_LENGTH('dbo.Employee', 'CustomerId') IS NULL
     ALTER TABLE dbo.Employee ADD CustomerId INT NULL CONSTRAINT FK_Employee_Customer REFERENCES dbo.Customer (CustomerId);
 GO
 
+-- The customer group of a customer (PriceGroupColumn), which chooses the price list whose CustomerGroup is the same
+IF COL_LENGTH('dbo.Customer', 'CustomerGroup') IS NULL
+    ALTER TABLE dbo.Customer ADD CustomerGroup VARCHAR(40) NULL;
+GO
+
 -- 54. A buyer's saved lists of items, to put back in a cart
 IF OBJECT_ID('dbo.SavedList', 'U') IS NULL
 CREATE TABLE dbo.SavedList (

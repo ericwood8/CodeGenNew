@@ -45,6 +45,16 @@ public class ShopPageTests : PageTestContext
         Assert.AreEqual("key", ShoppingCartClient.Visit?.Session);
         ShoppingCartClient.Visit = null;
     }
+
+    [TestMethod]
+    public void Shows_the_text_in_place_of_a_hidden_price_and_adds_nothing()
+    {
+        ShoppingCartClient.Visit = null;
+        Api.Answer("/catalog", "[ { \"product\": 3, \"number\": \"A-1\", \"description\": \"Wire\", \"price\": null, \"priceText\": \"Call for price\" } ]");
+        var page = Render<ShopPage>();
+        page.WaitForAssertion(() => StringAssert.Contains(page.Markup, "Call for price"));
+        Assert.IsTrue(page.Find("tbody button").HasAttribute("disabled"));
+    }
 }
 """";
 
@@ -122,7 +132,7 @@ export function ShopPage() {
               <tr key={p.product}>
                 <td>{p.number}</td>
                 <td>{p.description}</td>
-                <td>{p.price == null ? '' : money(p.price)}</td>
+                <td>{p.price == null ? p.priceText ?? '' : money(p.price)}</td>
                 <td><input type="number" min="0" aria-label={`§QUANTITY ${p.number}`} value={wanted[p.product] ?? '1'} onChange={(e) => setWanted({ ...wanted, [p.product]: e.target.value })} /></td>
                 <td><button type="button" disabled={p.price == null} onClick={() => add(p.product)}>§ADD</button></td>
               </tr>
@@ -188,6 +198,13 @@ describe('ShopPage', () => {
     expect(await screen.findByText('§TOTAL: 4.00 USD')).toBeInTheDocument();
     expect(localStorage.getItem('cartVisit')).toContain('key');
   });
+
+  it('shows the text in place of a hidden price and adds nothing', async () => {
+    vi.spyOn(visitorApi, 'catalog').mockResolvedValue([{ product: 3, number: 'A-1', description: 'Wire', price: null, priceText: 'Call for price' }]);
+    render(<MemoryRouter><ShopPage /></MemoryRouter>);
+    expect(await screen.findByText('Call for price')).toBeInTheDocument();
+    expect(screen.getByText('§ADD')).toBeDisabled();
+  });
 });
 """;
 
@@ -219,7 +236,7 @@ import { Offered, ShoppingCartService, Visit, VisitCart, cartProblem, rememberVi
           <tr *ngFor="let p of offered">
             <td>{{ p.number }}</td>
             <td>{{ p.description }}</td>
-            <td>{{ p.price === null ? '' : (p.price | number: '1.2-2') }}</td>
+            <td>{{ p.price === null ? p.priceText ?? '' : (p.price | number: '1.2-2') }}</td>
             <td><input type="number" min="0" [attr.aria-label]="'§QUANTITY ' + p.number" [ngModel]="wanted[p.product] ?? 1" (ngModelChange)="wanted[p.product] = $event" /></td>
             <td><button type="button" class="btn-action" [disabled]="p.price === null" (click)="add(p.product)">§ADD</button></td>
           </tr>
@@ -369,7 +386,7 @@ else if (offered is not null)
                 <tr @key="p.Product">
                     <td>@p.Number</td>
                     <td>@p.Description</td>
-                    <td>@p.Price?.ToString("0.00")</td>
+                    <td>@(p.Price?.ToString("0.00") ?? p.PriceText)</td>
                     <td><input type="number" min="0" aria-label="@($"§QUANTITY {p.Number}")" value="@wanted.GetValueOrDefault(p.Product, 1)" @onchange="e => wanted[p.Product] = Number(e.Value)" /></td>
                     <td><button type="button" disabled="@(p.Price is null)" @onclick="() => AddAsync(p.Product)">§ADD</button></td>
                 </tr>

@@ -98,6 +98,7 @@ public sealed record CartTestPlan(CartShape Shape, string BuyerRoute, string Buy
             Prices = priced,
             Settle = settle,
             Currency = currency,
+            HiddenText = project.ApiAuth && project.HiddenPriceText.Length > 0 ? project.HiddenPriceText : null,
             Tenanted = s.Tenanted || s.ProductTenant is not null || s.BuyerTenant is not null,
             NeedsOwner = ownerColumn is not null,
             OwnerValue = ownerValue,
@@ -159,6 +160,9 @@ public sealed record CartTestPlan(CartShape Shape, string BuyerRoute, string Buy
 
     public bool HasOrders => Shape.Orders is not null;
     public bool HasGuests => Shape.Session is not null && !Tenanted;
+
+    /// <summary> The text a caller who may not see prices gets (<c>HiddenPriceText</c>); null when prices are not hidden. </summary>
+    public string? HiddenText { get; init; }
     public string LedgerItemJson => "item";
 
     /// <summary> Keeps the parts of a test text that the project's cart has. </summary>
@@ -176,7 +180,7 @@ public sealed record CartTestPlan(CartShape Shape, string BuyerRoute, string Buy
             return source;
         }
         text = text.Replace("\r\n", "\n") + "\n";   // so a block closed on the last line is found
-        text = Block(Block(Block(text, "ORDERS", HasOrders), "HOLDS", LedgerRoute is not null), "GUESTS", HasGuests);
+        text = Block(Block(Block(Block(text, "ORDERS", HasOrders), "HOLDS", LedgerRoute is not null), "GUESTS", HasGuests && HiddenText is null), "HIDDEN", HasGuests && HiddenText is not null);
         text = Block(Block(Block(Block(text, "PRICES", Prices is not null), "SETTLE", Settle is not null && LedgerRoute is not null), "PARENTS", Parents.Count > 0), "NOPARENTS", Parents.Count == 0);
         return Block(Block(Block(Block(text, "TENANT", Tenanted), "OWNER", NeedsOwner), "CURRENCY", Shape.Currency is not null), "NOCURRENCY", Shape.Currency is null).TrimEnd('\n');
     }

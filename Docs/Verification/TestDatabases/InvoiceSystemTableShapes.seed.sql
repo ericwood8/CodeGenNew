@@ -15,6 +15,8 @@ DECLARE @t3 INT = (SELECT TenantId FROM dbo.Tenant WHERE Slug = 'fabrikam');
 DECLARE @c1 INT = (SELECT MIN(CustomerId) FROM dbo.Customer);
 DECLARE @c2 INT = (SELECT MIN(CustomerId) FROM dbo.Customer WHERE CustomerId > @c1);
 DECLARE @c3 INT = (SELECT MIN(CustomerId) FROM dbo.Customer WHERE CustomerId > @c2);
+-- the first customer buys at the wholesale price list (PriceGroupColumn)
+UPDATE dbo.Customer SET CustomerGroup = 'wholesale' WHERE CustomerId = @c1 AND CustomerGroup IS NULL;
 DECLARE @i1 INT = (SELECT MIN(ItemId) FROM dbo.Item);
 DECLARE @i2 INT = (SELECT MIN(ItemId) FROM dbo.Item WHERE ItemId > @i1);
 DECLARE @i3 INT = (SELECT MIN(ItemId) FROM dbo.Item WHERE ItemId > @i2);

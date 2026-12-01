@@ -25,7 +25,7 @@ public static class CartApiTests
             ("§NS", $"{project.ProjectName ?? "MyApp"}.Api.Tests"), ("§BUYERROUTE", plan.BuyerRoute), ("§BUYERBODY", Quote(plan.BuyerBody)), ("§BUYERKEY", plan.BuyerKeyJson),
             ("§PRODUCTROUTE", plan.ProductRoute), ("§PRODUCTBODY", Quote(plan.ProductBody)), ("§PRODUCTKEY", plan.ProductKeyJson), ("§NUMBERKEY", plan.NumberJson), ("§CARTROUTE", plan.CartRoute), ("§LEDGERROUTE", plan.LedgerRoute ?? ""),
             ("§PRICE", CartTestPlan.Price.ToString()), ("§NOMATCH", CartWords.NoMatch), ("§T_CLOSED", CartWords.ClosedType), ("§T_SHORT", CartWords.ShortStockType), ("§T_UNKNOWN", CartWords.UnknownType), ("§HEADER", CartWords.SessionHeader),
-            ("§ANONYMOUS", project.ApiAuth ? "ApiFixture.Anonymous()" : "ApiFixture.Client"),
+            ("§ANONYMOUS", project.ApiAuth ? "ApiFixture.Anonymous()" : "ApiFixture.Client"), ("§CSHIDDEN", CSharpText.Quote(plan.HiddenText ?? "")),
             .. PlaceValues(plan),
             ("§PARENTLINES", string.Concat(plan.Parents.Select(p => $"        body = body.Replace(\"{p.Token}\", (await ApiFixture.ExistingKeyAsync(\"{p.Route}\", \"{p.KeyJson}\", 1, \"{p.Table}\")).ToString());\n"))),
             .. PriceValues(plan, Quote), ("§CURRENCY", plan.Currency), ("§ORDERROUTE", plan.Settle?.OrderRoute ?? ""), ("§STATUSKEY", plan.Settle?.StatusJson ?? ""), ("§STATUS", plan.Settle?.Status ?? ""),
@@ -247,6 +247,23 @@ public class CartApiTests
     }
 
 »GUESTS
+«HIDDEN
+    [TestMethod]
+    public async Task Prices_are_hidden_until_sign_in()
+    {
+        var (_, product, number, _) = await StartAsync();
+        var anonymous = ApiFixture.Anonymous();
+        var hidden = (await ReadAsync(await anonymous.GetAsync($"§CARTROUTE/catalog?search={Uri.EscapeDataString(number)}"))).EnumerateArray().Single();
+        Assert.AreEqual(JsonValueKind.Null, hidden.GetProperty("price").ValueKind, "a visitor sees no price");
+        Assert.AreEqual(§CSHIDDEN, hidden.GetProperty("priceText").GetString());
+        Assert.AreEqual(HttpStatusCode.Forbidden, (await anonymous.PostAsync("§CARTROUTE/open-anonymous", null)).StatusCode, "a visitor gets no cart to add to");
+
+        var shown = (await ReadAsync(await ApiFixture.Client.GetAsync($"§CARTROUTE/catalog?search={Uri.EscapeDataString(number)}"))).EnumerateArray().Single();
+        Assert.AreEqual(product, shown.GetProperty("product").GetInt32());
+        Assert.AreEqual(JsonValueKind.Number, shown.GetProperty("price").ValueKind, "the same request signed in answers the price");
+    }
+
+»HIDDEN
 }
 """";
 }
@@ -260,27 +277,29 @@ public static class PythonCartTests
     // the dependency that stands in for the sign-in: an administrator, in the first tenant when the rows have one, and an owner when the cart's rows do
     private static string PythonSignIn(CartTestPlan plan, ProjectSettings project)
     {
+        // the routes a visitor also uses read the caller through optional_user, which the override of require_user does not reach
+        string open = plan.Shape.Session is null ? "" : "    app.dependency_overrides[optional_user] = lambda: app.dependency_overrides[require_user]()\n";
         string Line(string owner) => $"    app.dependency_overrides[require_user] = lambda: CurrentUser(name=\"zz_cart\", role={PythonNames.Str(project.AuthAdminRole)}, owner_id={owner}{(plan.Tenanted ? ", tenant_id=first_tenant()" : "")})\n";
         if (!plan.NeedsOwner)
-            return Line("None");
+            return Line("None") + open;
         // the owner's own key may be a listed row's, which is read before the person is an owner
         string value = plan.Parents.Count == 0 ? $"\"{plan.OwnerValue}\"" : $"filled(client, \"{plan.OwnerValue}\")";
-        return Line("None") + $"    owner = int({value})\n" + Line("owner");
+        return Line("None") + $"    owner = int({value})\n" + Line("owner") + open;
     }
 
     public static string File(DatabaseModel database, ProjectSettings project)
     {
         var plan = CartTestPlan.For(database, project)!;
         return TemplateText.FillAll(plan.Parts(Text), [
-            ("§AUTHIMPORT\n", project.ApiAuth ? "from app.auth import CurrentUser, require_user\n" : ""),
+            ("§AUTHIMPORT\n", project.ApiAuth ? "from app.auth import CurrentUser, require_user\n" + (plan.Shape.Session is null ? "" : "from app.routes.cart_routes import optional_user\n") : ""),
             ("§SIGNIN\n", !project.ApiAuth ? "" : PythonSignIn(plan, project)),
             ("§PARENTS", "[" + string.Join(", ", plan.Parents.Select(p => $"({PythonNames.Str(p.Token)}, {PythonNames.Str(p.Route)}, {PythonNames.Str(p.KeyJson)})")) + "]"),
             .. CartApiTests.PriceValues(plan, PythonNames.Str), ("§CURRENCY", plan.Currency), ("§ORDERROUTE", plan.Settle?.OrderRoute ?? ""), ("§STATUSKEY", plan.Settle?.StatusJson ?? ""), ("§STATUS", plan.Settle?.Status ?? ""),
-            ("§SIGNOUT\n", project.ApiAuth ? "    app.dependency_overrides.pop(require_user, None)\n" : ""),
+            ("§SIGNOUT\n", project.ApiAuth ? "    app.dependency_overrides.pop(require_user, None)\n" + (plan.Shape.Session is null ? "" : "    app.dependency_overrides.pop(optional_user, None)\n") : ""),
             ("§PYLOCATION", plan.PlaceToken is null ? "" : $", \"location\": int(filled(shop.client, \"{plan.PlaceToken}\"))"),
             ("§BUYERROUTE", PythonNames.Str(plan.BuyerRoute)), ("§BUYERBODY", PythonNames.Str(plan.BuyerBody)), ("§BUYERKEY", plan.BuyerKeyJson), ("§PRODUCTROUTE", PythonNames.Str(plan.ProductRoute)), ("§PRODUCTBODY", PythonNames.Str(plan.ProductBody)),
             ("§PRODUCTKEY", plan.ProductKeyJson), ("§NUMBERKEY", plan.NumberJson), ("§CARTROUTE", PythonNames.Str(plan.CartRoute)), ("§LEDGERROUTE", plan.LedgerRoute ?? ""), ("§PRICE", CartTestPlan.Price.ToString()),
-            ("§NOMATCH", CartWords.NoMatch), ("§T_CLOSED", CartWords.ClosedType), ("§T_SHORT", CartWords.ShortStockType), ("§HEADER", CartWords.SessionHeader),
+            ("§NOMATCH", CartWords.NoMatch), ("§T_CLOSED", CartWords.ClosedType), ("§T_SHORT", CartWords.ShortStockType), ("§HEADER", CartWords.SessionHeader), ("§PYHIDDEN", PythonNames.Str(plan.HiddenText ?? "")), ("§PYADMIN", PythonNames.Str(project.AuthAdminRole)),
         ]) + "\n";
     }
 
@@ -457,6 +476,22 @@ def test_a_visitor_cart_opens_with_its_key_only_and_is_taken_by_a_customer(shop)
     claimed = shop.client.post(f"{CARTS}/{cart}/claim", params={"customer": buyer}, headers=key)
     assert claimed.status_code == 200 and len(claimed.json()["cart"]["lines"]) == 1, claimed.text
 »GUESTS
+«HIDDEN
+
+
+def test_prices_are_hidden_until_sign_in(shop):
+    _, product, number, _ = shop.start()
+    shop.client.app.dependency_overrides.pop(optional_user, None)
+    hidden = shop.client.get(f"{CARTS}/catalog", params={"search": number})
+    assert hidden.status_code == 200 and [(row["price"], row["priceText"]) for row in hidden.json()] == [(None, §PYHIDDEN)], hidden.text
+    assert shop.client.post(f"{CARTS}/open-anonymous").status_code == 403, "a visitor gets no cart to add to"
+    shop.client.app.dependency_overrides[optional_user] = lambda: CurrentUser(name="zz_cart", role=§PYADMIN, owner_id=None)
+    try:
+        shown = shop.client.get(f"{CARTS}/catalog", params={"search": number})
+    finally:
+        shop.client.app.dependency_overrides.pop(optional_user, None)
+    assert shown.status_code == 200 and [row["product"] for row in shown.json()] == [product] and shown.json()[0]["price"] is not None, "the same request signed in answers the price: " + shown.text
+»HIDDEN
 """";
 }
 
@@ -479,7 +514,7 @@ public static class RustCartTests
             ("§BUYERROUTE", RustNames.Str(plan.BuyerRoute)), ("§BUYERBODY", RustTable.Raw(plan.BuyerBody)), ("§BUYERKEY", plan.BuyerKeyJson), ("§PRODUCTROUTE", RustNames.Str(plan.ProductRoute)), ("§PRODUCTBODY", RustTable.Raw(plan.ProductBody)),
             ("§PRODUCTKEY", plan.ProductKeyJson), ("§NUMBERKEY", plan.NumberJson), ("§CARTROUTE", RustNames.Str(plan.CartRoute)), ("§LEDGERROUTE", plan.LedgerRoute ?? ""), ("§PRICE", CartTestPlan.Price.ToString()),
             ("§NOMATCH", CartWords.NoMatch), ("§T_CLOSED", CartWords.ClosedType), ("§T_SHORT", CartWords.ShortStockType), ("§HEADER", CartWords.SessionHeader.ToLowerInvariant()),
-            ("§ANONYMOUS", project.ApiAuth ? "api.anonymous()" : "api.clone()"),
+            ("§ANONYMOUS", project.ApiAuth ? "api.anonymous()" : "api.clone()"), ("§RSHIDDEN", Rust.RustNames.Str(plan.HiddenText ?? "")),
             ("§RSLOCATION", plan.PlaceToken is null ? "" : $", \"location\": filled(&api, \"{plan.PlaceToken}\").await.parse::<i64>().unwrap_or(0)"), ("§RSQUERY", plan.PlaceToken is null ? "" : "&location={}"),
             ("§RSARG", plan.PlaceToken is null ? "" : $", filled(&api, \"{plan.PlaceToken}\").await"),
             ("§PARENTS", string.Join(", ", plan.Parents.Select(p => $"({RustNames.Str(p.Token)}, {RustNames.Str(p.Route)}, {RustNames.Str(p.KeyJson)})"))),
@@ -682,5 +717,22 @@ async fn a_visitor_cart_opens_with_its_key_only_and_is_taken_by_a_customer() {
     assert_eq!(claimed.json()["cart"]["lines"].as_array().map(Vec::len), Some(1));
 }
 »GUESTS
+«HIDDEN
+
+#[tokio::test]
+async fn prices_are_hidden_until_sign_in() {
+    let Some(api) = Client::start().await else { return };
+    let (_, product, number, _) = start(&api).await;
+    let anonymous = §ANONYMOUS;
+    let hidden = anonymous.get(&format!("{CARTS}/catalog?search={number}")).await;
+    assert!(hidden.json()[0]["price"].is_null(), "{}", hidden.body);
+    assert_eq!(hidden.json()[0]["priceText"], §RSHIDDEN, "{}", hidden.body);
+    let refused = anonymous.send(Method::POST, &format!("{CARTS}/open-anonymous"), None).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN, "a visitor gets no cart to add to: {}", refused.body);
+    let shown = api.get(&format!("{CARTS}/catalog?search={number}")).await;
+    assert_eq!(shown.json()[0]["product"], product, "{}", shown.body);
+    assert!(!shown.json()[0]["price"].is_null(), "the same request signed in answers the price: {}", shown.body);
+}
+»HIDDEN
 """";
 }

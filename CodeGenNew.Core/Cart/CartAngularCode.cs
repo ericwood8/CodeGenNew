@@ -166,7 +166,7 @@ export function rememberCustomer(customer: number | null): void {
 
 «VISITORS
 // ---- the cart of a visitor who has not signed in, kept by its session key ----
-export interface Offered { product: number; number: string; description: string; price: number | null }
+export interface Offered { product: number; number: string; description: string; price: number | null; priceText?: string | null }
 
 export interface Visit { id: number; session: string }
 

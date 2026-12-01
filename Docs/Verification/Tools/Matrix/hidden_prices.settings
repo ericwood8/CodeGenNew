@@ -1,0 +1,26 @@
+# prices hidden until sign-in and priced by customer group: python matrix_check.py Hide --settings-file Matrix/hidden_prices.settings --frontend  (React and Angular share a folder: one at a time)
+@schema=hidden_prices
+@stack=api,python,rust,blazor,uno,winui3,react
+CartTable=ShopCart
+CartOrderTable=ShopOrder
+CartOrderLineTable=ShopOrderLine
+SavedListTables=ShopList:ShopListItem
+PriceListTables=ShopPrice:ShopPriceListId:ShopProductId:MinQuantity:UnitPrice:ShopPriceList:CurrencyCode:ValidFrom:ValidTo:CustomerGroup
+AccessMode=Ef
+ApiAuth=true
+Auth=true
+UserTable=ShopUser
+UserNameColumn=Login
+UserAdminColumn=IsAdministrator
+UserRoleColumn=Role
+CartAnonymous=true
+CartUserBuyerColumn=ShopBuyerId
+HiddenPriceText=Call for price
+PriceViewRoles=Pricing
+PriceGroupColumn=ShopBuyer.CustomerGroup
+ApiTests=true
+PythonTests=true
+RustTests=true
+BlazorTests=true
+DesktopTests=true
+ReactTests=true

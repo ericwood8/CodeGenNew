@@ -1,5 +1,6 @@
 using System.Text;
 using CodeGenNew.Core.OrderQuantity;
+using CodeGenNew.Core.Price;
 
 namespace CodeGenNew.Core.Cart;
 
@@ -35,7 +36,7 @@ public static class CartDesktopCode
 
     public static string Page(CartScreenPlan plan, string ns, string servicesUsing) => Fill(PageText, plan, ("§NS", ns), ("§USING", servicesUsing));
 
-    public static string UnoService(CartScreenPlan plan, string ns, string viewNamespace) => Fill(UnoServiceText, plan, ("§NS", ns), ("§CHOICE", viewNamespace + ".ShoppingChoice"),
+    public static string UnoService(CartScreenPlan plan, string ns, string viewNamespace) => Fill(UnoServiceText, plan, ("§NS", ns), ("§CHOICE", "ShoppingChoice"),
         ("§LISTROUTE", plan.Shape.Lists is { } lists ? Api.ApiRequests.Route(lists.List) : ""), ("§LISTBUYER", plan.Shape.Lists is { } named ? Naming.JsonNames.Camel(named.Buyer.Name) : ""));
 
     private const string ContractText = """
@@ -63,6 +64,14 @@ public record ShoppingCustomer(int Id, string Name);
 
 /// <summary> A refusal of the cart, with the sentence the screen writes. </summary>
 public class ShoppingCartException(string message) : Exception(message);
+
+/// <summary> The customer last worked with, shared by the shopping cart page and the bar of the product list. </summary>
+public static class ShoppingChoice
+{
+    public static int? Customer { get; set; }
+    /// <summary> The quantity the bar was last given, which the button of a product row adds. </summary>
+    public static decimal Quantity { get; set; } = 1;
+}
 
 /// <summary> What the shopping cart page does. Every call that fills the cart sets a product's quantity, so a call made twice changes nothing. </summary>
 public interface IShoppingCart
@@ -98,14 +107,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 §USING
 namespace §NS;
-
-/// <summary> The customer last worked with, shared by the shopping cart page and the bar of the product list. </summary>
-public static class ShoppingChoice
-{
-    public static int? Customer { get; set; }
-    /// <summary> The quantity the bar was last given, which the button of a product row adds. </summary>
-    public static decimal Quantity { get; set; } = 1;
-}
 
 /// <summary> The buttons of the product rows and of the saved list rows; each says what happened in a dialog. </summary>
 public static class ShoppingRows
@@ -521,6 +522,10 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         // what the signed-in person reaches: their owners' rows (OwnedTables) and, as a buyer (CartUserBuyerColumn), their own
         bool signsIn = Tenant.TenantPlan.HasDesktopSignIn(project);
         var person = signsIn ? s.Person : null;
+        // HiddenPriceText and PriceGroupColumn: the app has no visitors, so only a person without a role of PriceViewRoles is refused; a buyer is priced by their group
+        var access = PriceAccessPlan.For(database, project);
+        bool refusesPrices = signsIn && access is { Hides: true } && access.Roles.Count > 0;
+        string needPrices = refusesPrices ? "        await NeedPricesAsync();" : "";
         var prices_ = s.Prices;
         bool owned = signsIn && (s.Owner is not null || o?.Owner is not null || lists?.Owner is not null || s.ProductOwner is not null || prices_ is { Owner: not null } or { ListOwner: not null }
             || s.OwnerThrough is not null || o?.Through is not null || lists?.Through is not null || s.ProductThrough is not null);
@@ -564,6 +569,18 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
             L("    }");
             L();
         }
+        if (refusesPrices)
+        {
+            L("    // HiddenPriceText: a buyer sees their own prices, anyone else needs a role of PriceViewRoles");
+            L(person is null ? "    private static Task NeedPricesAsync()" : "    private async Task NeedPricesAsync()");
+            L("    {");
+            L($"        if (!DesktopSession.HasRole([{WriteRolePlan.Literal(access!.Roles)}]){(person is null ? "" : " && await MineAsync() is null")})");
+            L($"            throw Refuse({CSharpText.Quote(access.HiddenText!)});");
+            if (person is null)
+                L("        return Task.CompletedTask;");
+            L("    }");
+            L();
+        }
         string buyerName = s.BuyerName is null ? $"x.{N(s.BuyerKey)}.ToString()" : Text(s.BuyerName, "x");
         L("    public Task<List<ShoppingCustomer>> CustomersAsync(string search) => InTurn(async () =>");
         L("    {");
@@ -589,6 +606,8 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         L();
         L($"    private async Task<{cart}> FindAsync(int id, bool needOpen)");
         L("    {");
+        if (refusesPrices)
+            L(needPrices);
         L($"        var cart = await {carts}.AsNoTracking().FirstOrDefaultAsync(x => x.{N(s.Key)} == id) ?? throw Refuse(\"{CartWords.NoCart}\");");
         if (person is not null)
             L($"        if (await MineAsync() is {{ }} mine && cart.{N(s.Buyer)} != mine)\n            throw Refuse(\"{CartWords.NoCart}\");");
@@ -623,10 +642,24 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
                 L(limited.TrimEnd('\n'));
             string listOwned = owned && p.ListOwner is { } listOwner ? $" && (seen == null || seen.Contains(l.{N(listOwner)}))" : "";
             string rowOwned = owned && p.Owner is { } rowOwner ? $" && (seen == null || seen.Contains(x.{N(rowOwner)}))" : "";
-            L($"        var lists = _context.Set<{p.ListTable.TableName}>().AsNoTracking().Where(l => l.{N(p.Currency)}.ToUpper() == asked && l.{N(p.ValidFrom)} <= day && (l.{N(p.ValidTo)} == null || l.{N(p.ValidTo)} >= day){noGroup}{listOwned}).Select(l => l.{N(p.ListKey)});");
-            L($"        var rows = await _context.Set<{p.Table.TableName}>().AsNoTracking().Where(x => x.{N(p.Item)} == product && lists.Contains(x.{N(p.List)}){rowOwned}).ToListAsync();");
-            L($"        if (rows.Where(x => (decimal)x.{N(p.MinQuantity)} <= quantity).OrderByDescending(x => (decimal)x.{N(p.MinQuantity)}).ThenByDescending(x => x.{N(p.Key)}).FirstOrDefault() is {{ }} row)");
-            L($"            return (decimal)row.{N(p.Price)};");
+            // PriceGroupColumn: the lists of the buyer's group first, then the lists with no group
+            bool grouped = access?.Group is not null && p.Group is not null;
+            if (grouped)
+            {
+                var g = access!.Group!;
+                L($"        var buyerGroup = await _context.Set<{g.Table.TableName}>().AsNoTracking().Where(x => x.{N(g.Key)} == cart.{N(s.Buyer)}).Select(x => x.{N(g.Column)}).FirstOrDefaultAsync();");
+                L("        string? held = string.IsNullOrWhiteSpace(buyerGroup) ? null : buyerGroup.Trim().ToUpperInvariant();");
+                L("        foreach (string? wanted in held is null ? new string?[] { null } : new string?[] { held, null })");
+                L("        {");
+                noGroup = $" && (wanted == null ? l.{N(p.Group!)} == null : l.{N(p.Group!)} != null && l.{N(p.Group!)}!.ToUpper() == wanted)";
+            }
+            string pad = grouped ? "    " : "";
+            L($"{pad}        var lists = _context.Set<{p.ListTable.TableName}>().AsNoTracking().Where(l => l.{N(p.Currency)}.ToUpper() == asked && l.{N(p.ValidFrom)} <= day && (l.{N(p.ValidTo)} == null || l.{N(p.ValidTo)} >= day){noGroup}{listOwned}).Select(l => l.{N(p.ListKey)});");
+            L($"{pad}        var rows = await _context.Set<{p.Table.TableName}>().AsNoTracking().Where(x => x.{N(p.Item)} == product && lists.Contains(x.{N(p.List)}){rowOwned}).ToListAsync();");
+            L($"{pad}        if (rows.Where(x => (decimal)x.{N(p.MinQuantity)} <= quantity).OrderByDescending(x => (decimal)x.{N(p.MinQuantity)}).ThenByDescending(x => x.{N(p.Key)}).FirstOrDefault() is {{ }} row)");
+            L($"{pad}            return (decimal)row.{N(p.Price)};");
+            if (grouped)
+                L("        }");
         }
         L(s.Price is null ? "        return null;" : $"        return await {products}.AsNoTracking().Where(x => x.{N(s.ProductKey)} == product).Select(x => (decimal?)x.{N(s.Price)}).FirstOrDefaultAsync();");
         L("    }");
@@ -710,6 +743,8 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
 
         L("    public Task<ShoppingCart> OpenAsync(int customer) => InTurn(async () =>");
         L("    {");
+        if (refusesPrices)
+            L(needPrices);
         if (person is not null)
             L("        await OnlyMineAsync(customer);");
         if (owned && s.OwnerThrough is not null)
@@ -774,6 +809,8 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         // ---- choices ----
         L("    public Task<ShoppingChoices> ChoicesAsync(int customer) => InTurn(async () =>");
         L("    {");
+        if (refusesPrices)
+            L(needPrices);
         if (person is not null)
             L("        await OnlyMineAsync(customer);");
         if (o is not null)

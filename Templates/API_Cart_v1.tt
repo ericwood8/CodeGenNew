@@ -22,6 +22,7 @@
     // ==========================================================================================
 
     var problems = CartPlan.Problems(Database, Project);
+    problems.AddRange(CodeGenNew.Core.Price.PriceAccessPlan.Problems(Database, Project));
     if (problems.Count > 0)
     {
         Error(string.Join(" | ", problems));

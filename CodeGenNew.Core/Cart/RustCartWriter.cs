@@ -1,5 +1,6 @@
 using System.Text;
 using CodeGenNew.Core.OrderQuantity;
+using CodeGenNew.Core.Price;
 using CodeGenNew.Core.Rust;
 using CodeGenNew.Core.Sql;
 
@@ -28,9 +29,13 @@ public static class RustCartWriter
         bool ownedRows = s.Owner is not null || o?.Owner is not null || lists?.Owner is not null || s.ProductOwner is not null || prices_ is { Owner: not null } or { ListOwner: not null }
             || s.OwnerThrough is not null || o?.Through is not null || lists?.Through is not null || s.ProductThrough is not null;
         bool tenanted = s.Tenanted || s.ProductTenant is not null || s.BuyerTenant is not null || pricesLimited && prices_!.Owner is null && prices_.ListOwner is null;
-        bool who = project.ApiAuth && (ownedRows || tenanted || person is not null);
+        // HiddenPriceText and PriceGroupColumn: who sees the cart's prices and which price list is theirs
+        var access = PriceAccessPlan.For(database, project);
+        bool hides = access is { Hides: true };
+        bool narrowedByCaller = project.ApiAuth && (ownedRows || tenanted || person is not null);
+        bool who = narrowedByCaller || hides;
         // a visitor of a project with tenants works in the tenant the host name names
-        bool byHost = guests && project.ApiAuth && who && project.TenantTable is not null;
+        bool byHost = guests && project.ApiAuth && narrowedByCaller && project.TenantTable is not null;
         // the signed-in person and the session key of a visitor, taken from the request
         bool called = who || guests;
         var archive = s.Archive is null || (s.Touched ?? s.Created) is null ? null : s.Archive;
@@ -285,7 +290,9 @@ public static class RustCartWriter
                 columns.Add(s.Tenant);
                 values.Add("caller.tenant()?");
             }
-            L($"async fn open_guest(State(pool): State<Pool>, {(byHost ? "caller: Caller, " : "")}Query(query): Query<OpenQuery>) -> ApiResult<Json<serde_json::Value>> {{");
+            L($"async fn open_guest(State(pool): State<Pool>, {(byHost || hides ? "caller: Caller, " : "")}Query(query): Query<OpenQuery>) -> ApiResult<Json<serde_json::Value>> {{");
+            if (hides)
+                L("    need_prices(&pool, caller.user.as_ref()).await?;");
             L("    let key = format!(\"{}{}\", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple());");
             b.Append(Insert(cart.Table, columns.Select(Q), values, Q(s.Key), "&pool", "    ", mySql, big, "id"));
             L(byHost ? "    let caller = Caller { guest: Some(hashed(&key)), ..caller };" : $"    let caller = Caller {{ {(project.ApiAuth ? "user: None, " : "")}guest: Some(hashed(&key)) }};");
@@ -482,6 +489,8 @@ public static class RustCartWriter
 
         L(TemplateText.FillAll(SharedText, ("§INVALIDTITLE", CartWords.InvalidTitle), ("§INVALIDTYPE", CartWords.InvalidType), ("§UNKNOWNTITLE", CartWords.UnknownTitle), ("§UNKNOWNTYPE", CartWords.UnknownType),
             ("§CLOSEDTITLE", CartWords.ClosedTitle), ("§CLOSEDTYPE", CartWords.ClosedType), ("§CLOSED", CartWords.Closed)));
+        if (access is not null)
+            b.Append(RustPriceAccess.Helpers(access, project, database.Dialect, false));
 
         if (ownedRows)
         {
@@ -529,6 +538,8 @@ public static class RustCartWriter
         L();
         string currencySelect = s.Currency is null ? $"'{currencyDefault}'" : $"COALESCE({Q(s.Currency)}, '{currencyDefault}')";
         L($"async fn find_cart(pool: &Pool, id: i64, need_open: bool{inner}) -> ApiResult<CartRow> {{");
+        if (hides)
+            L("    need_prices(pool, caller.user.as_ref()).await?;");
         string keyColumn = guests ? Q(s.Session!) : "CAST(NULL AS CHAR(64))";
         L($"    let mut builder = {Start($"SELECT {Int(s.Key)}, {Int(s.Buyer)}, {Q(s.Status)}, {currencySelect}, {keyColumn} FROM {cart.Table} WHERE {Q(s.Key)} = ")};");
         L("    builder.push_bind(id);");
@@ -568,7 +579,9 @@ public static class RustCartWriter
         // ---- price ----
         string productType = Bare(item.FieldOf(s.ItemProduct).Type);
         L($"/// Today's price of a product for the quantity{(s.Prices is null ? "" : " (the price list of the cart's currency, else the product's own price)")}; None when there is none.");
-        L($"async fn price_of(pool: &Pool, currency: &str, product: i64, quantity: f64{inner}) -> ApiResult<Option<f64>> {{");
+        L($"async fn price_of(pool: &Pool, currency: &str, {(access?.Group is null ? "" : "buyer: Option<i64>, ")}product: i64, quantity: f64{inner}) -> ApiResult<Option<f64>> {{");
+        if (access?.Group is not null)
+            L(s.Prices is null ? "    let _ = buyer;" : "    let group = buyer_group(pool, buyer).await?;");
         if (called && !pricesLimited)
             L("    let _ = caller;");
         if (s.Prices is { } prices)
@@ -593,7 +606,7 @@ public static class RustCartWriter
                 L($"    let allowed: Vec<{keyType}> = builder.build_query_scalar::<i64>().fetch_all(pool).await?.into_iter().map(|key| key as {keyType}).collect();");
                 allowedKeys = "Some(&allowed)";
             }
-            L($"    if let Some(row) = crate::routes::{priceTable.Module}::find_price(pool, product as {itemType}, quantity, chrono::Local::now().date_naive(), &currency.to_uppercase(), None, {allowedKeys}).await? {{");
+            L($"    if let Some(row) = crate::routes::{priceTable.Module}::find_price(pool, product as {itemType}, quantity, chrono::Local::now().date_naive(), &currency.to_uppercase(), {(access?.Group is null ? "None" : "group.as_deref()")}, {allowedKeys}).await? {{");
             L(field.IsOption ? $"        return Ok(row.{field.Name}.map(|price| price.to_string().parse().unwrap_or_default()));" : $"        return Ok(Some(row.{field.Name}.to_string().parse().unwrap_or_default()));");
             L("    }");
         }
@@ -650,7 +663,7 @@ public static class RustCartWriter
         L("    builder.push_bind(product);");
         b.Append(Narrow(s.ProductOwner, s.ProductTenant, via: s.ProductThrough));
         L($"    if builder.build_query_scalar::<i64>().fetch_one(pool).await? == 0 {{\n        return Ok(Some(\"{CartWords.NoProduct}\".to_string()));\n    }}");
-        L($"    let Some(price) = price_of(pool, &cart.currency, product, quantity{hand}).await? else {{ return Ok(Some(\"{CartWords.NoPrice}\".to_string())) }};");
+        L($"    let Some(price) = price_of(pool, &cart.currency, {(access?.Group is null ? "" : "cart.buyer, ")}product, quantity{hand}).await? else {{ return Ok(Some(\"{CartWords.NoPrice}\".to_string())) }};");
         L($"    let mut builder = {Start($"SELECT {Int(s.ItemKey)}, {Real(s.Quantity)} FROM {item.Table} WHERE {Q(s.ItemCart)} = ")};");
         L($"    builder.push_bind(cart.id){Push($" AND {Q(s.ItemProduct)} = ")}.push_bind(product);");
         L("    let line = builder.build_query_as::<(i64, f64)>().fetch_optional(pool).await?;");
@@ -775,6 +788,8 @@ public static class RustCartWriter
             b.Append(Narrow(s.OwnerThrough?.Owner, s.BuyerTenant));
         }
         L($"async fn open_cart(State(pool): State<Pool>, {param}Query(query): Query<OpenQuery>) -> ApiResult<Json<CartView>> {{");
+        if (hides)
+            L("    need_prices(&pool, caller.user.as_ref()).await?;");
         Customer();
         if (s.Tenant is not null)
             L($"    if caller.user()?.tenant_id.is_none() {{\n        return Err(invalid(\"{CartWords.NeedsTenant}\"));\n    }}");
@@ -827,6 +842,8 @@ public static class RustCartWriter
         if (person is not null)
         {
             L($"async fn own(State(pool): State<Pool>, {param.TrimEnd(' ', ',')}) -> ApiResult<Json<serde_json::Value>> {{");
+            if (hides)
+                L("    need_prices(&pool, caller.user.as_ref()).await?;");
             L("    Ok(Json(serde_json::json!({ \"customer\": own_buyer(&pool, &caller).await? })))");
             L("}");
             L();
@@ -844,6 +861,8 @@ public static class RustCartWriter
         L();
         L("/// What a customer's cart can be filled from: the orders and the saved lists.");
         L($"async fn choices(State(pool): State<Pool>, {param}Query(query): Query<OpenQuery>) -> ApiResult<Json<Choices>> {{");
+        if (hides)
+            L("    need_prices(&pool, caller.user.as_ref()).await?;");
         if (called && person is null && o?.Owner is null && o?.Tenant is null && lists?.Owner is null && lists?.Tenant is null && o?.Through is null && lists?.Through is null)
             L("    let _ = &caller;");
         Customer();
@@ -969,7 +988,7 @@ public static class RustCartWriter
                 b.Append(Narrow(s.ProductOwner, s.ProductTenant, "        ", s.ProductThrough));
                 L($"        if builder.build_query_scalar::<i64>().fetch_one(&pool).await? == 0 {{\n            return Err(invalid(\"{CartWords.NoProduct}\"));\n        }}");
             }
-            L($"        let Some(price) = price_of(&pool, &cart.currency, *product, *quantity{pass}).await? else {{ return Err(invalid(\"{CartWords.NoPrice}\")) }};");
+            L($"        let Some(price) = price_of(&pool, &cart.currency, {(access?.Group is null ? "" : "cart.buyer, ")}*product, *quantity{pass}).await? else {{ return Err(invalid(\"{CartWords.NoPrice}\")) }};");
             L("        if (price - held).abs() > 1e-9 {");
             L($"            let mut builder = {Start($"UPDATE {item.Table} SET {Q(s.UnitPrice)} = ")};");
             L($"            builder.push_bind(price){Push($" WHERE {Q(s.ItemKey)} = ")}.push_bind(*key);");
@@ -1105,6 +1124,11 @@ public static class RustCartWriter
             L("    number: String,");
             L("    description: String,");
             L("    price: Option<f64>,");
+            if (hides)
+            {
+                L("    #[serde(rename = \"priceText\")]");
+                L("    price_text: Option<&'static str>,");
+            }
             L("}");
             L();
             L("#[derive(Deserialize)]");
@@ -1113,14 +1137,18 @@ public static class RustCartWriter
             L("}");
             L();
             L("/// The products a visitor may search: number, description and today's price for one.");
-            L($"async fn catalog(State(pool): State<Pool>, {(byHost ? "caller: Caller, " : "")}Query(query): Query<Search>) -> ApiResult<Json<Vec<Offered>>> {{");
+            L($"async fn catalog(State(pool): State<Pool>, {(byHost || hides ? "caller: Caller, " : "")}Query(query): Query<Search>) -> ApiResult<Json<Vec<Offered>>> {{");
             // a visitor has neither a sign-in nor, here, a session key
             var empty = new List<string>();
             if (project.ApiAuth)
                 empty.Add("user: None");
             empty.Add("guest: None");
-            if (!byHost)
+            if (!byHost && !hides)
                 L($"    let caller = Caller {{ {string.Join(", ", empty)} }};");
+            if (hides)
+                L("    let sees = sees_prices(&pool, caller.user.as_ref()).await?;");
+            if (access?.Group is not null)
+                L(person is not null && (byHost || hides) ? "    let buyer = own_buyer(&pool, &caller).await?;" : "    let buyer: Option<i64> = None;");
             L("    let wanted = query.search.unwrap_or_default().trim().to_lowercase();");
             L($"    let mut builder = {Start($"SELECT {Int(s.ProductKey)}, {number}, {description} FROM {productTable.Table} WHERE 1 = 1")};");
             b.Append(Narrow(null, s.ProductTenant));
@@ -1137,8 +1165,9 @@ public static class RustCartWriter
             L("    let rows = builder.build_query_as::<(i64, String, String)>().fetch_all(&pool).await?;");
             L("    let mut found = Vec::with_capacity(rows.len());");
             L("    for (product, number, description) in rows {");
-            L($"        let price = price_of(&pool, \"{currencyDefault}\", product, 1.0{(called ? ", &caller" : "")}).await?;");
-            L("        found.push(Offered { product, number, description, price });");
+            string offered = $"price_of(&pool, \"{currencyDefault}\", {(access?.Group is null ? "" : "buyer, ")}product, 1.0{(called ? ", &caller" : "")}).await?";
+            L(hides ? $"        let price = if sees {{ {offered} }} else {{ None }};" : $"        let price = {offered};");
+            L(hides ? $"        found.push(Offered {{ product, number, description, price, price_text: if sees {{ None }} else {{ Some({RustNames.Str(access!.HiddenText!)}) }} }});" : "        found.push(Offered { product, number, description, price });");
             L("    }");
             L("    Ok(Json(found))");
             L("}");

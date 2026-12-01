@@ -1,12 +1,13 @@
 """Plays the cart with a sign-in over a scratch SQLite copy of Schemas/cart.sql plus a user table, for the ASP.NET, Python and Rust APIs.
 
-  python cart_auth_run.py [--kind person|owner|parent|tenant|host] [--stack api,python,rust] [--port 5199] [--python <python with the generated requirements>] [--no-generate]
+  python cart_auth_run.py [--kind person|owner|parent|tenant|host|hidden] [--stack api,python,rust] [--port 5199] [--python <python with the generated requirements>] [--no-generate]
 
 person: CartUserBuyerColumn (a person who is a customer reaches only that customer's carts) and anonymous carts beside the sign-in.
 owner: a product table limited to an owner (OwnedTables): a person buys only their owner's products.
 parent: buyers and suppliers have an owner, so carts, orders, lists and products are owned through them.
 tenant: every cart table belongs to a tenant; a person of one tenant reaches no cart, product or order of the other.
 host: the tenant tables with anonymous carts; a visitor's tenant is the one the host name (north.localhost) names.
+hidden: HiddenPriceText, PriceViewRoles and PriceGroupColumn: the same requests signed out, as a buyer of a customer group, as staff with and without the role.
 
 The administrator's name and password are made up for the run; the other people are rows that copy the administrator's password hash. Prints one line per check."""
 import argparse
@@ -35,6 +36,8 @@ KINDS = {
     "parent": ["OwnedTables=ShopBuyer:SellerId,ShopSupplier:SellerId", "UserOwnerColumn=SellerId"],
     "tenant": ["TenantTable=Tenant", "TenantMembership=UserTenant:ShopUserId:MemberTenantId"],
     "host": ["TenantTable=Tenant", "TenantMembership=UserTenant:ShopUserId:MemberTenantId", "TenantHostColumn=Slug", "CartAnonymous=true"],
+    "hidden": ["CartUserBuyerColumn=ShopBuyerId", "CartAnonymous=true", "HiddenPriceText=Call for price", "PriceViewRoles=Pricing", "PriceGroupColumn=ShopBuyer.CustomerGroup", "UserRoleColumn=Role",
+               "PriceListTables=ShopPrice:ShopPriceListId:ShopProductId:MinQuantity:UnitPrice:ShopPriceList:CurrencyCode:ValidFrom:ValidTo:CustomerGroup"],
 }
 USERS = """
 CREATE TABLE ShopUser (
@@ -51,6 +54,16 @@ TENANT_TABLES = ["ShopBuyer", "ShopProduct", "ShopPriceList", "ShopPrice", "Shop
 
 def schema(kind):
     text = (TOOLS / "Schemas" / "cart.sql").read_text(encoding="utf-8") + USERS
+    if kind == "hidden":
+        text = text.replace("IsAdministrator BOOLEAN NOT NULL DEFAULT 0\n);", "IsAdministrator BOOLEAN NOT NULL DEFAULT 0,\n    Role VARCHAR(20) NULL\n);")
+        # the first buyer is a wholesale customer, with a price list of their group
+        return text + """
+ALTER TABLE ShopBuyer ADD COLUMN CustomerGroup VARCHAR(20) NULL;
+ALTER TABLE ShopPriceList ADD COLUMN CustomerGroup VARCHAR(20) NULL;
+UPDATE ShopBuyer SET CustomerGroup = 'wholesale' WHERE ShopBuyerId = 1;
+INSERT INTO ShopPriceList (Name, CurrencyCode, ValidFrom, CustomerGroup) VALUES ('Wholesale', 'USD', '2000-01-01', 'wholesale');
+INSERT INTO ShopPrice (ShopPriceListId, ShopProductId, MinQuantity, UnitPrice) VALUES (2, 2, 1, 0.20);
+"""
     if kind == "parent":
         # buyers and suppliers have an owner; carts, orders and lists belong to their buyer's, products to their supplier's
         text = "CREATE TABLE ShopSupplier (ShopSupplierId INTEGER PRIMARY KEY AUTOINCREMENT, Name VARCHAR(60) NOT NULL, SellerId INTEGER NOT NULL);\n" + text
@@ -127,6 +140,50 @@ def checks(kind, stack, base, database, password):
         answers = [anonymous.get(f"{CARTS}/catalog") for _ in range(70)]
         check("and too many requests from one address are refused", answers[-1].status_code == 429 and "cart-too-many" in answers[-1].text, (answers[-1].status_code, answers[-1].text))
         check("while a signed-in person is not counted", buyer.get(f"{CARTS}/catalog").status_code == 200)
+    elif kind == "hidden":
+        person("buyer", buyer=1)
+        person("retail", buyer=2)
+        person("clerk")
+        pricing = person("pricing")
+        write("UPDATE ShopUser SET Role = 'Pricing' WHERE ShopUserId = ?", pricing)
+        admin, buyer, retail, clerk, staff = (login(base, name, password) for name in (os.environ["API_USER"], "buyer", "retail", "clerk", "pricing"))
+
+        def offered(client, number):
+            reply = client.get(f"{CARTS}/catalog", params={"search": number})
+            return reply.status_code, [(row.get("price"), row.get("priceText")) for row in reply.json() if row["number"] == number]
+
+        def asked(client, **more):
+            return client.get("/api/shopprices/price", params={"item": 2, "currency": "USD", **more})
+
+        def amount(reply):
+            body = reply.json()
+            return float(body.get("unitPrice", body.get("UnitPrice", -1)))
+
+        check("a visitor sees the products with the text in place of the price", offered(anonymous, "BOLT-1") == (200, [(None, "Call for price")]), offered(anonymous, "BOLT-1"))
+        refused = anonymous.post(f"{CARTS}/open-anonymous")
+        check("and gets no cart", problem(refused, 403, "price-hidden", "Call for price"), refused.text)
+        added = put(anonymous, 1, 2, 1, {"X-Cart-Session": "none"})
+        check("nor adds a priced item", problem(added, 403, "price-hidden", "Call for price"), added.text)
+        check("nor looks a price up", asked(anonymous).status_code == 401, asked(anonymous).text)
+        check("a buyer signed in sees the price of their group", offered(buyer, "BOLT-1")[1][0][0] == 0.2, offered(buyer, "BOLT-1"))
+        check("another buyer sees the ordinary price", offered(retail, "BOLT-1")[1][0][0] == 0.4, offered(retail, "BOLT-1"))
+        check("the lookup answers a buyer with their group's list", asked(buyer).status_code == 200 and amount(asked(buyer)) == 0.2, asked(buyer).text)
+        check("whatever group they ask for", amount(asked(retail, group="wholesale")) == 0.4 and amount(asked(buyer, group="other")) == 0.2, asked(retail, group="wholesale").text)
+        check("but a buyer does not read the price rows", buyer.get("/api/shopprices").status_code == 403 and buyer.get("/api/shoppricelists").status_code == 403, buyer.get("/api/shopprices").text)
+        mine = buyer.post(f"{CARTS}/open")
+        check("a buyer opens their cart", mine.status_code == 200, mine.text)
+        filled = put(buyer, mine.json()["id"], 2, 1)
+        check("and it is filled at their group's price", filled.status_code == 200 and float(filled.json()["lines"][0]["unitPrice"]) == 0.2, filled.text)
+        bought = buyer.post(f"{CARTS}/{mine.json()['id']}/checkout")
+        check("and checked out", bought.status_code == 200, bought.text)
+        for label, reply in (("the lookup", asked(clerk)), ("a cart", clerk.post(f"{CARTS}/open", params={"customer": 1}))):
+            check(f"staff without the role are refused {label}", problem(reply, 403, "price-hidden", "Call for price"), reply.text)
+        check("and see the text in the catalog", offered(clerk, "BOLT-1") == (200, [(None, "Call for price")]), offered(clerk, "BOLT-1"))
+        check("staff with the role see prices", offered(staff, "BOLT-1")[1][0][0] == 0.4 and asked(staff).status_code == 200, offered(staff, "BOLT-1"))
+        check("ask any group", amount(asked(staff, group="wholesale")) == 0.2, asked(staff, group="wholesale").text)
+        check("and read the price rows", staff.get("/api/shopprices").status_code == 200 and admin.get("/api/shopprices").status_code == 200, staff.get("/api/shopprices").text)
+        theirs = staff.post(f"{CARTS}/open", params={"customer": 1}).json()["id"]
+        check("a customer's cart is priced at that customer's group, whoever fills it", float(put(staff, theirs, 2, 1).json()["lines"][0]["unitPrice"]) == 0.2, put(staff, theirs, 2, 1).text)
     elif kind == "owner":
         person("seller", seller=7)
         admin, seller = login(base, os.environ["API_USER"], password), login(base, "seller", password)

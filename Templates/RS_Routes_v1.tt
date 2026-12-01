@@ -130,6 +130,8 @@
     bool catalogRoutes = catalogShape is not null;
     var stockLevel = !log && !tenantTable ? RustStockWriter.LevelFor(StockPlan.ForLevel(Model, Project), t, keyType) : null;   // StockTables: the level table refuses a change of the quantities by hand
     var priceNames = RustPriceWriter.NamesFor(pricePlan, t, pricePlan is null ? null : RustTable.Of(pricePlan.ListTable, Project), DialectInfo.For(Model.Dialect), keyType);
+    // HiddenPriceText and PriceGroupColumn: who the price lookup answers, and with which group's list
+    var priceAccess = priceNames is null ? null : CodeGenNew.Core.Price.PriceAccessPlan.ForLookup(RatePlan.Remembered(Project), Project);
     // RateDocuments: the currency is trimmed and upper case, the rate in force on the day is fixed on create and kept while the currency and day stay, and the converted amount is the amount times the rate
     // TaxLines: the line carries the rate of its category, the tax is worked out, and GET tax-subtotals answers a document's tax by category
     var taxPlan = !log && !tenantTable ? TableShapes.For(Model, Project).TaxLine : null;   // a table with its own owner or tenant column: the subtotals are limited to the caller's rows
@@ -323,7 +325,7 @@
     if (rateNames is not null)
         sb.Append(RustRateWriter.RouteLine(t.Route, readLayer));
     if (priceNames is not null)
-        sb.Append(RustPriceWriter.RouteLine(t.Route, readLayer));
+        sb.Append(RustPriceWriter.RouteLine(t.Route, priceAccess is { Hides: true } && Project.PriceViewRoles.Length > 0 ? "" : readLayer));
     if (payNames?.HasRoute == true)
         sb.Append(RustPaymentWriter.RouteLine(t.Route, readLayer, payNames));
     if (stockRoutes)
@@ -378,7 +380,11 @@
     if (rateNames is not null)
         Line(RustRateWriter.Code(rateNames));
     if (priceNames is not null)
-        Line(RustPriceWriter.Code(priceNames, scoped || tenanted ? userArgument : null, scoped || tenanted ? filterArguments : null));
+    {
+        Line(RustPriceWriter.Code(priceNames, scoped || tenanted ? userArgument : null, scoped || tenanted ? filterArguments : null, priceAccess));
+        if (priceAccess is { Hides: true } or { OwnGroup: true })
+            Line(RustPriceAccess.Helpers(priceAccess, Project, Model.Dialect, true).TrimEnd('\n'));
+    }
     if (payNames is not null)
         Line(RustPaymentWriter.Code(payNames));
     if (stockLedger is not null)

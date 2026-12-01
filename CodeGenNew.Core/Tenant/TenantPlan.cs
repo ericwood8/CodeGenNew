@@ -92,7 +92,7 @@ public static class TenantPlan
 
     /// <summary> Whether the WinUI3 screens apply the read and write roles: the app signs in, so the role of the person is known. Only the screens ask; the app reads the database with its own login. </summary>
     public static bool HasDesktopRoles(ProjectSettings project) =>
-        HasDesktopSignIn(project) && (project.ReadRoles.Length > 0 || project.WriteRoles.Length > 0 || project.TableReadRoles is not null || project.TableWriteRoles is not null);
+        HasDesktopSignIn(project) && (project.ReadRoles.Length > 0 || project.WriteRoles.Length > 0 || project.TableReadRoles is not null || project.TableWriteRoles is not null || project.PriceViewRoles.Length > 0);
 
     /// <summary> Whether the WinUI3 sign-in works in a tenant: the sign-in takes the tenant to work in and the window shows it. </summary>
     public static bool HasDesktopTenants(ProjectSettings project) => HasDesktopSignIn(project) && project.TenantTable is not null;

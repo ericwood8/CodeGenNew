@@ -351,9 +351,10 @@ public static class RowShapeWriter
 
         if (PriceListPlan.For(table, project, database) is { } priceList)
         {
-            o.Append(PriceListWriter.Code(priceList, contextType));
+            var priceAccess = PriceAccessPlan.For(database, project);
+            o.Append(PriceListWriter.Code(priceList, contextType, priceAccess));
             save.Append(PriceListWriter.SaveLines);
-            maps.Append(Fill(PriceListWriter.MapLine(priceList)));
+            maps.Append(Fill(PriceListWriter.MapLine(priceList, priceAccess)));
         }
 
         if (PaymentPlan.BankFor(table, project, database) is { } bankAccount)

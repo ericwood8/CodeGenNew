@@ -145,6 +145,8 @@
     var pricePlan = log || tenantTable ? null : PriceListPlan.For(Model, Project);   // a table limited to an owner or a tenant: the lookup reads only the caller's rows
     var priceListTable = pricePlan is null ? null : PythonTable.Of(pricePlan.ListTable, Project);
     var priceNames = PythonPriceWriter.NamesFor(pricePlan, t, priceListTable);
+    // HiddenPriceText and PriceGroupColumn: who the price lookup answers, and with which group's list
+    var priceAccess = priceNames is null ? null : CodeGenNew.Core.Price.PriceAccessPlan.ForLookup(RatePlan.Remembered(Project), Project);
     // a row with an owner column of its own may name only a list of the same owner
     var priceListOwnerField = priceNames is not null && ownerField is not null && pricePlan?.ListOwner is { } priceListOwner ? priceListTable!.SchemaFieldOf(priceListOwner) : null;
     // a row limited to a tenant may name only a list of the caller's tenant
@@ -628,6 +630,17 @@
         Line();
         Line();
         Line(PythonPriceWriter.Helper(priceNames).TrimEnd('\n'));
+        if (priceAccess is { Hides: true } or { OwnGroup: true })
+        {
+            Line();
+            Line();
+            Line("from app.auth import CurrentUser, require_user");
+            foreach (string line in PythonPriceAccess.Imports(priceAccess, Project))
+                Line(line);
+            Line();
+            Line();
+            Line(PythonPriceAccess.Helpers(priceAccess, Project).TrimEnd('\n'));
+        }
     }
     if (payNames is not null)
     {
@@ -770,7 +783,7 @@
     if (priceNames is not null)
     {
         Line();
-        Line(PythonPriceWriter.Route(priceNames, t.Route, readDepends, userParameter, (scoped ? "    statement = only_owned(statement, user)\n" : "") + (tenanted ? TenantFilter("statement") + "\n" : "")).TrimEnd('\n'));
+        Line(PythonPriceWriter.Route(priceNames, t.Route, priceAccess is { Hides: true } && Project.PriceViewRoles.Length > 0 ? "" : readDepends, userParameter, (scoped ? "    statement = only_owned(statement, user)\n" : "") + (tenanted ? TenantFilter("statement") + "\n" : ""), priceAccess).TrimEnd('\n'));
         Line();
     }
 

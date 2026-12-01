@@ -42,12 +42,18 @@ public static class RustPriceWriter
         $"    match repo::update(&pool, {idArgument}, &row).await {{\n        Ok(saved) => saved.map(Json).ok_or(ApiError::NotFound),\n        Err(error) => Err(price_refused(&pool, Some(id), &mut row, error).await),\n    }}";
 
     /// <summary> <paramref name="userArgument"/> and <paramref name="filterArguments"/> are set for a table limited to an owner or a tenant: the keys the caller may see come from the repository's scoped read and the lookup is narrowed to them. </summary>
-    public static string Code(Names n, string? userArgument = null, string? filterArguments = null)
+    public static string Code(Names n, string? userArgument = null, string? filterArguments = null, PriceAccess? access = null)
     {
+        // HiddenPriceText refuses a caller who may not see prices; PriceGroupColumn prices a signed-in buyer by their own group
+        if (access is { Hides: true } or { OwnGroup: true })
+            userArgument += ", axum::Extension(caller): axum::Extension<crate::auth::CurrentUser>";
+        string seen = access is { Hides: true } ? "    need_prices(&pool, Some(&caller)).await?;\n" : "";
+        string ownGroup = access is { OwnGroup: true } && n.GroupColumn is not null
+            ? "    let group = match price_buyer(&pool, &caller).await? {\n        Some(own) => buyer_group(&pool, Some(own)).await?,\n        None => group,\n    };\n" : "";
         string groupClause = n.GroupColumn is null ? "" : TemplateText.Fill(GroupText, ("§GROUPEQ", RustTable.Raw($" AND UPPER({n.GroupColumn}) = ")), ("§GROUPNULL", RustTable.Raw($" AND {n.GroupColumn} IS NULL")));
         string groupLine = n.GroupColumn is null ? "    let group: Option<String> = None;\n" : "    let group = query.group.map(|g| g.trim().to_uppercase()).filter(|g| !g.is_empty());\n";
         string allowed = filterArguments is null ? "None" : $"Some(repo::get_all_scoped(&pool{filterArguments}).await?.into_iter().map(|r| r.{n.KeyField}).collect())";
-        return TemplateText.FillAll(Text, ("§ALLOWED", allowed), ("§USERARG", userArgument ?? ""), ("§ANDKEYIN", RustTable.Raw($" AND {n.KeyColumn} IN (")), ("§GROUPCLAUSE", groupClause), ("§GROUPLINE", groupLine), ("§GROUPFIELD", n.GroupColumn is null ? "" : "    group: Option<String>,\n"),
+        return TemplateText.FillAll(Text, ("§ALLOWED", allowed), ("§USERARG", userArgument ?? ""), ("§ANDKEYIN", RustTable.Raw($" AND {n.KeyColumn} IN (")), ("§GROUPCLAUSE", groupClause), ("§GROUPLINE", seen + groupLine + ownGroup), ("§GROUPFIELD", n.GroupColumn is null ? "" : "    group: Option<String>,\n"),
             ("§STRUCT", n.Struct), ("§KT", n.KeyType), ("§ITEMTYPE", n.ItemType), ("§LISTFIELD", n.ListField), ("§ITEMFIELD", n.ItemField), ("§MINFIELD", n.MinField), ("§PRICEFIELD", n.PriceField), ("§MINZERO", n.MinZero), ("§PRICEZERO", n.PriceZero),
             ("§COUNT", RustTable.Raw($"SELECT COUNT(*) FROM {n.Table} WHERE {n.ListColumn} = ")), ("§ANDITEMEQ", RustTable.Raw($" AND {n.ItemColumn} = ")), ("§ANDMINEQ", RustTable.Raw($" AND {n.MinColumn} = ")), ("§ANDKEY", RustTable.Raw($" AND {n.KeyColumn} <> ")),
             ("§SELECT", RustTable.Raw($"SELECT {n.SelectList} FROM {n.Table} WHERE {n.ItemColumn} = ")), ("§ANDMINLE", RustTable.Raw($" AND {n.MinColumn} <= ")),

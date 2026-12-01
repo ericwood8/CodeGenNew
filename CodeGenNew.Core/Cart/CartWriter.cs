@@ -1,4 +1,5 @@
 using CodeGenNew.Core.Api;
+using CodeGenNew.Core.Price;
 using CodeGenNew.Core.Tenant;
 
 namespace CodeGenNew.Core.Cart;
@@ -22,6 +23,16 @@ public static class CartWriter
         string open = project.ApiAuth && guests ? ".AllowAnonymous().AddEndpointFilter(LimitVisitorsAsync)" + (byHost ? ".AddEndpointFilter(VisitorTenantAsync)" : "") : auth;
         var person = s.Person;
         var prices = s.Prices;
+        // HiddenPriceText and PriceGroupColumn: who sees the cart's prices and which price list is theirs
+        var access = PriceAccessPlan.For(database, project);
+        bool hides = access is { Hides: true };
+        // the visitor's catalog answers every caller (with the text in place of a price); every other cart route is only for who sees prices
+        string browse = open;
+        if (hides)
+        {
+            auth += ".AddEndpointFilter(NeedPricesAsync)";
+            open += ".AddEndpointFilter(NeedPricesAsync)";
+        }
         bool pricesOwned = prices is { Owner: not null } or { ListOwner: not null };
         string buyerType = s.BuyerKey.CSharpBase();
         string admin = project.ApiAuth ? ".RequireAuthorization().RequireWriteRoles([AuthNames.AdminRole])" : "";
@@ -148,9 +159,9 @@ public static class CartWriter
         var products = await ProductsAsync(context, http);
 {{where}}        var rows = await products.OrderBy(x => x.{{orderBy}}).Take({{CartWords.CatalogTake}}).Select(x => new { Product = x.{{N(s.ProductKey)}}, Number = {{catalogNumber}}, Description = {{catalogDescription}} }).ToListAsync();
         var cart = new {{cart}} {{{priced}}};
-        var found = new List<object>();
+{{(access is { OwnGroup: true } ? $"        if (await PriceBuyerAsync(context, http) is {{ }} own)\n            cart.{N(s.Buyer)} = own;\n" : "")}}{{(hides ? $"        bool sees = {PriceAccessCode.Sees(access!)};\n" : "")}}        var found = new List<object>();
         foreach (var row in rows)
-            found.Add(new { product = row.Product, number = row.Number, description = row.Description, price = await PriceAsync(context, http, cart, row.Product, 1) });
+            found.Add(new { product = row.Product, number = row.Number, description = row.Description, price = {{(hides ? "sees ? await PriceAsync(context, http, cart, row.Product, 1) : null, priceText = sees ? null : " + CSharpText.Quote(access!.HiddenText!) : "await PriceAsync(context, http, cart, row.Product, 1)")}} });
         return Results.Ok(found);
     }
 
@@ -439,7 +450,7 @@ public static class CartRoutes
         if (guests)
         {
             b.Append($"        app.MapPost(\"{route}/{CartWords.GuestRoute}\", OpenGuestAsync){open};\n");
-            b.Append($"        app.MapGet(\"{route}/{CartWords.CatalogRoute}\", CatalogAsync){open};\n");
+            b.Append($"        app.MapGet(\"{route}/{CartWords.CatalogRoute}\", CatalogAsync){browse};\n");
             b.Append($"        app.MapPost(\"{route}/{{id}}/{CartWords.ClaimRoute}\", ClaimAsync){auth};\n");
         }
         if (person is not null)
@@ -493,11 +504,20 @@ public static class CartRoutes
 
 """);
 
+        if (access is not null)
+        {
+            b.Append(PriceAccessCode.Members(access, contextType));
+            if (hides)
+                b.Append("    // HiddenPriceText: a caller who may not see prices has no cart\n    private static async ValueTask<object?> NeedPricesAsync(EndpointFilterInvocationContext call, EndpointFilterDelegate next)\n    {\n        var http = call.HttpContext;\n"
+                    + (PriceAccessCode.Sees(access).StartsWith("await ", StringComparison.Ordinal) ? $"        var context = http.RequestServices.GetRequiredService<{contextType}>();\n" : "")
+                    + $"        return {PriceAccessCode.Sees(access)} ? await next(call) : PriceHidden();\n    }}\n\n\n");
+        }
+
         // ---- today's price ----
         string currencyValue = s.Currency is null ? $"\"{project.CurrencyCode ?? "USD"}\"" : $"(cart.{N(s.Currency)} ?? \"{project.CurrencyCode ?? "USD"}\")";
         string listed = "";
         if (s.Prices is { } p)
-            listed = $"        if (await {p.Table.TableName}Shape.FindPriceAsync(context, product, quantity, DateTime.Today, {currencyValue}.Trim().ToUpperInvariant(), null{(pricesOwned ? ", await VisibleAsync(http)" : "")}) is {{ }} row)\n            return (decimal)row.{N(p.Price)};\n";
+            listed = $"        if (await {p.Table.TableName}Shape.FindPriceAsync(context, product, quantity, DateTime.Today, {currencyValue}.Trim().ToUpperInvariant(), {(access?.Group is null ? "null" : $"await BuyerGroupAsync(context, cart.{N(s.Buyer)})")}{(pricesOwned ? ", await VisibleAsync(http)" : "")}) is {{ }} row)\n            return (decimal)row.{N(p.Price)};\n";
         string own = s.Price is null ? "        return null;\n"
             : $"        return await context.Set<{product}>().AsNoTracking().Where(x => x.{N(s.ProductKey)} == product).Select(x => (decimal?)x.{N(s.Price)}).FirstOrDefaultAsync();\n";
         b.Append($$"""

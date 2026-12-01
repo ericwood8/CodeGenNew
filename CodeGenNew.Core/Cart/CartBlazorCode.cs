@@ -125,7 +125,7 @@ public record ShoppingCustomer(int Id, string Name);
 public record ShoppingPlaced(int Order);
 «VISITORS
 
-public record ShoppingOffered(int Product, string Number, string Description, decimal? Price);
+public record ShoppingOffered(int Product, string Number, string Description, decimal? Price, string? PriceText = null);
 
 /// <summary> The cart of a visitor who has not signed in, and the session key that opens it. </summary>
 public record ShoppingVisit(int Id, string Session);

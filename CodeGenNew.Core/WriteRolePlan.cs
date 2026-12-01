@@ -21,7 +21,12 @@ public static class WriteRolePlan
     public static IReadOnlyList<string> WriteFor(ProjectSettings project, TableModel table) => For(project, table.TableName);
 
     /// <summary> The roles allowed to read the table, the administrator role first; empty when any signed-in person may. </summary>
-    public static IReadOnlyList<string> ReadFor(ProjectSettings project, string table) => Resolve(project, table, project.ReadRoles, project.TableReadRoles);
+    public static IReadOnlyList<string> ReadFor(ProjectSettings project, string table) =>
+        // the rows of the price tables hold every group's price, so PriceViewRoles reads them when they have no entry of their own
+        Resolve(project, table, project.PriceViewRoles.Length > 0 && Price.PriceAccessPlan.IsPriceTable(project, table) ? project.PriceViewRoles : project.ReadRoles, project.TableReadRoles);
+
+    /// <summary> The roles of <c>PriceViewRoles</c> that see prices, the administrator role among them; empty: every signed-in person. </summary>
+    public static IReadOnlyList<string> PriceViewFor(ProjectSettings project) => Resolve(project, "", project.PriceViewRoles, null);
 
     public static IReadOnlyList<string> ReadFor(ProjectSettings project, TableModel table) => ReadFor(project, table.TableName);
 

@@ -235,7 +235,7 @@ public static class CartPlan
 
     private static ColumnModel? TenantOf(TableModel table, ProjectSettings project) => TenantPlan.OwnedBy(table, project)?.Column;
 
-    private static CartPerson? PersonOf(DatabaseModel database, ProjectSettings project, TableModel buyerTable, out string? problem)
+    internal static CartPerson? PersonOf(DatabaseModel database, ProjectSettings project, TableModel buyerTable, out string? problem)
     {
         problem = null;
         if (project.CartUserBuyerColumn.Length == 0)

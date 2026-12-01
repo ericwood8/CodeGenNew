@@ -38,7 +38,11 @@ public static class PythonPriceWriter
     public static string Helper(Names n) => Fill(HelperText, n, ("§GROUPTEST", n.Group is null ? "" : $", (func.upper({n.ListClass}.{n.Group}) == held) if held is not None else {n.ListClass}.{n.Group}.is_(None)"));
 
     /// <summary> <paramref name="scopeLines"/> are the lines (indented four spaces, on <c>statement</c>) that limit the price rows to the caller's owners or tenant; empty for a table that is not limited. </summary>
-    public static string Route(Names n, string route, string readDepends, string userParameter, string scopeLines = "") => Fill(RouteText, n, ("§ROUTE", route), ("§READ", readDepends), ("§USER", userParameter),
+    public static string Route(Names n, string route, string readDepends, string userParameter, string scopeLines = "", PriceAccess? access = null) => Fill(RouteText, n, ("§ROUTE", route), ("§READ", readDepends),
+        ("§USER", userParameter + (access is { Hides: true } or { OwnGroup: true } ? ", caller: CurrentUser = Depends(require_user)" : "")),
+        // HiddenPriceText refuses a caller who may not see prices; PriceGroupColumn prices a signed-in buyer by their own group
+        ("§SEEN", access is { Hides: true } ? "    need_prices(session, caller)\n" : ""),
+        ("§OWNGROUP", access is { OwnGroup: true } && n.Group is not null ? "    own = price_buyer(session, caller)\n    if own is not None:\n        held = buyer_group(session, own)\n" : ""),
         ("§SCOPEDEF", scopeLines.Length == 0 ? "" : "    def scope(statement):\n" + string.Concat(scopeLines.TrimEnd('\n').Split('\n').Select(l => "    " + l + "\n")) + "        return statement\n"),
         ("§SCOPEARG", scopeLines.Length == 0 ? "" : ", scope"),
         ("§GROUPPARAM", n.Group is null ? "" : ", group: str | None = Query(None)"), ("§GROUPARG", n.Group is null ? "None" : "held"),
@@ -124,7 +128,7 @@ def price_on(item: §ITEMTYPE | None = Query(None), quantity: float | None = Que
     if wanted <= 0:
         raise ApiError(400, "§INVALIDTITLE", problem_type="§INVALIDTYPE", detail="§W_QTY")
     asked = currency.strip().upper()
-§GROUPVALUE§SCOPEDEF    row = find_price(session, item, wanted, on if on is not None else date.today(), asked, §GROUPARG§SCOPEARG)
+§SEEN§GROUPVALUE§OWNGROUP§SCOPEDEF    row = find_price(session, item, wanted, on if on is not None else date.today(), asked, §GROUPARG§SCOPEARG)
     if row is None:
         raise ApiError(404, "§MISSINGTITLE", problem_type="§MISSINGTYPE", detail=§MISSING)
     return row
