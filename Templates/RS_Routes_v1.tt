@@ -54,8 +54,9 @@
     bool tenanted = tenantField is not null || tenantTable || people;
     var linkField = ownerLink is null ? null : t.Fields.FirstOrDefault(f => f.Column.Name.EqualsIgnoreCase(ownerLink.ForeignKey));
     bool scoped = ownerField is not null || (ownerColumn is null && linkField is not null);
-    // TreeTables: the checks and routes of a tree (not for a table that is scoped to an owner or a tenant, whose rows the tree routes would have to limit)
-    var treePlan = !scoped && !tenanted && !log ? TableShapes.For(Model, Project).Tree : null;
+    // TreeTables: the checks and routes of a tree; for a table limited to an owner or a tenant they run over the rows the caller may see
+    var treePlan = !log ? TableShapes.For(Model, Project).Tree : null;
+    bool treeLimited = treePlan is not null && (scoped || tenanted);
     // ContentTables: the slug and status rules on create and update, publish, unpublish and archive, and the public reads (a table of a tenant, or with a second person's approval, is only written by the ASP.NET API)
     var contentPlan = log ? null : TableShapes.For(Model, Project).Content;
     var assetPlan = log ? null : TableShapes.For(Model, Project).Asset;
@@ -178,7 +179,10 @@
     bool softRoutes = soft && !scoped && !tenanted;
     bool softAdmin = softRoutes && auth;
     bool softByUser = soft && auth && t.SoftBy is not null;
-    string userArgument = auth && (scoped || userPlan is not null || gated || tenanted) ? ", Extension(user): Extension<CurrentUser>" : "";
+    // a foreign key may only name a row the caller can see (a tenant's or an owner's)
+    var foreignDatabase = CodeGenNew.Core.References.ForeignRowWords.Applies(Project) && !log ? RatePlan.Remembered(Project) : null;
+    var foreignRows = foreignDatabase is null ? new List<CodeGenNew.Core.References.ForeignRow>() : CodeGenNew.Core.References.ForeignRowPlan.For(Model, Project, foreignDatabase).ToList();
+    string userArgument = auth && (scoped || userPlan is not null || gated || tenanted || foreignRows.Count > 0) ? ", Extension(user): Extension<CurrentUser>" : "";
     string userRead = scoped || tenanted ? userArgument : "";   // the reading handlers need the caller only to scope the rows
     // what a repository function that filters takes after the pool: the owner scope and the tenant
     string tenancyArgument = tenantTable ? "&Tenancy::of_tenants(&user)" : people ? "&Tenancy::of_members(&user)" : sharedTenant ? "&Tenancy::of_shared(&user)" : "&Tenancy::of(&user)";
@@ -201,7 +205,7 @@
     else if (ledger || stockRoutes)
         Line("    response::{IntoResponse, Response},");
     bool usesPost = t.Clone is not null || treePlan is not null || softRoutes || contentPlan is not null || defNames is not null || shipRoutes;
-    bool usesDb = orderNames is not null || treePlan is not null || effNames is not null || contentPlan is not null || defNames is not null || makerNames is not null || idNames is not null || partyNames is not null || rateNames is not null || priceNames is not null || payNames?.HasRoute == true || catalogRoutes || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null;
+    bool usesDb = orderNames is not null || treePlan is not null && !treeLimited || effNames is not null || contentPlan is not null || defNames is not null || makerNames is not null || idNames is not null || partyNames is not null || rateNames is not null || priceNames is not null || payNames?.HasRoute == true || catalogRoutes || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null;
     Line(log ? (ledger || stockRoutes ? "    routing::{get, post}," : "    routing::get,") : roles ? (usesPost ? "    routing::{MethodRouter, get, post}," : "    routing::{MethodRouter, get},") : (usesPost ? "    routing::{get, post}," : "    routing::get,"));
     if (roles || softAdmin)
         Line("    middleware,");
@@ -333,6 +337,8 @@
         Line($"        .route(\"{t.Route}/deleted\", get(deleted_rows){adminLayer})");
         Line($"        .route(\"{t.Route}/{{id}}/restore\", post(restore){adminLayer})");
     }
+    if (treePlan is not null)
+        Line(CodeGenNew.Core.Trees.TreeGate.RustLayer);
     Line("}");
     Line();
     if (contentPlan is not null && auth)
@@ -412,7 +418,19 @@
         Line();
     }
     if (treePlan is not null)
-        Line(RustTreeWriter.Code(treePlan, DialectInfo.For(Model.Dialect), keyType, treePlan.Text is not null, t.LiveAnd(), t.LiveWhere()));
+    {
+        Line(CodeGenNew.Core.Trees.TreeGate.Rust.ReplaceLineEndings("\n").TrimEnd('\n'));
+        Line();
+        if (treeLimited)
+        {
+            var parentField = t.FieldOf(treePlan.Parent);
+            var textField = treePlan.Text is null ? null : t.FieldOf(treePlan.Text);
+            string visible = nameActive is not null ? "repo::get_named(pool, false" + namedTenancy + ")" : "repo::get_all_scoped(pool" + filterArguments + ")";
+            Line(RustTreeWriter.LimitedCode(treePlan, DialectInfo.For(Model.Dialect), keyType, t.Key.Name, parentField.Name, textField?.Name, textField?.IsOption == true, visible, t.LiveAnd()));
+        }
+        else
+            Line(RustTreeWriter.Code(treePlan, DialectInfo.For(Model.Dialect), keyType, treePlan.Text is not null, t.LiveAnd(), t.LiveWhere()));
+    }
     if (contentPlan is not null)
         Line(RustContentWriter.Code(t, contentPlan, DialectInfo.For(Model.Dialect), t.LiveAnd(), scoped, userArgument));
     if (scoped)
@@ -642,7 +660,7 @@
     if (nameActive is not null)
         Line(tenantField is not null ? "    check_name(&pool, &mut row, None, &user).await?;" : "    check_name(&pool, &mut row, None).await?;");
     if (treePlan is not null)
-        Line($"    check_tree(&pool, None, row.{t.FieldOf(treePlan.Parent).Name}).await?;");
+        Line($"    check_tree(&pool, {(treeLimited ? "&user, " : "")}None, row.{t.FieldOf(treePlan.Parent).Name}).await?;");
     if (effNames is not null)
         Line("    check_effective(&pool, None, &row).await?;");
     if (contentPlan is not null)
@@ -681,6 +699,8 @@
         Line("    let moves_default = settle_default(&pool, None, &mut row).await?;");
     if (orderNames is not null)
         Line(RustOrderQuantityWriter.CreateLine);
+    if (foreignRows.Count > 0)
+        Line("    refuse_foreign_rows(&pool, &user, &row, None).await?;");
     Line(makerNames is not null ? RustManufacturerWriter.InsertLines : idNames is not null ? RustPartyWriter.InsertLines : rateNames is not null ? RustRateWriter.InsertLines : priceNames is not null ? RustPriceWriter.InsertLines : $"    let row = {insertFn}(&pool, &row).await?;");
     if (defNames is not null)
         Line($"    let row = if moves_default {{\n        move_default(&pool, &row).await?;\n        repo::get_by_id(&pool, {(textKey ? "&" : "")}row.{t.Key.Name}).await?.ok_or(ApiError::NotFound)?\n    }} else {{\n        row\n    }};");
@@ -731,6 +751,11 @@
         Line("}");
         Line();
     }
+    if (foreignRows.Count > 0)
+    {
+        Line(CodeGenNew.Core.References.ForeignRowRouters.RustHelper(Model, t, foreignRows, Project, DialectInfo.For(Model.Dialect)).TrimEnd('\n'));
+        Line();
+    }
     Line($"async fn update(State(pool): State<Pool>, Path(id): Path<{keyType}>{userArgument}, ApiJson({(userPlan is not null || gated || tenantField is not null || nameActive is not null || contentPlan is not null || assetPlan is not null || linkTable || defNames is not null || snapNames is not null || docNames is not null || taxNames is not null || allowNames is not null || makerNames is not null || idNames is not null || rateNames is not null || priceNames is not null || payNames is not null ? "mut " : "")}row): ApiJson<{t.Struct}>) -> ApiResult<Json<{t.Struct}>> {{");
     Line($"    if row.{t.Key.Name} != id {{");
     Line("        return Err(ApiError::BadRequest(\"The id in the URL and the id in the body differ.\".into()));");
@@ -763,7 +788,7 @@
         Line(tenantField is not null ? "    check_name(&pool, &mut row, Some(id), &user).await?;" : "    check_name(&pool, &mut row, Some(id)).await?;");
     }
     if (treePlan is not null)
-        Line($"    check_tree(&pool, Some(id), row.{t.FieldOf(treePlan.Parent).Name}).await?;");
+        Line($"    check_tree(&pool, {(treeLimited ? "&user, " : "")}Some(id), row.{t.FieldOf(treePlan.Parent).Name}).await?;");
     if (effNames is not null)
         Line("    check_effective(&pool, Some(id), &row).await?;");
     if (contentPlan is not null || assetPlan is not null)
@@ -811,6 +836,11 @@
     }
     if (orderNames is not null)
         Line(RustOrderQuantityWriter.UpdateLine);
+    if (foreignRows.Count > 0)
+    {
+        Line($"    let before_save = repo::get_by_id(&pool, {idArg}).await?.ok_or(ApiError::NotFound)?;");
+        Line("    refuse_foreign_rows(&pool, &user, &row, Some(&before_save)).await?;");
+    }
     if (defNames is not null)
     {
         Line("    let moves_default = settle_default(&pool, Some(id), &mut row).await?;");
@@ -864,7 +894,7 @@
         Line("    }");
     }
     if (treePlan is not null)
-        Line("    refuse_children(&pool, id).await?;");
+        Line($"    refuse_children(&pool, {(treeLimited ? "&user, " : "")}id).await?;");
     if (stockLevel is not null)
         Line(RustStockWriter.LevelDeleteLine);
     if (assetPlan is not null)

@@ -57,31 +57,40 @@ export class PeopleService {
         {
 #>
 
-  listMembers(): Observable<Member[]> {
-    return this.http.get<Member[]>('<#= PeopleWords.MembersPath.TrimStart('/') #>');
+  // a platform administrator works in no tenant and names the one to manage; a tenant's administrator names none
+  listTenants(): Observable<{ id: number; name: string }[]> {
+    return this.http.get<{ id: number; name: string }[]>('<#= CodeGenNew.Core.Tenant.TenantWords.SignInListPath.TrimStart('/') #>');
   }
 
-  listCandidates(): Observable<MemberCandidate[]> {
-    return this.http.get<MemberCandidate[]>('<#= PeopleWords.CandidatesPath.TrimStart('/') #>');
+  private of(path: string, tenantId?: number): string {
+    return tenantId === undefined ? path : `${path}?<#= PeopleWords.TenantQuery #>=${tenantId}`;
   }
 
-  addMember(personId: number<#= role ? ", role: string" : "" #>): Observable<void> {
-    return this.http.post<void>('<#= PeopleWords.MembersPath.TrimStart('/') #>', { personId<#= role ? ", role" : "" #> });
+  listMembers(tenantId?: number): Observable<Member[]> {
+    return this.http.get<Member[]>(this.of('<#= PeopleWords.MembersPath.TrimStart('/') #>', tenantId));
+  }
+
+  listCandidates(tenantId?: number): Observable<MemberCandidate[]> {
+    return this.http.get<MemberCandidate[]>(this.of('<#= PeopleWords.CandidatesPath.TrimStart('/') #>', tenantId));
+  }
+
+  addMember(personId: number<#= role ? ", role: string" : "" #>, tenantId?: number): Observable<void> {
+    return this.http.post<void>(this.of('<#= PeopleWords.MembersPath.TrimStart('/') #>', tenantId), { personId<#= role ? ", role" : "" #> });
   }
 <#
             if (role)
             {
 #>
 
-  changeMemberRole(personId: number, role: string): Observable<void> {
-    return this.http.put<void>(`<#= PeopleWords.MembersPath.TrimStart('/') #>/${personId}`, { role });
+  changeMemberRole(personId: number, role: string, tenantId?: number): Observable<void> {
+    return this.http.put<void>(this.of(`<#= PeopleWords.MembersPath.TrimStart('/') #>/${personId}`, tenantId), { role });
   }
 <#
             }
 #>
 
-  removeMember(personId: number): Observable<void> {
-    return this.http.delete<void>(`<#= PeopleWords.MembersPath.TrimStart('/') #>/${personId}`);
+  removeMember(personId: number, tenantId?: number): Observable<void> {
+    return this.http.delete<void>(this.of(`<#= PeopleWords.MembersPath.TrimStart('/') #>/${personId}`, tenantId));
   }
 <#
         }
@@ -93,6 +102,9 @@ export class PeopleService {
             string html = @"<div class=""members"">
   <h1>" + MemberWords.Title + @"</h1>
   <div class=""toolbar"">
+    <label *ngIf=""tenants.length"">" + MemberWords.TenantLabel + @" <select aria-label=""" + MemberWords.TenantLabel + @""" name=""managedTenant"" [ngModel]=""tenant"" (ngModelChange)=""pickTenant($event)"">
+      <option *ngFor=""let row of tenants"" [ngValue]=""row.id"">{{ row.name }}</option>
+    </select></label>
     <button type=""button"" class=""btn"" (click)=""startAdding()"">" + MemberWords.AddButton + @"</button>
   </div>
   <p class=""error"" role=""alert"" *ngIf=""message"">{{ message }}</p>
@@ -163,21 +175,40 @@ export class MembersComponent implements OnInit {
   editRole = '';
 <# } #>
   message = '';
+  tenants: { id: number; name: string }[] = []; // filled for a platform administrator only
+  tenant: number | undefined;
 
   ngOnInit(): void {
     this.load();
   }
 
+  pickTenant(id: number): void {
+    this.tenant = id;
+    this.adding = false;
+    this.message = '';
+    this.load();
+  }
+
   load(): void {
-    this.people.listMembers().subscribe({
+    this.people.listMembers(this.tenant).subscribe({
       next: (members) => { this.members = members; },
-      error: () => { this.message = '<#= PeopleWords.MembersAdminsOnlyDetail #>'; }
+      error: (error: { error?: { type?: string } }) => {
+        // a platform administrator works in no tenant: pick the one to manage
+        if (this.tenant === undefined && error.error?.type === '<#= CodeGenNew.Core.Tenant.TenantWords.NoTenantType #>') {
+          this.people.listTenants().subscribe((list) => {
+            this.tenants = list;
+            if (list.length) this.pickTenant(list[0].id);
+          });
+          return;
+        }
+        this.message = '<#= PeopleWords.MembersAdminsOnlyDetail #>';
+      }
     });
   }
 
   startAdding(): void {
     this.message = '';
-    this.people.listCandidates().subscribe({
+    this.people.listCandidates(this.tenant).subscribe({
       next: (list) => {
         if (list.length === 0) { this.message = '<#= MemberWords.NobodyToAdd #>'; return; }
         this.candidates = list;
@@ -194,7 +225,7 @@ export class MembersComponent implements OnInit {
   add(): void {
     if (this.chosen === null) { return; }
     this.message = '';
-    this.people.addMember(this.chosen<#= role ? ", this.newRole" : "" #>).subscribe({
+    this.people.addMember(this.chosen<#= role ? ", this.newRole" : "" #>, this.tenant).subscribe({
       next: () => { this.adding = false; this.load(); },
 <# if (SubscriptionFeature.IsEnabled(Project)) { #>
       error: (error) => { this.message = error.status === <#= HttpStatus.PaymentRequired #> ? (error.error?.detail ?? '<#= SubscriptionFeature.PausedFallback #>') : error.status === <#= HttpStatus.Conflict #> ? '<#= PeopleWords.MemberExistsDetail #>' : 'Problem while adding!'; }
@@ -212,7 +243,7 @@ export class MembersComponent implements OnInit {
 
   saveRole(member: Member): void {
     this.message = '';
-    this.people.changeMemberRole(member.personId, this.editRole).subscribe({
+    this.people.changeMemberRole(member.personId, this.editRole, this.tenant).subscribe({
       next: () => { this.editing = null; this.load(); },
       error: () => { this.message = 'Problem while saving!'; }
     });
@@ -221,7 +252,7 @@ export class MembersComponent implements OnInit {
 
   remove(member: Member): void {
     this.message = '';
-    this.people.removeMember(member.personId).subscribe({
+    this.people.removeMember(member.personId, this.tenant).subscribe({
       next: () => this.load(),
       error: (error) => { this.message = error.status === <#= HttpStatus.Forbidden #> ? '<#= PeopleWords.MemberSelfDetail #>' : 'Problem while removing!'; }
     });

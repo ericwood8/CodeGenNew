@@ -43,30 +43,40 @@ export interface MemberCandidate {
   name: string;
 }
 
-export const listMembers = (): Promise<Member[]> => request<Member[]>('<#= PeopleWords.MembersPath #>');
+/** A platform administrator works in no tenant and names the one to manage; a tenant's administrator names none. */
+export interface ManagedTenant {
+  id: number;
+  name: string;
+}
 
-export const listCandidates = (): Promise<MemberCandidate[]> => request<MemberCandidate[]>('<#= PeopleWords.CandidatesPath #>');
+export const listTenants = (): Promise<ManagedTenant[]> => request<ManagedTenant[]>('<#= CodeGenNew.Core.Tenant.TenantWords.SignInListPath #>');
 
-export const addMember = (personId: number<#= role ? ", role: string" : "" #>): Promise<void> =>
-  request<void>('<#= PeopleWords.MembersPath #>', { method: 'POST', body: JSON.stringify({ personId<#= role ? ", role" : "" #> }) });
+const of = (path: string, tenantId?: number): string => (tenantId === undefined ? path : `${path}?<#= PeopleWords.TenantQuery #>=${tenantId}`);
+
+export const listMembers = (tenantId?: number): Promise<Member[]> => request<Member[]>(of('<#= PeopleWords.MembersPath #>', tenantId));
+
+export const listCandidates = (tenantId?: number): Promise<MemberCandidate[]> => request<MemberCandidate[]>(of('<#= PeopleWords.CandidatesPath #>', tenantId));
+
+export const addMember = (personId: number<#= role ? ", role: string" : "" #>, tenantId?: number): Promise<void> =>
+  request<void>(of('<#= PeopleWords.MembersPath #>', tenantId), { method: 'POST', body: JSON.stringify({ personId<#= role ? ", role" : "" #> }) });
 <#
             if (role)
             {
 #>
 
-export const changeMemberRole = (personId: number, role: string): Promise<void> =>
-  request<void>(`<#= PeopleWords.MembersPath #>/${personId}`, { method: 'PUT', body: JSON.stringify({ role }) });
+export const changeMemberRole = (personId: number, role: string, tenantId?: number): Promise<void> =>
+  request<void>(of(`<#= PeopleWords.MembersPath #>/${personId}`, tenantId), { method: 'PUT', body: JSON.stringify({ role }) });
 <#
             }
 #>
 
-export const removeMember = (personId: number): Promise<void> => request<void>(`<#= PeopleWords.MembersPath #>/${personId}`, { method: 'DELETE' });
+export const removeMember = (personId: number, tenantId?: number): Promise<void> => request<void>(of(`<#= PeopleWords.MembersPath #>/${personId}`, tenantId), { method: 'DELETE' });
 @@@FILE src/<#= pagesFolder #>/MembersPage.tsx@@@
 import { useActionState, useEffect, useState } from 'react';
 import { ApiError } from '../<#= apiFolder #>/client';
 import { SubmitButton } from '../<#= componentsFolder #>/SubmitButton';
-import { addMember, <#= role ? "changeMemberRole, " : "" #>listCandidates, listMembers, removeMember } from '../<#= apiFolder #>/people';
-import type { Member, MemberCandidate } from '../<#= apiFolder #>/people';
+import { addMember, <#= role ? "changeMemberRole, " : "" #>listCandidates, listMembers, listTenants, removeMember } from '../<#= apiFolder #>/people';
+import type { ManagedTenant, Member, MemberCandidate } from '../<#= apiFolder #>/people';
 
 export function MembersPage() {
   const [members, setMembers] = useState<Member[]>([]);
@@ -84,16 +94,32 @@ export function MembersPage() {
             }
 #>
   const [message, setMessage] = useState('');
+  const [tenants, setTenants] = useState<ManagedTenant[]>([]); // filled for a platform administrator only
+  const [tenant, setTenant] = useState<number | undefined>(undefined);
 
   const load = () => {
-    listMembers().then(setMembers).catch(() => setMessage('<#= PeopleWords.MembersAdminsOnlyDetail #>'));
+    listMembers(tenant).then(setMembers).catch(async (error: unknown) => {
+      // a platform administrator works in no tenant: pick the one to manage
+      if (tenant === undefined && error instanceof ApiError && error.message.includes('<#= CodeGenNew.Core.Tenant.TenantWords.NoTenantType #>')) {
+        const list = await listTenants().catch(() => []);
+        if (list.length > 0) {
+          setTenants(list);
+          setTenant(list[0].id);
+          return;
+        }
+      }
+      setMessage('<#= PeopleWords.MembersAdminsOnlyDetail #>');
+    });
   };
 
-  useEffect(load, []);
+  useEffect(() => {
+    setAdding(false);
+    load();
+  }, [tenant]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const startAdding = async () => {
     setMessage('');
-    const list = await listCandidates().catch(() => []);
+    const list = await listCandidates(tenant).catch(() => []);
     if (list.length === 0) {
       setMessage('<#= MemberWords.NobodyToAdd #>');
       return;
@@ -110,7 +136,7 @@ export function MembersPage() {
   const [, addForm] = useActionState(async (): Promise<null> => {
     setMessage('');
     try {
-      await addMember(Number(chosen)<#= role ? ", newRole" : "" #>);
+      await addMember(Number(chosen)<#= role ? ", newRole" : "" #>, tenant);
       setAdding(false);
       load();
     } catch (error) {
@@ -133,7 +159,7 @@ export function MembersPage() {
   const saveRole = async (personId: number) => {
     setMessage('');
     try {
-      await changeMemberRole(personId, editRole);
+      await changeMemberRole(personId, editRole, tenant);
       setEditing(null);
       load();
     } catch {
@@ -147,7 +173,7 @@ export function MembersPage() {
   const remove = async (personId: number) => {
     setMessage('');
     try {
-      await removeMember(personId);
+      await removeMember(personId, tenant);
       load();
     } catch (error) {
       setMessage(error instanceof ApiError && error.status === <#= HttpStatus.Forbidden #> ? '<#= PeopleWords.MemberSelfDetail #>' : 'Problem while removing!');
@@ -158,6 +184,11 @@ export function MembersPage() {
     <div>
       <h1><#= MemberWords.Title #></h1>
       <div className="toolbar">
+        {tenants.length > 0 && (
+          <label><#= MemberWords.TenantLabel #> <select aria-label="<#= MemberWords.TenantLabel #>" value={tenant} onChange={(event) => setTenant(Number(event.target.value))}>
+            {tenants.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+          </select></label>
+        )}
         <button type="button" onClick={() => void startAdding()}><#= MemberWords.AddButton #></button>
       </div>
       {message && <p className="error" role="alert">{message}</p>}

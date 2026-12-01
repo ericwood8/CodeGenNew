@@ -26,7 +26,9 @@ public static class RustTenantTests
         var owned = TableShapes.For(table, project).Tenant;
         if (owned is null)
             return "";
-        return FillAll(MethodsText, ("§KEY", RustNames.Str(JsonNames.Camel(table.PrimaryKeyColumns[0].Name))), ("§TENANT", RustNames.Str(JsonNames.Camel(owned.Column.Name))), ("§NOTENANT_TYPE", TenantWords.NoTenantType));
+        string foreign = Rate.RatePlan.Remembered(project) is { } database && References.ForeignRowPlan.NeedsTenantCase(table, project, database)
+            ? ForeignText.Replace("§TYPE", References.ForeignRowWords.Type) : "";
+        return FillAll(MethodsText + foreign, ("§KEY", RustNames.Str(JsonNames.Camel(table.PrimaryKeyColumns[0].Name))), ("§TENANT", RustNames.Str(JsonNames.Camel(owned.Column.Name))), ("§NOTENANT_TYPE", TenantWords.NoTenantType));
     }
 
     public static string RoutesFile(DatabaseModel database, ProjectSettings project)
@@ -224,6 +226,18 @@ async fn a_caller_in_no_tenant_sees_no_row_and_cannot_create_one() {
     let created = platform.post(ROUTE, &body).await;
     assert_eq!(created.status, StatusCode::FORBIDDEN, "{}", created.body);
     assert_eq!(created.json()["type"], "§NOTENANT_TYPE");
+}
+"""";
+
+    private const string ForeignText = """"
+
+#[tokio::test]
+async fn a_key_to_another_tenants_row_is_refused_as_a_missing_one() {
+    let Some(api) = Client::start().await else { return };
+    let Some(other) = api.other_tenant else { return skip("the database needs two active tenants") };
+    let Some(body) = new_body(&api).await else { return }; // its parents are rows of the first tenant
+    let refused = api.in_tenant(other, ADMIN_ROLE).post(ROUTE, &body).await;
+    assert!(refused.status == StatusCode::BAD_REQUEST && refused.body.contains("§TYPE"), "{} {}", refused.status, refused.body);
 }
 """";
 

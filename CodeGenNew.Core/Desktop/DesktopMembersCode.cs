@@ -9,6 +9,9 @@ public static class MemberWords
     public const string Title = "Members";
     public const string Menu = "Members";
     public const string AddButton = "Add member";
+
+    /// <summary> The drop-down a platform administrator (in no tenant) picks the tenant to manage with. </summary>
+    public const string TenantLabel = "Tenant";
     public const string NoTenant = "Switch to a tenant to manage its members.";
     public const string NobodyToAdd = "Everyone is already a member of this tenant.";
     public const string RoleLabel = "Role";
@@ -47,8 +50,9 @@ public static class DesktopMembersCode
             : $"({(nameColumn.IsNullable ? $"t.{nameColumn.CSharpName()} ?? \"\"" : $"t.{nameColumn.CSharpName()}")}) + \" (\" + t.{user.UserName.CSharpName()} + \")\"";
         string seatKey = SubscriptionFeature.LimitedTables(database, project).FirstOrDefault(l => l.IsMembership)?.LimitKey ?? "";
         bool seats = DesktopSubscriptionCode.Applies(database, project) && seatKey.Length > 0;   // the plan limits the people of a tenant: the Add member dialog checks it
-        return FillAll(CodeText, ("§NS", viewNamespace), ("§CTX", contextType), ("§USINGS", string.Concat(usings.Select(u => $"using {u};\n")) + (seats ? $"using {project.RepoNamespace ?? "MyApp.Common.Repositories"};\n" : "")),
+        return FillAll(CodeText, ("§NS", viewNamespace), ("§CTX", contextType), ("§USINGS", string.Concat(usings.Select(u => $"using {u};\n")) + $"using {project.RepoNamespace ?? "MyApp.Common.Repositories"};\n"),
             ("§SEATCHECK", seats ? FillAll(SeatCheckText, ("§SEATKEY", CSharpText.Quote(seatKey))) : ""),
+            ("§NOTADMIN", References.PlatformAccounts.NotAdministratorCs(user, project, "t")),
             ("§U", user.Table.TableName), ("§UKEY", userKey.CSharpName()), ("§ULOGIN", user.UserName.CSharpName()), ("§PERSONTEXT", personText),
             ("§MROLEVALUE", membership.Role is null ? "(string?)null" : $"m.{membership.Role.CSharpName()}"),
             ("§M", membership.Table.TableName), ("§MUSER", membership.User.CSharpName()), ("§MTENANT", membership.Tenant.CSharpName()),
@@ -93,6 +97,7 @@ public static class DesktopMembersCode
         <TextBlock Grid.Row="0" Text="Members" Style="{ThemeResource TitleTextBlockStyle}" />
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+            <ComboBox x:Name="TenantBox" AutomationProperties.Name="Tenant" DisplayMemberPath="Name" MinWidth="200" Visibility="Collapsed" SelectionChanged="OnTenantChanged" />
             <Button x:Name="AddButton" Content="Add member" FontWeight="Bold" Background="{ThemeResource SystemControlBackgroundBaseLowBrush}" Click="OnAddClick" />
             <Button Content="Refresh" FontWeight="Bold" Background="{ThemeResource SystemControlBackgroundBaseLowBrush}" Click="OnRefreshClick" />
         </StackPanel>
@@ -182,19 +187,39 @@ public sealed partial class MembersPage : Page
 
     public ObservableCollection<MemberRow> Rows { get; } = [];
 
+    // the tenant managed: the one the person works in, or the one a platform administrator (who works in none) picks
+    private int? Managed => _context.CurrentTenantId ?? (TenantBox.SelectedItem as SignInTenant)?.Id;
+
+    private async void OnTenantChanged(object sender, SelectionChangedEventArgs e) => await LoadAsync();
+
     public MembersPage(§CTX context)
     {
         _context = context;
         InitializeComponent();
         AddButton.IsEnabled = _context.CurrentTenantId is not null;
-        Loaded += async (_, _) => await LoadAsync();
+        Loaded += async (_, _) =>
+        {
+            if (_context.CurrentTenantId is null && _context.IsPlatform)
+            {
+                var tenants = (await DesktopSignIn.SignInTenantsAsync(_context)).Where(t => t.Id is not null).ToList();
+                if (tenants.Count > 0)
+                {
+                    TenantBox.ItemsSource = tenants;
+                    TenantBox.Visibility = Visibility.Visible;
+                    AddButton.IsEnabled = true;
+                    TenantBox.SelectedIndex = 0;   // reads the members
+                    return;
+                }
+            }
+            await LoadAsync();
+        };
     }
 
     private async Task LoadAsync()
     {
         Problem.IsOpen = false;
         Rows.Clear();
-        if (_context.CurrentTenantId is not int tenant)
+        if (Managed is not int tenant)
         {
             Show("§NOTENANT");
             return;
@@ -218,13 +243,15 @@ public sealed partial class MembersPage : Page
 
     private async void OnAddClick(object sender, RoutedEventArgs e)
     {
-        if (_context.CurrentTenantId is not int tenant)
+        if (Managed is not int tenant)
             return;§SEATCHECK
         List<MemberCandidate> candidates;
         try
         {
-            var memberIds = await _context.Set<§M>().IgnoreQueryFilters().AsNoTracking().Where(m => m.§MTENANT == tenant).Select(m => m.§MUSER).ToListAsync();
-            var people = await _context.Set<§U>().IgnoreQueryFilters().AsNoTracking().Where(t => !memberIds.Contains(t.§UKEY))
+            // a tenant's administrator is offered only people of no tenant who are not administrators; a platform administrator everyone not yet in the tenant
+            bool platform = _context.CurrentTenantId is null;
+            var memberIds = await _context.Set<§M>().IgnoreQueryFilters().AsNoTracking().Where(m => !platform || m.§MTENANT == tenant).Select(m => m.§MUSER).ToListAsync();
+            var people = await _context.Set<§U>().IgnoreQueryFilters().AsNoTracking().Where(t => !memberIds.Contains(t.§UKEY) && (platform || §NOTADMIN))
                 .Select(t => new { Id = t.§UKEY, Text = §PERSONTEXT }).ToListAsync();
             candidates = people.OrderBy(p => p.Text, StringComparer.CurrentCultureIgnoreCase).Select(p => new MemberCandidate(p.Id, p.Text)).ToList();
         }
@@ -266,7 +293,7 @@ public sealed partial class MembersPage : Page
 §ROLEEDIT
     private async void OnRemoveClick(object sender, RoutedEventArgs e)
     {
-        if (_context.CurrentTenantId is not int tenant || (sender as FrameworkElement)?.Tag is not int personId)
+        if (Managed is not int tenant || (sender as FrameworkElement)?.Tag is not int personId)
             return;
         var row = Rows.FirstOrDefault(r => r.PersonId == personId);
         if (row is not null && string.Equals(row.Login, DesktopSession.User?.Name, StringComparison.OrdinalIgnoreCase))
@@ -304,7 +331,7 @@ public sealed partial class MembersPage : Page
 
     private async void OnEditRoleClick(object sender, RoutedEventArgs e)
     {
-        if (_context.CurrentTenantId is not int tenant || (sender as FrameworkElement)?.Tag is not int personId)
+        if (Managed is not int tenant || (sender as FrameworkElement)?.Tag is not int personId)
             return;
         var row = Rows.FirstOrDefault(r => r.PersonId == personId);
         var box = new TextBox { Header = "§ROLELABEL", Text = row?.Role ?? "", PlaceholderText = "§ROLEHINT" };

@@ -88,6 +88,12 @@ public static class RustPeopleWriter
             string list = $"SELECT u.{Q(plan.Key)}, u.{Q(plan.User.UserName)}{nameColumn}{roleColumn} FROM {membersTable} AS m JOIN {users} AS u ON u.{Q(plan.Key)} = m.{Q(membership.User)} WHERE m.{Q(membership.Tenant)} = {di.Placeholder(1)}";
             string candidates = $"SELECT u.{Q(plan.Key)}, u.{Q(plan.User.UserName)}{nameColumn} FROM {users} AS u WHERE u.{Q(plan.Key)} NOT IN (SELECT m.{Q(membership.User)} FROM {membersTable} AS m WHERE m.{Q(membership.Tenant)} = {di.Placeholder(1)})";
             string personExists = $"SELECT COUNT(*) FROM {users} WHERE {Q(plan.Key)} = {di.Placeholder(1)}";
+            // a tenant's administrator is offered only people of no tenant who are not administrators
+            string unattached = $"u.{Q(plan.Key)} NOT IN (SELECT m.{Q(membership.User)} FROM {membersTable} AS m){References.PlatformAccounts.NotAdministratorSql(plan.User, project, di, "u")}";
+            string free = $"SELECT u.{Q(plan.Key)}, u.{Q(plan.User.UserName)}{nameColumn} FROM {users} AS u WHERE {unattached}";
+            string freePerson = $"SELECT COUNT(*) FROM {users} AS u WHERE u.{Q(plan.Key)} = {di.Placeholder(1)} AND {unattached}";
+            var managed = plan.TenantTable!;
+            string tenantExists = $"SELECT COUNT(*) FROM {di.QuoteTable(managed.SchemaName, managed.DbTableName)} WHERE {Q(plan.TenantKey!)} = {di.Placeholder(1)}";
             string isMember = $"SELECT COUNT(*) FROM {membersTable} WHERE {Q(membership.User)} = {di.Placeholder(1)} AND {Q(membership.Tenant)} = {di.Placeholder(2)}";
             string add = $"INSERT INTO {membersTable} ({Q(membership.User)}, {Q(membership.Tenant)}" + (membership.Role is null ? "" : $", {Q(membership.Role)}") + $") VALUES ({di.Placeholder(1)}, {di.Placeholder(2)}" + (membership.Role is null ? "" : $", {di.Placeholder(3)}") + ")";
             string setRole = membership.Role is null ? "" : $"UPDATE {membersTable} SET {Q(membership.Role)} = {di.Placeholder(1)} WHERE {Q(membership.User)} = {di.Placeholder(2)} AND {Q(membership.Tenant)} = {di.Placeholder(3)}";
@@ -97,7 +103,7 @@ public static class RustPeopleWriter
             string candidateType = "(i32, Option<String>" + (plan.NameColumn is null ? "" : ", Option<String>") + ")";
             string listName = plan.NameColumn is null ? "None" : "row.2";
             string listRole = membership.Role is null ? "None" : (plan.NameColumn is null ? "row.2" : "row.3");
-            string text = FillAll(MembersText, ("§ROLEJSON", membership.Role is null ? "" : ", \"role\": row_role"),("§LIST_SQL", Raw(list)), ("§CANDIDATES_SQL", Raw(candidates)), ("§PERSON_SQL", Raw(personExists)), ("§ISMEMBER_SQL", Raw(isMember)), ("§ADD_SQL", Raw(add)), ("§REMOVE_SQL", Raw(remove)), ("§LOGIN_SQL", Raw(login)),
+            string text = FillAll(MembersText, ("§ROLEJSON", membership.Role is null ? "" : ", \"role\": row_role"),("§LIST_SQL", Raw(list)), ("§CANDIDATES_SQL", Raw(candidates)), ("§PERSON_SQL", Raw(personExists)), ("§FREE_SQL", Raw(free)), ("§FREEPERSON_SQL", Raw(freePerson)), ("§TENANT_SQL", Raw(tenantExists)), ("§OTHER_DETAIL", PeopleWords.MembersOtherTenantDetail), ("§ISMEMBER_SQL", Raw(isMember)), ("§ADD_SQL", Raw(add)), ("§REMOVE_SQL", Raw(remove)), ("§LOGIN_SQL", Raw(login)),
                 ("§LISTTYPE", listType), ("§CANDIDATETYPE", candidateType), ("§LISTNAME", listName), ("§CANDIDATENAME", plan.NameColumn is null ? "None" : "row.2"), ("§LISTROLE", listRole),
                 ("§ROLEBINDADD", membership.Role is null ? "" : ".bind(body.role.as_deref().map(str::trim).filter(|role| !role.is_empty()))"),
                 ("§ADMINS_TYPE", ProblemTypes.RoleNotAllowed), ("§ADMINS_TITLE", PeopleWords.MembersAdminsOnlyTitle), ("§ADMINS_DETAIL", PeopleWords.MembersAdminsOnlyDetail),
@@ -122,7 +128,7 @@ public static class RustPeopleWriter
 #![allow(dead_code, unused_imports)]
 use axum::{
     Extension, Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     routing::{delete, get, post, put},
 };
@@ -222,6 +228,15 @@ const IS_MEMBER: &str = §ISMEMBER_SQL;
 const ADD_MEMBER: &str = §ADD_SQL;
 const REMOVE_MEMBER: &str = §REMOVE_SQL;
 const PERSON_LOGIN: &str = §LOGIN_SQL;
+const FREE_PEOPLE: &str = §FREE_SQL;
+const FREE_PERSON: &str = §FREEPERSON_SQL;
+const TENANT_EXISTS: &str = §TENANT_SQL;
+
+#[derive(Deserialize)]
+pub struct Asked {
+    #[serde(rename = "tenantId")]
+    tenant_id: Option<i32>,
+}
 
 #[derive(Deserialize)]
 pub struct MemberBody {
@@ -236,16 +251,26 @@ fn person_text(name: Option<String>, login: &str) -> String {
     }
 }
 
-/// Only an administrator who works in a tenant manages its members.
-fn tenant_admin(user: &CurrentUser) -> ApiResult<i32> {
+/// The tenant whose members are managed: an administrator's own; a platform administrator (in no tenant) names it.
+async fn managed_tenant(pool: &Pool, user: &CurrentUser, asked: Option<i32>) -> ApiResult<i32> {
     if !user.is_admin() {
         return Err(ApiError::Problem(403, "§ADMINS_TYPE", "§ADMINS_TITLE", Some("§ADMINS_DETAIL")));
     }
-    user.tenant_id.ok_or_else(no_tenant)
+    if let Some(own) = user.tenant_id {
+        return match asked {
+            Some(other) if other != own => Err(ApiError::Problem(403, "§ADMINS_TYPE", "§ADMINS_TITLE", Some("§OTHER_DETAIL"))),
+            _ => Ok(own),
+        };
+    }
+    let tenant = asked.ok_or_else(no_tenant)?;
+    if sqlx::query_scalar::<_, i64>(TENANT_EXISTS).bind(tenant).fetch_one(pool).await? == 0 {
+        return Err(ApiError::NotFound);
+    }
+    Ok(tenant)
 }
 
-async fn list_members(State(pool): State<Pool>, Extension(user): Extension<CurrentUser>) -> ApiResult<Json<serde_json::Value>> {
-    let tenant = tenant_admin(&user)?;
+async fn list_members(State(pool): State<Pool>, Extension(user): Extension<CurrentUser>, Query(asked): Query<Asked>) -> ApiResult<Json<serde_json::Value>> {
+    let tenant = managed_tenant(&pool, &user, asked.tenant_id).await?;
     let rows = sqlx::query_as::<_, §LISTTYPE>(LIST_MEMBERS).bind(tenant).fetch_all(&pool).await?;
     let mut answer: Vec<(String, serde_json::Value)> = rows
         .into_iter()
@@ -260,10 +285,14 @@ async fn list_members(State(pool): State<Pool>, Extension(user): Extension<Curre
     Ok(Json(serde_json::Value::Array(answer.into_iter().map(|(_, member)| member).collect())))
 }
 
-/// The people who are not yet in the caller's tenant.
-async fn list_candidates(State(pool): State<Pool>, Extension(user): Extension<CurrentUser>) -> ApiResult<Json<serde_json::Value>> {
-    let tenant = tenant_admin(&user)?;
-    let rows = sqlx::query_as::<_, §CANDIDATETYPE>(LIST_CANDIDATES).bind(tenant).fetch_all(&pool).await?;
+/// The people who can be added: for a tenant's administrator those of no tenant, for a platform administrator everyone not yet in the tenant.
+async fn list_candidates(State(pool): State<Pool>, Extension(user): Extension<CurrentUser>, Query(asked): Query<Asked>) -> ApiResult<Json<serde_json::Value>> {
+    let tenant = managed_tenant(&pool, &user, asked.tenant_id).await?;
+    let rows = if user.tenant_id.is_none() {
+        sqlx::query_as::<_, §CANDIDATETYPE>(LIST_CANDIDATES).bind(tenant).fetch_all(&pool).await?
+    } else {
+        sqlx::query_as::<_, §CANDIDATETYPE>(FREE_PEOPLE).fetch_all(&pool).await?
+    };
     let mut answer: Vec<(String, serde_json::Value)> = rows
         .into_iter()
         .map(|row| {
@@ -275,8 +304,8 @@ async fn list_candidates(State(pool): State<Pool>, Extension(user): Extension<Cu
     Ok(Json(serde_json::Value::Array(answer.into_iter().map(|(_, candidate)| candidate).collect())))
 }
 
-async fn add_member(State(pool): State<Pool>, Extension(user): Extension<CurrentUser>, ApiJson(body): ApiJson<MemberBody>) -> ApiResult<StatusCode> {
-    let tenant = tenant_admin(&user)?;
+async fn add_member(State(pool): State<Pool>, Extension(user): Extension<CurrentUser>, Query(asked): Query<Asked>, ApiJson(body): ApiJson<MemberBody>) -> ApiResult<StatusCode> {
+    let tenant = managed_tenant(&pool, &user, asked.tenant_id).await?;
     let Some(person) = body.person_id else { return Err(ApiError::NotFound) };
     if sqlx::query_scalar::<_, i64>(PERSON_EXISTS).bind(person).fetch_one(&pool).await? == 0 {
         return Err(ApiError::NotFound);
@@ -284,12 +313,16 @@ async fn add_member(State(pool): State<Pool>, Extension(user): Extension<Current
     if sqlx::query_scalar::<_, i64>(IS_MEMBER).bind(person).bind(tenant).fetch_one(&pool).await? > 0 {
         return Err(ApiError::Problem(409, "§EXISTS_TYPE", "§EXISTS_TITLE", Some("§EXISTS_DETAIL")));
     }
+    // another tenant's person and a platform administrator are answered as no person, so only a platform administrator can add them
+    if user.tenant_id.is_some() && sqlx::query_scalar::<_, i64>(FREE_PERSON).bind(person).fetch_one(&pool).await? == 0 {
+        return Err(ApiError::NotFound);
+    }
     sqlx::query(ADD_MEMBER).bind(person).bind(tenant)§ROLEBINDADD.execute(&pool).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn remove_member(State(pool): State<Pool>, Extension(user): Extension<CurrentUser>, Path(person_id): Path<i32>) -> ApiResult<StatusCode> {
-    let tenant = tenant_admin(&user)?;
+async fn remove_member(State(pool): State<Pool>, Extension(user): Extension<CurrentUser>, Path(person_id): Path<i32>, Query(asked): Query<Asked>) -> ApiResult<StatusCode> {
+    let tenant = managed_tenant(&pool, &user, asked.tenant_id).await?;
     let login = sqlx::query_scalar::<_, Option<String>>(PERSON_LOGIN).bind(person_id).fetch_optional(&pool).await?.flatten();
     if login.is_some_and(|login| login.eq_ignore_ascii_case(&user.name)) {
         return Err(ApiError::Problem(403, "§SELF_TYPE", "§SELF_TITLE", Some("§SELF_DETAIL")));
@@ -303,8 +336,8 @@ async fn remove_member(State(pool): State<Pool>, Extension(user): Extension<Curr
 
 const SET_ROLE: &str = §SETROLE_SQL;
 
-async fn change_role(State(pool): State<Pool>, Extension(user): Extension<CurrentUser>, Path(person_id): Path<i32>, ApiJson(body): ApiJson<MemberBody>) -> ApiResult<StatusCode> {
-    let tenant = tenant_admin(&user)?;
+async fn change_role(State(pool): State<Pool>, Extension(user): Extension<CurrentUser>, Path(person_id): Path<i32>, Query(asked): Query<Asked>, ApiJson(body): ApiJson<MemberBody>) -> ApiResult<StatusCode> {
+    let tenant = managed_tenant(&pool, &user, asked.tenant_id).await?;
     let role = body.role.as_deref().map(str::trim).filter(|role| !role.is_empty());
     let done = sqlx::query(SET_ROLE).bind(role).bind(person_id).bind(tenant).execute(&pool).await?;
     if done.rows_affected() == 0 { Err(ApiError::NotFound) } else { Ok(StatusCode::NO_CONTENT) }

@@ -17,6 +17,10 @@ public static class PeopleWords
     public const string PasswordNotYoursDetail = "Only an administrator sets another person's password.";
     public const string MembersAdminsOnlyTitle = "Administrators only";
     public const string MembersAdminsOnlyDetail = "Only an administrator manages who works in the tenant.";
+    public const string MembersOtherTenantDetail = "Only a platform administrator manages another tenant's members.";
+
+    /// <summary> The query value a platform administrator (who works in no tenant) names the tenant with on the members routes. </summary>
+    public const string TenantQuery = "tenantId";
     public const string MemberExistsTitle = "Already a member";
     public const string MemberExistsDetail = "That person already works in this tenant.";
     public const string MemberSelfTitle = "You cannot remove yourself";

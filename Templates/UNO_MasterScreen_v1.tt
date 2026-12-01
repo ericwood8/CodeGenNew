@@ -252,6 +252,8 @@
 <# if (assetShape is not null) { #>
                 <Button Content="<#= AssetScreens.UploadCaption #>" FontWeight="Bold" Background="{ThemeResource SystemControlBackgroundBaseLowBrush}" Click="OnUploadClick"<#= gated ? " Visibility=\"{x:Bind ViewModel.WriteVisibility}\"" : "" #> />
 <# } #>
+<# if (!logOnly && CodeGenNew.Core.Trees.TreeDesktop.CanStart(Model, Project)) { #>
+<#= CodeGenNew.Core.Trees.TreeDesktop.Button("") #><# } #>
                 <Button Content="Refresh" FontWeight="Bold" Background="{ThemeResource SystemControlBackgroundBaseLowBrush}" Click="OnRefreshClick" />
                 <Button Content="Columns" FontWeight="Bold" Background="{ThemeResource SystemControlBackgroundBaseLowBrush}" Click="OnColumnsClick" />
 <# if (groupColumn is not null) { #>
@@ -520,6 +522,8 @@ public sealed partial class <#= stemName #>ListPage : Page
     }
 
 <# } #>
+<# if (!logOnly && CodeGenNew.Core.Trees.TreeDesktop.CanStart(Model, Project)) { #>
+<#= CodeGenNew.Core.Trees.TreeDesktop.Handler(TableShapes.For(Model, Project).Tree!, title, "(await _api." + UnoNames.ClientProperty(table) + ".GetTreeAsync()).Select(n => (n.Id, n.Depth, n.HasChildren, n.Text)).ToList()", "new " + editDialog + "(_api) { XamlRoot = XamlRoot }", gated ? "ViewModel.WriteVisibility == Visibility.Visible" : "true") #><# } #>
     private async void OnRefreshClick(object sender, RoutedEventArgs e) => await ViewModel.LoadAsync();
 <# if (groupColumn is not null) { #>
 

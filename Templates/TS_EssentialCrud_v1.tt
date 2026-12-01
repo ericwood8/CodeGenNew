@@ -3,7 +3,7 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // Generates: src/app/services/crud.service.ts, crud.service.spec.ts, api-error.ts, api-error.spec.ts, notifier.ts and src/app/components/crud-screen.ts, crud-screen.spec.ts, currency-input.ts (the money box directive)   (no table, no database: an essentials group; the folders are the project's ServicesFolder and ComponentsFolder)
+    // Generates: src/app/services/crud.service.ts, crud.service.spec.ts, api-error.ts, api-error.spec.ts, notifier.ts and src/app/components/crud-screen.ts, crud-screen.spec.ts, row-shape-dialog.ts, tree-dialog.ts, currency-input.ts (the money box directive)   (no table, no database: an essentials group; the folders are the project's ServicesFolder and ComponentsFolder)
     // The base classes every generated service and screen is a short class on, tested once here instead of per screen. A screen overrides only what is its own (prepare, prepareEdit, start, opened).
     // Needs grid-sort.ts (TS_GridSort) and Angular Material's paginator.
     // Full notes: Docs/TemplateNotes/TS_EssentialCrud_v1.md
@@ -998,6 +998,103 @@ export class RowShapeDialogComponent implements OnInit {
     this.load(this.day).subscribe({
       next: (rows) => { this.rows = rows as Record<string, unknown>[]; this.error = null; this.view.markForCheck(); },
       error: () => { this.error = 'Failed to load the rows.'; this.view.markForCheck(); }
+    });
+  }
+}
+@@@FILE src/app/<#= componentsFolder #>/tree-dialog.ts@@@
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, OnInit, Output, ViewChild, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Observable } from 'rxjs';
+
+export interface TreeRow {
+  id: number;
+  depth: number;
+  hasChildren: boolean;
+  text: string;
+}
+
+/**
+ * The tree view of a table in TreeTables: the rows depth first as an indented list. A branch closes and opens, and "Add child" starts a new row under the one picked:
+ * <app-tree-dialog title="Category tree" [load]="treeLoad" [maxDepth]="0" (addChild)="addChildOf($event)" (closed)="..."></app-tree-dialog>
+ */
+@Component({
+<#= Project.AngularStandaloneFlag ? "  standalone: true," : "  // no standalone flag: every component is standalone from Angular 19" #>
+  selector: 'app-tree-dialog',
+  changeDetection: ChangeDetectionStrategy.<#= Project.AngularEagerStrategy #>,
+  imports: [CommonModule],
+  template: `
+    <dialog #box class="form-container" (cancel)="$event.preventDefault(); closed.emit()">
+      <h2>{{ title }}</h2>
+      <p *ngIf="error" role="alert">{{ error }}</p>
+      <div>
+        <button type="button" class="btn" (click)="expandAll()"><#= CodeGenNew.Core.Trees.TreeScreens.ExpandAllCaption #></button>
+        <button type="button" class="btn" (click)="collapseAll()"><#= CodeGenNew.Core.Trees.TreeScreens.CollapseAllCaption #></button>
+      </div>
+      <ul role="tree" [attr.aria-label]="title" style="list-style: none; padding: 0">
+        <li *ngFor="let row of shown" role="treeitem" [attr.aria-level]="row.depth" [attr.aria-expanded]="row.hasChildren ? !isClosed(row) : null" [style.padding-left.px]="(row.depth - 1) * <#= CodeGenNew.Core.Trees.TreeScreens.Indent #>">
+          <button *ngIf="row.hasChildren" type="button" class="btn-action" [attr.aria-label]="(isClosed(row) ? '<#= CodeGenNew.Core.Trees.TreeScreens.ExpandLabel #> ' : '<#= CodeGenNew.Core.Trees.TreeScreens.CollapseLabel #> ') + row.text" (click)="toggle(row)">{{ isClosed(row) ? '+' : '-' }}</button>
+          <span *ngIf="!row.hasChildren" aria-hidden="true" style="display: inline-block; width: <#= CodeGenNew.Core.Trees.TreeScreens.Indent #>px"></span>
+          <span> {{ row.text }} </span>
+          <button *ngIf="canAdd && (maxDepth === 0 || row.depth < maxDepth)" type="button" class="btn-action" [attr.aria-label]="'<#= CodeGenNew.Core.Trees.TreeScreens.AddChildCaption #> of ' + row.text" (click)="addChild.emit(row.id)"><#= CodeGenNew.Core.Trees.TreeScreens.AddChildCaption #></button>
+        </li>
+      </ul>
+      <p *ngIf="rows && rows.length === 0" class="no-rows"><#= CodeGenNew.Core.Trees.TreeScreens.Empty #></p>
+      <div><button type="button" class="btn" (click)="closed.emit()"><#= CodeGenNew.Core.Trees.TreeScreens.CloseCaption #></button></div>
+    </dialog>
+  `
+})
+export class TreeDialogComponent implements OnInit {
+  @Input() title = '';
+  @Input() load!: () => Observable<TreeRow[]>;
+  @Input() maxDepth = 0;
+  @Input() canAdd = true;
+  @Output() addChild = new EventEmitter<number>();
+  @Output() closed = new EventEmitter<void>();
+
+  rows: TreeRow[] | null = null;
+  shown: TreeRow[] = [];
+  error: string | null = null;
+  private collapsed = new Set<number>();
+  private readonly view = inject(ChangeDetectorRef);
+
+  // the dialog is only in the page while it is wanted: open it as soon as it is rendered
+  @ViewChild('box') set box(element: ElementRef<HTMLDialogElement> | undefined) {
+    if (element && !element.nativeElement.open) element.nativeElement.showModal();
+  }
+
+  ngOnInit(): void {
+    this.load().subscribe({
+      next: (rows) => { this.rows = rows; this.show(); this.view.markForCheck(); },
+      error: () => { this.error = '<#= CodeGenNew.Core.Trees.TreeScreens.LoadFailed #>'; this.view.markForCheck(); }
+    });
+  }
+
+  isClosed(row: TreeRow): boolean {
+    return this.collapsed.has(row.id);
+  }
+
+  toggle(row: TreeRow): void {
+    if (!this.collapsed.delete(row.id)) this.collapsed.add(row.id);
+    this.show();
+  }
+
+  expandAll(): void {
+    this.collapsed.clear();
+    this.show();
+  }
+
+  collapseAll(): void {
+    this.collapsed = new Set((this.rows ?? []).filter((r) => r.hasChildren).map((r) => r.id));
+    this.show();
+  }
+
+  // the rows are depth first, so the branch of a closed row is every later row that is deeper than it
+  private show(): void {
+    let hiddenBelow = Number.POSITIVE_INFINITY;
+    this.shown = (this.rows ?? []).filter((row) => {
+      if (row.depth > hiddenBelow) return false;
+      hiddenBelow = this.collapsed.has(row.id) ? row.depth : Number.POSITIVE_INFINITY;
+      return true;
     });
   }
 }

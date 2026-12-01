@@ -501,6 +501,9 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, IHostEn
         var problem = exception switch
         {
             DbUpdateConcurrencyException => ApiProblems.Problem(StatusCodes.Status409Conflict, "<#= ProblemTypes.ChangedByElse #>", "Changed by someone else", "The row was changed or removed since it was read. Load it again."),
+<# if (CodeGenNew.Core.References.ForeignRowWords.Applies(Project)) { #>
+            ForeignRowException foreign => ApiProblems.Problem(StatusCodes.Status400BadRequest, "<#= CodeGenNew.Core.References.ForeignRowWords.Type #>", "<#= CodeGenNew.Core.References.ForeignRowWords.Title #>", foreign.Message),
+<# } #>
 <# if (Project.ShipmentTables.Length > 0) { #>
             ShipmentRuleException rule => ApiProblems.Problem(StatusCodes.Status409Conflict, "<#= CodeGenNew.Core.Shipping.ShipmentWords.RuleType #>", "<#= CodeGenNew.Core.Shipping.ShipmentWords.RuleTitle #>", rule.Message),
 <# } #>

@@ -839,6 +839,10 @@ public abstract class CrudApi<TEntity, TRepo, TKey<#= dtos ? ", TInput, TOutput"
 #>
     private async Task<IResult> CreateAsync(<#= contextType #> context, <#= input #> <#= dtos ? "newInput" : "newRow" #><#= validatorParameter #><#= children ? ", ChildBody? children = null" : "" #>)
     {
+<# if (Project.ApiAuth && Project.OwnedTables.Length > 0) { #>
+        // a key the caller posts may only name a row of an owner they act for (the context checks it)
+        context.VisibleOwners = await Http.RequestServices.GetRequiredService<IOwnerScope>().VisibleOwnersAsync(Http.User, Http.RequestAborted);
+<# } #>
 <#
     if (dtos)
     {
@@ -930,6 +934,10 @@ public abstract class CrudApi<TEntity, TRepo, TKey<#= dtos ? ", TInput, TOutput"
 
     private async Task<IResult> UpdateAsync(<#= contextType #> context, TKey id, <#= input #> updatedRow<#= validatorParameter #><#= children ? ", ChildBody? children = null" : "" #>)
     {
+<# if (Project.ApiAuth && Project.OwnedTables.Length > 0) { #>
+        // a key the caller posts may only name a row of an owner they act for (the context checks it)
+        context.VisibleOwners = await Http.RequestServices.GetRequiredService<IOwnerScope>().VisibleOwnersAsync(Http.User, Http.RequestAborted);
+<# } #>
 <#
     if (dtos)
     {
@@ -1391,6 +1399,10 @@ public abstract class NameActiveCrudApi<TEntity, TRepo> : BaseApi<TEntity>
 #>
     private async Task<IResult> CreateAsync(<#= contextType #> context, TEntity newRow<#= children ? ", ChildBody? children = null" : "" #>)
     {
+<# if (Project.ApiAuth && Project.OwnedTables.Length > 0) { #>
+        // a key the caller posts may only name a row of an owner they act for (the context checks it)
+        context.VisibleOwners = await _http!.HttpContext!.RequestServices.GetRequiredService<IOwnerScope>().VisibleOwnersAsync(_http!.HttpContext!.User, _http!.HttpContext!.RequestAborted);
+<# } #>
         if (string.IsNullOrWhiteSpace(newRow.Name))
             return Results.Problem(statusCode: <#= HttpStatus.BadRequest #>, type: "<#= ProblemTypes.NameRequired #>", title: "Name is required", detail: "The name cannot be empty.");
 
@@ -1422,6 +1434,10 @@ public abstract class NameActiveCrudApi<TEntity, TRepo> : BaseApi<TEntity>
 
     private async Task<IResult> UpdateAsync(<#= contextType #> context, int id, TEntity updatedRow<#= children ? ", ChildBody? children = null" : "" #>)
     {
+<# if (Project.ApiAuth && Project.OwnedTables.Length > 0) { #>
+        // a key the caller posts may only name a row of an owner they act for (the context checks it)
+        context.VisibleOwners = await _http!.HttpContext!.RequestServices.GetRequiredService<IOwnerScope>().VisibleOwnersAsync(_http!.HttpContext!.User, _http!.HttpContext!.RequestAborted);
+<# } #>
         if (KeyOf(updatedRow) != id)
             return Results.Problem(statusCode: <#= HttpStatus.BadRequest #>, type: "<#= ProblemTypes.InvalidId #>", title: "Invalid id", detail: "The id in the route and the id in the body disagree.");
         if (string.IsNullOrWhiteSpace(updatedRow.Name))

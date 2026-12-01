@@ -10,7 +10,7 @@ public static class UnoMembersCode
     public static string Code(string viewNamespace, string servicesNamespace, bool hasRole, bool plans = false) => FillAll(CodeText, ("§PLANCHECK", plans ? FillAll(PlanCheckText, ("§FALLBACK", SubscriptionFeature.PausedFallback)) : ""), ("§NS", viewNamespace), ("§SERVICES", servicesNamespace),
         ("§ROLEEDIT", hasRole ? FillAll(RoleEditText, RoleTokens) : ""), ("§ROLEBODY", hasRole ? ", role = newRole" : ""), ("§ROLEBOX", hasRole ? FillAll(RoleBoxText, RoleTokens) : ""), ("§ROLEPANEL", hasRole ? ", roleBox" : ""),
         ("§ROLEREAD", hasRole ? "\n        string newRole = roleBox.Text.Trim();" : ""),
-        ("§MEMBERSPATH", PeopleWords.MembersPath), ("§CANDIDATESPATH", PeopleWords.CandidatesPath), ("§NOBODY", MemberWords.NobodyToAdd), ("§ADMINS", PeopleWords.MembersAdminsOnlyDetail),
+        ("§MEMBERSPATH", PeopleWords.MembersPath), ("§CANDIDATESPATH", PeopleWords.CandidatesPath), ("§TENANTSPATH", Tenant.TenantWords.SignInListPath), ("§NOTENANTTYPE", Tenant.TenantWords.NoTenantType), ("§TENANTQUERY", PeopleWords.TenantQuery), ("§NOBODY", MemberWords.NobodyToAdd), ("§ADMINS", PeopleWords.MembersAdminsOnlyDetail),
         ("§EXISTS", PeopleWords.MemberExistsDetail), ("§SELF", PeopleWords.MemberSelfDetail), ("§PERSONLABEL", MemberWords.PersonLabel), ("§ROLELABEL", MemberWords.RoleLabel), ("§ROLEHINT", MemberWords.RoleHint),
         ("§CONFLICT", HttpStatus.Conflict.ToString()), ("§FORBIDDEN", HttpStatus.Forbidden.ToString()));
 
@@ -52,7 +52,7 @@ public static class UnoMembersCode
             return;
         try
         {
-            var response = await _api.Http.PutAsJsonAsync($"§MEMBERSPATH/{personId}", new { role = box.Text.Trim() });
+            var response = await _api.Http.PutAsJsonAsync(Of($"§MEMBERSPATH/{personId}"), new { role = box.Text.Trim() });
             response.EnsureSuccessStatusCode();
         }
         catch (HttpRequestException ex)
@@ -93,12 +93,29 @@ public sealed class MemberRow
 /// <summary> A person who is not yet a member of the signed-in tenant. </summary>
 public sealed record MemberCandidate(int Id, string Name);
 
+/// <summary> A tenant a platform administrator may manage. </summary>
+public sealed record ManagedTenant(int Id, string Name);
+
 // A plain Page: the menu shows it to administrators. Add member, Edit role and Remove call the members routes of the API.
 public sealed partial class MembersPage : Page
 {
     private readonly ApiClients _api;
 
     public ObservableCollection<MemberRow> Rows { get; } = [];
+
+    // the tenant a platform administrator (who works in none) manages; null for a tenant's administrator
+    private int? _tenant;
+
+    private string Of(string path) => _tenant is int tenant ? $"{path}?§TENANTQUERY={tenant}" : path;
+
+    private async void OnTenantChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (TenantBox.SelectedItem is ManagedTenant picked && picked.Id != _tenant)
+        {
+            _tenant = picked.Id;
+            await LoadAsync();
+        }
+    }
 
     public MembersPage(ApiClients api)
     {
@@ -113,7 +130,22 @@ public sealed partial class MembersPage : Page
         Rows.Clear();
         try
         {
-            var members = await _api.Http.GetFromJsonAsync<List<MemberRow>>("§MEMBERSPATH") ?? [];
+            var response = await _api.Http.GetAsync(Of("§MEMBERSPATH"));
+            // a platform administrator works in no tenant: pick the one to manage
+            if (_tenant is null && !response.IsSuccessStatusCode && (await response.Content.ReadAsStringAsync()).Contains("§NOTENANTTYPE"))
+            {
+                var tenants = await _api.Http.GetFromJsonAsync<List<ManagedTenant>>("§TENANTSPATH") ?? [];
+                if (tenants.Count > 0)
+                {
+                    _tenant = tenants[0].Id;
+                    TenantBox.ItemsSource = tenants;
+                    TenantBox.SelectedIndex = 0;
+                    TenantBox.Visibility = Visibility.Visible;
+                    response = await _api.Http.GetAsync(Of("§MEMBERSPATH"));
+                }
+            }
+            response.EnsureSuccessStatusCode();
+            var members = await response.Content.ReadFromJsonAsync<List<MemberRow>>() ?? [];
             foreach (var member in members)
                 Rows.Add(member);
         }
@@ -130,7 +162,7 @@ public sealed partial class MembersPage : Page
         List<MemberCandidate> candidates;
         try
         {
-            candidates = await _api.Http.GetFromJsonAsync<List<MemberCandidate>>("§CANDIDATESPATH") ?? [];
+            candidates = await _api.Http.GetFromJsonAsync<List<MemberCandidate>>(Of("§CANDIDATESPATH")) ?? [];
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
         {
@@ -156,7 +188,7 @@ public sealed partial class MembersPage : Page
             return;§ROLEREAD
         try
         {
-            var response = await _api.Http.PostAsJsonAsync("§MEMBERSPATH", new { personId = chosen.Id§ROLEBODY });
+            var response = await _api.Http.PostAsJsonAsync(Of("§MEMBERSPATH"), new { personId = chosen.Id§ROLEBODY });
             if ((int)response.StatusCode == §CONFLICT)
             {
                 Show("§EXISTS");
@@ -178,7 +210,7 @@ public sealed partial class MembersPage : Page
             return;
         try
         {
-            var response = await _api.Http.DeleteAsync($"§MEMBERSPATH/{personId}");
+            var response = await _api.Http.DeleteAsync(Of($"§MEMBERSPATH/{personId}"));
             if ((int)response.StatusCode == §FORBIDDEN)
             {
                 Show("§SELF");

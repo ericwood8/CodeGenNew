@@ -254,7 +254,7 @@
     Line("        return await directory.SetPasswordAsync(request.UserName, request.Password, http.RequestAborted) ? Results.NoContent() : Results.NotFound();");
     Line("    }");
     if (members)
-        sb.Append(AspNetPeopleWriter.Handlers(people!, contextType));
+        sb.Append(AspNetPeopleWriter.Handlers(people!, contextType, Project));
     Line("}");
     Write(sb.ToString());
 #>

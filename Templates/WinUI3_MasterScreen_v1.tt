@@ -240,6 +240,8 @@
 <# if (assetShape is not null) { #>
                 <Button Content="<#= AssetScreens.UploadCaption #>" FontWeight="Bold" Background="{ThemeResource SystemControlBackgroundBaseLowBrush}" Click="OnUploadClick"<#= createBinding.Replace("{x:Bind ", "{x:Bind ViewModel.") #> />
 <# } #>
+<# if (!logOnly && CodeGenNew.Core.Trees.TreeDesktop.CanStart(Model, Project)) { #>
+<#= CodeGenNew.Core.Trees.TreeDesktop.Button("") #><# } #>
                 <Button Content="Refresh" FontWeight="Bold" Background="{ThemeResource SystemControlBackgroundBaseLowBrush}" Click="OnRefreshClick" />
                 <Button Content="Columns" FontWeight="Bold" Background="{ThemeResource SystemControlBackgroundBaseLowBrush}" Click="OnColumnsClick" />
 <# if (groupColumn is not null) { #>
@@ -507,6 +509,8 @@ public sealed partial class <#= table #>ListPage : Page
     }
 
 <# } #>
+<# if (!logOnly && CodeGenNew.Core.Trees.TreeDesktop.CanStart(Model, Project)) { #>
+<#= CodeGenNew.Core.Trees.TreeDesktop.Handler(TableShapes.For(Model, Project).Tree!, title, "await new " + table + "Repo(_context).GetTreeAsync()", "new " + editDialog + "(_context) { XamlRoot = XamlRoot }", tenantScreen || writeGated ? "ViewModel." + createVisibility + " == Visibility.Visible" : "true") #><# } #>
     private async void OnRefreshClick(object sender, RoutedEventArgs e) => await ViewModel.LoadAsync();
 <# if (groupColumn is not null) { #>
 
@@ -1208,7 +1212,7 @@ public partial class <#= table #>ListViewModel : ViewModelBase
     public async Task DeleteAsync(<#= keyCs #> id)
     {
         ErrorMessage = null;
-<#= DesktopSubscriptionCode.WriteLines(Project, Model, "_context", "ErrorMessage", "return;") #><# if (assetShape is not null) { #>
+<#= DesktopSubscriptionCode.WriteLines(Project, Model, "_context", "ErrorMessage", "return;") #><#= CodeGenNew.Core.Trees.TreeDesktop.DeleteLines(Project, Model) #><# if (assetShape is not null) { #>
         await <#= table #>Assets.RememberFileAsync(_context, id);
 <# } #>
         int result = await _repo.DeleteAsync("<#= table #>", id);

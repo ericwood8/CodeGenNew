@@ -79,6 +79,25 @@ public static class TenantTests
         L("        using (await ApiFixture.Client.DeleteAsync($\"{Route}/{key}\")) { }");
         L("    }");
         L();
+        if (Rate.RatePlan.Remembered(project) is { } database && References.ForeignRowPlan.NeedsTenantCase(table, project, database))
+        {
+            L("    [TestMethod]");
+            L("    public async Task A_key_to_another_tenants_row_is_refused_as_a_missing_one()");
+            L("    {");
+            L("        ApiFixture.RequireDatabase();");
+            L("        if (ApiFixture.TenantId is null || ApiFixture.OtherTenantId is not int other)");
+            L("        {");
+            L("            Assert.Inconclusive(\"the database needs two active tenants\");");
+            L("            return;");
+            L("        }");
+            L("        var body = await NewBodyAsync();   // its parents are rows of the first tenant");
+            L("        using var rival = ApiFixture.ClientInTenant(other, \"" + admin + "\");");
+            L("        using var refused = await rival.PostAsJsonAsync(Route, body);");
+            L("        Assert.AreEqual(HttpStatusCode.BadRequest, refused.StatusCode, await refused.Content.ReadAsStringAsync());");
+            L($"        Assert.AreEqual(\"{References.ForeignRowWords.Type}\", (await refused.Content.ReadFromJsonAsync<JsonObject>())![\"type\"]!.GetValue<string>());");
+            L("    }");
+            L();
+        }
         L("    [TestMethod]");
         L("    public async Task A_caller_in_no_tenant_sees_no_row_and_cannot_create_one()");
         L("    {");

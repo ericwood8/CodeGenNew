@@ -68,6 +68,7 @@
         bool chooseColumns = !form.IsNameActive && !oneRow;
         // SoftDeleteTables and EffectiveDatedTables: a "Show deleted" dialog with Restore and a "Valid on" dialog (the list itself stays the paged grid)
         bool softScreen = !oneRow && TableShapes.For(Model, Project).SoftDelete is not null;
+        var treeScreen = oneRow ? null : CodeGenNew.Core.Trees.TreeScreens.For(Model, Project);   // TreeTables: the tree view with expand, collapse and "add a child"
         bool validOnScreen = !oneRow && TableShapes.For(Model, Project).Effective is not null;
         bool contentTable = TableShapes.For(Model, Project).Content is not null;
         var assetTable = TableShapes.For(Model, Project).Asset;
@@ -155,6 +156,11 @@
         {
             H($"    <input #uploadInput type=\"file\" accept=\"{AssetScreens.Accept(Project)}\" hidden (change)=\"upload($event)\" />");
             H($"    <button{writeOnly} type=\"button\" (click)=\"uploadInput.click()\" class=\"btn\">{AssetScreens.UploadCaption}</button>");
+        }
+        if (treeScreen is not null)
+        {
+            H(CodeGenNew.Core.Trees.TreeScreens.AngularButton);
+            H(CodeGenNew.Core.Trees.TreeScreens.AngularDialog(treeScreen, title, writeRoles.Count > 0));
         }
         if (softScreen) H("    <button type=\"button\" (click)=\"shapeView = 'deleted'\" class=\"btn\">Show deleted</button>");
         if (validOnScreen) H("    <button type=\"button\" (click)=\"shapeView = 'validOn'\" class=\"btn\">Valid on...</button>");
@@ -826,6 +832,7 @@
         if (!nameActive && !oneRow) T("import { MatPaginatorModule } from '@angular/material/paginator';");
         if (chooseColumns) T($"import {{ GridColumns{(columnList.Any(c => c.Cut) ? ", cutText" : "")} }} from '../../grid-columns';");
         if (softScreen || validOnScreen) T("import { RowShapeDialogComponent, ShapeColumn } from '../row-shape-dialog';");
+        if (treeScreen is not null) T(CodeGenNew.Core.Trees.TreeScreens.AngularImport);
         if (odata && (softScreen || validOnScreen || contentTable)) T($"import {{ {AngularNames.ServiceClass(Model.TableName)} }} from '../../{servicesFolder}/{AngularNames.ServiceFile(Model.TableName)}';");   // the REST service: the OData one has no deleted rows, restore, rows valid on a day or publish
         T(odata && !nameActive ? "import { ColumnFilterField, ODataPagedScreen, saveSorts } from '../odata-screen';" : $"import {{ {(nameActive ? "NameActiveCrudScreen" : oneRow ? "SingleRowCrudScreen" : "PagedCrudScreen")} }} from '../crud-screen';");
         T();
@@ -833,7 +840,7 @@
         T($"  selector: 'app-{screenStem}',");
         if (Project.AngularStandaloneFlag) T("  standalone: true,");
         T($"  changeDetection: ChangeDetectionStrategy.{Project.AngularEagerStrategy}, // plain properties change inside subscribe callbacks: keep eager checking when OnPush is the default (Angular 22)");
-        T("  imports: [ CommonModule, FormsModule" + (UsesCurrencyBox() ? ", CurrencyInputDirective" : "") + (approvalSegment is not null ? ", ApprovalPanelComponent" : "") + (softScreen || validOnScreen ? ", RowShapeDialogComponent" : "") + (CartScreens.RowButton(Project, Model.TableName) is { } cartShown ? (cartShown.IsList ? ", AddListToCartButtonComponent" : ", AddToCartButtonComponent") : "") + (nameActive || oneRow ? "" : ", MatPaginatorModule") + " ],");
+        T("  imports: [ CommonModule, FormsModule" + (UsesCurrencyBox() ? ", CurrencyInputDirective" : "") + (approvalSegment is not null ? ", ApprovalPanelComponent" : "") + (softScreen || validOnScreen ? ", RowShapeDialogComponent" : "") + (treeScreen is not null ? ", TreeDialogComponent" : "") + (CartScreens.RowButton(Project, Model.TableName) is { } cartShown ? (cartShown.IsList ? ", AddListToCartButtonComponent" : ", AddToCartButtonComponent") : "") + (nameActive || oneRow ? "" : ", MatPaginatorModule") + " ],");
         T($"  templateUrl: './{screenStem}.component.html',");
         T($"  styleUrl: './{screenStem}.component.css'");
         T("})");
@@ -854,6 +861,7 @@
         T($"  protected readonly noun = '{form.Words}';");
         T($"  protected readonly idKey = '{keyProp}';");
         if (odata && (softScreen || validOnScreen || contentTable || assetTable is not null)) T($"  private readonly shapeService = inject({AngularNames.ServiceClass(Model.TableName)});");
+        if (treeScreen is not null) foreach (string line in CodeGenNew.Core.Trees.TreeScreens.AngularMembers(treeScreen, odata ? "shapeService" : "service")) T(line);
         if (softScreen || validOnScreen)
         {
             T("  shapeView: 'deleted' | 'validOn' | null = null; // the dialog of the deleted rows, or of the rows valid on a day");

@@ -183,6 +183,14 @@ engine = create_engine(
 
 <# if (dialect == SqlDialect.Sqlite) { #>
 
+# SQLite checks foreign keys only when each connection asks for it.
+@event.listens_for(engine, "connect")
+def check_foreign_keys(connection, record) -> None:
+    cursor = connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
+
+
 # SQLite leaves the transaction of a refused commit open while the session counts it as ended; without this the pooled connection keeps the file locked.
 @event.listens_for(engine, "reset")
 def roll_back_on_return(connection, record, state) -> None:

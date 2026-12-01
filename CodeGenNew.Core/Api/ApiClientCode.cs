@@ -85,7 +85,7 @@ public static class ApiClientCode
             L($"public record {type}InboundStatus(string Summary, int Total, int Unprocessed, {keyType}? OldestUnprocessedId);");
             L();
         }
-        if (!nameActive && TableShapes.For(table, project).Tree is not null)
+        if (TableShapes.For(table, project).Tree is not null)
         {
             L("// One row of GET " + BlazorNames.ApiRoute(table.TableName) + "/tree: the rows depth first, level 1 is a root (TreeTables).");
             L($"public record {type}TreeNode(long Id, long? ParentId, int Depth, bool HasChildren, string Text);");
@@ -158,7 +158,7 @@ public static class ApiClientCode
             L();
             L($"    public async Task MarkProcessedAsync({keyType} id) => await (await http.PostAsync($\"{{Url}}/{{{id}}}/processed\", null)).EnsureSuccessAsync();");
         }
-        if (!nameActive && TableShapes.For(table, project).Tree is not null)
+        if (TableShapes.For(table, project).Tree is not null)
         {
             L();
             L("    // A tree (TreeTables): every row depth first with its level, and the children of a row handed to the row's parent so it can be deleted.");

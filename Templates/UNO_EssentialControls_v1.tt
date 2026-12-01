@@ -3,7 +3,7 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // Generates: ViewModels/ViewModelBase.cs, ViewModels/GridSortStore.cs, Views/BusyOverlay.xaml and .xaml.cs, Views/PaginationBar.xaml and .xaml.cs, Views/CurrencyNumberFormatter.cs   (no table, no database: an essentials group)
+    // Generates: ViewModels/ViewModelBase.cs, ViewModels/GridSortStore.cs, Views/BusyOverlay.xaml and .xaml.cs, Views/PaginationBar.xaml and .xaml.cs, Views/CurrencyNumberFormatter.cs, Views/TreeViewDialog.cs   (no table, no database: an essentials group)
     // The view model base, pager, sort store and currency formatter every generated page shares. Run this group once before generating screens.
     // Full notes: Docs/TemplateNotes/UNO_EssentialControls_v1.md
     // ==========================================================================================
@@ -220,6 +220,8 @@ public sealed partial class PaginationBar : UserControl
     private void OnPreviousClick(object sender, RoutedEventArgs e) => PreviousClicked?.Invoke(this, e);
     private void OnNextClick(object sender, RoutedEventArgs e) => NextClicked?.Invoke(this, e);
 }
+@@@FILE <#= viewsFolder #>/TreeViewDialog.cs@@@
+<#= CodeGenNew.Core.Trees.TreeDesktop.DialogClass(viewNamespace) #>
 @@@FILE <#= viewsFolder #>/CurrencyNumberFormatter.cs@@@
 using Windows.Globalization.NumberFormatting;
 

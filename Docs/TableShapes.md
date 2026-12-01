@@ -60,7 +60,7 @@ Every one of these needs a single whole-number key unless the row says otherwise
 | Subscription, plan and limits | `SubscriptionTable`, `PlanTable`, `PlanLimitTable` | The columns the setting names or the usual names, with a tenant table. See `Docs/Reference.md` |
 | Roles and permissions in tables | `PermissionTables` | Four tables with the foreign keys described in `Docs/Reference.md` |
 | Feature flags | `FeatureTables` | A flag table with a NOT NULL yes/no default column (`DefaultEnabled`, `DefaultOn`, `IsEnabled`, `Enabled` and others); an override table with a NOT NULL yes/no column (`IsEnabled`, `Enabled`, `IsOn`, `Value`, `State`) |
-| Self-referencing tree | `TreeTables` | A single-column foreign key from the table to its own key. The parent column is named, or found when the table has exactly one such key |
+| Self-referencing tree | `TreeTables` | A single-column foreign key from the table to its own key. The parent column is named, or found when the table has exactly one such key. Gives the tree checks and routes of the three APIs and the Tree view of every front end |
 | Soft delete | `SoftDeleteTables` | A NOT NULL yes/no column (default `IsDeleted`). Never for a log table or a single-row table |
 | Effective dated rows | `EffectiveDatedTables` | A NOT NULL first-day date column and a last-day date column of the same type. The group columns default to every single-column foreign key |
 | Owned by a person | `OwnedTables` | A column that holds the person, named by the setting or found by the owner rules (`OwnedTable.OwnerColumn`) |

@@ -44,6 +44,15 @@ public static class PeopleApi
 
 <h1><#= MemberWords.Title #></h1>
 <div class="toolbar">
+    @if (tenants.Count > 0)
+    {
+        <label><#= MemberWords.TenantLabel #> <select aria-label="<#= MemberWords.TenantLabel #>" value="@tenant" @onchange="PickTenantAsync">
+            @foreach (var row in tenants)
+            {
+                <option value="@row.Id">@row.Name</option>
+            }
+        </select></label>
+    }
     <button type="button" @onclick="StartAddingAsync"><#= MemberWords.AddButton #></button>
 </div>
 @if (message is not null)
@@ -128,14 +137,40 @@ public static class PeopleApi
     private string editRole = "";
 <# } #>
     private string? message;
+    private List<ManagedTenant> tenants = [];   // filled for a platform administrator only
+    private int? tenant;
+
+    private record ManagedTenant(int Id, string Name);
+
+    private string Of(string path) => tenant is int id ? $"{path}?<#= PeopleWords.TenantQuery #>={id}" : path;
 
     protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task PickTenantAsync(ChangeEventArgs e)
+    {
+        tenant = int.Parse((string)e.Value!);
+        adding = false;
+        message = null;
+        return LoadAsync();
+    }
 
     private async Task LoadAsync()
     {
         try
         {
-            members = await Http.GetFromJsonAsync<List<Member>>("<#= PeopleWords.MembersPath #>") ?? [];
+            var response = await Http.GetAsync(Of("<#= PeopleWords.MembersPath #>"));
+            // a platform administrator works in no tenant: pick the one to manage
+            if (tenant is null && !response.IsSuccessStatusCode && (await response.Content.ReadAsStringAsync()).Contains("<#= CodeGenNew.Core.Tenant.TenantWords.NoTenantType #>"))
+            {
+                tenants = await Http.GetFromJsonAsync<List<ManagedTenant>>("<#= CodeGenNew.Core.Tenant.TenantWords.SignInListPath #>") ?? [];
+                if (tenants.Count > 0)
+                {
+                    tenant = tenants[0].Id;
+                    response = await Http.GetAsync(Of("<#= PeopleWords.MembersPath #>"));
+                }
+            }
+            response.EnsureSuccessStatusCode();
+            members = await response.Content.ReadFromJsonAsync<List<Member>>() ?? [];
         }
         catch (HttpRequestException)
         {
@@ -148,7 +183,7 @@ public static class PeopleApi
         message = null;
         try
         {
-            candidates = await Http.GetFromJsonAsync<List<Candidate>>("<#= PeopleWords.CandidatesPath #>") ?? [];
+            candidates = await Http.GetFromJsonAsync<List<Candidate>>(Of("<#= PeopleWords.CandidatesPath #>")) ?? [];
         }
         catch (HttpRequestException)
         {
@@ -170,7 +205,7 @@ public static class PeopleApi
     private async Task AddAsync()
     {
         message = null;
-        var response = await Http.PostAsJsonAsync("<#= PeopleWords.MembersPath #>", new { personId = chosen<#= role ? ", role = newRole" : "" #> });
+        var response = await Http.PostAsJsonAsync(Of("<#= PeopleWords.MembersPath #>"), new { personId = chosen<#= role ? ", role = newRole" : "" #> });
         if (response.IsSuccessStatusCode)
         {
             adding = false;
@@ -197,7 +232,7 @@ public static class PeopleApi
     private async Task SaveRoleAsync(Member member)
     {
         message = null;
-        var response = await Http.PutAsJsonAsync($"<#= PeopleWords.MembersPath #>/{member.PersonId}", new { role = editRole });
+        var response = await Http.PutAsJsonAsync(Of($"<#= PeopleWords.MembersPath #>/{member.PersonId}"), new { role = editRole });
         if (response.IsSuccessStatusCode)
         {
             editing = null;
@@ -213,7 +248,7 @@ public static class PeopleApi
     private async Task RemoveAsync(Member member)
     {
         message = null;
-        var response = await Http.DeleteAsync($"<#= PeopleWords.MembersPath #>/{member.PersonId}");
+        var response = await Http.DeleteAsync(Of($"<#= PeopleWords.MembersPath #>/{member.PersonId}"));
         if (response.IsSuccessStatusCode)
             await LoadAsync();
         else

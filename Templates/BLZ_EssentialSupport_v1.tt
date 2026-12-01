@@ -3,7 +3,7 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // Generates: Services/ApiSupport.cs and Components/CurrencyInput.razor   (no table, no database: an essentials group; the output folder is the Blazor app's own folder)
+    // Generates: Services/ApiSupport.cs, Components/CurrencyInput.razor, Components/RowShapeDialog.razor and Components/TreeDialog.razor   (no table, no database: an essentials group; the output folder is the Blazor app's own folder)
     // What every generated client and page shares: ApiException, PagedResult<T>, the response helpers and the money box.
     // ==========================================================================================
     string ns = BlazorNames.Namespace(Project);
@@ -174,6 +174,94 @@ public class StoredValueValidator : ComponentBase, IDisposable
             Context.OnFieldChanged -= Validate;
         }
         _messages?.Clear();
+    }
+}
+@@@FILE Components/TreeDialog.razor@@@
+@* The tree view of a table in TreeTables: the rows depth first as an indented list. A branch closes and opens, and "Add child" starts a new row under the one picked. *@
+<div class="editor" role="dialog" aria-label="@Title">
+    <h2>@Title</h2>
+    @if (message is not null)
+    {
+        <p class="error" role="alert">@message</p>
+    }
+    <div class="actions">
+        <button type="button" @onclick="() => closed.Clear()"><#= CodeGenNew.Core.Trees.TreeScreens.ExpandAllCaption #></button>
+        <button type="button" @onclick="CollapseAll"><#= CodeGenNew.Core.Trees.TreeScreens.CollapseAllCaption #></button>
+    </div>
+    <ul role="tree" aria-label="@Title" style="list-style: none; padding: 0">
+        @foreach (var node in Shown())
+        {
+            <li @key="node.Id" role="treeitem" aria-level="@node.Depth" aria-expanded="@(node.HasChildren ? (closed.Contains(node.Id) ? "false" : "true") : null)" style="@($"padding-left: {(node.Depth - 1) * <#= CodeGenNew.Core.Trees.TreeScreens.Indent #>}px")">
+                @if (node.HasChildren)
+                {
+                    <button type="button" aria-label="@($"{(closed.Contains(node.Id) ? "<#= CodeGenNew.Core.Trees.TreeScreens.ExpandLabel #>" : "<#= CodeGenNew.Core.Trees.TreeScreens.CollapseLabel #>")} {node.Text}")" @onclick="() => Toggle(node.Id)">@(closed.Contains(node.Id) ? "+" : "-")</button>
+                }
+                else
+                {
+                    <span aria-hidden="true" style="display: inline-block; width: <#= CodeGenNew.Core.Trees.TreeScreens.Indent #>px"></span>
+                }
+                <span> @node.Text </span>
+                @if (CanAdd && (MaxDepth == 0 || node.Depth < MaxDepth))
+                {
+                    <button type="button" aria-label="@($"<#= CodeGenNew.Core.Trees.TreeScreens.AddChildCaption #> of {node.Text}")" @onclick="() => OnAddChild.InvokeAsync(node.Id)"><#= CodeGenNew.Core.Trees.TreeScreens.AddChildCaption #></button>
+                }
+            </li>
+        }
+    </ul>
+    @if (loaded && nodes.Count == 0)
+    {
+        <p class="no-rows"><#= CodeGenNew.Core.Trees.TreeScreens.Empty #></p>
+    }
+    <div class="actions"><button type="button" @onclick="() => OnClose.InvokeAsync()"><#= CodeGenNew.Core.Trees.TreeScreens.CloseCaption #></button></div>
+</div>
+
+@code {
+    public sealed record Node(long Id, int Depth, bool HasChildren, string Text);
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public Func<Task<List<Node>>> Load { get; set; } = () => Task.FromResult(new List<Node>());
+    [Parameter] public int MaxDepth { get; set; }
+    [Parameter] public bool CanAdd { get; set; } = true;
+    [Parameter] public EventCallback<long> OnAddChild { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private List<Node> nodes = [];
+    private readonly HashSet<long> closed = [];
+    private string? message;
+    private bool loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            nodes = await Load();
+            loaded = true;
+        }
+        catch (HttpRequestException)
+        {
+            message = "<#= CodeGenNew.Core.Trees.TreeScreens.LoadFailed #>";
+        }
+    }
+
+    private void Toggle(long id)
+    {
+        if (!closed.Remove(id))
+            closed.Add(id);
+    }
+
+    private void CollapseAll() => closed.UnionWith(nodes.Where(n => n.HasChildren).Select(n => n.Id));
+
+    // the rows are depth first, so the branch of a closed row is every later row that is deeper than it
+    private IEnumerable<Node> Shown()
+    {
+        int hiddenBelow = int.MaxValue;
+        foreach (var node in nodes)
+        {
+            if (node.Depth > hiddenBelow)
+                continue;
+            hiddenBelow = closed.Contains(node.Id) ? node.Depth : int.MaxValue;
+            yield return node;
+        }
     }
 }
 @@@FILE Components/RowShapeDialog.razor@@@

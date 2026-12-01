@@ -24,7 +24,7 @@ public class WinUI3ControlsTests
         var files = await Files();
 
         CollectionAssert.AreEquivalent(
-            new[] { "ViewModels/ViewModelBase.cs", "ViewModels/GridSortStore.cs", "Views/BusyOverlay.xaml", "Views/BusyOverlay.xaml.cs", "Views/CurrencyNumberFormatter.cs", "Views/PaginationBar.xaml", "Views/PaginationBar.xaml.cs" },
+            new[] { "ViewModels/ViewModelBase.cs", "ViewModels/GridSortStore.cs", "Views/BusyOverlay.xaml", "Views/BusyOverlay.xaml.cs", "Views/CurrencyNumberFormatter.cs", "Views/PaginationBar.xaml", "Views/PaginationBar.xaml.cs", "Views/TreeViewDialog.cs" },
             files.Keys.ToArray());
         Expect.Contains(files["ViewModels/ViewModelBase.cs"], "public abstract partial class ViewModelBase : ObservableObject");
         Expect.Contains(files["ViewModels/ViewModelBase.cs"], "protected async Task RunBusyAsync(Func<Task> work)");
@@ -83,7 +83,7 @@ public class WinUI3ControlsTests
         var files = GeneratedFiles.Split(result.GeneratedText!).ToDictionary(f => f.RelativePath.Replace('\\', '/'), f => f.Content.ReplaceLineEndings("\n"));
 
         CollectionAssert.AreEquivalent(
-            new[] { "ViewModels/ViewModelBase.cs", "ViewModels/GridSortStore.cs", "Views/BusyOverlay.xaml", "Views/BusyOverlay.xaml.cs", "Views/CurrencyNumberFormatter.cs", "Views/PaginationBar.xaml", "Views/PaginationBar.xaml.cs" },
+            new[] { "ViewModels/ViewModelBase.cs", "ViewModels/GridSortStore.cs", "Views/BusyOverlay.xaml", "Views/BusyOverlay.xaml.cs", "Views/CurrencyNumberFormatter.cs", "Views/PaginationBar.xaml", "Views/PaginationBar.xaml.cs", "Views/TreeViewDialog.cs" },
             files.Keys.ToArray());
         Expect.Contains(files["Views/PaginationBar.xaml"], "x:Class=\"Acme.App.Views.PaginationBar\"");
         Expect.Contains(files["ViewModels/GridSortStore.cs"], "namespace Acme.App.ViewModels;");

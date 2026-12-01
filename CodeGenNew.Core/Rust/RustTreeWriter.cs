@@ -30,6 +30,99 @@ public static class RustTreeWriter
             ("§W_OWN", RowShapeWords.OwnParent), ("§W_UNDER", RowShapeWords.UnderItself), ("§W_CHILDREN", RowShapeWords.HasChildren), ("§W_DEEP", RowShapeWords.TooDeep(tree.MaxDepth)));
     }
 
+    /// <summary> The tree of a table limited to an owner or a tenant: every check and route reads the rows the caller may see (<paramref name="visible"/>, the repository call) and walks them in memory, so another's
+    /// row is never listed, counted or moved. The depth-first answer and the sentences are those of <see cref="Code"/>. </summary>
+    public static string LimitedCode(TreeShape tree, DialectInfo di, string keyType, string keyField, string parentField, string? textField, bool textOptional, string visible, string liveAnd)
+    {
+        string table = di.QuoteTable(tree.Table.SchemaName, tree.Table.DbTableName);
+        string key = di.Quote(tree.Key.DbName), parent = di.Quote(tree.Parent.DbName);
+        string textValue = textField is null ? $"row.{keyField}.to_string()" : textOptional ? $"row.{textField}.unwrap_or_default()" : $"row.{textField}";
+        string whole = Text.ReplaceLineEndings("\n");
+        string Part(string from, string to) => whole[whole.IndexOf(from, StringComparison.Ordinal)..whole.IndexOf(to, StringComparison.Ordinal)];
+        string walk = Part("#[derive(serde::Serialize)]\nstruct TreeNode", "/// Every row depth first");
+        // the unlimited walk's rows carry an optional text; these carry the text itself
+        string assemble = Part("    let mut by_parent", "#[derive(serde::Serialize)]\nstruct Moved");
+        return FillAll(Limited.ReplaceLineEndings("\n").Replace("§NODE", walk).Replace("§ASSEMBLE", assemble.Replace("§TEXTVALUE", "text")),
+            ("§PROMOTE_SQL", RustTable.Raw($"UPDATE {table} SET {parent} = {di.Placeholder(1)} WHERE {key} = {di.Placeholder(2)}{liveAnd}")),
+            ("§VISIBLE", visible), ("§KEYFIELD", keyField), ("§PARENTFIELD", parentField), ("§ROWTEXT", textValue), ("§MAX", tree.MaxDepth.ToString()), ("§KT", keyType),
+            ("§CYCLE", RowShapeWords.TreeCycleType), ("§DEEP", RowShapeWords.TreeTooDeepType), ("§CHILDREN", RowShapeWords.TreeHasChildrenType),
+            ("§W_OWN", RowShapeWords.OwnParent), ("§W_UNDER", RowShapeWords.UnderItself), ("§W_CHILDREN", RowShapeWords.HasChildren), ("§W_DEEP", RowShapeWords.TooDeep(tree.MaxDepth)));
+    }
+
+    private const string Limited = """"
+const TREE_MAX_DEPTH: i32 = §MAX;
+const TREE_PROMOTE: &str = §PROMOTE_SQL;
+
+/// The rows the caller may see, as their keys, parents and names.
+async fn tree_rows(pool: &Pool, user: &CurrentUser) -> ApiResult<Vec<(§KT, Option<§KT>, String)>> {
+    Ok(§VISIBLE.await?.into_iter().map(|row| (row.§KEYFIELD, row.§PARENTFIELD, §ROWTEXT)).collect())
+}
+
+/// A parent that is the row itself or one of its descendants would make a cycle, and a level past TREE_MAX_DEPTH (0: no limit) is too deep.
+async fn check_tree(pool: &Pool, user: &CurrentUser, row_id: Option<§KT>, parent: Option<§KT>) -> ApiResult<()> {
+    let Some(parent) = parent else { return Ok(()) };
+    if Some(parent) == row_id {
+        return Err(ApiError::Rejected(400, "§CYCLE", "Not a valid parent", "§W_OWN".into()));
+    }
+    let rows = tree_rows(pool, user).await?;
+    let parents: std::collections::HashMap<§KT, Option<§KT>> = rows.iter().map(|(id, up, _)| (*id, *up)).collect();
+    let mut depth = 1;
+    let mut seen: Vec<§KT> = row_id.into_iter().collect();
+    let mut up = Some(parent);
+    while let Some(id) = up {
+        if seen.contains(&id) {
+            return Err(ApiError::Rejected(400, "§CYCLE", "Not a valid parent", "§W_UNDER".into()));
+        }
+        seen.push(id);
+        depth += 1;
+        up = parents.get(&id).copied().flatten();
+    }
+    if TREE_MAX_DEPTH > 0 {
+        let mut below = 0;
+        let mut level: Vec<§KT> = row_id.into_iter().collect();
+        while !level.is_empty() && depth + below <= TREE_MAX_DEPTH {
+            level = rows.iter().filter(|(_, up, _)| up.is_some_and(|up| level.contains(&up))).map(|(id, _, _)| *id).collect();
+            if level.is_empty() {
+                break;
+            }
+            below += 1;
+        }
+        if depth + below > TREE_MAX_DEPTH {
+            return Err(ApiError::Rejected(400, "§DEEP", "Too deep", "§W_DEEP".into()));
+        }
+    }
+    Ok(())
+}
+
+/// A row with children is not deleted: they would be orphaned or refused by the foreign key.
+async fn refuse_children(pool: &Pool, user: &CurrentUser, id: §KT) -> ApiResult<()> {
+    if tree_rows(pool, user).await?.iter().any(|(_, parent, _)| *parent == Some(id)) {
+        return Err(ApiError::Rejected(409, "§CHILDREN", "Has child rows", "§W_CHILDREN".into()));
+    }
+    Ok(())
+}
+
+§NODE/// Every row the caller may see, depth first (children after their parent, by name) with its level; only a row with no parent is a root.
+async fn tree(State(pool): State<Pool>, Extension(user): Extension<CurrentUser>) -> ApiResult<Json<Vec<TreeNode>>> {
+    let rows = tree_rows(&pool, &user).await?;
+§ASSEMBLE#[derive(serde::Serialize)]
+struct Moved {
+    moved: u64,
+}
+
+/// The children of the row become children of the row's own parent (roots when it is a root); the row stays.
+async fn promote_children(State(pool): State<Pool>, Extension(user): Extension<CurrentUser>, Path(id): Path<§KT>) -> ApiResult<Json<Moved>> {
+    let rows = tree_rows(&pool, &user).await?;
+    let parent = rows.iter().find(|(row, _, _)| *row == id).map(|(_, parent, _)| *parent).ok_or(ApiError::NotFound)?;
+    let mut moved = 0;
+    for (child, _, _) in rows.iter().filter(|(_, up, _)| *up == Some(id)) {
+        moved += sqlx::query(TREE_PROMOTE).bind(parent).bind(*child).execute(&pool).await?.rows_affected();
+    }
+    Ok(Json(Moved { moved }))
+}
+
+"""";
+
     private const string Text = """"
 const TREE_MAX_DEPTH: i32 = §MAX;
 const TREE_PARENT: &str = §PARENT_SQL;

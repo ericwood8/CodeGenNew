@@ -299,6 +299,9 @@
                 sqlalchemy.Add(word);
     if (stockNames?.At is { Group: not null })
         Line("import uuid");   // the value the two ledger rows of a transfer share
+    // a foreign key may only name a row the caller can see (a tenant's or an owner's)
+    var foreignDatabase = CodeGenNew.Core.References.ForeignRowWords.Applies(Project) && !log ? RatePlan.Remembered(Project) : null;
+    var foreignRows = foreignDatabase is null ? new List<CodeGenNew.Core.References.ForeignRow>() : CodeGenNew.Core.References.ForeignRowPlan.For(Model, Project, foreignDatabase).ToList();
     Line("from fastapi import " + string.Join(", ", new[] { "APIRouter", "Depends" }.Concat(search || priceNames is not null || effNames is not null || contentNames is not null || rateNames is not null || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null || payNames?.HasRoute == true || stockNames is not null || catalogNames is not null || shippingNames is not null ? ["Query"] : []).Concat(log && payNames?.Kind != PythonPaymentWriter.Kind.Ledger ? [] : ["Response"])));
     if (shippingNames is not null)
         Line("from fastapi.responses import HTMLResponse");
@@ -308,6 +311,8 @@
         Line("from pydantic import BaseModel, ConfigDict, Field");
     else if (stockNames is not null)
         Line("from pydantic import BaseModel");
+    if (foreignRows.Count > 0)
+        sqlalchemy.Add("text");
     Line($"from sqlalchemy import {string.Join(", ", sqlalchemy.OrderBy(s => s, StringComparer.Ordinal))}");
     if (!log || payNames?.Kind == PythonPaymentWriter.Kind.Ledger || stockNames is not null)
         Line("from sqlalchemy.exc import IntegrityError");
@@ -322,6 +327,10 @@
         authNames.AddRange(new[] { "not_yours", "visible_owners" });
     if (orderNames?.ProductOwner is not null)
         foreach (string word in new[] { "CurrentUser", "require_user", "visible_owners" })
+            if (!authNames.Contains(word))
+                authNames.Add(word);
+    if (foreignRows.Count > 0)
+        foreach (string word in foreignRows.Any(r => r.OwnerLimited) ? new[] { "CurrentUser", "require_user", "visible_owners" } : new[] { "CurrentUser", "require_user" })
             if (!authNames.Contains(word))
                 authNames.Add(word);
     if ((readRoles.Count > 0 || writeRoles.Count > 0) && !authNames.Contains("require_roles"))
@@ -400,7 +409,15 @@
     if (validate && !log)
         Line($"from app.validation.{t.Module} import validate");
     Line();
-    Line("router = APIRouter()");
+    if (treePlan is not null)
+    {
+        Line(CodeGenNew.Core.Trees.TreeGate.Python.ReplaceLineEndings("\n").TrimEnd('\n'));
+        Line();
+        Line();
+        Line(CodeGenNew.Core.Trees.TreeGate.PythonRouter);
+    }
+    else
+        Line("router = APIRouter()");
     if (contentNames is not null && auth)
         Line("public_router = APIRouter()   # the public reads of the content table: main.py includes it without the sign-in check");
     if (readRoles.Count > 0)
@@ -430,7 +447,13 @@
         Line();
     }
 
-    string userParameter = scoped || userPlan is not null || gated || tenanted || softUser ? ", user: CurrentUser = Depends(require_user)" : "";
+    string userParameter = scoped || userPlan is not null || gated || tenanted || softUser || foreignRows.Count > 0 ? ", user: CurrentUser = Depends(require_user)" : "";
+    if (foreignRows.Count > 0)
+    {
+        Line();
+        Line(CodeGenNew.Core.References.ForeignRowRouters.PythonHelpers(Model, foreignRows, Project, DialectInfo.For(Model.Dialect), c => t.Fields.First(f => f.Column.Name.EqualsIgnoreCase(c.Name)).Name).TrimEnd('\n'));
+        Line();
+    }
     if (scoped)
     {
         // who owns a row: its own owner column, or the owner of the parent row it belongs to (a schema object has the same attribute names as the row)
@@ -1010,6 +1033,8 @@
         Line($"    row.{defNames.Flag} = settle_default(session, None, {PythonDefaultWriter.GroupArgument(defNames, a => "body." + a)}, body.{defNames.Flag})");
     if (orderNames is not null)
         Line(PythonOrderQuantityWriter.CreateLine);
+    if (foreignRows.Count > 0)
+        Line("    refuse_foreign_rows(session, user, row)");
     Line("    session.add(row)");
     Line("    try:");
     Line("        session.commit()");
@@ -1123,6 +1148,8 @@
         Line("    tax_stored = tax_key(row)");
     if (orderNames is not null)
         Line(PythonOrderQuantityWriter.StoredLine);
+    if (foreignRows.Count > 0)
+        Line("    before = foreign_values(row)");
     Line(contentNames is not null ? "    for name, value in changes.items():" : "    for name, value in body.changes().items():");
     if (docNames is not null)
     {
@@ -1182,6 +1209,8 @@
         Line($"    row.{f.Name} = {PythonTable.Now(f)}");
     if (defNames is not null)
         Line($"    row.{defNames.Flag} = settle_default(session, id, {PythonDefaultWriter.GroupArgument(defNames, a => "row." + a)}, row.{defNames.Flag})");
+    if (foreignRows.Count > 0)
+        Line("    refuse_foreign_rows(session, user, row, before)");
     Line("    try:");
     Line("        session.commit()");
     Line("    except IntegrityError as error:");

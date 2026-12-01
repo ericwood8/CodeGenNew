@@ -4,9 +4,10 @@ python tree_check.py <base url> [route]
 
 The API is a generated one (ASP.NET, Python or Rust) with TreeTables=Category:ParentCategoryId:3; with ApiAuth set API_USER and API_PASSWORD (the bootstrap administrator). When the table is also in SoftDeleteTables the
 soft delete cases run too. The route defaults to /api/categories. The script adds Category rows and removes
-them again (SoftDeleteTables, if set, only flags them), so use a scratch database."""
+them again, also in pairs at the same moment (SoftDeleteTables, if set, only flags them), so use a scratch database."""
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
@@ -93,6 +94,19 @@ if client.get(route + "/deleted").status_code == 200:
     client.post(f"{route}/{leaf['categoryId']}/restore")
     check("a restored row is back in the tree", any(n["id"] == leaf["categoryId"] for n in client.get(route + "/tree").json()))
     made.append(leaf)
+
+# two saves at the same moment that would together make a loop: the API lets the writes of a tree take turns, so one of them is refused
+both = 0
+with ThreadPoolExecutor(2) as pool:
+    for _ in range(25):
+        left, right = make("tree left").json(), make("tree right").json()
+        done = [f.result() for f in (pool.submit(put, left, right["categoryId"]), pool.submit(put, right, left["categoryId"]))]
+        both += all(r.status_code == 200 for r in done)
+        for child, parent in ((left, right), (right, left)):
+            client.put(f"{route}/{child['categoryId']}", json={**child, "parentCategoryId": None})
+        for row in (left, right):
+            client.delete(f"{route}/{row['categoryId']}")
+check("two saves that would make a loop together never both pass", both == 0, f"{both} of 25 rounds")
 
 for row in (c, a, other):
     client.delete(f"{route}/{row['categoryId']}")

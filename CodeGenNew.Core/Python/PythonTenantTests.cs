@@ -62,6 +62,15 @@ public static class PythonTenantTests
                 o.Append($"    ({PythonNames.Str(RustTestBodies.Route(t.Table.TableName))}, {PythonNames.Str(JsonNames.Camel(t.Table.PrimaryKeyColumns[0].Name))}, {PythonNames.Str(JsonNames.Camel(t.Column.Name))}, {RustNames.Snake(t.Table.TableName)}_body),\n");
             o.Append("]\n");
             o.Append(FillAll(OwnedCases, ("§NOTENANT_TYPE", TenantWords.NoTenantType)));
+            var foreign = owned.Where(t => References.ForeignRowPlan.NeedsTenantCase(t.Table, project, database)).ToList();
+            if (foreign.Count > 0)
+            {
+                o.Append("\n\n\nFOREIGN = [\n");
+                foreach (var t in foreign)
+                    o.Append($"    ({PythonNames.Str(RustTestBodies.Route(t.Table.TableName))}, {RustNames.Snake(t.Table.TableName)}_body),\n");
+                o.Append("]\n");
+                o.Append(FillAll(ForeignCase, ("§TYPE", References.ForeignRowWords.Type)));
+            }
         }
         if (named.Count > 0)
         {
@@ -498,6 +507,20 @@ def test_a_caller_in_no_tenant_sees_no_row_and_cannot_create_one(call, tenants, 
     created = call(None, "POST", route, json=body)
     assert created.status_code == 403, created.text
     assert created.json()["type"] == "§NOTENANT_TYPE"
+"""";
+
+    private const string ForeignCase = """"
+
+
+@pytest.mark.parametrize("route, make", FOREIGN, ids=[row[0] for row in FOREIGN])
+def test_a_key_to_another_tenants_row_is_refused_as_a_missing_one(call, tenants, route, make):
+    if len(tenants) < 2:
+        pytest.skip("the database needs two active tenants")
+    body = make(call, tenants[0])   # its parents are rows of the first tenant
+    if body is None:
+        pytest.skip("a parent row is missing")
+    refused = call(tenants[1], "POST", route, json=body)
+    assert refused.status_code == 400 and refused.json()["type"] == "§TYPE", refused.text
 """";
 
     private const string DashboardCases = """"

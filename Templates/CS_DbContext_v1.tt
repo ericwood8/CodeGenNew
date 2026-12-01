@@ -6,6 +6,7 @@
 <#@ import namespace="System.Text" #>
 <#@ import namespace="CodeGenNew.Core.Shipping" #>
 <#@ import namespace="CodeGenNew.Core.Totals" #>
+<#@ import namespace="CodeGenNew.Core.References" #>
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
@@ -142,8 +143,12 @@
     foreach (var table in contextTables)
         Line($"    public DbSet<{table.TableName}> {SetName(table)} => Set<{table.TableName}>();");
     Line();
+    // a foreign key may only name a row the caller can see (a tenant's or an owner's); checked before every save
+    string foreignRows = ForeignRowWords.Applies(Project) ? ForeignRowContext.Members(contextTables, Project, Database, tenancy) : "";
     Line($"    public {contextType}()");
     Line("    {");
+    if (ForeignRowContext.Checks(foreignRows))
+        Line(ForeignRowContext.Subscribe);
     if (tenancy && TenantPlan.HasDesktopSignIn(Project))
         Line("        _tenant = DesktopTenantScope.Current;");
     // SQLite hands the row of an insert, update or delete to EF before the write is committed, and a commit that finds the file busy is then lost without an error;
@@ -159,6 +164,8 @@
     Line();
     Line($"    public {contextType}(DbContextOptions<{contextType}> options) : base(options)");
     Line("    {");
+    if (ForeignRowContext.Checks(foreignRows))
+        Line(ForeignRowContext.Subscribe);
     if (commitEachSave)
         Line(alwaysTransaction);
     Line("    }");
@@ -467,7 +474,11 @@
     Line($"            UseProvider(optionsBuilder, configuration.GetConnectionString(\"{connectionName}\"));");
     Line("        }");
     Line("    }");
+    if (foreignRows.Length > 0)
+        Line(foreignRows.TrimEnd('\n'));
     Line("}");
+    if (ForeignRowWords.Applies(Project))
+        Line(ForeignRowContext.Exception.ReplaceLineEndings("\n"));
     if (tenancy)
     {
         Line();

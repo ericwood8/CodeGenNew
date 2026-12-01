@@ -18,6 +18,7 @@ public static class DesktopSaveChecks
     {
         var text = new System.Text.StringBuilder();
         text.Append(DesktopSubscriptionCode.CheckLines(project, table, context));
+        text.Append(Trees.TreeDesktop.CheckLines(project, table));
         text.Append(DesktopFormCode.GateCheckLines(project, table, context));
         text.Append(DesktopFormCode.ContentCheckLines(project, table, context));
         text.Append(DefaultRowScreens.CheckLines(project, table, context));

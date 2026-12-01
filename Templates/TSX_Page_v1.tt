@@ -124,6 +124,7 @@
         // SoftDeleteTables and EffectiveDatedTables: a "Show deleted" dialog with Restore and a "Valid on" dialog (the list itself stays the paged grid)
         string shapeApi = ReactNames.ApiVar(Model.TableName);   // the REST api module: the OData one has no deleted rows, restore or rows valid on a day
         bool softScreen = !oneRow && TableShapes.For(Model, Project).SoftDelete is not null;
+        var treeScreen = oneRow ? null : CodeGenNew.Core.Trees.TreeScreens.For(Model, Project);   // TreeTables: the tree view with expand, collapse and "add a child"
         bool validOnScreen = !oneRow && TableShapes.For(Model, Project).Effective is not null;
         bool contentScreen = TableShapes.For(Model, Project).Content is not null || TableShapes.For(Model, Project).Asset is not null;
 
@@ -142,7 +143,8 @@
         if (CartScreens.RowButton(Project, Model.TableName) is { } rowButton) T($"import {{ {(rowButton.IsList ? "AddListToCartButton" : "AddToCartButton")} }} from './AddToCartBar';");
         if (!nameActive && !oneRow) T($"import {{ PaginationBar }} from '../{componentsFolder}/PaginationBar';");
         if (softScreen || validOnScreen) T($"import {{ RowShapeDialog }} from '../{componentsFolder}/RowShapeDialog';");
-        if (odata && (softScreen || validOnScreen || contentScreen)) T($"import {{ {shapeApi} }} from '../{apiFolder}/{ReactNames.ApiFile(Model.TableName)}';");   // the OData page reads the deleted rows and the rows valid on a day, and publishes, through the REST api
+        if (treeScreen is not null) T(CodeGenNew.Core.Trees.TreeScreens.ReactImport(componentsFolder));
+        if (odata && (softScreen || validOnScreen || contentScreen || treeScreen is not null)) T($"import {{ {shapeApi} }} from '../{apiFolder}/{ReactNames.ApiFile(Model.TableName)}';");   // the OData page reads the deleted rows and the rows valid on a day, and publishes, through the REST api
         if (shown.Any(form.IsMoneyInput))
             T($"import {{ CurrencyInput }} from '../{componentsFolder}/CurrencyInput';");
         if (nameActive)
@@ -257,6 +259,7 @@
         }
         T($"  const [selectedRow, setSelectedRow] = useState<{baseName} | null>(null);");
         if (softScreen || validOnScreen) T("  const [shapeView, setShapeView] = useState<'deleted' | 'validOn' | null>(null); // the dialog of the deleted rows, or of the rows valid on a day");
+        if (treeScreen is not null) T(CodeGenNew.Core.Trees.TreeScreens.ReactState);
         T("  const formElement = useRef<HTMLFormElement | null>(null);");
         T("  const storedValues = useRef<StoredValues | null>(null); // what the form showed when the row opened: a field still showing that is not checked again; {} on a new row, where every field is");
         if (form.Guards.Count > 0) T("  const [guards, setGuards] = useState<Record<string, boolean>>({}); // which guarded columns the signed-in person may change (GET guards)");
@@ -639,6 +642,7 @@
         T(adds.Count == 0 ? "    setSelectedRow({});" : $"    setSelectedRow({{ {string.Join(", ", adds)} }});");
         T("  };");
         T();
+        if (treeScreen is not null) foreach (string line in CodeGenNew.Core.Trees.TreeScreens.ReactHandlers(treeScreen)) T(line);
         T($"  const edit = ({variable}: {baseName}) => {{");
         if (userScreen is not null) T("    setNewPassword('');");
         if (tabbed) T("    setTab(0);");
@@ -801,6 +805,7 @@
             T($"      <input ref={{uploadInput}} type=\"file\" accept=\"{AssetScreens.Accept(Project)}\" hidden onChange={{(e) => {{ void upload(e.target.files?.[0]); e.target.value = ''; }}}} />");
             T("      " + Gate($"<button type=\"button\" onClick={{() => uploadInput.current?.click()}}>{AssetScreens.UploadCaption}</button>"));
         }
+        if (treeScreen is not null) T(CodeGenNew.Core.Trees.TreeScreens.ReactButton);
         if (softScreen) T("      <button type=\"button\" onClick={() => setShapeView('deleted')}>Show deleted</button>");
         if (validOnScreen) T("      <button type=\"button\" onClick={() => setShapeView('validOn')}>Valid on...</button>");
         if (nameActive)
@@ -1011,6 +1016,7 @@
             T("      />}");
             T();
         }
+        if (treeScreen is not null) T(CodeGenNew.Core.Trees.TreeScreens.ReactDialog(treeScreen, title, shapeApi, gated));
         T("      {selectedRow && (");
         if (oneRow)
             T("        <section>");

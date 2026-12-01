@@ -97,6 +97,7 @@
         bool usesMoneyBox = shown.Any(form.IsMoneyInput);
         // SoftDeleteTables and EffectiveDatedTables: a "Show deleted" dialog with Restore and a "Valid on" dialog (the list itself stays the paged grid)
         bool softScreen = !oneRow && !logOnly && TableShapes.For(Model, Project).SoftDelete is not null;
+        var treeScreen = oneRow || logOnly ? null : CodeGenNew.Core.Trees.TreeScreens.For(Model, Project);   // TreeTables: the tree view with expand, collapse and "add a child"
         bool validOnScreen = !oneRow && !logOnly && TableShapes.For(Model, Project).Effective is not null;
 
         string pageClass = odata ? BlazorNames.ODataPageName(Model.TableName) : type + "Page";
@@ -248,12 +249,12 @@
             L(ManufacturerNumberScreens.BlazorAddressDirective(route));
         L($"@using {ns}.Models");
         L($"@using {ns}.Services");
-        if (usesMoneyBox || aheadParents.Count > 0 || Project.ApiAnnotations || childBoxesNeedComponents || Project.DashboardStrip || approvalSegment is not null || softScreen || validOnScreen)
+        if (usesMoneyBox || aheadParents.Count > 0 || Project.ApiAnnotations || childBoxesNeedComponents || Project.DashboardStrip || approvalSegment is not null || softScreen || validOnScreen || treeScreen is not null)
             L($"@using {ns}.Components");
         if (Project.Auth)
             L(readRoles.Count > 0 ? $"@attribute [Authorize(Roles = \"{string.Join(",", readRoles)}\")]" : "@attribute [Authorize]");
         L($"@inject {clientType} Client");
-        if (odata && (softScreen || validOnScreen || TableShapes.For(Model, Project).Content is not null || TableShapes.For(Model, Project).Asset is not null))
+        if (odata && (softScreen || validOnScreen || treeScreen is not null || TableShapes.For(Model, Project).Content is not null || TableShapes.For(Model, Project).Asset is not null))
             L($"@inject {type}Client ShapeClient");   // the REST client: the OData one has no deleted rows, restore, rows valid on a day or publish
         if (gated || children.Any(ch => ch.WriteGate is not null) || userScreen is not null)
             L("@inject AuthSession Session");
@@ -281,6 +282,7 @@
         if (!oneRow && !logOnly) L(Gate("", "<button type=\"button\" @onclick=\"Add\">Add New</button>"));
         if (TableShapes.For(Model, Project).Asset is not null)
             L(Gate("", $"<label>{AssetScreens.UploadCaption} <InputFile OnChange=\"UploadAsync\"{(AssetScreens.Accept(Project).Length > 0 ? $" accept=\"{AssetScreens.Accept(Project)}\"" : "")} /></label>"));
+        if (treeScreen is not null) L(CodeGenNew.Core.Trees.TreeScreens.BlazorButton);
         if (softScreen) L("<button type=\"button\" @onclick=\"ShowDeleted\">Show deleted</button>");
         if (validOnScreen) L("<button type=\"button\" @onclick=\"ShowValidOn\">Valid on...</button>");
         if (softScreen || validOnScreen)
@@ -291,6 +293,7 @@
             L($"    <RowShapeDialog TRow=\"§T\" Title=\"@(shapeView == ShapeDeleted ? \"Deleted §N\" : \"§N valid on a day\")\" Columns=\"ShapeColumns\" Load=\"LoadShapeAsync\"{(softScreen ? (validOnScreen ? " Restore=\"@(shapeView == ShapeDeleted ? RestoreRowAsync : (Func<§T, Task>?)null)\"" : " Restore=\"RestoreRowAsync\"") : "")} ValidOn=\"@(shapeView == ShapeValidOn)\" OnClose=\"CloseShape\" OnChanged=\"ShapeChangedAsync\" />");
             L("}");
         }
+        if (treeScreen is not null) foreach (string line in CodeGenNew.Core.Trees.TreeScreens.BlazorDialog(treeScreen, title, gated)) L(line);
         if (inbound is not null)
         {
             L("@if (inboundStatus is not null)");
@@ -868,6 +871,7 @@
         L("    // The whole list is here: the name box and the Active only check box narrow it without another call.");
         L("    private List<§T> VisibleRows => items.Where(item => (!activeOnly || item.IsActive) && (item.Name ?? \"\").Contains(searchText.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToList();");
         }
+        if (treeScreen is not null) foreach (string line in CodeGenNew.Core.Trees.TreeScreens.BlazorMembers(treeScreen, odata ? "ShapeClient" : "Client", children.Count > 0)) L(line);
         if (softScreen || validOnScreen)
         {
             L();

@@ -107,7 +107,7 @@ public class UserScreenTests
         Expect.Contains(page, "Content=\"Remove\"");
         string code = read("Views/MembersPage.xaml.cs");
         Expect.Contains(code, "_context.Set<EmployeeTenant>().IgnoreQueryFilters().AsNoTracking().Where(m => m.TenantId == tenant)");
-        Expect.Contains(code, "Where(t => !memberIds.Contains(t.EmployeeId))");
+        Expect.Contains(code, "Where(t => !memberIds.Contains(t.EmployeeId) && (platform || ");
         Expect.Contains(code, "_context.Set<EmployeeTenant>().Add(new EmployeeTenant { EmployeeId = chosen.Id, TenantId = tenant, Role = role });");
         Expect.Contains(code, "You cannot remove yourself from the tenant.");
         Expect.Contains(code, "Switch to a tenant to manage its members.");
@@ -171,7 +171,7 @@ public class UserScreenTests
         Expect.Contains(login, "<label htmlFor=\"confirm\">Confirm password</label>");
         Expect.Contains(read("api/auth.ts"), "export async function firstPersonOpen(): Promise<boolean>");
         Expect.Contains(read("api/people.ts"), "export const changePassword = (userName: string, password: string): Promise<void> =>");
-        Expect.Contains(read("api/people.ts"), "export const removeMember = (personId: number): Promise<void> =>");
+        Expect.Contains(read("api/people.ts"), "export const removeMember = (personId: number, tenantId?: number): Promise<void> =>");
         string form = read("pages/EmployeeDetailMasterPage.tsx");
         Expect.Contains(form, "const isAdmin = signedIn?.['role'] === 'Administrator';");
         Expect.Contains(form, "{isAdmin && (");
@@ -197,7 +197,7 @@ public class UserScreenTests
         Expect.Contains(screen, "this.peopleService.changePassword(row.login ?? '', this.newPassword)");
         string html = read("employee-detail-master/employee-detail-master.component.html");
         Expect.Contains(html, "<label for=\"newPassword\">Set password</label>");
-        Expect.Contains(read("services/people.service.ts"), "listCandidates(): Observable<MemberCandidate[]>");
+        Expect.Contains(read("services/people.service.ts"), "listCandidates(tenantId?: number): Observable<MemberCandidate[]>");
         Expect.Contains(read("members/members.component.ts"), "export class MembersComponent implements OnInit");
         Expect.Contains(read("app.routes.ts"), "{ path: 'members', label: 'Members', component: MembersComponent, roles: ['Administrator'] },");
         Expect.Contains(read("components/crud-screen.ts"), "protected followUp(row: T): Observable<unknown> | null {");

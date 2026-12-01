@@ -3,7 +3,7 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // Generates: src/api/client.ts, src/components/PaginationBar.tsx, src/components/RowShapeDialog.tsx, src/components/CurrencyInput.tsx and src/setupTests.ts   (no table, no database: an essentials group)
+    // Generates: src/api/client.ts, src/components/PaginationBar.tsx, src/components/RowShapeDialog.tsx, src/components/TreeDialog.tsx, src/components/CurrencyInput.tsx and src/setupTests.ts   (no table, no database: an essentials group)
     // The fetch helper with ApiError, the paging bar, the money box and the test setup every generated page imports.
     // ==========================================================================================
     string apiFolder = Project.ApiFolder;
@@ -218,6 +218,70 @@ export function RowShapeDialog<Row extends object>({ title, columns, idKey, load
       {rows !== null && rows.length === 0 && <p className="no-rows">{validOn ? 'Nothing is in effect on that day.' : 'Nothing is deleted.'}</p>}
       <div>
         <button type="button" onClick={close}>Close</button>
+      </div>
+    </dialog>
+  );
+}
+@@@FILE src/<#= componentsFolder #>/TreeDialog.tsx@@@
+import { useEffect, useState } from 'react';
+
+export type TreeRow = { id: number; depth: number; hasChildren: boolean; text: string };
+
+// The tree view of a table in TreeTables: the rows depth first as an indented list. A branch closes and opens, and "Add child" starts a new row under the one picked.
+export function TreeDialog({ title, load, maxDepth, onAddChild, onClose }: {
+  title: string;
+  load: () => Promise<TreeRow[]>;
+  maxDepth: number;
+  onAddChild?: (id: number) => void;
+  onClose: () => void;
+}) {
+  const [rows, setRows] = useState<TreeRow[] | null>(null);
+  const [closed, setClosed] = useState<ReadonlySet<number>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    load().then((result) => { if (current) setRows(result); }).catch(() => { if (current) setError('<#= CodeGenNew.Core.Trees.TreeScreens.LoadFailed #>'); });
+    return () => { current = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the rows are depth first, so the branch of a closed row is every later row that is deeper than it
+  const shown: TreeRow[] = [];
+  let hiddenBelow = Number.POSITIVE_INFINITY;
+  for (const row of rows ?? []) {
+    if (row.depth > hiddenBelow) continue;
+    hiddenBelow = closed.has(row.id) ? row.depth : Number.POSITIVE_INFINITY;
+    shown.push(row);
+  }
+
+  const toggle = (id: number) => setClosed((current) => {
+    const next = new Set(current);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
+
+  return (
+    <dialog ref={(el) => { if (el && !el.open) el.showModal(); }} onCancel={(event) => { event.preventDefault(); onClose(); }}>
+      <h2>{title}</h2>
+      {error && <p role="alert">{error}</p>}
+      <div>
+        <button type="button" onClick={() => setClosed(new Set())}><#= CodeGenNew.Core.Trees.TreeScreens.ExpandAllCaption #></button>
+        <button type="button" onClick={() => setClosed(new Set((rows ?? []).filter((r) => r.hasChildren).map((r) => r.id)))}><#= CodeGenNew.Core.Trees.TreeScreens.CollapseAllCaption #></button>
+      </div>
+      <ul role="tree" aria-label={title} style={{ listStyle: 'none', padding: 0 }}>
+        {shown.map((row) => (
+          <li key={row.id} role="treeitem" aria-level={row.depth} aria-expanded={row.hasChildren ? !closed.has(row.id) : undefined} style={{ paddingLeft: (row.depth - 1) * <#= CodeGenNew.Core.Trees.TreeScreens.Indent #> }}>
+            {row.hasChildren
+              ? <button type="button" aria-label={`${closed.has(row.id) ? '<#= CodeGenNew.Core.Trees.TreeScreens.ExpandLabel #>' : '<#= CodeGenNew.Core.Trees.TreeScreens.CollapseLabel #>'} ${row.text}`} onClick={() => toggle(row.id)}>{closed.has(row.id) ? '+' : '-'}</button>
+              : <span aria-hidden="true" style={{ display: 'inline-block', width: <#= CodeGenNew.Core.Trees.TreeScreens.Indent #> }} />}
+            <span> {row.text} </span>
+            {onAddChild && (maxDepth === 0 || row.depth < maxDepth) && <button type="button" aria-label={`<#= CodeGenNew.Core.Trees.TreeScreens.AddChildCaption #> of ${row.text}`} onClick={() => onAddChild(row.id)}><#= CodeGenNew.Core.Trees.TreeScreens.AddChildCaption #></button>}
+          </li>
+        ))}
+      </ul>
+      {rows !== null && rows.length === 0 && <p className="no-rows"><#= CodeGenNew.Core.Trees.TreeScreens.Empty #></p>}
+      <div>
+        <button type="button" onClick={onClose}><#= CodeGenNew.Core.Trees.TreeScreens.CloseCaption #></button>
       </div>
     </dialog>
   );

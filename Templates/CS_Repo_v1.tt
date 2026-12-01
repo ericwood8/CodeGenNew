@@ -297,6 +297,9 @@
                 $"            .ExecuteUpdateAsync(s => s\n                .SetProperty(x => x.{flag}, false){clear}) > 0;"
             });
         }
+        // TreeTables: the checks and the tree read the desktop app runs, which writes to the database itself
+        if (ef && TableShapes.For(Model, Project).Tree is { } repoTree)
+            methods.AddRange(CodeGenNew.Core.Trees.TreeDesktop.RepoMethods(repoTree, "_context"));
         if (ef && TableShapes.For(Model, Project).Effective is { } effective)
         {
             string from = effective.From.CSharpName(), to = effective.To.CSharpName(), key = effective.Key.CSharpName();

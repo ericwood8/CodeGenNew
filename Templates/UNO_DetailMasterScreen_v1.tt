@@ -855,7 +855,7 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
         }
 #>
 
-<#= assetDialog is not null ? AssetDialogCode.Members(Model, assetDialog, "_api." + UnoNames.ClientProperty(table)) : "" #><#= contentShape is not null ? ContentScreens.DialogMembers(form, contentShape, type, "_api." + UnoNames.ClientProperty(table)) : "" #><#= defaultRowShape is not null ? DefaultRowScreens.DialogMembers(form, defaultRowShape, type, "_api." + UnoNames.ClientProperty(table)) : "" #><#= DesktopFormXaml.RatePercentMember(form, Project) #><#= OrderQuantityDesktop.Members(form, Model, Project, "_api." + UnoNames.ClientProperty(table)) #>    public <#= table #>DetailMasterViewModel(ApiClients api, <#= type #>? editing)
+<#= assetDialog is not null ? AssetDialogCode.Members(Model, assetDialog, "_api." + UnoNames.ClientProperty(table)) : "" #><#= contentShape is not null ? ContentScreens.DialogMembers(form, contentShape, type, "_api." + UnoNames.ClientProperty(table)) : "" #><#= defaultRowShape is not null ? DefaultRowScreens.DialogMembers(form, defaultRowShape, type, "_api." + UnoNames.ClientProperty(table)) : "" #><#= DesktopFormXaml.RatePercentMember(form, Project) #><#= CodeGenNew.Core.Trees.TreeDesktop.Member(Project, Model) #><#= OrderQuantityDesktop.Members(form, Model, Project, "_api." + UnoNames.ClientProperty(table)) #>    public <#= table #>DetailMasterViewModel(ApiClients api, <#= type #>? editing)
     {
         _api = api;
         _editing = editing;
@@ -944,7 +944,13 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
 <#= TaxDesktopScreens.LoadCall(child.Table, child.FkColumn, child.Member, Project) #><#= AllowanceScreens.DesktopLoadCall(child.Table, child.FkColumn, child.Member, Project) #><#
         }
 #>
-<#= OrderQuantityDesktop.LoadedLines(Model, Project) #>    }
+<# string treeAhead = "";
+   if (TableShapes.For(Model, Project).Tree is { } startTree && aheadColumns.FirstOrDefault(c => c.Name == startTree.Parent.Name) is { } startColumn)
+   {
+       var p = form.ParentOf(startColumn)!;
+       treeAhead = $"            {startColumn.Name}Text = (await _api.{UnoNames.ClientProperty(p.Table)}.GetLookupAsync(ids: [start])).FirstOrDefault()?.Name ?? \"\";\n";
+   } #>
+<#= OrderQuantityDesktop.LoadedLines(Model, Project) #><#= CodeGenNew.Core.Trees.TreeDesktop.CanStart(Model, Project) ? CodeGenNew.Core.Trees.TreeDesktop.LoadedLines(Project, Model, treeAhead) : "" #>    }
 
 <#
         foreach (var child in gridChildren)

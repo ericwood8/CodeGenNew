@@ -854,7 +854,7 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
             Write(FeatureScreenCode.DesktopViewModelMembers(userScreen is not null));
 #>
 
-<#= assetDialog is not null ? AssetDialogCode.Members(Model, assetDialog, null) : "" #><#= contentShape is not null ? ContentScreens.DialogMembers(form, contentShape, table, null) : "" #><#= defaultRowShape is not null ? DefaultRowScreens.DialogMembers(form, defaultRowShape, table, null) : "" #><#= DesktopFormXaml.RatePercentMember(form, Project) #><#= OrderQuantityDesktop.Members(form, Model, Project, null) #>    public <#= table #>DetailMasterViewModel(<#= contextType #> context, <#= table #>? editing)
+<#= assetDialog is not null ? AssetDialogCode.Members(Model, assetDialog, null) : "" #><#= contentShape is not null ? ContentScreens.DialogMembers(form, contentShape, table, null) : "" #><#= defaultRowShape is not null ? DefaultRowScreens.DialogMembers(form, defaultRowShape, table, null) : "" #><#= DesktopFormXaml.RatePercentMember(form, Project) #><#= CodeGenNew.Core.Trees.TreeDesktop.Member(Project, Model) #><#= OrderQuantityDesktop.Members(form, Model, Project, null) #>    public <#= table #>DetailMasterViewModel(<#= contextType #> context, <#= table #>? editing)
     {
         _context = context;
         _repo = new <#= table #>Repo(context);
@@ -944,7 +944,13 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
 <#= TaxDesktopScreens.LoadCall(child.Table, child.FkColumn, child.Member, Project) #><#= AllowanceScreens.DesktopLoadCall(child.Table, child.FkColumn, child.Member, Project) #><#
         }
 #>
-<#= OrderQuantityDesktop.LoadedLines(Model, Project) #>    }
+<# string treeAhead = "";
+   if (TableShapes.For(Model, Project).Tree is { } startTree && aheadColumns.FirstOrDefault(c => c.Name == startTree.Parent.Name) is { } startColumn)
+   {
+       var p = form.ParentOf(startColumn)!;
+       treeAhead = $"            {startColumn.Name}Text = await _context.Set<{p.Table}>().AsNoTracking().Where(r => r.{p.KeyName} == start).Select(r => r.{p.DisplayName}.ToString()).FirstOrDefaultAsync() ?? \"\";\n";
+   } #>
+<#= OrderQuantityDesktop.LoadedLines(Model, Project) #><#= CodeGenNew.Core.Trees.TreeDesktop.CanStart(Model, Project) ? CodeGenNew.Core.Trees.TreeDesktop.LoadedLines(Project, Model, treeAhead) : "" #>    }
 
 <#
         foreach (var child in gridChildren)
