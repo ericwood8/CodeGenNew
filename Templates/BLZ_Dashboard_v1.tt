@@ -28,7 +28,8 @@ public class DashboardClient(HttpClient http)
 {
     <#= DashboardWire.ClientGetCSharp #>
 }
-@@@FILE Components/DashboardWidgetView.razor@@@
+
+<#= DashboardPanelSize.CSharp("public", "") #>@@@FILE Components/DashboardWidgetView.razor@@@
 @using System.Globalization
 @using <#= ns #>.Services
 
@@ -37,7 +38,7 @@ public class DashboardClient(HttpClient http)
 {
     case "topBy":
     case "breakdown":
-        <section class="dash-panel" aria-label="@Widget.Title">
+        <section class="dash-panel @Span" aria-label="@Widget.Title">
             <h3>@Title()</h3>
             @if (Widget.Points.Count == 0)
             {
@@ -59,7 +60,7 @@ public class DashboardClient(HttpClient http)
         </section>
         break;
     case "trend":
-        <section class="dash-panel" aria-label="@Widget.Title">
+        <section class="dash-panel @Span" aria-label="@Widget.Title">
             <h3>@Title()</h3>
             @if (Widget.Points.Count == 0)
             {
@@ -85,7 +86,7 @@ public class DashboardClient(HttpClient http)
         </section>
         break;
     case "recent":
-        <section class="dash-panel dash-panel-wide" aria-label="@Widget.Title">
+        <section class="dash-panel @Span" aria-label="@Widget.Title">
             <h3>@Title()</h3>
             @if (Widget.Rows.Count == 0)
             {
@@ -103,7 +104,7 @@ public class DashboardClient(HttpClient http)
         </section>
         break;
     default:
-        <section class="dash-card" aria-label="@Widget.Title">
+        <section class="dash-card @Span" aria-label="@Widget.Title">
             <h3>@Title()</h3>
             <dl>
                 @foreach (var p in Widget.Points)
@@ -143,6 +144,8 @@ public class DashboardClient(HttpClient http)
         return (value < 0 ? "-" : "") + CurrencySymbol + Math.Abs(value.Value).ToString("#,##0.00", CultureInfo.InvariantCulture);
     }
 
+    private string Span => DashboardPanelSize.SpanClass(DashboardPanelSize.Span(Widget, Format));
+
     private double Share(double? value)
     {
         double largest = Math.Max(Widget.Points.Max(p => p.Value ?? 0), 1);
@@ -179,7 +182,7 @@ public class DashboardClient(HttpClient http)
 <PageTitle>Dashboard</PageTitle>
 
 <style>
-<#= DashboardWire.Css("    ", true, ".dash-panel-wide").Replace("@media", "@@media") #></style>
+<#= DashboardWire.Css("    ", true, n => ".dash-span-" + n).Replace("@media", "@@media") #></style>
 
 <h1>Dashboard</h1>
 <button type="button" @onclick="LoadAsync">Refresh</button>
@@ -240,7 +243,7 @@ public class DashboardClient(HttpClient http)
 @if (widgets.Count > 0)
 {
     <style>
-<#= DashboardWire.Css("        ", true, ".dash-panel-wide").Replace("@media", "@@media") #>    </style>
+<#= DashboardWire.Css("        ", true, n => ".dash-span-" + n).Replace("@media", "@@media") #>    </style>
     <div class="dash-grid">
         @foreach (var widget in widgets)
         {

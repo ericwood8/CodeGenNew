@@ -32,7 +32,7 @@ export const dashboardApi = {
     request<DashboardResult>(table ? `/api/dashboard?table=${encodeURIComponent(table)}` : '/api/dashboard'),
 };
 @@@FILE <#= componentsFolder #>/dashboard.css@@@
-<#= DashboardWire.Css("", true, ".dash-panel-wide") #>.dash-strip { margin-bottom: 12px; }
+<#= DashboardWire.Css("", true, n => ".dash-span-" + n) #>.dash-strip { margin-bottom: 12px; }
 .dash-error { color: #b00020; }
 @@@FILE <#= componentsFolder #>/DashboardWidgetView.tsx@@@
 import { Link } from 'react-router-dom';
@@ -43,6 +43,8 @@ const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2
 const moneyFormat = new Intl.NumberFormat(undefined, { style: 'currency', currency: '<#= Project.CurrencyCode #>' });
 const formatter = (widget: DashboardWidgetData) => (value: number | null): string =>
   (value === null ? '' : (widget.isMoney ? moneyFormat : numberFormat).format(value));
+
+<#= DashboardPanelSize.TypeScript(2) #>
 
 // A line over the points of a trend, scaled to a <#= DashboardWire.SparkWidth #> by <#= DashboardWire.SparkHeight #> box; the numbers are in the table under it.
 function sparkPoints(values: number[]): string {
@@ -62,12 +64,13 @@ function Title({ widget }: { widget: DashboardWidgetData }) {
 export function DashboardWidgetView({ widget }: { widget: DashboardWidgetData }) {
   const points = widget.points;
   const format = formatter(widget);
+  const span = spanClass(panelSpan(widget, format));
   switch (widget.kind) {
     case 'topBy':
     case 'breakdown': {
       const largest = Math.max(...points.map((p) => p.value ?? 0), 1);
       return (
-        <section className="dash-panel" aria-label={widget.title}>
+        <section className={`dash-panel ${span}`} aria-label={widget.title}>
           <Title widget={widget} />
           {points.length === 0 ? <p>No data.</p> : (
             <ol className="dash-bars">
@@ -85,7 +88,7 @@ export function DashboardWidgetView({ widget }: { widget: DashboardWidgetData })
     }
     case 'trend':
       return (
-        <section className="dash-panel" aria-label={widget.title}>
+        <section className={`dash-panel ${span}`} aria-label={widget.title}>
           <Title widget={widget} />
           {points.length === 0 ? <p>No data.</p> : (
             <>
@@ -106,7 +109,7 @@ export function DashboardWidgetView({ widget }: { widget: DashboardWidgetData })
       );
     case 'recent':
       return (
-        <section className="dash-panel dash-panel-wide" aria-label={widget.title}>
+        <section className={`dash-panel ${span}`} aria-label={widget.title}>
           <Title widget={widget} />
           {widget.rows.length === 0 ? <p>No rows.</p> : (
             <ul className="dash-recent">
@@ -117,7 +120,7 @@ export function DashboardWidgetView({ widget }: { widget: DashboardWidgetData })
       );
     default:
       return (
-        <section className="dash-card" aria-label={widget.title}>
+        <section className={`dash-card ${span}`} aria-label={widget.title}>
           <Title widget={widget} />
           <dl>
             {points.map((p) => (

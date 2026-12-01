@@ -8,6 +8,8 @@ public static class DesktopDashboardCode
     public static string WidgetViews(string viewNamespace, string dataNamespace, string screensTemplate, string dataSource) => Template
         .Replace("§VIEW§", viewNamespace).Replace("§DATA§", dataNamespace).Replace("§SCREENS§", screensTemplate).Replace("§SOURCE§", dataSource)
         .Replace("§CARDS§", DashboardWire.CardKindsCSharp)
+        .Replace("§SIZE§", DashboardPanelSize.CSharp("internal", ""))
+        .Replace("§COLW§", DashboardPanelSize.DesktopColumnWidth.ToString())
         .Replace("§SW§", DashboardWire.SparkWidth.ToString())
         .Replace("§SH2§", (DashboardWire.SparkHeight - 2).ToString()).Replace("§SH4§", (DashboardWire.SparkHeight - 4).ToString()).Replace("§SH§", DashboardWire.SparkHeight.ToString()) + "\n";
 
@@ -76,6 +78,9 @@ internal static class DashboardWidgetViews
 
     public static bool IsCard(DashboardWidgetData widget) => widget.Kind is §CARDS§;
 
+    // The grid columns a widget takes (a column is §COLW§ pixels), so the longest label and its number are not cut off.
+    public static int SpanOf(DashboardWidgetData widget) => DashboardPanelSize.Span(widget, value => Format(value, widget.IsMoney));
+
     private static string Format(double? value, bool money) => value is null ? "" : value.Value.ToString(money ? "C2" : "#,##0.##", Culture);
 
     private static Brush ThemeBrush(string key, Color fallback) =>
@@ -111,7 +116,7 @@ internal static class DashboardWidgetViews
             Background = ThemeBrush("SolidBackgroundFillColorSecondaryBrush", Color.FromArgb(0x20, 0x80, 0x80, 0x80)),
             BorderBrush = ThemeBrush("ControlStrokeColorSecondaryBrush", Color.FromArgb(0x40, 0x80, 0x80, 0x80)),
             MinWidth = 260,
-            MaxWidth = widget.Kind == "recent" ? 880 : 420
+            MaxWidth = SpanOf(widget) * §COLW§ - 20
         };
     }
 
@@ -153,7 +158,7 @@ internal static class DashboardWidgetViews
         {
             double share = Math.Clamp((point.Value ?? 0) / largest, 0, 1);
             var row = new Grid { ColumnSpacing = 8 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(DashboardPanelSize.LabelWidth(widget)) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.Children.Add(new TextBlock { Text = point.Label, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -214,5 +219,8 @@ internal static class DashboardWidgetViews
         }
     }
 }
+
+§SIZE§
+
 """;
 }

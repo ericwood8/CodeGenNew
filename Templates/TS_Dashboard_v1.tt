@@ -114,13 +114,17 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { DashboardWidgetData } from '../../<#= servicesFolder #>/dashboard.service';
 
+<#= DashboardPanelSize.TypeScript(2) #>
+const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+const moneyFormat = new Intl.NumberFormat(undefined, { style: 'currency', currency: '<#= Project.CurrencyCode #>' });
+
 // One widget: a card (count, childCount, money, ratio, status), a bar list (topBy, breakdown), a trend or the recent rows.
 @Component({
   selector: 'app-dashboard-widget',
 <#= detection #><#= standalone #>  imports: [CommonModule, RouterLink],
   templateUrl: './dashboard-widget.component.html',
   styleUrl: './dashboard-widget.component.css',
-  host: { '[class.wide]': "layout === 'recent'" }
+  host: { '[class.span-2]': 'span === 2', '[class.span-3]': 'span === 3' }
 })
 export class DashboardWidgetComponent {
   @Input({ required: true }) widget!: DashboardWidgetData;
@@ -133,6 +137,11 @@ export class DashboardWidgetComponent {
       case 'recent': return 'recent';
       default: return 'card';
     }
+  }
+
+  // The grid columns the widget takes, so the longest label and its number are not cut off.
+  get span(): number {
+    return panelSpan(this.widget, (value) => (value === null ? '' : (this.widget.isMoney ? moneyFormat : numberFormat).format(value)));
   }
 
   // The route of the table's screen, where a click on the title goes; null when the table has none.
@@ -162,7 +171,7 @@ export class DashboardWidgetComponent {
 }
 @@@FILE <#= componentsFolder #>/dashboard-widget/dashboard-widget.component.html@@@
 <#= widgetHtml #>@@@FILE <#= componentsFolder #>/dashboard-widget/dashboard-widget.component.css@@@
-<#= DashboardWire.Css("", false, ":host(.wide)") #>@@@FILE <#= componentsFolder #>/dashboard/dashboard.component.ts@@@
+<#= DashboardWire.Css("", false, n => ":host(.span-" + n + ")") #>@@@FILE <#= componentsFolder #>/dashboard/dashboard.component.ts@@@
 import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { DashboardResult, DashboardService, DashboardWidgetData } from '../../<#= servicesFolder #>/dashboard.service';

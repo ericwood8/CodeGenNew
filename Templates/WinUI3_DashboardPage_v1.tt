@@ -111,12 +111,11 @@ public sealed class DashboardPage : Page
             foreach (var widget in result.Widgets.Where(DashboardWidgetViews.IsCard))
                 _cards.Children.Add(DashboardWidgetViews.Build(widget, _navigate));
 
-            var wrap = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 440 };
+            var wrap = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = <#= DashboardPanelSize.DesktopColumnWidth #> };
             foreach (var widget in result.Widgets.Where(w => !DashboardWidgetViews.IsCard(w)))
             {
                 var view = DashboardWidgetViews.Build(widget, _navigate);
-                if (widget.Kind == "recent")
-                    VariableSizedWrapGrid.SetColumnSpan((FrameworkElement)view, 2);
+                VariableSizedWrapGrid.SetColumnSpan((FrameworkElement)view, DashboardWidgetViews.SpanOf(widget));
                 wrap.Children.Add(view);
             }
             _others.Content = wrap;

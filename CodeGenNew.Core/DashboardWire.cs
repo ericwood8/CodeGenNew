@@ -123,8 +123,9 @@ public static class DashboardWire
     public static string KindSentence => KindList();
 
     /// <summary> The style sheet every web dashboard uses: the cards, the bar list, the sparkline, the recent rows and the wide panel. Written beside the React page, inside the Angular widget and in the Blazor page.
-    /// <paramref name="grid"/> adds the grid the widgets sit in (the Angular dashboard keeps it in its own sheet); <paramref name="wideSelector"/> is what makes a recent panel span two columns. </summary>
-    public static string Css(string indent, bool grid, string wideSelector)
+    /// <paramref name="grid"/> adds the grid the widgets sit in (the Angular dashboard keeps it in its own sheet); <paramref name="spanSelector"/> names the widget that spans <c>n</c> columns
+    /// (see <see cref="DashboardPanelSize"/>): two from a medium window, three from a wide one. </summary>
+    public static string Css(string indent, bool grid, Func<int, string> spanSelector)
     {
         var rules = new List<string>();
         if (grid)
@@ -138,8 +139,8 @@ public static class DashboardWire
             ".dash-card dl { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; }",
             ".dash-card dt { font-size: 0.85rem; opacity: 0.8; }",
             ".dash-card dd { margin: 0 0 4px; font-size: 1.6rem; font-weight: 700; }",
-            ".dash-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }",
-            ".dash-bars li { display: grid; grid-template-columns: minmax(80px, 30%) 1fr auto; align-items: center; gap: 8px; }",
+            ".dash-bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: fit-content(" + DashboardPanelSize.LabelCap + "ch) 1fr auto; align-items: center; gap: 6px 8px; }",
+            ".dash-bars li { display: contents; }",
             ".dash-track { display: block; height: 10px; border-radius: 5px; background: #8883; }",
             ".dash-fill { display: block; height: 100%; border-radius: 5px; background: currentColor; opacity: 0.55; }",
             ".dash-value { font-variant-numeric: tabular-nums; font-weight: 600; }",
@@ -150,7 +151,8 @@ public static class DashboardWire
             ".dash-recent li span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }",
             ".dash-panel details { margin-top: 8px; }",
             ".dash-panel summary { cursor: pointer; font-size: 0.85rem; opacity: 0.8; }",
-            "@media (min-width: 720px) { " + wideSelector + " { grid-column: span 2; } }"
+            "@media (min-width: 720px) { " + spanSelector(2) + ", " + spanSelector(3) + " { grid-column: span 2; } }",
+            "@media (min-width: 1040px) { " + spanSelector(3) + " { grid-column: span 3; } }"
         ]);
         return string.Concat(rules.Select(r => indent + r + "\n"));
     }

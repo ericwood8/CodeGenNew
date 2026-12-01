@@ -390,24 +390,24 @@ public class DashboardTests
             // money is shown as currency on every stack, and the Latest box is wider than a card
             Expect.Contains(Read("Api/Repositories/DashboardData.cs"), "public bool IsMoney { get; set; }");
             Expect.Contains(Read("web/src/components/DashboardWidgetView.tsx"), "style: 'currency', currency: 'USD'");
-            Expect.Contains(Read("web/src/components/DashboardWidgetView.tsx"), "dash-panel dash-panel-wide");
+            Expect.Contains(Read("web/src/components/DashboardWidgetView.tsx"), "dash-panel ${span}");
             Expect.Contains(Read("ng/src/app/components/dashboard-widget/dashboard-widget.component.html"), "widget.isMoney ? (p.value | currency:'USD')");
-            Expect.Contains(Read("ng/src/app/components/dashboard-widget/dashboard-widget.component.css"), ":host(.wide) { grid-column: span 2; }");
+            Expect.Contains(Read("ng/src/app/components/dashboard-widget/dashboard-widget.component.css"), ":host(.span-2), :host(.span-3) { grid-column: span 2; }");
             Expect.Contains(Read("App/Views/DashboardWidgetViews.cs"), "money ? \"C2\" : \"#,##0.##\"");
             Expect.Contains(Read("App/Views/DashboardPage.cs"), "VariableSizedWrapGrid.SetColumnSpan");
             Expect.Contains(Read("blz/Layout/NavMenu.razor"), "<NavLink href=\"dashboard\">Dashboard</NavLink>");
             Expect.Contains(Read("blz/Services/ApiClients.cs"), "services.AddScoped<DashboardClient>();");
             Expect.Contains(Read("blz/Pages/Home.razor"), "NavigateTo(\"dashboard\"");
             Expect.Contains(Read("blz/Components/DashboardWidgetView.razor"), "CurrencySymbol = \"$\"");
-            Expect.Contains(Read("blz/Pages/Dashboard.razor"), "@@media (min-width: 720px) { .dash-panel-wide { grid-column: span 2; } }");
+            Expect.Contains(Read("blz/Pages/Dashboard.razor"), "@@media (min-width: 720px) { .dash-span-2, .dash-span-3 { grid-column: span 2; } }");
             // one contract for every stack: the server and the Blazor client write the same classes, React and Angular the same interfaces, and the pages the same style sheet
             Expect.Contains(Read("Api/Repositories/DashboardData.cs"), DashboardWire.CSharp());
             Expect.Contains(Read("App/Repositories/DashboardData.cs"), DashboardWire.CSharp());
             Expect.Contains(Read("blz/Services/DashboardClient.cs"), DashboardWire.CSharp());
             Expect.Contains(Read("web/src/api/dashboardApi.ts"), DashboardWire.TypeScript(2));
             Expect.Contains(Read("ng/src/app/services/dashboard.service.ts"), DashboardWire.TypeScript(4));
-            Expect.Contains(Read("web/src/components/dashboard.css"), DashboardWire.Css("", true, ".dash-panel-wide"));
-            Expect.Contains(Read("ng/src/app/components/dashboard-widget/dashboard-widget.component.css"), DashboardWire.Css("", false, ":host(.wide)"));
+            Expect.Contains(Read("web/src/components/dashboard.css"), DashboardWire.Css("", true, n => ".dash-span-" + n));
+            Expect.Contains(Read("ng/src/app/components/dashboard-widget/dashboard-widget.component.css"), DashboardWire.Css("", false, n => ":host(.span-" + n + ")"));
             Expect.Contains(Read("App/Views/DashboardWidgetViews.cs"), "widget.Kind is " + DashboardWire.CardKindsCSharp);
             Expect.Contains(Read("web/src/components/DashboardWidgetView.tsx"), DashboardWire.CardKindsTypeScript + ".includes(widget.kind)");
             string window = Read("App/MainWindow.Screens.cs");
