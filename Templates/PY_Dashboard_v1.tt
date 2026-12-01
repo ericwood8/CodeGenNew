@@ -24,6 +24,8 @@
 
     // ReadRoles with ApiAuth: the widgets of a table whose reads are limited go only to those roles
     var limited = Database.Tables.Select(t => (t.TableName, Roles: WriteRolePlan.ReadFor(Project, t))).Where(t => t.Roles.Count > 0).ToList();
+    var priced = CodeGenNew.Core.Price.PriceColumnPlan.WidgetIds(Project, widgets);   // PriceColumns: sums of a price column go to the price roles only
+    bool filtered = limited.Count > 0 || priced.Count > 0;
 
     string Bool(bool value) => value ? "True" : "False";
     // text() reads :name as a bind parameter; a colon in a statement is written \: so it reaches the database as it is
@@ -44,7 +46,7 @@
     Line("from sqlalchemy import text");
     Line("from sqlalchemy.orm import Session");
     Line();
-    if (limited.Count > 0 || tenanted)
+    if (filtered || tenanted)
         Line("from app.auth import CurrentUser, require_user");
     Line("from app.db import get_session");
     Line();
@@ -79,7 +81,7 @@
     Line("CACHE_FOR = 60.0");
     Line("_cache: dict[str, tuple[float, list[dict[str, Any]]]] = {}");
     Line("_lock = threading.Lock()");
-    if (limited.Count > 0)
+    if (filtered)
     {
         Line();
         Line();
@@ -93,16 +95,25 @@
         Line("def may_read(user: CurrentUser, table: str) -> bool:");
         Line("    roles = READ_RULES.get(table.lower())");
         Line("    return roles is None or user.role in roles");
+        if (priced.Count > 0)
+        {
+            var viewers = WriteRolePlan.PriceViewFor(Project);
+            Line();
+            Line();
+            Line("# PriceColumns: these widgets add up a price, so only the price roles are given them");
+            Line($"PRICE_WIDGETS = frozenset(({string.Join(", ", priced.Select(PythonNames.Str))},))");
+            Line($"PRICE_ROLES = {Roles(viewers)}");
+        }
     }
     Line();
     Line();
     Line("@router.get(\"/api/dashboard\")");
     string loadCall = tenanted ? "load(session, table, user.tenant_id)" : "load(session, table)";
-    if (limited.Count > 0)
+    if (filtered)
     {
         Line("def dashboard(table: str | None = Query(None), session: Session = Depends(get_session), user: CurrentUser = Depends(require_user)):");
         Line("    # the answer is cached for every caller, so the copy sent loses the widgets this caller may not read");
-        Line($"    widgets = [w for w in {loadCall} if may_read(user, w[\"table\"])]");
+        Line($"    widgets = [w for w in {loadCall} if may_read(user, w[\"table\"]){(priced.Count == 0 ? "" : " and (w[\"id\"] not in PRICE_WIDGETS or user.role in PRICE_ROLES)")}]");
         Line("    return {\"widgets\": widgets}");
     }
     else if (tenanted)

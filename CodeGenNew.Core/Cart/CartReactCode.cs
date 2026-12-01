@@ -412,10 +412,10 @@ export function AddToCartBar() {
 
   useEffect(() => {
 «STAFF
-    shoppingCartApi.customers('').then(setCustomers, () => setCustomers([]));
+    shoppingCartApi.customers('').then(setCustomers, (error) => setMessage(cartProblem(error)));
 »STAFF
 «PERSON
-    shoppingCartApi.customers('').then((found) => { setCustomers(found); setCustomer(rememberedCustomer()); }, () => setCustomers([]));
+    shoppingCartApi.customers('').then((found) => { setCustomers(found); setCustomer(rememberedCustomer()); }, (error) => setMessage(cartProblem(error)));
 »PERSON
   }, []);
 

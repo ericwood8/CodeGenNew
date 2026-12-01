@@ -25,6 +25,13 @@ public static class RustPriceAccess
             L($"async fn price_buyer(pool: &crate::support::Pool, user: &{User}) -> ApiResult<Option<i64>> {{");
             L($"    let mut builder = {Start($"SELECT CAST({di.Quote(person.Buyer.DbName)} AS {big}) FROM {people.Table} WHERE {di.Quote(person.Name.DbName)} = ")};");
             L("    builder.push_bind(user.name.clone());");
+            if (access.InTenant is { } rows)
+            {
+                var held = RustTable.Of(rows.Table, project);
+                L($"    builder.push({RustTable.Raw($" AND EXISTS (SELECT 1 FROM {held.Table} b WHERE b.{di.Quote(rows.Key.DbName)} = {people.Table}.{di.Quote(person.Buyer.DbName)} AND b.{di.Quote(rows.Tenant.DbName)} = ")});");
+                L("    builder.push_bind(user.tenant_id);");
+                L("    builder.push(\")\");");
+            }
             L("    Ok(builder.build_query_scalar::<Option<i64>>().fetch_optional(pool).await?.flatten())");
             L("}");
             L();

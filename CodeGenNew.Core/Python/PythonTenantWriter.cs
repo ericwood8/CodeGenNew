@@ -395,7 +395,10 @@ def switch_tenant(body: SwitchRequest§REQUESTPARAM, session: Session = Depends(
     member = None if body.tenant_id is None else next((m for m in members_of(session, user.name) if m.tenant_id == body.tenant_id), None)
     if member is None:
         raise not_member()
-§HOSTSWITCH§HELD    person = DirectoryUser(user.name, "", member.role or user.role, user.owner_id§LISTS)
+§HOSTSWITCH§HELD    from app.users import find_user
+
+    own = find_user(session, user.name)  # their own role, not the one the previous tenant gave
+    person = DirectoryUser(user.name, "", member.role or (own.role if own else None), user.owner_id§LISTS)
     return session_response(person, member.tenant_id)
 """";
 

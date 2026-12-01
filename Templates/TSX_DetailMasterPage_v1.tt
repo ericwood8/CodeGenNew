@@ -74,7 +74,9 @@
         var odataFilters = odata ? columnList.Select(c => c.Filter).ToList() : null;   // the filter row's control of each of those columns (null: none)
         string Shown(ColumnModel c, string jsx) => chooseColumns ? "{show('" + c.Name + "') && " + jsx + "}" : jsx;   // JSX that is drawn only while its column is chosen
         var flaggedColumns = chooseColumns ? columnList.Where(c => form.FeatureOf(c.Column) is not null).ToList() : [];   // FeatureFields: a column the grid draws only while its flag is on
-        string flaggedShow = flaggedColumns.Count > 0 ? " && !hiddenColumns.includes(name)" : "";
+        var pricedColumns = chooseColumns && Project.Auth ? columnList.Where(c => CodeGenNew.Core.Price.PriceColumnPlan.IsHidden(Project, Model.TableName, c.Name)).Select(c => c.Name).ToList() : new List<string>();   // PriceColumns: drawn and offered to the price roles only
+        bool hidesSome = flaggedColumns.Count + pricedColumns.Count > 0;
+        string flaggedShow = hidesSome ? " && !hiddenColumns.includes(name)" : "";
         string variable = form.Variable;
         string listName = variable.Pluralize();
         string setList = ReactNames.SetList(listName);
@@ -458,8 +460,13 @@
         }
         foreach (string flag in form.FeatureFlags)
             T($"  const featureFlag{form.FeatureIndex(flag)} = useFeature('{flag.Replace("\\", "\\\\").Replace("'", "\\'")}'); // FeatureFields: the fields this flag hides show only while it is on");
-        if (flaggedColumns.Count > 0)
-            T($"  const hiddenColumns = [{string.Join(", ", flaggedColumns.Select(c => $"...(featureFlag{form.FeatureIndex(form.FeatureOf(c.Column)!)} ? [] : ['{c.Name}'])"))}]; // FeatureFields: the columns whose flag is off are not drawn and not offered");
+        if (hidesSome)
+        {
+            var hiding = flaggedColumns.Select(c => $"...(featureFlag{form.FeatureIndex(form.FeatureOf(c.Column)!)} ? [] : ['{c.Name}'])").ToList();
+            if (pricedColumns.Count > 0)
+                hiding.Add($"...(hasRole([{WriteRolePlan.Literal(WriteRolePlan.PriceViewFor(Project), (char)39)}]) ? [] : [{string.Join(", ", pricedColumns.Select(n => "'" + n + "'"))}])");
+            T($"  const hiddenColumns = [{string.Join(", ", hiding)}]; // FeatureFields and PriceColumns: columns that are not drawn and not offered");
+        }
         foreach (var child in editableChildren)
             for (int i = 0; i < child.EditFlags.Count; i++)
                 T($"  const {child.Variable}Feature{i} = useFeature('{child.EditFlags[i].Replace("\\", "\\\\").Replace("'", "\\'")}'); // FeatureFields: the cells of this grid this flag hides");
@@ -1056,7 +1063,7 @@
         if (chooseColumns)
         {
             T();
-            T("      <ColumnPicker columns={columnList" + (flaggedColumns.Count > 0 ? ".filter((column) => !hiddenColumns.includes(column.name))" : "") + "} chosen={chosen} initial={initialColumns} onChange={chooseColumns} />");
+            T("      <ColumnPicker columns={columnList" + (hidesSome ? ".filter((column) => !hiddenColumns.includes(column.name))" : "") + "} chosen={chosen} initial={initialColumns} onChange={chooseColumns} />");
         }
         T();
         T("      {error && !selectedRow && <p>{error}</p>}"); // while the dialog is open the error shows inside it

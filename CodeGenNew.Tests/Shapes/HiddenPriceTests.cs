@@ -1,5 +1,6 @@
 using System.Data;
 using CodeGenNew.Core;
+using CodeGenNew.Core.Cart;
 using CodeGenNew.Core.Price;
 
 namespace CodeGenNew.Tests.Shapes;
@@ -55,12 +56,60 @@ public class HiddenPriceTests
         Assert.Contains(why, string.Join(" ", PriceAccessPlan.Problems(Database(), Project(Lists, (parts[0], parts[1])))));
     }
 
+    private static DatabaseModel Shop() => new() { DatabaseName = "Acme", SchemaName = "main", Dialect = SqlDialect.Sqlite, Tables =
+    [
+        Sample.Table("Product", [Sample.Column("ProductId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1), Sample.Column("ListPrice", SqlDbType.Decimal, nullable: true, ordinal: 2)])
+    ] };
+
+    private static ProjectSettings Priced(params (string Key, string Value)[] more) =>
+        Project([("ApiAuth", "true"), ("HiddenPriceText", "Call"), ("PriceViewRoles", "Pricing"), ("PriceColumns", "Product.ListPrice"), .. more]);
+
+    [TestMethod]
+    public void A_table_with_a_price_column_is_changed_by_price_roles_only()
+    {
+        CollectionAssert.AreEqual(new[] { "Administrator", "Pricing" }, WriteRolePlan.For(Priced(), "Product").ToArray());
+        CollectionAssert.AreEqual(new[] { "Administrator" }, WriteRolePlan.For(Priced(("WriteRoles", "Manager")), "Product").ToArray(), "a write role that sees no price is not widened");
+        Assert.IsEmpty(WriteRolePlan.For(Priced(), "Customer"));
+    }
+
+    [TestMethod]
+    public void The_routes_name_the_column_as_the_filters_compare_it()
+    {
+        var route = Assert.ContainsSingle(PriceColumnPlan.Routes(Shop(), Priced()));
+
+        Assert.AreEqual("products", route.Segment);
+        CollectionAssert.AreEqual(new[] { "listprice" }, route.Names.ToArray());
+        Assert.AreEqual("listprice", PriceColumnPlan.Plain("list_price"));
+    }
+
+    [TestMethod]
+    public void A_price_column_that_cannot_be_served_says_why()
+    {
+        string Why(params (string, string)[] values) => string.Join(" ", PriceColumnPlan.Problems(Shop(), Project(values)));
+
+        Assert.Contains("needs HiddenPriceText and PriceViewRoles", Why(("PriceColumns", "Product.ListPrice")));
+        Assert.Contains("must be Table.Column", Why(("PriceColumns", "Product.Nothing")));
+        Assert.Contains("is a key", string.Join(" ", PriceColumnPlan.Problems(Shop(), Priced(("PriceColumns", "Product.ProductId")))));
+        Assert.Contains("TableWriteRoles lets Manager", string.Join(" ", PriceColumnPlan.Problems(Shop(), Priced(("TableWriteRoles", "Product:Manager")))));
+    }
+
     [TestMethod]
     public void The_group_needs_price_lists_that_name_theirs()
     {
         string problems = string.Join(" ", PriceAccessPlan.Problems(Database(), Project(("PriceGroupColumn", "Customer.CustomerGroup"))));
 
         Assert.Contains("names the customer group column", problems);
+    }
+
+    [TestMethod]
+    public void A_buyer_of_a_tenant_is_looked_for_in_the_signed_in_tenant()
+    {
+        var buyers = Database().Tables.Single(t => t.TableName == "Customer");
+        var user = Sample.Table("Employee", [Sample.Column("EmployeeId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1), Sample.Column("Login", SqlDbType.NVarChar, characters: 20, ordinal: 2),
+            Sample.Column("CustomerId", SqlDbType.Int, nullable: true, ordinal: 3)]);
+        var access = new PriceAccess("Call", ["Administrator"], null, new CartPerson(user, user.Columns[1], user.Columns[2])) { InTenant = new PriceBuyerRows(buyers, buyers.Columns[0], buyers.Columns[1]) };
+
+        Assert.Contains("x.Login == name && context.Set<Customer>().Any(b => b.CustomerId == x.CustomerId)", PriceAccessCode.Members(access, "AppContext"));
     }
 
     [TestMethod]

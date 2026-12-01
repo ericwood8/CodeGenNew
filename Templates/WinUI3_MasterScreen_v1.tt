@@ -949,7 +949,7 @@ public partial class <#= table #>ListViewModel : ViewModelBase
     public Visibility CreateVisibility => <#= writeGated ? "WriteVisibility == Visibility.Visible && " : "" #>DesktopTenantScope.Current.IsPlatform ? Visibility.Visible : Visibility.Collapsed;
 
 <# } #>
-<#= DesktopGridColumns.ViewModelMembers(chosen, userScreen?.AdminFlag?.Name, userScreen is null ? null : UserScreenPlan.IsAdministratorExpression(Project), chosen.Offered.Where(c => FeatureScreenCode.DesktopFieldFlag(form, Project, c.Column) is not null).Select(c => (c.Name, FeatureScreenCode.DesktopFieldFlag(form, Project, c.Column)!)).ToList(), "DesktopFeatures.Enabled") #>
+<#= DesktopGridColumns.ViewModelMembers(chosen, userScreen?.AdminFlag?.Name, userScreen is null ? null : UserScreenPlan.IsAdministratorExpression(Project), chosen.Offered.Where(c => FeatureScreenCode.DesktopFieldFlag(form, Project, c.Column) is not null).Select(c => (c.Name, FeatureScreenCode.DesktopFieldFlag(form, Project, c.Column)!)).ToList(), "DesktopFeatures.Enabled", TenantPlan.HasDesktopRoles(Project) ? chosen.Offered.Where(c => CodeGenNew.Core.Price.PriceColumnPlan.IsHidden(Project, Model.TableName, c.Name)).Select(c => c.Name).ToList() : null, "DesktopSession.HasRole([" + WriteRolePlan.Literal(WriteRolePlan.PriceViewFor(Project)) + "])") #>
     public <#= table #>ListViewModel(<#= contextType #> context)
     {
         _context = context;
@@ -1015,7 +1015,13 @@ public partial class <#= table #>ListViewModel : ViewModelBase
         else
         {
 #>
-    public Task LoadAsync() => RunBusyAsync(LoadCoreAsync);
+    // A DbContext is not thread-safe: a load takes its turn with the other reads of the context (the cart bar of the screen fills its customer list on the same context).
+    public Task LoadAsync() => RunBusyAsync(async () =>
+    {
+        await ContextGate.WaitAsync();
+        try { await LoadCoreAsync(); }
+        finally { ContextGate.Release(); }
+    });
 
 <#
         }

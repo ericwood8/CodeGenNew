@@ -11,8 +11,19 @@ namespace CodeGenNew.Core;
 public static class WriteRolePlan
 {
     /// <summary> The roles allowed to write the table, the administrator role first; empty when any signed-in person may (no rule, or no <c>ApiAuth</c>). </summary>
-    public static IReadOnlyList<string> For(ProjectSettings project, string table) =>
-        IsPermissionTable(project, table) && TableEntry(project.TableWriteRoles, table) is null ? [project.AuthAdminRole] : Resolve(project, table, project.WriteRoles, project.TableWriteRoles);
+    public static IReadOnlyList<string> For(ProjectSettings project, string table)
+    {
+        if (TableEntry(project.TableWriteRoles, table) is not null)
+            return Resolve(project, table, project.WriteRoles, project.TableWriteRoles);
+        if (IsPermissionTable(project, table))
+            return [project.AuthAdminRole];
+        var roles = Resolve(project, table, project.WriteRoles, null);
+        if (!Price.PriceColumnPlan.HasColumns(project, table))
+            return roles;
+        // PriceColumns: a person who is not sent a row's price would save the row without it, so only price roles change these tables
+        var viewers = PriceViewFor(project);
+        return roles.Count == 0 ? viewers : roles.Where(r => viewers.Contains(r, StringComparer.OrdinalIgnoreCase)).ToList();
+    }
 
     /// <summary> The tables that hold roles and permissions (<c>PermissionTables</c>) are written by the administrator role unless <c>TableWriteRoles</c> says otherwise: whoever changes them decides who may do what. </summary>
     private static bool IsPermissionTable(ProjectSettings project, string table) =>

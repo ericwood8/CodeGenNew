@@ -59,6 +59,9 @@
     Line();
     Line("    public static void RegisterGeneratedApis(this WebApplication app)");
     Line("    {");
+    bool hidesColumns = CodeGenNew.Core.Price.PriceColumnPlan.For(Database, Project).Count > 0;
+    if (hidesColumns)
+        Line("        app.Use(HiddenPriceColumns.InvokeAsync);");
     foreach (var t in tables)
         Line($"        new {t.TableName}Api().Register(app);");
     Line();
@@ -133,5 +136,7 @@
     }
     Line("    }");
     Line("}");
+    if (hidesColumns)
+        sb.Append(CodeGenNew.Core.Price.PriceColumnCode.CSharp(Database, Project).Replace("\r\n", "\n")).Append('\n');
     Write(sb.ToString());
 #>

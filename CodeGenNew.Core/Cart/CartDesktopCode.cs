@@ -362,12 +362,13 @@ public sealed class AddToCartBar : UserControl
         var quantity = ShoppingControls.Number("§QUANTITY", "§QUANTITY to add", (double)ShoppingChoice.Quantity);
         quantity.ValueChanged += (_, _) => ShoppingChoice.Quantity = ShoppingControls.Amount(quantity) is > 0 and var typed ? typed : 1;
         var message = new TextBlock { VerticalAlignment = VerticalAlignment.Bottom, TextWrapping = TextWrapping.Wrap }.Named("Add to cart message");
+        string? noCustomers = null;   // why none could be listed: there is nothing to choose then
         var add = ShoppingControls.Action("§ADD", async () =>
         {
             try
             {
                 if (ShoppingControls.Picked(customer) is not { } picked)
-                    message.Text = "§CHOOSE";
+                    message.Text = noCustomers ?? "§CHOOSE";
                 else
                 {
                     var cart = await service.OpenAsync(picked);
@@ -396,7 +397,7 @@ public sealed class AddToCartBar : UserControl
             }
             catch (Exception ex)
             {
-                message.Text = ex.Message;   // the list page works without the bar
+                message.Text = noCustomers = ex.Message;   // the list page works without the bar
             }
         };
     }
@@ -574,7 +575,9 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
             L("    // HiddenPriceText: a buyer sees their own prices, anyone else needs a role of PriceViewRoles");
             L(person is null ? "    private static Task NeedPricesAsync()" : "    private async Task NeedPricesAsync()");
             L("    {");
-            L($"        if (!DesktopSession.HasRole([{WriteRolePlan.Literal(access!.Roles)}]){(person is null ? "" : " && await MineAsync() is null")})");
+            // with tenants the context shows only the one signed in to, so a buyer of another tenant is none here
+            string noBuyer = person is null ? "" : access!.InTenant is { } rows ? $" && !(await MineAsync() is {{ }} mine && await _context.Set<{rows.Table.TableName}>().AnyAsync(x => x.{N(rows.Key)} == mine))" : " && await MineAsync() is null";
+            L($"        if (!DesktopSession.HasRole([{WriteRolePlan.Literal(access!.Roles)}]){noBuyer})");
             L($"            throw Refuse({CSharpText.Quote(access.HiddenText!)});");
             if (person is null)
                 L("        return Task.CompletedTask;");

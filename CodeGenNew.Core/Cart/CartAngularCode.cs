@@ -530,10 +530,10 @@ export class AddToCartBarComponent implements OnInit {
 
   ngOnInit(): void {
 «STAFF
-    this.service.customers('').subscribe({ next: (found) => (this.customers = found), error: () => (this.customers = []) });
+    this.service.customers('').subscribe({ next: (found) => (this.customers = found), error: (error) => (this.message = cartProblem(error)) });
 »STAFF
 «PERSON
-    this.service.customers('').subscribe({ next: (found) => { this.customers = found; this.customer = rememberedCustomer(); }, error: () => (this.customers = []) });
+    this.service.customers('').subscribe({ next: (found) => { this.customers = found; this.customer = rememberedCustomer(); }, error: (error) => (this.message = cartProblem(error)) });
 »PERSON
   }
 

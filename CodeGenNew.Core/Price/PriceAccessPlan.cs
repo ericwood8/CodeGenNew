@@ -1,4 +1,5 @@
 using CodeGenNew.Core.Cart;
+using CodeGenNew.Core.Tenant;
 
 namespace CodeGenNew.Core.Price;
 
@@ -10,9 +11,15 @@ public sealed record PriceAccess(string? HiddenText, IReadOnlyList<string> Roles
 {
     public bool Hides => HiddenText is not null;
 
+    /// <summary> Set when the buyers belong to a tenant: a signed-in person is a buyer only in the tenant that holds their buyer row. </summary>
+    public PriceBuyerRows? InTenant { get; init; }
+
     /// <summary> Whether a signed-in buyer is priced by their own group, whatever group a request names. </summary>
     public bool OwnGroup => Group is not null && Person is not null;
 }
+
+/// <summary> The buyer table, its key and its tenant column. </summary>
+public sealed record PriceBuyerRows(TableModel Table, ColumnModel Key, ColumnModel Tenant);
 
 public static class PriceHiddenWords
 {
@@ -82,7 +89,10 @@ public static class PriceAccessPlan
             if (problem is not null)
                 return problem;
         }
-        access = new PriceAccess(hidden, hidden is null ? [] : WriteRolePlan.PriceViewFor(project), group, person);
+        PriceBuyerRows? inTenant = null;
+        if (person is not null && (cart?.BuyerTable ?? group?.Table) is { } buyers && TenantPlan.OwnedBy(buyers, project) is { } owned)
+            inTenant = new PriceBuyerRows(buyers, cart?.BuyerKey ?? group!.Key, owned.Column);
+        access = new PriceAccess(hidden, hidden is null ? [] : WriteRolePlan.PriceViewFor(project), group, person) { InTenant = inTenant };
         return null;
     }
 }

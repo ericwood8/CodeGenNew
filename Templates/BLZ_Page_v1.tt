@@ -110,6 +110,8 @@
         var chosen = ChosenGridColumns.For(form);
         var columnList = chosen.Offered;
         var flaggedColumns = columnList.Where(c => form.FeatureOf(c.Column) is not null).ToList();   // FeatureFields: a column the grid draws and offers only while its flag is on
+        var pricedColumns = Project.Auth ? columnList.Where(c => CodeGenNew.Core.Price.PriceColumnPlan.IsHidden(Project, Model.TableName, c.Name)).Select(c => c.Name).ToList() : new List<string>();   // PriceColumns: for the price roles only
+        bool hidesSome = flaggedColumns.Count + pricedColumns.Count > 0;
         var filterFields = odata ? columnList.Select(c => c.Filter).ToList() : null;   // the filter row's control of each of those columns (null: none)
         // the parent columns of the OData filter row that are type-aheads: the key is held as text in the column's ColumnFilter.Value
         var filterAheads = (filterFields ?? []).OfType<ODataFilterField>().Where(f => f.Kind == ODataFilterKind.Parent && Ahead(f.Parent!)).ToList();
@@ -378,7 +380,7 @@
         L("<details class=\"column-picker\">");
         L("    <summary>Columns</summary>");
         L("    <div class=\"column-list\" style=\"display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 0\">");
-        L("        @foreach (var column in AllColumns" + (flaggedColumns.Count > 0 ? ".Where(c => !FlagOff(c.Name))" : "") + ")");
+        L("        @foreach (var column in AllColumns" + (hidesSome ? ".Where(c => !FlagOff(c.Name))" : "") + ")");
         L("        {");
         L("            <label><input type=\"checkbox\" checked=\"@Shown(column.Name)\" disabled=\"@IsLastColumn(column.Name)\" @onchange=\"() => ToggleColumnAsync(column.Name)\" /> @column.Label</label>");
         L("        }");
@@ -975,16 +977,18 @@
         L($"    private static readonly string[] InitialColumns = [{string.Join(", ", columnList.Where(c => c.Initial).Select(c => "\"" + c.Name + "\""))}];");
         L($"    private const string ColumnsKey = \"{(Project.ProjectName ?? "MyApp").ToLowerInvariant()}.columns.{pageClass.ToLowerInvariant()}\";");
         L("    private List<string> chosen = [];   // the columns shown; kept in the browser under ColumnsKey");
-        if (flaggedColumns.Count > 0)
+        if (hidesSome)
         {
             L("    private bool FlagOff(string name) => name switch");
             L("    {");
-            foreach (var c in flaggedColumns)
+            foreach (var c in flaggedColumns.Where(c => !pricedColumns.Contains(c.Name)))
                 L($"        \"{c.Name}\" => !Features.Enabled(\"{CSharpText.Escape(form.FeatureOf(c.Column)!)}\"),");
+            foreach (string name in pricedColumns)
+                L($"        \"{name}\" => !Session.HasRole([{WriteRolePlan.Literal(WriteRolePlan.PriceViewFor(Project))}]),   // PriceColumns");
             L("        _ => false");
             L("    };");
         }
-        L("    private bool Shown(string name) => chosen.Contains(name)" + (flaggedColumns.Count > 0 ? " && !FlagOff(name)" : "") + ";");
+        L("    private bool Shown(string name) => chosen.Contains(name)" + (hidesSome ? " && !FlagOff(name)" : "") + ";");
         L("    private bool IsLastColumn(string name) => chosen.Count == 1 && chosen[0] == name;");
         }
         if (gated)

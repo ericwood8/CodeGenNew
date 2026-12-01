@@ -10,7 +10,7 @@ public static class PythonPriceAccess
     /// <summary> The imports the helpers need beside <c>select</c>, <c>Session</c> and <c>ApiError</c>. </summary>
     public static IEnumerable<string> Imports(PriceAccess access, ProjectSettings project)
     {
-        foreach (var table in new[] { access.Person?.Table, access.Group?.Table }.OfType<TableModel>().Distinct())
+        foreach (var table in new[] { access.Person?.Table, access.Group?.Table, access.InTenant?.Table }.OfType<TableModel>().Distinct())
         {
             var model = PythonTable.Of(table, project);
             yield return $"from app.models.{model.Module} import {model.Class}";
@@ -26,7 +26,13 @@ public static class PythonPriceAccess
             var people = PythonTable.Of(person.Table, project);
             L("def price_buyer(session: Session, user) -> int | None:");
             L("    \"\"\"The buyer the signed-in person is; None for a person who is no buyer.\"\"\"");
-            L($"    return session.scalar(select({people.Class}.{Field(people, person.Buyer)}).where({people.Class}.{Field(people, person.Name)} == user.name))");
+            string here = "";
+            if (access.InTenant is { } rows)
+            {
+                var buyers = PythonTable.Of(rows.Table, project);
+                here = $", select({buyers.Class}.{Field(buyers, rows.Key)}).where({buyers.Class}.{Field(buyers, rows.Key)} == {people.Class}.{Field(people, person.Buyer)}, {buyers.Class}.{Field(buyers, rows.Tenant)} == user.tenant_id).exists()";
+            }
+            L($"    return session.scalar(select({people.Class}.{Field(people, person.Buyer)}).where({people.Class}.{Field(people, person.Name)} == user.name{here}))");
             L();
             L();
         }

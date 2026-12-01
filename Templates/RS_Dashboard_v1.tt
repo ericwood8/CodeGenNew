@@ -24,6 +24,8 @@
 
     // ReadRoles with ApiAuth: the widgets of a table whose reads are limited go only to those roles
     var limited = Database.Tables.Select(t => (t.TableName, Roles: WriteRolePlan.ReadFor(Project, t))).Where(t => t.Roles.Count > 0).ToList();
+    var priced = CodeGenNew.Core.Price.PriceColumnPlan.WidgetIds(Project, widgets);   // PriceColumns: sums of a price column go to the price roles only
+    bool filtered = limited.Count > 0 || priced.Count > 0;
 
     string Bool(bool value) => value ? "true" : "false";
 
@@ -31,7 +33,7 @@
     void Line(string text = "") => sb.Append(text).Append('\n');
 
     Line("@@@FILE src/routes/dashboard.rs@@@");
-    bool withUser = limited.Count > 0 || tenanted;
+    bool withUser = filtered || tenanted;
     Line(withUser ? "use axum::{Extension, Json, Router, extract::{Query, State}, routing::get};" : "use axum::{Json, Router, extract::{Query, State}, routing::get};");
     Line("use serde::{Deserialize, Serialize};");
     Line("use std::collections::HashMap;");
@@ -114,7 +116,7 @@
     Line("}");
     Line();
     string loadCall = tenanted ? "load(&pool, query.table.as_deref(), user.tenant_id).await?" : "load(&pool, query.table.as_deref()).await?";
-    if (limited.Count > 0)
+    if (filtered)
     {
         Line("/// The roles that may read a table's rows (ReadRoles, TableReadRoles); a table not listed is open to every signed-in person.");
         Line("const READ_RULES: &[(&str, &[&str])] = &[");
@@ -128,11 +130,18 @@
         Line("        .find(|(name, _)| name.eq_ignore_ascii_case(table))");
         Line("        .is_none_or(|(_, roles)| user.role.as_deref().is_some_and(|role| roles.contains(&role)))");
         Line("}");
+        if (priced.Count > 0)
+        {
+            Line();
+            Line("// PriceColumns: these widgets add up a price, so only the price roles are given them");
+            Line($"const PRICE_WIDGETS: &[&str] = &[{string.Join(", ", priced.Select(id => "\"" + id + "\""))}];");
+            Line($"const PRICE_ROLES: &[&str] = &[{WriteRolePlan.Literal(WriteRolePlan.PriceViewFor(Project))}];");
+        }
         Line();
         Line("async fn dashboard(State(pool): State<Pool>, Extension(user): Extension<CurrentUser>, Query(query): Query<DashboardQuery>) -> ApiResult<Json<DashboardResult>> {");
         Line("    // the answer is cached for every caller, so the copy sent loses the widgets this caller may not read");
         Line($"    let mut result = {loadCall};");
-        Line("    result.widgets.retain(|w| may_read(&user, &w.table));");
+        Line($"    result.widgets.retain(|w| may_read(&user, &w.table){(priced.Count == 0 ? "" : " && (!PRICE_WIDGETS.contains(&w.id.as_str()) || user.role.as_deref().is_some_and(|role| PRICE_ROLES.contains(&role)))")});");
         Line("    Ok(Json(result))");
         Line("}");
     }

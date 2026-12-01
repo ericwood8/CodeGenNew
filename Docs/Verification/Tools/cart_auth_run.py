@@ -1,6 +1,6 @@
 """Plays the cart with a sign-in over a scratch SQLite copy of Schemas/cart.sql plus a user table, for the ASP.NET, Python and Rust APIs.
 
-  python cart_auth_run.py [--kind person|owner|parent|tenant|host|hidden] [--stack api,python,rust] [--port 5199] [--python <python with the generated requirements>] [--no-generate]
+  python cart_auth_run.py [--kind person|owner|parent|tenant|host|hidden|hiddentenant] [--stack api,python,rust] [--port 5199] [--python <python with the generated requirements>] [--no-generate]
   python cart_auth_run.py --kind hidden --database mssql --host <server> --db InvoiceSystem_test --stack api,python
   python cart_auth_run.py --kind hidden --database pg|mysql --host <host> --db <database> --user <login>        (password in PGPASSWORD or MYSQL_PWD)
 
@@ -13,6 +13,7 @@ parent: buyers and suppliers have an owner, so carts, orders, lists and products
 tenant: every cart table belongs to a tenant; a person of one tenant reaches no cart, product or order of the other.
 host: the tenant tables with anonymous carts; a visitor's tenant is the one the host name (north.localhost) names.
 hidden: HiddenPriceText, PriceViewRoles and PriceGroupColumn: the same requests signed out, as a buyer of a customer group, as staff with and without the role.
+hiddentenant: hidden prices over tenant tables with a tenant per host name and a role per membership: a buyer or a role of one tenant shows no price of another.
 
 The administrator's name and password are made up for the run; the other people are rows that copy the administrator's password hash. Prints one line per check."""
 import argparse
@@ -45,9 +46,10 @@ KINDS = {
     "parent": ["OwnedTables=ShopBuyer:SellerId,ShopSupplier:SellerId", "UserOwnerColumn=SellerId"],
     "tenant": ["TenantTable=Tenant", "TenantMembership=UserTenant:ShopUserId:MemberTenantId"],
     "host": ["TenantTable=Tenant", "TenantMembership=UserTenant:ShopUserId:MemberTenantId", "TenantHostColumn=Slug", "CartAnonymous=true"],
-    "hidden": ["CartUserBuyerColumn=ShopBuyerId", "CartAnonymous=true", "HiddenPriceText=Call for price", "PriceViewRoles=Pricing", "PriceGroupColumn=ShopBuyer.CustomerGroup", "UserRoleColumn=Role",
+    "hidden": ["PriceColumns=ShopProduct.ListPrice,ShopOrder.Total,ShopOrderLine.UnitPrice", "OData=true", "ApiCsv=true", "Dashboard=true", "CartUserBuyerColumn=ShopBuyerId", "CartAnonymous=true", "HiddenPriceText=Call for price", "PriceViewRoles=Pricing", "PriceGroupColumn=ShopBuyer.CustomerGroup", "UserRoleColumn=Role",
                "PriceListTables=ShopPrice:ShopPriceListId:ShopProductId:MinQuantity:UnitPrice:ShopPriceList:CurrencyCode:ValidFrom:ValidTo:CustomerGroup"],
 }
+KINDS["hiddentenant"] = KINDS["hidden"] + ["TenantTable=Tenant", "TenantMembership=UserTenant:ShopUserId:MemberTenantId:Role", "TenantHostColumn=Slug"]
 USERS = """
 CREATE TABLE ShopUser (
     ShopUserId INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -61,8 +63,20 @@ CREATE TABLE ShopUser (
 TENANT_TABLES = ["ShopBuyer", "ShopProduct", "ShopPriceList", "ShopPrice", "ShopOrder", "ShopOrderLine", "ShopCart", "ShopCartItem", "ShopList", "ShopListItem"]
 
 
+def tenants():
+    """The tenant and membership tables, and every cart table in the first tenant."""
+    text = """
+CREATE TABLE Tenant (TenantId INTEGER PRIMARY KEY AUTOINCREMENT, Name VARCHAR(60) NOT NULL, Slug VARCHAR(20) NULL);
+CREATE TABLE UserTenant (UserTenantId INTEGER PRIMARY KEY AUTOINCREMENT, ShopUserId INTEGER NOT NULL REFERENCES ShopUser (ShopUserId), MemberTenantId INTEGER NOT NULL REFERENCES Tenant (TenantId), Role VARCHAR(20) NULL, Since INTEGER NOT NULL DEFAULT 2026);
+INSERT INTO Tenant (Name, Slug) VALUES ('North', 'north'), ('South', 'south');
+"""
+    return text + "".join(f"ALTER TABLE {table} ADD COLUMN TenantId INTEGER NOT NULL DEFAULT 1 REFERENCES Tenant (TenantId);\n" for table in TENANT_TABLES)
+
+
 def schema(kind):
     text = (TOOLS / "Schemas" / "cart.sql").read_text(encoding="utf-8") + USERS
+    if kind == "hiddentenant":
+        return schema("hidden") + tenants()
     if kind == "hidden":
         text = text.replace("IsAdministrator BOOLEAN NOT NULL DEFAULT 0\n);", "IsAdministrator BOOLEAN NOT NULL DEFAULT 0,\n    Role VARCHAR(20) NULL\n);")
         # the first buyer is a wholesale customer, with a price list of their group
@@ -83,12 +97,7 @@ INSERT INTO ShopPrice (ShopPriceListId, ShopProductId, MinQuantity, UnitPrice) V
         return text + "UPDATE ShopBuyer SET SellerId = 8 WHERE ShopBuyerId = 2;\nUPDATE ShopProduct SET ShopSupplierId = 2 WHERE ShopProductId = 3;\n"
     if kind in ("person", "owner"):
         return text + "ALTER TABLE ShopProduct ADD COLUMN SellerId INTEGER NOT NULL DEFAULT 7;\nUPDATE ShopProduct SET SellerId = 8 WHERE ShopProductId = 3;\n"
-    text += """
-CREATE TABLE Tenant (TenantId INTEGER PRIMARY KEY AUTOINCREMENT, Name VARCHAR(60) NOT NULL, Slug VARCHAR(20) NULL);
-CREATE TABLE UserTenant (UserTenantId INTEGER PRIMARY KEY AUTOINCREMENT, ShopUserId INTEGER NOT NULL REFERENCES ShopUser (ShopUserId), MemberTenantId INTEGER NOT NULL REFERENCES Tenant (TenantId), Role VARCHAR(20) NULL, Since INTEGER NOT NULL DEFAULT 2026);
-INSERT INTO Tenant (Name, Slug) VALUES ('North', 'north'), ('South', 'south');
-"""
-    return text + "".join(f"ALTER TABLE {table} ADD COLUMN TenantId INTEGER NOT NULL DEFAULT 1 REFERENCES Tenant (TenantId);\n" for table in TENANT_TABLES)
+    return text + tenants()
 
 
 LIVE_TABLES = "ShopBuyer,ShopProduct,ShopPriceList,ShopPrice,ShopOrder,ShopOrderLine,ShopCart,ShopCartItem,ShopList,ShopListItem,ShopUser"
@@ -258,6 +267,94 @@ def checks(kind, stack, base, database, password):
         check("and read the price rows", staff.get("/api/shopprices").status_code == 200 and admin.get("/api/shopprices").status_code == 200, staff.get("/api/shopprices").text)
         theirs = staff.post(f"{CARTS}/open", params={"customer": 1}).json()["id"]
         check("a customer's cart is priced at that customer's group, whoever fills it", float(put(staff, theirs, 2, 1).json()["lines"][0]["unitPrice"]) == 0.2, put(staff, theirs, 2, 1).text)
+
+        # PriceColumns: the price columns of the ordinary routes and the dashboard
+        def has(reply, *names):
+            text = reply.text.lower().replace("_", "")
+            return reply.status_code == 200 and any(f'"{name}"' in text for name in names)
+
+        for label, client in (("staff without the role", clerk), ("a buyer", buyer)):
+            for path, name in (("shopproducts", "listprice"), ("shopproducts/2", "listprice"), ("shoporders", "total"), ("shoporderlines", "unitprice")):
+                reply = client.get("/api/" + path)
+                check(f"{label} reads {path} without {name}", reply.status_code == 200 and len(reply.json()) > 0 and not has(reply, name), reply.text)
+        for path, name in (("shopproducts", "listprice"), ("shopproducts/2", "listprice"), ("shoporders", "total"), ("shoporderlines", "unitprice")):
+            check(f"staff with the role reads {name} of {path}", has(staff.get("/api/" + path), name), staff.get("/api/" + path).text)
+        searched = clerk.get("/api/shopproducts/search", params={"pageNumber": 1, "pageSize": 20})
+        check("the search of products has no price either", searched.status_code == 200 and not has(searched, "listprice"), searched.text)
+        row = clerk.get("/api/shopproducts/2").json()
+        check("and may not change a product", clerk.put("/api/shopproducts/2", json=row).status_code == 403 and buyer.put("/api/shopproducts/2", json=row).status_code == 403, clerk.put("/api/shopproducts/2", json=row).text)
+        check("the price is still stored", float(staff.get("/api/shopproducts/2").json().get("listPrice", -1)) == 0.5, staff.get("/api/shopproducts/2").text)
+        file = clerk.get("/api/shopproducts/export.csv")
+        check("nor takes a file of them", problem(file, 403, "price-hidden") and staff.get("/api/shopproducts/export.csv").status_code == 200, file.text)
+        if stack == "api":
+            read = clerk.get("/odata/shopproducts")
+            check("OData leaves the price out", read.status_code == 200 and not has(read, "listprice") and has(staff.get("/odata/shopproducts"), "listprice"), read.text)
+            for query in ({"$filter": "ListPrice gt 1"}, {"$orderby": "listPrice desc"}, {"$apply": "aggregate(ListPrice with max as m)"}):
+                reply = clerk.get("/odata/shopproducts", params=query)
+                check(f"and refuses {next(iter(query))} on it", problem(reply, 403, "price-hidden"), reply.text)
+        seen = {w["id"] for w in clerk.get("/api/dashboard").json()["widgets"]}
+        full = {w["id"] for w in staff.get("/api/dashboard").json()["widgets"]}
+        money = {i for i in full if "money" in i or ("shop-order" in i and ("trend" in i or "top-by" in i))}
+        check("the dashboard leaves out the sums of prices", len(full - seen) > 0 and seen < full, (sorted(full - seen), sorted(full)))
+    elif kind == "hiddentenant":
+        write("INSERT INTO ShopBuyer (Name, TenantId) VALUES ('Southern', 2)")
+        write("INSERT INTO ShopProduct (ItemNumber, Description, ListPrice, TenantId) VALUES ('SOUTH-1', 'Southern wire', 4, 2)")
+
+        def member(name, buyer=None, **tenants):
+            key = person(name, buyer=buyer)
+            for tenant, role in tenants.items():
+                write("INSERT INTO UserTenant (ShopUserId, MemberTenantId, Role) VALUES (?, ?, ?)", key, {"north": 1, "south": 2}[tenant], role or None)
+
+        member("buyer", buyer=1, north="")
+        member("southern", buyer=3, south="")
+        member("clerk", north="")
+        member("pricing", north="Pricing")
+        member("visiting", north="Pricing", south="")
+        member("traveller", buyer=1, north="", south="")
+
+        def sign_in(name, tenant=None):
+            client = login(base, name, password)
+            if tenant:
+                token = client.post("/api/auth/switch-tenant", json={"tenantId": tenant}).raise_for_status().json()["token"]
+                client.headers["Authorization"] = "Bearer " + token
+            return client
+
+        def offered(client, number, **more):
+            reply = client.get(f"{CARTS}/catalog", params={"search": number}, **more)
+            return reply.status_code, [(row.get("price"), row.get("priceText")) for row in reply.json() if row["number"] == number] if reply.status_code == 200 else reply.text
+
+        def asked(client, item=2):
+            return client.get("/api/shopprices/price", params={"item": item, "currency": "USD"})
+
+        def hidden(client, number):
+            return offered(client, number) == (200, [(None, "Call for price")])
+
+        southern_item = sqlite3.connect(database).execute("SELECT ShopProductId FROM ShopProduct WHERE ItemNumber = 'SOUTH-1'").fetchone()[0]
+        north_host, south_host = {"Host": "north.localhost"}, {"Host": "south.localhost"}
+        shown = offered(anonymous, "BOLT-1", headers=north_host)
+        check("a visitor of a tenant sees the text", shown == (200, [(None, "Call for price")]), shown)
+        shown = offered(anonymous, "SOUTH-1", headers=south_host)
+        check("and the other tenant's visitor too", shown == (200, [(None, "Call for price")]), shown)
+        refused = anonymous.post(f"{CARTS}/open-anonymous", headers=north_host)
+        check("and gets no cart", problem(refused, 403, "price-hidden", "Call for price"), refused.text)
+        buyer, south, clerk, staff = sign_in("buyer"), sign_in("southern"), sign_in("clerk"), sign_in("pricing")
+        check("a buyer sees the price of their group in their tenant", offered(buyer, "BOLT-1")[1][0][0] == 0.2, offered(buyer, "BOLT-1"))
+        check("a buyer of the other tenant sees its price", offered(south, "SOUTH-1")[1][0][0] == 4, offered(south, "SOUTH-1"))
+        check("and none of the first tenant's products", offered(south, "BOLT-1") == (200, []), offered(south, "BOLT-1"))
+        check("a person of the tenant without the role sees the text", hidden(clerk, "BOLT-1") and problem(asked(clerk), 403, "price-hidden"), offered(clerk, "BOLT-1"))
+        check("a person with the role in the tenant sees prices", offered(staff, "BOLT-1")[1][0][0] == 0.4 and asked(staff).status_code == 200, offered(staff, "BOLT-1"))
+        home, away = sign_in("visiting"), sign_in("visiting", tenant=2)
+        check("a role held in one tenant shows its prices", offered(home, "BOLT-1")[1][0][0] == 0.4, offered(home, "BOLT-1"))
+        check("and none of the tenant where the person has no role", hidden(away, "SOUTH-1") and problem(asked(away, southern_item), 403, "price-hidden"), (offered(away, "SOUTH-1"), asked(away, southern_item).text))
+        home, away = sign_in("traveller"), sign_in("traveller", tenant=2)
+        check("a customer of one tenant sees their price there", offered(home, "BOLT-1")[1][0][0] == 0.2, offered(home, "BOLT-1"))
+        check("but no price in a tenant where they are no customer", hidden(away, "SOUTH-1"), offered(away, "SOUTH-1"))
+        check("nor looks one up there", problem(asked(away, southern_item), 403, "price-hidden"), asked(away, southern_item).text)
+        opened = away.post(f"{CARTS}/open")
+        check("nor opens a cart there", problem(opened, 403, "price-hidden"), opened.text)
+        mine = buyer.post(f"{CARTS}/open")
+        filled = put(buyer, mine.json()["id"], 2, 1) if mine.status_code == 200 else mine
+        check("the buyer's cart is filled at their group's price", filled.status_code == 200 and float(filled.json()["lines"][0]["unitPrice"]) == 0.2, filled.text)
     elif kind == "owner":
         person("seller", seller=7)
         admin, seller = login(base, os.environ["API_USER"], password), login(base, "seller", password)

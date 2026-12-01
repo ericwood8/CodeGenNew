@@ -581,7 +581,9 @@ async fn switch_tenant(State(pool): State<Pool>, Extension(user): Extension<Curr
         None => None,
     }
     .ok_or_else(not_member)?;
-§HOSTSWITCH§HELD    let person = DirectoryUser { user_name: user.name.clone(), password_hash: String::new(), role: member.role.clone().or(user.role.clone()), owner_id: user.owner_id§LISTS };
+§HOSTSWITCH§HELD    // their own role, not the one the previous tenant gave
+    let own = crate::users::find_user(&pool, &user.name).await?.and_then(|own| own.role);
+    let person = DirectoryUser { user_name: user.name.clone(), password_hash: String::new(), role: member.role.clone().or(own), owner_id: user.owner_id§LISTS };
     session_response(&person, Some(member.tenant_id))
 }
 """";

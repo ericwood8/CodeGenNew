@@ -17,7 +17,9 @@ public static class PriceAccessCode
             L($"    private static async Task<{key}?> PriceBuyerAsync({contextType} context, HttpContext http)");
             L("    {");
             L("        string name = http.User.Identity?.Name ?? \"\";");
-            L($"        return name.Length == 0 ? null : await context.Set<{person.Table.TableName}>().AsNoTracking().Where(x => x.{person.Name.CSharpName()} == name).Select(x => ({key}?)x.{person.Buyer.CSharpName()}).FirstOrDefaultAsync();");
+            // the context shows only the caller's tenant, so a buyer of another tenant is none here
+            string here = access.InTenant is { } rows ? $" && context.Set<{rows.Table.TableName}>().Any(b => b.{rows.Key.CSharpName()} == x.{person.Buyer.CSharpName()})" : "";
+            L($"        return name.Length == 0 ? null : await context.Set<{person.Table.TableName}>().AsNoTracking().Where(x => x.{person.Name.CSharpName()} == name{here}).Select(x => ({key}?)x.{person.Buyer.CSharpName()}).FirstOrDefaultAsync();");
             L("    }");
             L();
         }

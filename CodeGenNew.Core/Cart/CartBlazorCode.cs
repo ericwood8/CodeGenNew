@@ -530,7 +530,7 @@ public class ShoppingCartClient(HttpClient http)
     protected override async Task OnInitializedAsync()
     {
         try { customers = await Client.CustomersAsync(""); }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or System.Text.Json.JsonException) { }   // the list page works without the bar
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or System.Text.Json.JsonException) { message = ex.Message; }   // the list page works without the bar
     }
 
     private void Choose(ChangeEventArgs e) => ShoppingCartClient.Chosen = int.TryParse(e.Value?.ToString(), out int id) ? id : null;

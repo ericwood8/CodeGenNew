@@ -891,7 +891,11 @@
                 T($"    {{ name: '{column.Name}', label: '{column.Label.Replace("\\", "\\\\").Replace("'", "\\'")}', property: '{column.Property}', sortable: {(column.Sortable ? "true" : "false")} }}{(i < columnList.Count - 1 ? "," : "")}");
             }
             var flagged = columnList.Where(c => form.FeatureOf(c.Column) is not null).ToList();   // FeatureFields: a column the grid draws and offers only while its flag is on
-            string hiddenArg = flagged.Count == 0 ? "" : $", () => [{string.Join(", ", flagged.Select(c => $"...(this.features.enabled('{form.FeatureOf(c.Column)!.Replace("\\", "\\\\").Replace("'", "\\'")}') ? [] : ['{c.Name}'])"))}]";
+            var hiding = flagged.Select(c => $"...(this.features.enabled('{form.FeatureOf(c.Column)!.Replace("\\", "\\\\").Replace("'", "\\'")}') ? [] : ['{c.Name}'])").ToList();
+            var pricedColumns = Project.Auth ? columnList.Where(c => CodeGenNew.Core.Price.PriceColumnPlan.IsHidden(Project, Model.TableName, c.Name)).Select(c => c.Name).ToList() : new List<string>();   // PriceColumns: for the price roles only
+            if (pricedColumns.Count > 0)
+                hiding.Add($"...(this.auth.hasRole([{WriteRolePlan.Literal(WriteRolePlan.PriceViewFor(Project), (char)39)}]) ? [] : [{string.Join(", ", pricedColumns.Select(n => "'" + n + "'"))}])");
+            string hiddenArg = hiding.Count == 0 ? "" : $", () => [{string.Join(", ", hiding)}]";
             T($"  ], [{string.Join(", ", columnList.Where(c => c.Initial).Select(c => "'" + c.Name + "'"))}]{hiddenArg});");
             T("  readonly sortableColumns = this.columns.sortable; // the shown columns whose header sorts the grid (one array, kept up to date)");
             if (columnList.Any(c => c.Cut))

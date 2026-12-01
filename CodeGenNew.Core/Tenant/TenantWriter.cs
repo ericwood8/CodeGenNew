@@ -40,8 +40,8 @@ public static class TenantWriter
                 ("§HOSTLINES", host is null ? "" : HostLoginLines)));
             register = "        services.AddScoped<ILoginClaims, TenantLoginClaims>();\n";
             o.Append(FillAll(Switch, ("§CTX", contextType), ("§ROLEPARAM", membership.Role is null ? "null" : "member.Role"), ("§LISTS", PermissionTables.IsConfigured(project) ? ", claims.Roles(), claims.Permissions()" : ""), ("§PERMISSIONS", PermissionTables.IsConfigured(project) ? PermissionSwitch : ""),
-                ("§DIRPARAM", PermissionTables.IsConfigured(project) ? ", [FromServices] IUserDirectory directory" : ""),
-                ("§CARRY", PermissionTables.IsConfigured(project) ? "(await directory.FindAsync(http.User.Identity?.Name ?? \"\", http.RequestAborted))?.Role" : "http.User.FindFirstValue(AuthNames.RoleClaim)"), ("§HOSTSWITCH", host is null ? "" : HostSwitchLines)));
+                ("§DIRPARAM", ", [FromServices] IUserDirectory directory"),
+                ("§CARRY", "(await directory.FindAsync(http.User.Identity?.Name ?? \"\", http.RequestAborted))?.Role"), ("§HOSTSWITCH", host is null ? "" : HostSwitchLines)));
             routes.Append("        app.MapGet(\"/api/auth/tenants\", TenantSwitching.ListAsync);\n        app.MapPost(\"/api/auth/switch-tenant\", TenantSwitching.SwitchAsync);\n");
             // the sign-in screens pick the tenant by name: the tenants that can be signed in to (not switched off, not soft deleted), answered without a sign-in
             string softWhere = TenantPlan.DeletedFlagOf(tenantTable) is { } soft ? $".Where(t => !t.{soft.CSharpName()})" : "";
