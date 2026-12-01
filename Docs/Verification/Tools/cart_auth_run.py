@@ -1,6 +1,11 @@
 """Plays the cart with a sign-in over a scratch SQLite copy of Schemas/cart.sql plus a user table, for the ASP.NET, Python and Rust APIs.
 
   python cart_auth_run.py [--kind person|owner|parent|tenant|host|hidden] [--stack api,python,rust] [--port 5199] [--python <python with the generated requirements>] [--no-generate]
+  python cart_auth_run.py --kind hidden --database mssql --host <server> --db InvoiceSystem_test --stack api,python
+  python cart_auth_run.py --kind hidden --database pg|mysql --host <host> --db <database> --user <login>        (password in PGPASSWORD or MYSQL_PWD)
+
+A live database (hidden only) gets the tables of Schemas/cart_sqlserver.sql (a cartplay schema, Windows authentication), cart_postgres.sql or cart_mysql.sql, dropped and made again for each stack, with the
+customer groups and the user table, which is dropped again at the end. Rust does not read SQL Server.
 
 person: CartUserBuyerColumn (a person who is a customer reaches only that customer's carts) and anonymous carts beside the sign-in.
 owner: a product table limited to an owner (OwnedTables): a person buys only their owner's products.
@@ -12,7 +17,9 @@ hidden: HiddenPriceText, PriceViewRoles and PriceGroupColumn: the same requests 
 The administrator's name and password are made up for the run; the other people are rows that copy the administrator's password hash. Prints one line per check."""
 import argparse
 import os
+import re
 import secrets
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -23,8 +30,10 @@ from pathlib import Path
 
 import httpx
 
-from common import cli_dir
+from common import cli_dir, cli_exe, home, run
+from live_inbound_run import KINDS as PROVIDERS, PASSWORDS, STACKS
 from live_party_run import TOOLS
+from manufacturer_tenant_run import database_environment
 from rate_auth_run import serve
 
 CARTS = "/api/shopcarts"
@@ -82,6 +91,66 @@ INSERT INTO Tenant (Name, Slug) VALUES ('North', 'north'), ('South', 'south');
     return text + "".join(f"ALTER TABLE {table} ADD COLUMN TenantId INTEGER NOT NULL DEFAULT 1 REFERENCES Tenant (TenantId);\n" for table in TENANT_TABLES)
 
 
+LIVE_TABLES = "ShopBuyer,ShopProduct,ShopPriceList,ShopPrice,ShopOrder,ShopOrderLine,ShopCart,ShopCartItem,ShopList,ShopListItem,ShopUser"
+
+
+class Live:
+    """A live SQL Server, PostgreSQL or MySQL database holding the tables of the hidden kind, written with the database's own client."""
+
+    def __init__(self, args):
+        self.args = args
+
+    def name(self, word):
+        """A table or column as the database writes it."""
+        if self.args.kind == "mssql":
+            return word
+        if self.args.kind == "pg":
+            return f'"{word}"'
+        return re.sub(r"(?<!^)(?=[A-Z])", "_", word).lower()
+
+    def table(self, word):
+        return ("cartplay." if self.args.kind == "mssql" else "") + self.name(word)
+
+    def sql(self, text=None, file=None):
+        args = self.args
+        if args.kind == "mssql":
+            command = ["sqlcmd", "-S", args.host, "-d", args.db, "-E", "-C", "-b", "-I", *(["-i", str(file)] if file else ["-Q", text])]
+        elif args.kind == "pg":
+            command = [shutil.which("psql") or r"C:\Program Files\PostgreSQL\18\bin\psql.exe", "-h", args.host, "-U", args.user, "-d", args.db, "-q", "-v", "ON_ERROR_STOP=1",
+                       *(["-f", str(file)] if file else ["-c", text])]
+        else:
+            command = [shutil.which("mysql") or r"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe", "-h", args.host, "-u", args.user, args.db, "-e", "source " + file.as_posix() if file else text]
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise SystemExit("the database refused: " + (result.stderr or result.stdout)[-1500:])
+
+    def drop_users(self):
+        self.sql(f"DROP TABLE IF EXISTS {self.table('ShopUser')}")
+
+    def load(self):
+        """Drops and makes the tables again."""
+        t, n = self.table, self.name
+        self.drop_users()  # it refers to the buyers, which the schema file drops
+        self.sql(file=TOOLS / "Schemas" / {"mssql": "cart_sqlserver.sql", "pg": "cart_postgres.sql", "mysql": "cart_mysql.sql"}[self.args.kind])
+        identity = {"mssql": "INT IDENTITY(1,1) NOT NULL PRIMARY KEY", "pg": "integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY", "mysql": "INT NOT NULL AUTO_INCREMENT PRIMARY KEY"}[self.args.kind]
+        flag = "BIT NOT NULL DEFAULT 0" if self.args.kind == "mssql" else "BOOLEAN NOT NULL DEFAULT FALSE"
+        for table in ("ShopBuyer", "ShopPriceList"):
+            self.sql(f"ALTER TABLE {t(table)} ADD {n('CustomerGroup')} VARCHAR(20) NULL")
+        self.sql(f"CREATE TABLE {t('ShopUser')} ({n('ShopUserId')} {identity}, {n('Login')} VARCHAR(30) NOT NULL UNIQUE, {n('PasswordHash')} VARCHAR(200) NOT NULL DEFAULT 'x', "
+                 f"{n('ShopBuyerId')} INT NULL, {n('IsAdministrator')} {flag}, {n('Role')} VARCHAR(20) NULL, FOREIGN KEY ({n('ShopBuyerId')}) REFERENCES {t('ShopBuyer')} ({n('ShopBuyerId')}))")
+        self.sql(f"UPDATE {t('ShopBuyer')} SET {n('CustomerGroup')} = 'wholesale' WHERE {n('ShopBuyerId')} = 1")
+        self.sql(f"INSERT INTO {t('ShopPriceList')} ({n('Name')}, {n('CurrencyCode')}, {n('ValidFrom')}, {n('CustomerGroup')}) VALUES ('Wholesale', 'USD', '2000-01-01', 'wholesale')")
+        self.sql(f"INSERT INTO {t('ShopPrice')} ({n('ShopPriceListId')}, {n('ShopProductId')}, {n('MinQuantity')}, {n('UnitPrice')}) VALUES (2, 2, 1, 0.20)")
+
+    def add_person(self, name, buyer, role):
+        """A person with the administrator's password hash; the values are the run's own words and numbers."""
+        n, users = self.name, self.table("ShopUser")
+        yes, no = ("1", "0") if self.args.kind == "mssql" else ("TRUE", "FALSE")
+        group = "NULL" if role is None else f"'{role}'"
+        self.sql(f"INSERT INTO {users} ({n('Login')}, {n('PasswordHash')}, {n('ShopBuyerId')}, {n('IsAdministrator')}, {n('Role')}) "
+                 f"SELECT '{name}', {n('PasswordHash')}, {'NULL' if buyer is None else int(buyer)}, {no}, {group} FROM {users} WHERE {n('IsAdministrator')} = {yes}")
+
+
 def login(base, name, password):
     token = httpx.post(base + "/api/auth/login", json={"userName": name, "password": password}, timeout=60).raise_for_status().json()["token"]
     return httpx.Client(base_url=base, timeout=120, headers={"Authorization": "Bearer " + token})
@@ -102,10 +171,16 @@ def checks(kind, stack, base, database, password):
         with sqlite3.connect(database) as db:
             return db.execute(sql, values).lastrowid
 
-    hashed = sqlite3.connect(database).execute("SELECT PasswordHash FROM ShopUser").fetchone()[0]
+    live = database if isinstance(database, Live) else None
+    hashed = None if live else sqlite3.connect(database).execute("SELECT PasswordHash FROM ShopUser").fetchone()[0]
 
-    def person(name, buyer=None, seller=None):
-        return write("INSERT INTO ShopUser (Login, PasswordHash, ShopBuyerId, SellerId, IsAdministrator) VALUES (?, ?, ?, ?, 0)", name, hashed, buyer, seller)
+    def person(name, buyer=None, seller=None, role=None):
+        if live:
+            return live.add_person(name, buyer, role)
+        key = write("INSERT INTO ShopUser (Login, PasswordHash, ShopBuyerId, SellerId, IsAdministrator) VALUES (?, ?, ?, ?, 0)", name, hashed, buyer, seller)
+        if role:
+            write("UPDATE ShopUser SET Role = ? WHERE ShopUserId = ?", role, key)
+        return key
 
     anonymous = httpx.Client(base_url=base, timeout=120)
     check("a customer's cart needs a sign-in", anonymous.post(f"{CARTS}/open", params={"customer": 1}).status_code == 401)
@@ -144,8 +219,7 @@ def checks(kind, stack, base, database, password):
         person("buyer", buyer=1)
         person("retail", buyer=2)
         person("clerk")
-        pricing = person("pricing")
-        write("UPDATE ShopUser SET Role = 'Pricing' WHERE ShopUserId = ?", pricing)
+        person("pricing", role="Pricing")
         admin, buyer, retail, clerk, staff = (login(base, name, password) for name in (os.environ["API_USER"], "buyer", "retail", "clerk", "pricing"))
 
         def offered(client, number):
@@ -261,14 +335,17 @@ def checks(kind, stack, base, database, password):
     return failures
 
 
-def play(kind, stack, work, database, port, python):
-    with sqlite3.connect(database) as db:
-        db.execute("PRAGMA foreign_keys = OFF")
-        for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").fetchall():
-            db.execute(f'DROP TABLE "{name}"')
-        db.executescript(schema(kind))
+def play(kind, stack, work, database, port, python, base_environment=None):
+    if isinstance(database, Live):
+        database.load()
+    else:
+        with sqlite3.connect(database) as db:
+            db.execute("PRAGMA foreign_keys = OFF")
+            for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").fetchall():
+                db.execute(f'DROP TABLE "{name}"')
+            db.executescript(schema(kind))
     user, password = "zz_" + secrets.token_hex(3), secrets.token_urlsafe(18)
-    environment = dict(os.environ, Jwt__Key=secrets.token_urlsafe(48), ASPNETCORE_ENVIRONMENT="Development")
+    environment = dict(base_environment or os.environ, Jwt__Key=secrets.token_urlsafe(48), ASPNETCORE_ENVIRONMENT="Development")
     command, folder, env = serve(stack, work, port, python, environment)
     log = work / f"serve_{stack}.log"
     with open(log, "w") as out:
@@ -293,6 +370,53 @@ def play(kind, stack, work, database, port, python):
             subprocess.run(["taskkill", "/PID", str(server.pid), "/T", "/F"], capture_output=True)
 
 
+def live_run(args, stacks):
+    server = argparse.Namespace(kind=args.database, host=args.host, db=args.db, user=args.user)
+    password = os.environ.get(PASSWORDS.get(args.database, ""), "")
+    cli = cli_dir(args.cli_dir)
+    if args.database == "mssql" and "rust" in stacks:
+        print("rust: the generator refuses Rust over SQL Server (sqlx cannot read it)")
+        stacks.remove("rust")
+    name = "LiveCartAuth" + args.database.title()
+    work = Path(args.dir or Path(tempfile.gettempdir()) / f"live_cart_auth_{args.database}")
+    database = Live(server)
+    database.load()
+    settings = {"ProjectName": name, "Stacks": ",".join(STACKS[s] for s in stacks), "EnumTables": "none", "DatabaseProvider": PROVIDERS[args.database], "DatabaseName": args.db, "OnlyTables": LIVE_TABLES}
+    settings.update(item.split("=", 1) for item in SETTINGS + KINDS[args.kind])
+    if args.database != "mssql":
+        settings["DatabaseUser"] = args.user or ""
+    if args.database == "mysql":
+        settings["NamingStyle"] = "Pascal"
+    failed = False
+    try:
+        if not args.no_generate:
+            shutil.rmtree(work, ignore_errors=True)
+            connect = ["--provider", PROVIDERS[args.database], "-S", args.host, "-d", args.db]
+            connect += ["-E", "--schema", "cartplay"] if args.database == "mssql" else ["-U", args.user or ""] + (["-P", password] if password else [])
+            projects = home(cli) / "Projects"
+            projects.mkdir(parents=True, exist_ok=True)
+            config = projects / f"{name}.config"
+            config.write_text("".join(f"{k}={v}\n" for k, v in settings.items()), encoding="utf-8")
+            try:
+                result = run([cli_exe(cli), "generate", *connect, "--project", name, "-o", work, "--essentials", "--force"])
+            finally:
+                config.unlink(missing_ok=True)
+            output = result.stdout + result.stderr
+            output = output.replace(password, "***") if password else output
+            print((result.stdout.strip().splitlines() or [""])[-1])
+            print("\n".join(line.strip() for line in output.splitlines() if line.strip().startswith(("Error", "Warning")))[:1500])
+            if result.returncode != 0:
+                print(output[-1500:])
+                return 1
+        for stack in stacks:
+            failed = play(args.kind, stack, work, database, args.port, args.python, database_environment(server, stack, password)) or failed
+    finally:
+        database.drop_users()
+    print("output:", work)
+    print("FAILED" if failed else "ALL OK")
+    return 1 if failed else 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--kind", choices=list(KINDS), default="person")
@@ -302,7 +426,15 @@ def main():
     parser.add_argument("--dir", default=None)
     parser.add_argument("--cli-dir")
     parser.add_argument("--no-generate", action="store_true")
+    parser.add_argument("--database", choices=list(PROVIDERS), help="a live database; without it a scratch SQLite copy")
+    parser.add_argument("--host")
+    parser.add_argument("--db")
+    parser.add_argument("--user")
     args = parser.parse_args()
+    if args.database:
+        if args.kind != "hidden" or not args.host or not args.db:
+            parser.error("a live database runs --kind hidden and needs --host and --db")
+        return live_run(args, [s.strip() for s in args.stack.split(",") if s.strip()])
     cli_dir(args.cli_dir)
     work = Path(args.dir or Path(tempfile.gettempdir()) / f"cart_auth_{args.kind}")
     name = "CartAuth" + args.kind.title()
