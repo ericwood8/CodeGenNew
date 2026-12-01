@@ -208,7 +208,12 @@ public class DefaultRowScreenTests
         string rust = FileEnding(files, "src/routes/customer_address.rs");
         Expect.Contains(rust, "async fn settle_default(pool: &Pool, row_id: Option<i32>, row: &mut CustomerAddress) -> ApiResult<bool> {");
         Expect.Contains(rust, "let moves_default = settle_default(&pool, None, &mut row).await?;");
-        Expect.Contains(rust, "promote_default(&pool, id).await?;");
+        // the mark moves in the transaction of the save and of the delete
+        Expect.Contains(rust, "async fn move_default(tx: &mut sqlx::Transaction<'_, Db>, row: &CustomerAddress) -> ApiResult<()> {");
+        Expect.Contains(rust, "let row = repo::insert_in(&mut tx, &row).await?;\n    if moves_default {\n        move_default(&mut tx, &row).await?;\n    }\n    tx.commit().await?;");
+        Expect.Contains(rust, "let saved = repo::update_in(&mut tx, id, &row).await?.ok_or(ApiError::NotFound)?;\n    if moves_default {\n        move_default(&mut tx, &saved).await?;\n    }\n    tx.commit().await?;");
+        Expect.Contains(rust, "promote_default(&mut tx, id).await?;\n    let removed = repo::delete_in(&mut tx, id).await?;\n    tx.commit().await?;");
+        Expect.Contains(FileEnding(files, "src/repos/customer_address.rs"), "pub async fn delete_in(");
         Expect.Contains(rust, ".route(\"/api/customeraddresses/{id}/make-default\", post(make_default))");
     }
 }

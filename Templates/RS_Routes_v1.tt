@@ -190,6 +190,8 @@
     bool savesChildren = extensions.Count + childLists.Count > 0;
     if (savesChildren && (insertFn != "repo::insert" || updateFn != "repo::update" || makerNames is not null || idNames is not null || rateNames is not null || priceNames is not null || TableShapes.For(Model, Project).DefaultRow is not null))
         Error($"{Model.TableName} saves child rows in its form (EditableChildren) and has a save rule of its own; the Rust API does not do both.");
+    if (defNames is not null && (insertFn != "repo::insert" || updateFn != "repo::update" || deleteFn != "repo::delete" || makerNames is not null || idNames is not null || rateNames is not null || priceNames is not null))
+        Error($"{Model.TableName} keeps one default row per group (DefaultRowTables) and has a save rule of its own; the Rust API does not do both.");
     string userArgument = auth && (scoped || userPlan is not null || gated || tenanted || foreignRows.Count > 0 || RustExtensionWriter.NeedsUser(extensions, childLists)) ? ", Extension(user): Extension<CurrentUser>" : "";
     string userRead = scoped || tenanted ? userArgument : "";   // the reading handlers need the caller only to scope the rows
     // what a repository function that filters takes after the pool: the owner scope and the tenant
@@ -715,9 +717,7 @@
         Line(RustOrderQuantityWriter.CreateLine);
     if (foreignRows.Count > 0)
         Line("    refuse_foreign_rows(&pool, &user, &row, None).await?;");
-    Line(makerNames is not null ? RustManufacturerWriter.InsertLines : idNames is not null ? RustPartyWriter.InsertLines : rateNames is not null ? RustRateWriter.InsertLines : priceNames is not null ? RustPriceWriter.InsertLines : savesChildren ? RustExtensionWriter.Save(extensions, childLists, "    let row = repo::insert_in(&mut tx, &row).await?;\n", $"{(textKey ? "&" : "")}row.{t.Key.Name}") : $"    let row = {insertFn}(&pool, &row).await?;");
-    if (defNames is not null)
-        Line($"    let row = if moves_default {{\n        move_default(&pool, &row).await?;\n        repo::get_by_id(&pool, {(textKey ? "&" : "")}row.{t.Key.Name}).await?.ok_or(ApiError::NotFound)?\n    }} else {{\n        row\n    }};");
+    Line(makerNames is not null ? RustManufacturerWriter.InsertLines : idNames is not null ? RustPartyWriter.InsertLines : rateNames is not null ? RustRateWriter.InsertLines : priceNames is not null ? RustPriceWriter.InsertLines : defNames is not null ? RustDefaultWriter.CreateLines(t.Key.Name) : savesChildren ? RustExtensionWriter.Save(extensions, childLists, "    let row = repo::insert_in(&mut tx, &row).await?;\n", $"{(textKey ? "&" : "")}row.{t.Key.Name}") : $"    let row = {insertFn}(&pool, &row).await?;");
     if (tenantTable)
         Line($"    attach_creator(&pool, &user, row.{t.Key.Name}).await?;");
     if (people)
@@ -866,15 +866,7 @@
         Line("    refuse_foreign_rows(&pool, &user, &row, Some(&before_save)).await?;");
     }
     if (defNames is not null)
-    {
-        Line("    let moves_default = settle_default(&pool, Some(id), &mut row).await?;");
-        Line($"    let saved = repo::update(&pool, {idArg}, &row).await?.ok_or(ApiError::NotFound)?;");
-        Line("    if moves_default {");
-        Line("        move_default(&pool, &saved).await?;");
-        Line($"        return repo::get_by_id(&pool, {idArg}).await?.map(Json).ok_or(ApiError::NotFound);");
-        Line("    }");
-        Line("    Ok(Json(saved))");
-    }
+        Line(RustDefaultWriter.UpdateLines(idArg));
     else if (makerNames is not null)
         Line(RustManufacturerWriter.UpdateLines(idArg));
     else if (idNames is not null)
@@ -927,14 +919,14 @@
         Line(RustAssetWriter.DeleteLines(t, assetPlan).TrimEnd((char)10));
     if (linkRefuses)
         Line($"    crate::routes::link_rules::refuse_linked_{t.Module}(&pool, id).await?;");
-    if (defNames is not null)
-        Line("    promote_default(&pool, id).await?;");
     if (soft && softByUser)
     {
         int byLength = t.SoftBy!.Column.CharacterLength;
         Line(byLength > 0 ? $"    let by: String = user.name.chars().take({byLength}).collect();" : "    let by = user.name.clone();");
-        Line($"    match repo::soft_delete(&pool, {idArg}, Some(by.as_str())).await? {{");
+        Line(defNames is not null ? RustDefaultWriter.DeleteLines($"repo::soft_delete_in(&mut tx, {idArg}, Some(by.as_str()))") : $"    match repo::soft_delete(&pool, {idArg}, Some(by.as_str())).await? {{");
     }
+    else if (defNames is not null)
+        Line(RustDefaultWriter.DeleteLines(soft ? (t.SoftBy is not null ? $"repo::soft_delete_in(&mut tx, {idArg}, None)" : $"repo::soft_delete_in(&mut tx, {idArg})") : $"repo::delete_in(&mut tx, {idArg})"));
     else
         Line(soft ? (t.SoftBy is not null ? $"    match repo::soft_delete(&pool, {idArg}, None).await? {{" : $"    match repo::soft_delete(&pool, {idArg}).await? {{") : $"    match {deleteFn}(&pool, {idArg}).await? {{");
     Line("        0 => Err(ApiError::NotFound),");

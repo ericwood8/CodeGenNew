@@ -63,7 +63,9 @@
     // EditableChildren: a row and its child rows are saved in one transaction, so both repositories have the functions that take it
     bool extensionKey = EditableChild.IsListedExtension(Model, Project);
     bool extensionSaved = extensionKey || EditableChild.ExtensionsOf(Model, Project).Count > 0 || EditableChild.Of(Model, Project).Count > 0 || EditableChild.IsListedChild(Model, Project);
-    Line(search || filtered || lookup || extensionSaved ? "use crate::support::{Db, Pool};" : "use crate::support::Pool;");
+    // DefaultRowTables: the router saves and deletes the row in the transaction that also moves the default mark
+    bool defaultRow = TableShapes.For(Model, Project).DefaultRow is not null;
+    Line(search || filtered || lookup || extensionSaved || defaultRow ? "use crate::support::{Db, Pool};" : "use crate::support::Pool;");
     if (tenanted)
         Line("use crate::tenancy::Tenancy;");
     if ((search && t.Filters.Count > 0) || lookup || nameActive is not null)
@@ -135,7 +137,7 @@
     // ShipmentTables: the shipments, their items, the order and its lines are saved in a transaction that also checks the shipped quantities, so the plain insert and update are not called
     bool shipping = RatePlan.Remembered(Project) is { } shipDatabase && CodeGenNew.Core.Shipping.ShipmentPlan.Touching(Model, Project, shipDatabase).Count > 0;
     // insert and update: one statement with RETURNING, or (MySQL) the statement and a read of the row by its key
-    if (shipping)
+    if (shipping || defaultRow)
         Line("#[allow(dead_code)]");
     Line($"pub async fn insert(pool: &Pool, row: &{t.Struct}) -> Result<{t.Struct}, sqlx::Error> {{");
     if (mysql)
@@ -165,7 +167,7 @@
         Line("}");
         Line();
     }
-    if (shipping)
+    if (shipping || defaultRow)
         Line("#[allow(dead_code)]");
     Line($"pub async fn update(pool: &Pool, id: {keyArg}, row: &{t.Struct}) -> Result<Option<{t.Struct}>, sqlx::Error> {{");
     if (mysql)
@@ -182,18 +184,18 @@
     Line();
     if (t.SoftFlag is not null)
         Line("#[allow(dead_code)] // the delete route flags the row (soft_delete) instead");
-    if (shipping)
+    if (shipping || defaultRow)
         Line("#[allow(dead_code)]");
     Line($"pub async fn delete(pool: &Pool, id: {keyArg}) -> Result<u64, sqlx::Error> {{");
     Line("    Ok(sqlx::query(DELETE).bind(id).execute(pool).await?.rows_affected())");
     Line("}");
-    if (shipping || RustTotalsWriter.InTransaction(Model, Project) || extensionSaved)
+    if (shipping || RustTotalsWriter.InTransaction(Model, Project) || extensionSaved || defaultRow)
     {
-        bool onlyExtension = !shipping && !RustTotalsWriter.InTransaction(Model, Project);
+        bool notEveryOne = !shipping && !RustTotalsWriter.InTransaction(Model, Project);
         void Unused()
         {
-            if (onlyExtension)
-                Line("#[allow(dead_code)] // a row saved with its child rows: not every function is called");
+            if (notEveryOne)
+                Line("#[allow(dead_code)] // not every transaction function is called");
         }
         // DocumentTotals: the header, its lines and its allowance rows are saved in a transaction that also writes the totals
         Line();
@@ -237,9 +239,19 @@
     {
         Line();
         Line("/// Flags a row as deleted (and stamps who and when); 0 when there is no such row or it is flagged already.");
-        Line(t.SoftBy is null ? $"pub async fn soft_delete(pool: &Pool, id: {keyArg}) -> Result<u64, sqlx::Error> {{" : $"pub async fn soft_delete(pool: &Pool, id: {keyArg}, by: Option<&str>) -> Result<u64, sqlx::Error> {{");
+        if (defaultRow)
+            Line("#[allow(dead_code)] // the delete route uses soft_delete_in");
+        Line(t.SoftBy is null ? $"pub async fn soft_delete(pool: &Pool, id: {keyArg}) -> Result<u64, sqlx::Error> {{": $"pub async fn soft_delete(pool: &Pool, id: {keyArg}, by: Option<&str>) -> Result<u64, sqlx::Error> {{");
         Line(t.SoftBy is null ? "    Ok(sqlx::query(SOFT_DELETE).bind(id).execute(pool).await?.rows_affected())" : "    Ok(sqlx::query(SOFT_DELETE).bind(by).bind(id).execute(pool).await?.rows_affected())");
         Line("}");
+        if (defaultRow)
+        {
+            Line();
+            Line("#[allow(dead_code)]");
+            Line(t.SoftBy is null ? $"pub async fn soft_delete_in(tx: &mut sqlx::Transaction<'_, Db>, id: {keyArg}) -> Result<u64, sqlx::Error> {{" : $"pub async fn soft_delete_in(tx: &mut sqlx::Transaction<'_, Db>, id: {keyArg}, by: Option<&str>) -> Result<u64, sqlx::Error> {{");
+            Line(t.SoftBy is null ? "    Ok(sqlx::query(SOFT_DELETE).bind(id).execute(&mut **tx).await?.rows_affected())" : "    Ok(sqlx::query(SOFT_DELETE).bind(by).bind(id).execute(&mut **tx).await?.rows_affected())");
+            Line("}");
+        }
         Line();
         Line("/// The flagged rows, the last deleted first.");
         Line($"pub async fn deleted(pool: &Pool) -> Result<Vec<{t.Struct}>, sqlx::Error> {{");
