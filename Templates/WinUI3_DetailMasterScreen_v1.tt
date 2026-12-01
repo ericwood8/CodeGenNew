@@ -316,7 +316,7 @@ public sealed partial class <#= table #>DetailMasterDialog : ContentDialog
     private readonly <#= contextType #> _context; // for the child dialogs a clicked row opens
     public <#= table #>DetailMasterViewModel ViewModel { get; }
     private System.Threading.Tasks.Task _loading = System.Threading.Tasks.Task.CompletedTask;
-    private System.Threading.Tasks.TaskCompletionSource? _drillDown; // set while a child dialog opened from this one is showing
+    private System.Threading.Tasks.TaskCompletionSource? _drillDown = null; // set while a child dialog opened from this one is showing
 <#= approvalSegment is not null ? "    private ApprovalPanel? _approval;\n" : "" #>
     /// <param name="editing"> The row being edited, or null to add a new one (child grids only load for an existing row). </param>
     public <#= table #>DetailMasterDialog(<#= contextType #> context, <#= table #>? editing = null)
@@ -632,6 +632,9 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
 
     public ObservableCollection<<#= DesktopEditRows.RowClass(table, child.Member) #>> <#= child.Var #>Edit { get; } = [];
     public <#= DesktopEditRows.LookupsClass(table, child.Member) #> <#= child.Var #>Lookups { get; } = new();
+<# if (child.Grid.IsExtension) { #>
+    private bool <#= child.Var #>Read;   // false until the stored row has arrived, so a save in between leaves it alone
+<# } #>
 <#
         }
         if (editChildren.Count > 0)
@@ -1114,6 +1117,9 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
     private async Task Load<#= child.Member #>Async()
     {
         <#= child.Var #>Edit.Clear();
+<# if (grid.IsExtension) { #>
+        <#= child.Var #>Read = false;
+<# } #>
 <# if (grid.EditFlags.Count > 0) { #>
         <#= child.Var #>Lookups.FeatureOn = DesktopFeatures.Enabled;
 <# } #>
@@ -1150,7 +1156,14 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
             }
 #>
         if (_editing is null)
+<# if (grid.IsExtension) { #>
+        {
+            <#= child.Var #>Read = true;
+            return; // the <#= child.Title #> of a new <#= title #> is added in the dialog
+        }
+<# } else { #>
             return; // the rows of a new <#= title #> are added in the dialog
+<# } #>
 
         var rows = await _context.Set<<#= child.Table #>>().AsNoTracking()
             .Where(c => EF.Property<<#= child.ParentKeyCs #>>(c, "<#= child.FkColumn #>") == _editing.<#= child.ParentKeyColumn #>)
@@ -1175,6 +1188,9 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
 #>
         foreach (var line in lines)
             <#= child.Var #>Edit.Add(line);
+<# if (grid.IsExtension) { #>
+        <#= child.Var #>Read = true;
+<# } #>
     }
 
 <#
@@ -1188,6 +1204,31 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
 <#
             foreach (var child in editChildren)
             {
+                if (child.Grid.IsExtension)
+                {
+#>
+        if (<#= child.Var #>Read)
+        {
+            var parentKey = parent.<#= child.ParentKeyColumn #>;
+            var stored = await _context.Set<<#= child.Table #>>().Where(c => EF.Property<<#= child.ParentKeyCs #>>(c, "<#= child.FkColumn #>") == parentKey).FirstOrDefaultAsync();
+            if (<#= child.Var #>Edit.FirstOrDefault() is not { } line)
+            {
+                if (stored is not null)
+                    _context.Remove(stored);
+            }
+            else if (stored is not null)
+                line.ApplyTo(stored);
+            else
+            {
+                var added = new <#= child.Table #>();
+                line.ApplyTo(added);
+                _context.Entry(added).Property("<#= child.FkColumn #>").CurrentValue = parentKey;
+                _context.Add(added);
+            }
+        }
+<#
+                    continue;
+                }
 #>
         {
             var parentKey = parent.<#= child.ParentKeyColumn #>;
@@ -1258,7 +1299,46 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
 #>
 <#
         Write(DesktopSaveChecks.Lines(Project, Model, "_context", editChildren.Select(child => (child.Table, child.Var + "Edit"))));
-        if (isNameActive)
+        if (isNameActive && editChildren.Count > 0)
+        {
+            foreach (var child in editChildren)
+                Write(DesktopSubscriptionCode.ChildLines(Project, child, "_context", "ErrorMessage", "return false;", $"{child.Var}Edit.Any(l => l.RowKey == default)", $"{child.Var}Edit.Count(l => l.RowKey == default)"));
+#>
+        // the row and its editable rows are one unit of work; NameActiveRepo refuses a name that another active row has, and then nothing is saved
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        try
+        {
+            if (_editing is null)
+            {
+                if (!await _repo.AddAsync(entity))
+                {
+                    ErrorMessage = "A <#= title.ToLowerInvariant() #> with this name already exists.";
+                    return false;
+                }
+            }
+            else if (await _repo.UpdateAsync(entity.<#= keyProp #>, entity) is null)
+            {
+                await _context.Entry(entity).ReloadAsync();   // the refused values are not kept in the tracked row
+                ErrorMessage = "A <#= title.ToLowerInvariant() #> with this name already exists.";
+                return false;
+            }
+            await SaveEditRowsAsync(entity);
+            await transaction.CommitAsync();
+        }
+        catch (DbUpdateException)
+        {
+            await transaction.RollbackAsync();
+<#
+            foreach (var child in editChildren)
+                Write(PartyScreens.EditRowsCheckLines(Project, Model, child.Table, child.Var + "Edit", "_context", "Refused"));
+#>
+            ErrorMessage = "The rows could not be saved.";
+            return false;
+        }
+        return true;
+<#
+        }
+        else if (isNameActive)
         {
             // NameActiveRepo refuses a name that another active row has: AddAsync answers false and UpdateAsync null
 #>

@@ -233,13 +233,14 @@ public class TableShapeDetectorTests
     }
 
     [TestMethod]
-    public void A_key_that_is_also_a_foreign_key_is_an_extension_that_needs_no_setting()
+    public void A_key_that_is_also_a_foreign_key_is_an_extension_the_parent_can_list()
     {
         var table = Sample.Table("CustomerProfile", [Sample.Column("CustomerId", SqlDbType.Int, primaryKey: true, ordinal: 1), Sample.Column("Notes", SqlDbType.VarChar, characters: 100, ordinal: 2)],
             [Sample.ForeignKey("CustomerId", "Customer", "CustomerId")]);
         var extension = Find(table, "One-to-one extension")!;
-        Assert.IsTrue(extension.Fits);
-        Assert.IsFalse(extension.CanBeApplied);
+        Assert.IsTrue(extension.CanBeApplied);
+        Assert.AreEqual("EditableChildren", extension.Setting);
+        Assert.AreEqual("Customer.CustomerProfile", extension.Item);
     }
 
     [TestMethod]

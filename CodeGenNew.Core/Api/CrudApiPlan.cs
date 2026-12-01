@@ -61,7 +61,7 @@ public sealed class CrudApiPlan
 
         // EditableChildren: the child tables a form of this table saves in the same request (EditableChild, the one rule the Angular screen asks too)
         EditableChildren = EditableChild.Of(model, project);
-        Extensions = EditableChild.ExtensionsOf(model, project).Where(fk => TenantPlan.ChildTenantColumn(fk, project) is null).ToList();
+        Extensions = EditableChild.ExtensionsOf(model, project);
 
         // ListProtocol=Search: the one search box matches SearchBox's columns and the grid sorts by SearchPlan's (the same names the Columns protocol sorts by)
         ListSearch = !NameActive && project.ListSearchProtocol;

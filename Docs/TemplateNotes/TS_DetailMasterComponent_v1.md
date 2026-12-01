@@ -2,6 +2,8 @@
 
 ## Editable child rows (`EditableChildren`)
 
+A listed one-to-one extension is one section of the form: its labelled fields, **Remove**, and **Add** only while there is no row. `prepare` puts the object, or null, into the body, once the stored row has been read.
+
 The project setting `EditableChildren=Department.DepartmentTeam,ProjectTask` makes the listed child tables part of the parent's form instead of a read-only grid under it: a table of inputs inside the form (one column per child column except its key, the link to the parent, computed, identity and audit columns), **Add** and **Remove** buttons, and the rows go in the request body of **Submit** with the row, in one request. A child's own foreign key is a drop-down over the parent table's lookup list (a uniqueidentifier key keeps a plain box), a date is a date box, a yes/no column a check box. Rows are plain objects held in `<child>Rows`; `prepare` puts the list into the body under the child's name in the plural (`departmentTeams`, `EditableChild.JsonName`). A child that is not listed keeps its read-only grid, under the form, beside the editable one.
 
 The API half is `CrudApi` / `NameActiveCrudApi` (`API_EssentialCrudApi_v1.md`): `API_Crud` writes `EditableChildren` on the parent's class from the same rule (`EditableChild` in Core), and create and update read the lists: a row with its key is changed, a row without one is added, a row left out is removed, all in one transaction with the parent. A row left out that is still in use (another table points at it) refuses the whole save with a 400 and nothing changes; the form stays open with the API's message. A body that has no list leaves the child rows alone.
@@ -60,7 +62,7 @@ The form is checked by `CrudScreen.submitForm` (`crud-screen.ts`, written by TS_
 
 ## Credentials and long text
 
-A text column named like a credential (`ColumnModel.IsCredentialColumn`: a name with `Password` in it, or ending in `Salt`, `Secret`, `ApiKey` or `Token`) is in neither the grid, the form nor the search bar. A row that is edited keeps the value it was read with; a new row starts with `''`. A table that must not be read at all belongs in `NoApiTables`. A grid that would show fewer than `GridColumns.MinColumns` (3) columns because its text is 100 characters or longer is filled up with the first of those columns (a column of 500 characters or more, or one named like a note, stays out).
+A text column named like a credential (`ColumnModel.IsCredentialColumn`: a name with `Password` in it, or ending in `Salt`, `Secret`, `ApiKey`, `Token`, `TokenHash`, `SecretHash` or `ApiKeyHash`) is in neither the grid, the form nor the search bar. A row that is edited keeps the value it was read with; a new row starts with `''`. A table that must not be read at all belongs in `NoApiTables`. A grid that would show fewer than `GridColumns.MinColumns` (3) columns because its text is 100 characters or longer is filled up with the first of those columns (a column of 500 characters or more, or one named like a note, stays out).
 
 ## Stamps, money, short boxes, bold buttons
 

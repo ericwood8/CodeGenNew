@@ -73,16 +73,23 @@ public sealed partial class ChildGrid
         HiddenColumns = link.ReferencingColumns.Concat(link.ReferencingPrimaryKeyColumns).Concat(link.TypeColumn is null ? [] : [link.TypeColumn])
             .Concat(link.ReferencingTableForeignKeys.SelectMany(o => o.ReferencingColumns).Except(resolved, StringComparer.OrdinalIgnoreCase))
             .Concat(link.ReferencingTableColumns.Where(c => c.IsRowVersionColumn).Select(c => c.Name))   // a row version is a number for the database, nothing a person reads
+            .Concat(link.ReferencingTableColumns.Where(IsSecret).Select(c => c.Name))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-        IsEditable = EditableChild.IsEditable(parent, link, project);
+        IsExtension = EditableChild.IsExtension(parent, link, project);
+        IsEditable = IsExtension || EditableChild.IsEditable(parent, link, project);
     }
 
-    /// <summary> The child tables of <paramref name="table"/> that get a grid: a single-column foreign key from a table the project gives an API. </summary>
+    // a credential of the child: by its name, or the password hash of the user table, which is marked only on the table a template runs for
+    private bool IsSecret(ColumnModel column) => column.IsCredentialColumn
+        || _project.ApiAuth && _project.UserTable is { } user && user.EqualsIgnoreCase(Link.ReferencingTable)
+           && (_project.PasswordHashColumn is { } hash ? hash.EqualsIgnoreCase(column.Name) : UserTable.PasswordHashNames.Any(n => n.EqualsIgnoreCase(column.Name)));
+
+    /// <summary> The child tables of <paramref name="table"/> that get a grid: a single-column foreign key from a table the project gives an API, other than a table of tokens. </summary>
     public static IReadOnlyList<ChildGrid> For(TableModel table, ProjectSettings project)
     {
         var links = table.ChildForeignKeys
-            .Where(fk => fk.ReferencingColumns.Count == 1 && !project.NoApiFor(fk.ReferencingTable, default))
+            .Where(fk => fk.ReferencingColumns.Count == 1 && !project.NoApiFor(fk.ReferencingTable, default) && !TokenPlan.HoldsTokens(fk.ReferencingTableColumns))
             .ToList();
 
         string RoleOf(ChildForeignKeyModel fk) => links.Count(o => o.ReferencingTable.Equals(fk.ReferencingTable, StringComparison.OrdinalIgnoreCase)) > 1 ? RoleName(fk.ReferencingColumns[0]) : "";
@@ -90,7 +97,8 @@ public sealed partial class ChildGrid
         return links.Select(fk =>
         {
             string role = RoleOf(fk);
-            string title = project.ChildGridTitle(table.TableName, fk.ReferencingTable, (fk.IsPolymorphic ? Labels.Words(TemplateHelpers.BaseName(fk.ReferencingTable)).Pluralize() : Labels.Words(TemplateHelpers.BaseName(fk.ReferencingTable))) + (role == "" ? "" : " (" + Labels.Words(role) + ")"));
+            // an extension is one row of the parent, so its heading is not a plural
+            string title = project.ChildGridTitle(table.TableName, fk.ReferencingTable, EditableChild.IsExtension(table, fk, project) ? Labels.Words(TemplateHelpers.BaseName(fk.ReferencingTable)) : (fk.IsPolymorphic ? Labels.Words(TemplateHelpers.BaseName(fk.ReferencingTable)).Pluralize() : Labels.Words(TemplateHelpers.BaseName(fk.ReferencingTable))) + (role == "" ? "" : " (" + Labels.Words(role) + ")"));
             return new ChildGrid(fk, role, title, table, project);
         }).ToList();
     }
@@ -124,7 +132,7 @@ public sealed partial class ChildGrid
     public string Variable => TemplateHelpers.LowerFirst(Name);
 
     /// <summary> The property of the save request that holds this child's rows when the table is edited in the form (<c>EditableChildren</c>). </summary>
-    public string JsonName => EditableChild.JsonName(Link);
+    public string JsonName => IsExtension ? EditableChild.ExtensionJsonName(Link) : EditableChild.JsonName(Link);
 
     /// <summary> The route of the child's api: <c>salesinvoices</c>. </summary>
     public string ApiRoute => ScreenNames.ApiRoute(Table);
@@ -209,7 +217,12 @@ public sealed partial class ChildGrid
         : ChildInputKind.Text;
 
     /// <summary> The columns of the child a person edits inside the form (<see cref="EditableChild.Columns"/>). </summary>
-    public IReadOnlyList<ColumnModel> EditColumns => EditableChild.Columns(Link);
+    public IReadOnlyList<ColumnModel> EditColumns => Tenant.TenantPlan.ChildTenantColumn(Link, _project) is { } tenant   // the save writes the caller's tenant, whatever the form holds
+        ? EditableChild.Columns(Link).Where(c => !c.Name.EqualsIgnoreCase(tenant.Name) && !IsSecret(c)).ToList()
+        : EditableChild.Columns(Link).Where(c => !IsSecret(c)).ToList();
+
+    /// <summary> The editable rows are blocks of labelled fields, not one table of inputs: the one row of an extension, or a child with too many columns. </summary>
+    public bool UsesCards => IsExtension || EditableChild.UsesCards(Link);
 
     /// <summary> The money box of one of the child's columns. </summary>
     public MoneyBox MoneyBoxOf(ColumnModel column) => MoneyBox.For(Table, column, _project);
@@ -252,6 +265,9 @@ public sealed partial class ChildGrid
 
     /// <summary> The project lists the table in <c>EditableChildren</c>: its rows are edited inside the parent's form and saved with it. </summary>
     public bool IsEditable { get; }
+
+    /// <summary> An editable child that is a one-to-one extension (<see cref="EditableChild.IsExtension"/>): the form holds no row or one, and the save sends it as an object, or null to remove it. </summary>
+    public bool IsExtension { get; }
 
     [System.Text.RegularExpressions.GeneratedRegex("Id$")]
     private static partial System.Text.RegularExpressions.Regex IdSuffix();

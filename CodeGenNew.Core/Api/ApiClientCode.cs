@@ -57,7 +57,7 @@ public static class ApiClientCode
     {
         string type = BlazorNames.TypeName(table.TableName);
         var key = KeyType.Of(table)!;
-        bool nameActive = table.IsNameActiveTable;   // its API (NameActiveCrudApi) has no search, no paging, no clone and no child rows
+        bool nameActive = table.IsNameActiveTable;   // its API (NameActiveCrudApi) has no search, no paging and no clone
         string keyType = key.CSharp;   // int, long, Guid or string
         // a text key can hold characters a route treats as its own (a space, a slash, a question mark): it is escaped into the path
         string id = key.Kind == KeyKind.Text ? "Uri.EscapeDataString(id)" : "id";
@@ -118,19 +118,19 @@ public static class ApiClientCode
         L($"    public async Task<{type}> CreateAsync({type} row) => await (await http.PostAsJsonAsync(Url, row)).ReadAsync<{type}>();");
         L();
         L($"    public async Task UpdateAsync({keyType} id, {type} row) => await (await http.PutAsJsonAsync($\"{{Url}}/{{{id}}}\", row)).EnsureSuccessAsync();");
-        if (childRows && !nameActive)
+        if (childRows)
         {
             L();
-            L("    // The row with the rows of its editable child tables (EditableChildren), saved in one request: each key of children is the name of a list in the body (departmentTeams), each value the rows of that child.");
-            L($"    public async Task<{type}> CreateAsync({type} row, IReadOnlyDictionary<string, object> children) => await (await http.PostAsJsonAsync(Url, WithChildren(row, children))).ReadAsync<{type}>();");
+            L("    // The row with the rows of its editable child tables (EditableChildren), saved in one request: each key of children is a property of the body: the list of a child's rows (departmentTeams), or the one object of an extension (customerProfile, null to remove it).");
+            L($"    public async Task<{type}> CreateAsync({type} row, IReadOnlyDictionary<string, object?> children) => await (await http.PostAsJsonAsync(Url, WithChildren(row, children))).ReadAsync<{type}>();");
             L();
-            L($"    public async Task UpdateAsync({keyType} id, {type} row, IReadOnlyDictionary<string, object> children) => await (await http.PutAsJsonAsync($\"{{Url}}/{{{id}}}\", WithChildren(row, children))).EnsureSuccessAsync();");
+            L($"    public async Task UpdateAsync({keyType} id, {type} row, IReadOnlyDictionary<string, object?> children) => await (await http.PutAsJsonAsync($\"{{Url}}/{{{id}}}\", WithChildren(row, children))).EnsureSuccessAsync();");
             L();
-            L($"    private static System.Text.Json.Nodes.JsonObject WithChildren({type} row, IReadOnlyDictionary<string, object> children)");
+            L($"    private static System.Text.Json.Nodes.JsonObject WithChildren({type} row, IReadOnlyDictionary<string, object?> children)");
             L("    {");
             L("        var body = System.Text.Json.JsonSerializer.SerializeToNode(row, System.Text.Json.JsonSerializerOptions.Web)!.AsObject();");
             L("        foreach (var (name, rows) in children)");
-            L("            body[name] = System.Text.Json.JsonSerializer.SerializeToNode(rows, rows.GetType(), System.Text.Json.JsonSerializerOptions.Web);");
+            L("            body[name] = System.Text.Json.JsonSerializer.SerializeToNode(rows, rows?.GetType() ?? typeof(object), System.Text.Json.JsonSerializerOptions.Web);");
             L("        return body;");
             L("    }");
         }

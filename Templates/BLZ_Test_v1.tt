@@ -515,6 +515,42 @@
                     string id = BlazorNames.Identifier(child.Name).ToLowerInvariant();
                     string words = child.Words;
                     string boxes = child.EditFlags.Count > 0 ? "input, [role=dialog] fieldset.child-rows tbody tr select" : "input";   // a column a flag hides leaves the row with its other boxes
+                    if (child.IsExtension)
+                    {
+                        o.Append($$"""
+
+    [TestMethod]
+    public void Edits_the_{{id}}_section_and_sends_it_with_the_row_in_the_PUT_as_an_object_or_null()
+    {
+        Api.Answer("{{childPath}}", "{{answer}}");
+        var page = OpenWithRow();
+        page.FindAll("button").First(b => b.TextContent.Trim() == "Edit").Click();
+        page.WaitForAssertion(() => Assert.AreEqual(1, page.FindAll("[role=dialog] fieldset.child-rows tbody tr").Count));
+        Assert.IsFalse(page.FindAll("[role=dialog] fieldset.child-rows button").Any(b => b.TextContent.Trim() == "Add {{words}}"), "one row at most");
+
+        page.FindAll("[role=dialog] fieldset.child-rows button").First(b => b.TextContent.Trim() == "Remove").Click();
+        page.FindAll("[role=dialog] fieldset.child-rows button").First(b => b.TextContent.Trim() == "Add {{words}}").Click();
+        page.WaitForAssertion(() => Assert.AreEqual(1, page.FindAll("[role=dialog] fieldset.child-rows tbody tr").Count));
+        page.Find("[role=dialog] button[type=submit]").Click();
+        page.WaitForAssertion(() => Assert.IsTrue(Api.Requests.Any(r => r.Method == HttpMethod.Put
+            && System.Text.Json.Nodes.JsonNode.Parse(r.Body)!["{{child.JsonName}}"] is System.Text.Json.Nodes.JsonObject)));
+    }
+
+    [TestMethod]
+    public void Sends_null_for_a_removed_{{id}}_section()
+    {
+        Api.Answer("{{childPath}}", "{{answer}}");
+        var page = OpenWithRow();
+        page.FindAll("button").First(b => b.TextContent.Trim() == "Edit").Click();
+        page.WaitForAssertion(() => Assert.AreEqual(1, page.FindAll("[role=dialog] fieldset.child-rows tbody tr").Count));
+        page.FindAll("[role=dialog] fieldset.child-rows button").First(b => b.TextContent.Trim() == "Remove").Click();
+        page.Find("[role=dialog] button[type=submit]").Click();
+        page.WaitForAssertion(() => Assert.IsTrue(Api.Requests.Any(r => r.Method == HttpMethod.Put
+            && System.Text.Json.Nodes.JsonNode.Parse(r.Body)!.AsObject() is var body && body.ContainsKey("{{child.JsonName}}") && body["{{child.JsonName}}"] is null)));
+    }
+""");
+                        continue;
+                    }
                     o.Append($$"""
 
     [TestMethod]

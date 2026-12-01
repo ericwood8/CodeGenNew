@@ -60,7 +60,7 @@ public class DesktopEditRowsTests
 
         Assert.IsTrue(DesktopChild.For(Parent(Task()), project, needsOwnKey: false).Single().Editable);
         Assert.IsFalse(DesktopChild.For(Parent(Task(binary: true)), project, needsOwnKey: false).Single().Editable, "a binary column has no box");
-        Assert.IsFalse(DesktopChild.For(Parent(Task(), nameActive: true), project, needsOwnKey: false).Single().Editable, "a name / active parent shows its children read-only");
+        Assert.IsTrue(DesktopChild.For(Parent(Task(), nameActive: true), project, needsOwnKey: false).Single().Editable, "a name / active parent edits its children too");
         Assert.IsFalse(DesktopChild.For(Parent(Task()), ProjectSettings.FromValues([new("ProjectName", "Acme")]), needsOwnKey: false).Single().Editable);
     }
 
@@ -132,13 +132,17 @@ public class DesktopEditRowsTests
     }
 
     [TestMethod]
-    public async Task A_name_active_parent_and_a_child_with_a_binary_column_stay_read_only_grids()
+    public async Task A_name_active_parent_saves_its_rows_in_one_transaction_and_a_child_with_a_binary_column_stays_a_read_only_grid()
     {
         var nameActive = await Run("WinUI3_DetailMasterScreen_v1.tt", Parent(Task(), nameActive: true));
         var binary = await Run("UNO_DetailMasterScreen_v1.tt", Parent(Task(binary: true)));
 
-        Assert.IsFalse(nameActive.ContainsKey("ProjectDetailMasterEditRows.cs"));
+        Assert.IsTrue(nameActive.ContainsKey("ProjectDetailMasterEditRows.cs"));
         Assert.IsFalse(binary.ContainsKey("ProjectDetailMasterEditRows.cs"));
-        Expect.Contains(nameActive["ProjectDetailMasterDialog.xaml"], "Save this Project first");
+        string viewModel = nameActive["ProjectDetailMasterViewModel.cs"];
+        Expect.Contains(viewModel, "BeginTransactionAsync()");
+        Expect.Contains(viewModel, "if (!await _repo.AddAsync(entity))");
+        Expect.Contains(viewModel, "await SaveEditRowsAsync(entity);");
+        Expect.Contains(viewModel, "await transaction.CommitAsync();");
     }
 }

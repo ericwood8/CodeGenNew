@@ -311,7 +311,14 @@
         Line("from pydantic import BaseModel, ConfigDict, Field");
     else if (stockNames is not null)
         Line("from pydantic import BaseModel");
-    if (foreignRows.Count > 0)
+    // EditableChildren: the child lists and one-to-one extensions saved with a row of this table (PythonExtensionWriter)
+    var extensions = log ? [] : CodeGenNew.Core.References.ExtensionSave.Of(Model, Project, RatePlan.Remembered(Project));
+    var childLists = log ? [] : CodeGenNew.Core.References.ChildListSave.Of(Model, Project, RatePlan.Remembered(Project));
+    foreach (var list in childLists.Where(l => l.Problem is not null))
+        Error(list.Problem);
+    bool savesChildren = extensions.Count + childLists.Count > 0, childrenNeedUser = PythonExtensionWriter.NeedsUser(extensions, childLists);
+    var extensionForeign = extensions.SelectMany(e => e.Foreign).Concat(childLists.SelectMany(l => l.Foreign)).ToList();
+    if ((foreignRows.Count > 0 || extensionForeign.Count > 0) && !sqlalchemy.Contains("text"))
         sqlalchemy.Add("text");
     Line($"from sqlalchemy import {string.Join(", ", sqlalchemy.OrderBy(s => s, StringComparer.Ordinal))}");
     if (!log || payNames?.Kind == PythonPaymentWriter.Kind.Ledger || stockNames is not null)
@@ -331,6 +338,10 @@
                 authNames.Add(word);
     if (foreignRows.Count > 0)
         foreach (string word in foreignRows.Any(r => r.OwnerLimited) ? new[] { "CurrentUser", "require_user", "visible_owners" } : new[] { "CurrentUser", "require_user" })
+            if (!authNames.Contains(word))
+                authNames.Add(word);
+    if (childrenNeedUser)
+        foreach (string word in extensionForeign.Any(r => r.OwnerLimited) ? new[] { "CurrentUser", "require_user", "visible_owners" } : new[] { "CurrentUser", "require_user" })
             if (!authNames.Contains(word))
                 authNames.Add(word);
     if ((readRoles.Count > 0 || writeRoles.Count > 0) && !authNames.Contains("require_roles"))
@@ -406,6 +417,9 @@
     if (t.CloneOverrides.Count > 0)
         support.Add("suggest_free");
     Line($"from app.support import {string.Join(", ", support.OrderBy(s => s, StringComparer.Ordinal))}");
+    if (savesChildren)
+        foreach (string import in PythonExtensionWriter.Imports(extensions, childLists, Project))
+            Line(import);
     if (validate && !log)
         Line($"from app.validation.{t.Module} import validate");
     Line();
@@ -447,7 +461,16 @@
         Line();
     }
 
-    string userParameter = scoped || userPlan is not null || gated || tenanted || softUser || foreignRows.Count > 0 ? ", user: CurrentUser = Depends(require_user)" : "";
+    string userParameter = scoped || userPlan is not null || gated || tenanted || softUser || foreignRows.Count > 0 || childrenNeedUser ? ", user: CurrentUser = Depends(require_user)" : "";
+    string bodyClass = savesChildren ? PythonExtensionWriter.BodyClass(t) : t.Schema;
+    string extensionUser = childrenNeedUser ? "user, " : "";
+    if (savesChildren)
+    {
+        Line();
+        Line();
+        Line(PythonExtensionWriter.Helpers(t, extensions, childLists, Project, DialectInfo.For(Model.Dialect)).TrimEnd('\n'));
+        Line();
+    }
     if (foreignRows.Count > 0)
     {
         Line();
@@ -934,7 +957,7 @@
     Line();
     Line();
     Line($"@router.post(\"{t.Route}\", response_model={t.Schema}, status_code={HttpStatus.Created}{writeDepends})");
-    Line($"def create(body: {t.Schema}, response: Response, session: Session = Depends(get_session){userParameter}):");
+    Line($"def create(body: {bodyClass}, response: Response, session: Session = Depends(get_session){userParameter}):");
     if (tenantTable)
     {
         Line("    if not is_platform(user):");
@@ -1037,6 +1060,11 @@
         Line("    refuse_foreign_rows(session, user, row)");
     Line("    session.add(row)");
     Line("    try:");
+    if (savesChildren)
+    {
+        Line("        session.flush()   # the row's key");
+        Line($"        save_children(session, {extensionUser}row.{key}, body)");
+    }
     Line("        session.commit()");
     Line("    except IntegrityError as error:");
     Line("        session.rollback()");
@@ -1102,7 +1130,7 @@
     Line();
     Line();
     Line($"@router.put(\"{t.Route}/{idPath}\", response_model={t.Schema}{writeDepends})");
-    Line($"def update(id: {keyType}, body: {t.Schema}, session: Session = Depends(get_session){userParameter}):");
+    Line($"def update(id: {keyType}, body: {bodyClass}, session: Session = Depends(get_session){userParameter}):");
     Line($"    if body.{key} != id:");
     Line($"        raise ApiError({HttpStatus.BadRequest}, \"The id in the URL and the id in the body differ.\")");
     Line($"    row = session.get({t.Class}, id)");
@@ -1212,6 +1240,8 @@
     if (foreignRows.Count > 0)
         Line("    refuse_foreign_rows(session, user, row, before)");
     Line("    try:");
+    if (savesChildren)
+        Line($"        save_children(session, {extensionUser}id, body)");
     Line("        session.commit()");
     Line("    except IntegrityError as error:");
     Line("        session.rollback()");

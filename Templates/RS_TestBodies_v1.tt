@@ -126,6 +126,20 @@
             string Expression(ColumnModel c)
             {
                 string sample = c.ValidExample(Project, table.TableName);
+                // a one-to-one extension takes the key of a base row that has none yet, so each new row adds its own
+                if (c.IsPrimaryKey && !c.IsIdentity && ExtensionPlan.For(table, Project) is not null && RustTestBodies.ParentKey(table, c, Project) is { } baseKey)
+                {
+                    string owner = "parent_" + RustNames.Snake(c.Name);
+                    // a base table with no body here (a Name and IsActive table) cannot be given a new row, so the extension's tests are skipped
+                    if (!withApi.Contains(baseKey.ReferencedTable))
+                    {
+                        lets.Add($"crate::test_support::skip({Json("no new " + baseKey.ReferencedTable + " row can be added for its extension")});");
+                        lets.Add($"let {owner} = None::<Value>?;");
+                        return owner;
+                    }
+                    lets.Add($"let {owner} = crate::test_support::new_parent_key(api, {Json(RustTestBodies.Route(baseKey.ReferencedTable))}, {Json(JsonNames.Camel(baseKey.ReferencedColumns[0]))}, {RustNames.Snake(baseKey.ReferencedTable)}(api, depth + 1), depth).await?;");
+                    return owner;
+                }
                 if (c.IsPrimaryKey)
                 {
                     if (keyType.Kind == KeyKind.Guid)

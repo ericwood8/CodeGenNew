@@ -133,7 +133,7 @@
         // The child must have a client of its own: a plain table with a usable key, not a name / active table (whose API has no plain list).
         // the project's DetailMasterTables, when it lists any, says which tables show their child tables
         var children = ChildGrid.ForWeb(Model, Project)
-            .Where(g => !oneRow && DatabaseModel.IsDetailMaster(Model, Project) && g.KeyColumn is not null && g.KeyType is not null && !g.IsNameActive && !(nameActive && g.IsEditable))
+            .Where(g => !oneRow && DatabaseModel.IsDetailMaster(Model, Project) && g.KeyColumn is not null && g.KeyType is not null && !g.IsNameActive)
             .Select(g =>
             {
                 string childType = BlazorNames.TypeName(g.Table);
@@ -169,6 +169,7 @@
                     // EditableChildren: the rows are a table of boxes inside the form, sent with the row in one request, instead of a read-only grid
                     Grid = g,
                     IsEditable = g.IsEditable,
+                    IsExtension = g.IsExtension,
                     JsonName = g.JsonName,
                     Name = g.Name,
                     EditColumns = g.IsEditable ? g.EditColumns : (IReadOnlyList<ColumnModel>)[]
@@ -741,7 +742,15 @@
             L("                    </table>");
             L("                    </div>");
             L("                }");
-            L($"                <button type=\"button\" @onclick=\"Add{ch.Var}\">Add {ch.Grid.Words}</button>");
+            if (ch.IsExtension)   // one row at most
+            {
+                L($"                @if ({ch.Var}Edit.Count == 0)");
+                L("                {");
+                L($"                    <button type=\"button\" @onclick=\"Add{ch.Var}\">Add {ch.Grid.Words}</button>");
+                L("                }");
+            }
+            else
+                L($"                <button type=\"button\" @onclick=\"Add{ch.Var}\">Add {ch.Grid.Words}</button>");
             L("            </fieldset>");
         }
         L("            <ValidationSummary />");
@@ -915,7 +924,12 @@
                 L(TaxScreens.BlazorChildField(ch.Var));
             if (!ch.IsEditable && AllowanceScreens.IsChild(ch.Grid.Table, ch.Grid.Link.ReferencingColumns[0], Project))
                 L(AllowanceScreens.BlazorChildField(ch.Var));
-            if (ch.IsEditable)
+            if (ch.IsExtension)
+            {
+                L($"    private List<{ch.Type}> {ch.Var}Edit = [];   // the {ch.Title} row being edited in the form, none or one; sent with the row");
+                L($"    private bool {ch.Var}Read;   // false until the stored row has arrived, so a save in between leaves it alone");
+            }
+            else if (ch.IsEditable)
                 L($"    private List<{ch.Type}> {ch.Var}Edit = [];   // the {ch.Title} rows being edited in the form; sent with the row");
             foreach (var f in ch.Filters)
                 L($"    private string? {ch.Var}Filter{f.Prop};   // the name picked in the {ch.Title} grid's {f.Label} drop-down (a key, as text)");
@@ -1445,6 +1459,8 @@
                 L($"        {ch.Var}Rows = [];");
                 if (ch.IsEditable)
                     L($"        {ch.Var}Edit = [];");
+                if (ch.IsExtension)
+                    L($"        {ch.Var}Read = add;");
                 foreach (var f in ch.Filters)
                     L($"        {ch.Var}Filter{f.Prop} = null;");
             }
@@ -1458,6 +1474,19 @@
             L("        var rowKey = row.§K;");
             foreach (var ch in children)
             {
+                if (ch.IsExtension)
+                {
+                    L("        try");
+                    L("        {");
+                    L($"            {ch.Var}Rows = (await {ch.Var}Client.GetAllAsync()).Where(line => line.{ch.FkProp} == rowKey).ToList();");
+                    L($"            {ch.Var}Edit = {ch.Var}Rows.Select(r => r.Copy()).ToList();");
+                    L($"            {ch.Var}Read = true;");
+                    L("        }");
+                    L($"        catch (Exception ex) when (ex is ApiException or HttpRequestException) {{ {ch.Var}Rows = []; }}");
+                    foreach (var l in ch.Lookups.Where(l => l.TypeAhead))
+                        L($"        await Know{l.Field}Async({ch.Var}Rows.Select(r => r.{l.Prop}).OfType<{l.IdType}>());");
+                    continue;
+                }
                 L(ch.Served
                     ? $"        try {{ {ch.Var}Rows = await {ch.Var}Client.GetWhereAsync(\"{ch.FkJson}\", rowKey); }} catch (Exception ex) when (ex is ApiException or HttpRequestException) {{ {ch.Var}Rows = []; }}"
                     : $"        try {{ {ch.Var}Rows = (await {ch.Var}Client.GetAllAsync()).Where(line => line.{ch.FkProp} == rowKey{ch.TypeTest}).ToList(); }} catch (Exception ex) when (ex is ApiException or HttpRequestException) {{ {ch.Var}Rows = []; }}");
@@ -1566,8 +1595,10 @@
         L("        {");
         if (editableChildren.Count > 0)
         {
-            string lists = string.Join(", ", editableChildren.Select(ch => $"[\"{ch.JsonName}\"] = {ch.Var}Edit"));
-            L($"            var children = new Dictionary<string, object> {{ {lists} }};");
+            string lists = string.Join(", ", editableChildren.Where(ch => !ch.IsExtension).Select(ch => $"[\"{ch.JsonName}\"] = {ch.Var}Edit"));
+            L(lists.Length > 0 ? $"            var children = new Dictionary<string, object?> {{ {lists} }};" : "            var children = new Dictionary<string, object?>();");
+            foreach (var ch in editableChildren.Where(ch => ch.IsExtension))
+                L($"            if ({ch.Var}Read) children[\"{ch.JsonName}\"] = {ch.Var}Edit.FirstOrDefault();   // the object, or null to remove the row");
             L("            if (isNew) await Client.CreateAsync(row, children);");
             L("            else await Client.UpdateAsync(row.§K, row, children);");
         }

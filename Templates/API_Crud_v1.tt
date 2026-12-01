@@ -170,7 +170,7 @@ public class <#= entity #>Api : <#= apiBase #><<#= entity #>, <#= entity #>Repo<
             foreach (var extension in extensions)
             {
 #>
-        new ExtensionRow<<#= keyCSharp #>, <#= extension.ReferencingTable #>>("<#= EditableChild.ExtensionJsonName(extension) #>", c => c.<#= extension.ReferencingColumns[0] #>),
+        new ExtensionRow<<#= keyCSharp #>, <#= extension.ReferencingTable #>>("<#= EditableChild.ExtensionJsonName(extension) #>", c => c.<#= extension.ReferencingColumns[0] #><#= TenantPlan.ChildTenantColumn(extension, Project) is { } extensionTenant ? $", c => c.{extensionTenant.CSharpName()}" : "" #>),
 <#
             }
 #>

@@ -207,7 +207,7 @@ public sealed class ChildRows<TKey, TChild>(string name, Expression<Func<TChild,
 /// A one-to-one extension of the parent (its primary key is also its foreign key to the parent): the body holds its columns as one object under <see cref="Name"/> (<c>customerProfile</c>).
 /// An object makes the extension row hold exactly those values, adding it when the parent has none; null removes it; a body that leaves the property out leaves the row alone.
 /// </summary>
-public sealed class ExtensionRow<TKey, TChild>(string name, Expression<Func<TChild, TKey>> key) : ChildRows<TKey>
+public sealed class ExtensionRow<TKey, TChild>(string name, Expression<Func<TChild, TKey>> key<#= options.Tenants ? ", Expression<Func<TChild, int>>? tenantOf = null" : "" #>) : ChildRows<TKey>
     where TKey : notnull
     where TChild : class, new()
 {
@@ -227,6 +227,16 @@ public sealed class ExtensionRow<TKey, TChild>(string name, Expression<Func<TChi
         var sent = rows.Deserialize<TChild>(options) ?? throw new ChildRowsException($"The value of {name} is not a row.");
         var value = Expression.Parameter(typeof(TKey));
         Expression.Lambda<Action<TChild, TKey>>(Expression.Assign(key.Body, value), key.Parameters[0], value).Compile()(sent, parentId);
+<# if (options.Tenants) { #>
+        if (tenantOf is not null)
+        {
+            // the row of a tenant-owned extension belongs to the caller's tenant, whatever the body says
+            if (tenant is null)
+                throw new ChildRowsException("<#= TenantWords.NoTenant #>");
+            var tenantValue = Expression.Parameter(typeof(int));
+            Expression.Lambda<Action<TChild, int>>(Expression.Assign(tenantOf.Body, tenantValue), tenantOf.Parameters[0], tenantValue).Compile()(sent, tenant.Value);
+        }
+<# } #>
         if (current is not null)
         {
             context.Entry(current).CurrentValues.SetValues(sent);
@@ -274,7 +284,7 @@ public static class ChildRowsSupport
         }
     }
 
-    /// <summary> Applies every list the body holds and saves, answering 400 when a row is not the parent's and the problem <see cref="ApiProblems"/> describes when the database refuses one (a row left out that is still in use). Null when all is saved. </summary>
+    /// <summary> Applies every list the body holds and saves, answering 400 when a row cannot be read or is not the parent's and the problem <see cref="ApiProblems"/> describes when the database refuses one (a row left out that is still in use). Null when all is saved. </summary>
     public static async Task<IResult?> SaveAsync<TKey>(DbContext context, IEnumerable<ChildRows<TKey>> lists, TKey parentId, ChildBody body) where TKey : notnull
     {
         try
@@ -291,6 +301,11 @@ public static class ChildRowsSupport
             if (error.Answer is { } answer)
                 return answer;
 <# } #>
+            return Results.Problem(statusCode: <#= HttpStatus.BadRequest #>, type: "<#= ProblemTypes.InvalidRows #>", title: "Invalid rows", detail: error.Message);
+        }
+        catch (JsonException error)
+        {
+            context.ChangeTracker.Clear();
             return Results.Problem(statusCode: <#= HttpStatus.BadRequest #>, type: "<#= ProblemTypes.InvalidRows #>", title: "Invalid rows", detail: error.Message);
         }
         catch (DbUpdateException error)

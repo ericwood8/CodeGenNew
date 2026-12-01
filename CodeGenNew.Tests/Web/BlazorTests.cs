@@ -326,12 +326,12 @@ public class BlazorTests
             Expect.Contains(editable, "<InputSelect @bind-Value=\"line.RegionId\" aria-label=\"Region\">");
             Expect.Contains(editable, "<InputCheckbox @bind-Value=\"line.Done\" aria-label=\"Done?\" />");
             Expect.Contains(editable, "private void AddchildProjectTask() => childProjectTaskEdit.Add(new ProjectTask { DueOn = DateTime.Today });");
-            Expect.Contains(editable, "new Dictionary<string, object> { [\"projectTasks\"] = childProjectTaskEdit };");
+            Expect.Contains(editable, "new Dictionary<string, object?> { [\"projectTasks\"] = childProjectTaskEdit };");
             Expect.Contains(editable, "await Client.UpdateAsync(row.ProjectId, row, children);");
             Expect.DoesNotContain(editable, "<h3>Project Task</h3>");
             Expect.DoesNotContain(editable, "DeletechildProjectTask");
             string client = File.ReadAllText(Path.Combine(output, "Shop.Blazor/Services/ProjectClient.cs"));
-            Expect.Contains(client, "public async Task UpdateAsync(int id, Project row, IReadOnlyDictionary<string, object> children)");
+            Expect.Contains(client, "public async Task UpdateAsync(int id, Project row, IReadOnlyDictionary<string, object?> children)");
         }
         finally
         {

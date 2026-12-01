@@ -58,3 +58,7 @@ A product table of `FacetTables` gets `catalog_facets` and `catalog_narrow` (`Ru
 With a number column `catalog_where` also keeps the products with a number inside each `range=Name:Min:Max` (bound as 64-bit floating point) and each group answers `min`, `max`, `selectedMin` and `selectedMax`; the keyword is also matched against the attribute values. Rust does not read SQL Server, so `FacetFullText` does not apply.
 
 A product table of `ManufacturerNumberTables` gets the same rule and the routes `GET by-number` and `GET by-manufacturer/{code}/{number}` (`RustManufacturerWriter`).
+
+**One-to-one extensions** (`EditableChildren`): create and update of a table with a listed extension read the body twice, for the row and for the extension objects, and save both in one transaction: an object adds or changes the row, null removes it, a body without the property leaves it alone. The tenant of a tenant-owned extension is the caller's and its other foreign keys may only name rows the caller can see. A table that has a save rule of its own (shipping, document totals, a default mark and the like) is refused at generation.
+
+**Child lists (`EditableChildren`).** The same lists and rules as the Python routes: `save_children` runs in the transaction of the row's own insert or update. A child or a parent with save rules of its own stops the generator.

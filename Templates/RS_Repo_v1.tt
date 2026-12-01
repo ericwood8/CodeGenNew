@@ -60,7 +60,10 @@
         Line("#![allow(dead_code)] // a tenant is never deleted: delete is written but nothing calls it");
     Line($"use crate::models::{t.Module}::{t.Struct};");
     bool lookup = t.LookupSql is not null;
-    Line(search || filtered || lookup ? "use crate::support::{Db, Pool};" : "use crate::support::Pool;");
+    // EditableChildren: a row and its child rows are saved in one transaction, so both repositories have the functions that take it
+    bool extensionKey = EditableChild.IsListedExtension(Model, Project);
+    bool extensionSaved = extensionKey || EditableChild.ExtensionsOf(Model, Project).Count > 0 || EditableChild.Of(Model, Project).Count > 0 || EditableChild.IsListedChild(Model, Project);
+    Line(search || filtered || lookup || extensionSaved ? "use crate::support::{Db, Pool};" : "use crate::support::Pool;");
     if (tenanted)
         Line("use crate::tenancy::Tenancy;");
     if ((search && t.Filters.Count > 0) || lookup || nameActive is not null)
@@ -139,7 +142,7 @@
     {
         Line($"    let result = sqlx::query(INSERT){Binds(t.InsertBound)}.execute(pool).await?;");
         // a text or Guid key is in the row, so the row is read by the key it was written with; a whole-number one is generated and comes from the connection
-        Line(KeyType.Of(Model)!.Kind == KeyKind.Int
+        Line(KeyType.Of(Model)!.Kind == KeyKind.Int && !extensionKey   // an extension's key is posted, not generated
             ? $"    get_by_id(pool, result.last_insert_id() as {keyType}).await?.ok_or(sqlx::Error::RowNotFound)"
             : $"    let _ = result;\n    get_by_id(pool, {(textKey ? "&" : "")}row.{key}).await?.ok_or(sqlx::Error::RowNotFound)");
     }
@@ -184,19 +187,27 @@
     Line($"pub async fn delete(pool: &Pool, id: {keyArg}) -> Result<u64, sqlx::Error> {{");
     Line("    Ok(sqlx::query(DELETE).bind(id).execute(pool).await?.rows_affected())");
     Line("}");
-    if (shipping || RustTotalsWriter.InTransaction(Model, Project))
+    if (shipping || RustTotalsWriter.InTransaction(Model, Project) || extensionSaved)
     {
+        bool onlyExtension = !shipping && !RustTotalsWriter.InTransaction(Model, Project);
+        void Unused()
+        {
+            if (onlyExtension)
+                Line("#[allow(dead_code)] // a row saved with its child rows: not every function is called");
+        }
         // DocumentTotals: the header, its lines and its allowance rows are saved in a transaction that also writes the totals
         Line();
+        Unused();
         Line($"pub async fn get_by_id_in(tx: &mut sqlx::Transaction<'_, Db>, id: {keyArg}) -> Result<Option<{t.Struct}>, sqlx::Error> {{");
         Line($"    sqlx::query_as::<_, {t.Struct}>(SELECT_ONE).bind(id).fetch_optional(&mut **tx).await");
         Line("}");
         Line();
+        Unused();
         Line($"pub async fn insert_in(tx: &mut sqlx::Transaction<'_, Db>, row: &{t.Struct}) -> Result<{t.Struct}, sqlx::Error> {{");
         if (mysql)
         {
             Line($"    let result = sqlx::query(INSERT){Binds(t.InsertBound)}.execute(&mut **tx).await?;");
-            Line(KeyType.Of(Model)!.Kind == KeyKind.Int
+            Line(KeyType.Of(Model)!.Kind == KeyKind.Int && !extensionKey   // an extension's key is posted, not generated
                 ? $"    get_by_id_in(tx, result.last_insert_id() as {keyType}).await?.ok_or(sqlx::Error::RowNotFound)"
                 : $"    let _ = result;\n    get_by_id_in(tx, {(textKey ? "&" : "")}row.{key}).await?.ok_or(sqlx::Error::RowNotFound)");
         }
@@ -204,6 +215,7 @@
             Line($"    sqlx::query_as::<_, {t.Struct}>(INSERT){Binds(t.InsertBound)}.fetch_one(&mut **tx).await");
         Line("}");
         Line();
+        Unused();
         Line($"pub async fn update_in(tx: &mut sqlx::Transaction<'_, Db>, id: {keyArg}, row: &{t.Struct}) -> Result<Option<{t.Struct}>, sqlx::Error> {{");
         if (mysql)
         {
@@ -216,6 +228,7 @@
         Line();
         if (shipping)
             Line("#[allow(dead_code)] // an order is deleted without a check");
+        Unused();
         Line($"pub async fn delete_in(tx: &mut sqlx::Transaction<'_, Db>, id: {keyArg}) -> Result<u64, sqlx::Error> {{");
         Line("    Ok(sqlx::query(DELETE).bind(id).execute(&mut **tx).await?.rows_affected())");
         Line("}");

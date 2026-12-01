@@ -499,6 +499,12 @@ public static class ApiFixture
         return key is null ? fallback : key.GetValue<string>();
     }
 
+    /// <summary> The key of a row added to the parent, for a one-to-one extension, whose key is its parent's and is used once. </summary>
+    public static async Task<long> NewParentKeyAsync(string route, string keyProperty, string parentTests) => (await SeedAsync(route, keyProperty, parentTests)).GetValue<long>();
+
+    /// <summary> The same for a parent whose key is text or a guid. </summary>
+    public static async Task<string> NewParentCodeAsync(string route, string keyProperty, string parentTests) => (await SeedAsync(route, keyProperty, parentTests)).GetValue<string>();
+
     private static async Task<JsonNode?> ExistingAsync(string route, string keyProperty, string? parentTests)
     {
         using var response = await Client.GetAsync(route);

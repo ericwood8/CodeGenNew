@@ -537,6 +537,26 @@ CREATE TABLE dbo.CustomerProfile (
     MarketingOptIn BIT NOT NULL CONSTRAINT DF_CustomerProfile_OptIn DEFAULT 0
 );
 GO
+-- an extension of the user table: preferences beside the sign-in
+IF OBJECT_ID('dbo.EmployeeProfile', 'U') IS NULL
+CREATE TABLE dbo.EmployeeProfile (
+    EmployeeId INT NOT NULL CONSTRAINT PK_EmployeeProfile PRIMARY KEY CONSTRAINT FK_EmployeeProfile_Employee REFERENCES dbo.Employee (EmployeeId),
+    PreferredLanguage VARCHAR(10) NOT NULL CONSTRAINT DF_EmployeeProfile_Language DEFAULT 'en',
+    TimeZone VARCHAR(50) NULL,
+    EmailNotifications BIT NOT NULL CONSTRAINT DF_EmployeeProfile_Email DEFAULT 1,
+    About NVARCHAR(500) NULL
+);
+GO
+-- an extension of a tenant-owned table: it holds the tenant of its row too
+IF OBJECT_ID('dbo.OrganizationProfile', 'U') IS NULL AND OBJECT_ID('dbo.Organization', 'U') IS NOT NULL
+CREATE TABLE dbo.OrganizationProfile (
+    OrganizationId INT NOT NULL CONSTRAINT PK_OrganizationProfile PRIMARY KEY CONSTRAINT FK_OrganizationProfile_Organization REFERENCES dbo.Organization (OrganizationId),
+    TenantId INT NOT NULL CONSTRAINT FK_OrganizationProfile_Tenant REFERENCES dbo.Tenant (TenantId),
+    Website NVARCHAR(200) NULL,
+    Industry NVARCHAR(40) NULL,
+    EmployeeCount INT NULL
+);
+GO
 
 -- 24. Locales and 23. a permanent parent with a version per edit and per language
 IF OBJECT_ID('dbo.Locale', 'U') IS NULL

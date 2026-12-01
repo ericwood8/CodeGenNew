@@ -323,7 +323,7 @@ public sealed partial class <#= table #>DetailMasterDialog : ContentDialog
     private readonly ApiClients _api; // for the child dialogs a clicked row opens, and the delete of a child row
     public <#= table #>DetailMasterViewModel ViewModel { get; }
     private System.Threading.Tasks.Task _loading = System.Threading.Tasks.Task.CompletedTask;
-    private System.Threading.Tasks.TaskCompletionSource? _drillDown; // set while a child dialog opened from this one is showing
+    private System.Threading.Tasks.TaskCompletionSource? _drillDown = null; // set while a child dialog opened from this one is showing
 <#= approvalSegment is not null ? "    private ApprovalPanel? _approval;\n" : "" #>
     /// <param name="editing"> The row being edited, or null to add a new one (child grids only load for an existing row). </param>
     public <#= table #>DetailMasterDialog(ApiClients api, <#= type #>? editing = null)
@@ -636,6 +636,9 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
 
     public ObservableCollection<<#= DesktopEditRows.RowClass(table, child.Member) #>> <#= child.Var #>Edit { get; } = [];
     public <#= DesktopEditRows.LookupsClass(table, child.Member) #> <#= child.Var #>Lookups { get; } = new();
+<# if (child.Grid.IsExtension) { #>
+    private bool <#= child.Var #>Read;   // false until the stored row has arrived, so a save in between leaves it alone
+<# } #>
 <#
         }
         if (editChildren.Count > 0)
@@ -1113,6 +1116,9 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
     private async Task Load<#= child.Member #>Async()
     {
         <#= child.Var #>Edit.Clear();
+<# if (grid.IsExtension) { #>
+        <#= child.Var #>Read = false;
+<# } #>
 <# if (grid.EditFlags.Count > 0) { #>
         <#= child.Var #>Lookups.FeatureOn = _api.Features.Enabled;
 <# } #>
@@ -1145,7 +1151,14 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
             }
 #>
         if (_editing is null)
+<# if (grid.IsExtension) { #>
+        {
+            <#= child.Var #>Read = true;
+            return; // the <#= child.Title #> of a new <#= title #> is added in the dialog
+        }
+<# } else { #>
             return; // the rows of a new <#= title #> are added in the dialog
+<# } #>
 
         var rows = (await _api.<#= UnoNames.ClientProperty(child.Table) #>.GetAllAsync()).Where(c => c.<#= child.FkColumn #> == _editing.<#= child.ParentKeyColumn #>).ToList();
         var lines = rows.Select(<#= rowClass #>.From).ToList();
@@ -1167,6 +1180,9 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
 #>
         foreach (var line in lines)
             <#= child.Var #>Edit.Add(line);
+<# if (grid.IsExtension) { #>
+        <#= child.Var #>Read = true;
+<# } #>
     }
 
 <#
@@ -1218,10 +1234,10 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
         {
             // each key of the dictionary is the name of a list in the request (departmentTeams), each value the lines of that child: a stored line keeps its key, a new one has none
 #>
-            var children = new Dictionary<string, object>
+            var children = new Dictionary<string, object?>
             {
 <#
-            foreach (var child in editChildren)
+            foreach (var child in editChildren.Where(c => !c.Grid.IsExtension))
             {
 #>
                 ["<#= child.Grid.JsonName #>"] = <#= child.Var #>Edit.Select(l => { var model = new <#= child.Type #>(); l.ApplyTo(model); model.<#= child.KeyProp #> = l.RowKey; return model; }).ToList(),
@@ -1229,6 +1245,15 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
             }
 #>
             };
+<#
+            foreach (var child in editChildren.Where(c => c.Grid.IsExtension))
+            {
+#>
+            if (<#= child.Var #>Read)   // the object, or null to remove the row
+                children["<#= child.Grid.JsonName #>"] = <#= child.Var #>Edit.Select(l => { var model = new <#= child.Type #>(); l.ApplyTo(model); model.<#= child.KeyProp #> = l.RowKey; return model; }).FirstOrDefault();
+<#
+            }
+#>
             if (_editing is null)
                 await _api.<#= UnoNames.ClientProperty(table) #>.CreateAsync(entity, children);
             else

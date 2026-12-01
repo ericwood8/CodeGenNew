@@ -1,0 +1,18 @@
+# one-to-one extensions in every stack: python matrix_check.py Ext --settings-file Matrix/extensions.settings
+# For the front end tests add --frontend to a copy with @stack=api,react, then one with @stack=api,angular: both write into the same folder.
+@schema=extensions
+@stack=api,python,rust,react,angular,blazor,winui3,uno
+ApiAuth=true
+Auth=true
+TenantTable=Tenant
+TenantMembership=EmployeeTenant:EmployeeId:TenantId:Role
+UserTable=Employee
+UserNameColumn=Login
+UserRoleColumn=IsManager
+UserAdminColumn=IsAdministrator
+EditableChildren=Customer.CustomerProfile,Employee.EmployeeProfile,Organization.OrganizationProfile,Organization.OrganizationContact
+# a Name and IsActive table has a screen only when Screens lists it
+Screens=Customer,Employee,Organization,Region
+ApiTests=true
+PythonTests=true
+RustTests=true

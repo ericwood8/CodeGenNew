@@ -13,23 +13,24 @@ public static class ForeignRowRouters
     public const string PythonImport = "from sqlalchemy import text";
 
     /// <summary> <c>FOREIGN_ROWS</c>, <c>foreign_values</c> and <c>refuse_foreign_rows</c>; <paramref name="attribute"/> is the model's attribute of a column. </summary>
-    public static string PythonHelpers(TableModel table, IReadOnlyList<ForeignRow> rows, ProjectSettings project, DialectInfo di, Func<ColumnModel, string> attribute)
+    public static string PythonHelpers(TableModel table, IReadOnlyList<ForeignRow> rows, ProjectSettings project, DialectInfo di, Func<ColumnModel, string> attribute, string suffix = "")
     {
-        var o = new StringBuilder("# a foreign key may only name a row the caller can see: (attribute, count for the caller's tenant, count for the caller's owner)\nFOREIGN_ROWS = [\n");
+        string list = "FOREIGN_ROWS" + suffix.ToUpperInvariant();   // a suffix tells the check of an extension from the table's own
+        var o = new StringBuilder($"# a foreign key may only name a row the caller can see: (attribute, count for the caller's tenant, count for the caller's owner)\n{list} = [\n");
         foreach (var row in rows)
         {
             string tenant = ForeignRowStatements.Tenant(row, project, di, ":id", ":scope") is { } byTenant ? PythonNames.Str(byTenant) : "None";
             string owner = ForeignRowStatements.Owner(row, project, di, ":id", ":scope") is { } byOwner ? PythonNames.Str(byOwner) : "None";
             o.Append($"    ({PythonNames.Str(attribute(row.Column))}, {tenant}, {owner}),\n");
         }
-        o.Append("]\n\n\ndef foreign_values(row) -> dict:\n    return {name: getattr(row, name) for name, _, _ in FOREIGN_ROWS}\n\n\n");
-        o.Append("def refuse_foreign_rows(session: Session, user: CurrentUser, row, before: dict | None = None) -> None:\n");
+        o.Append($"]\n\n\ndef foreign_values{suffix}(row) -> dict:\n    return {{name: getattr(row, name) for name, _, _ in {list}}}\n\n\n");
+        o.Append($"def refuse_foreign_rows{suffix}(session: Session, user: CurrentUser, row, before: dict | None = None) -> None:\n");
         o.Append("    \"\"\"Another tenant's or owner's row is refused in the words of a missing one. A value an update leaves as it is stays unjudged.\"\"\"\n");
         bool anyTenant = rows.Any(r => ForeignRowStatements.Tenant(r, project, di, ":id", ":scope") is not null);
         bool anyOwner = rows.Any(r => r.OwnerLimited);
         if (anyOwner)
             o.Append("    owners = visible_owners(user)\n    owner = None if owners is None else owners[0] if owners else -1\n");
-        o.Append("    for name, by_tenant, by_owner in FOREIGN_ROWS:\n        value = getattr(row, name)\n        if value is None or (before is not None and before[name] == value):\n            continue\n");
+        o.Append($"    for name, by_tenant, by_owner in {list}:\n        value = getattr(row, name)\n        if value is None or (before is not None and before[name] == value):\n            continue\n");
         o.Append($"        for statement, scope in ({(anyTenant ? "(by_tenant, user.tenant_id)," : "")}{(anyOwner ? " (by_owner, owner)," : "")}):\n            if statement is None or scope is None:\n                continue\n");
         o.Append("            with session.no_autoflush:\n                found = session.execute(text(statement), {\"id\": value, \"scope\": scope}).scalar()\n");
         o.Append($"            if not found:\n                raise ApiError(400, {PythonNames.Str(ForeignRowWords.Title)}, problem_type={PythonNames.Str(ForeignRowWords.Type)}, detail={PythonNames.Str(ForeignRowWords.Detail(ForeignRowPlan.Noun(table)))})\n");
@@ -39,11 +40,11 @@ public static class ForeignRowRouters
     // Rust
 
     /// <summary> <c>refuse_foreign_rows</c>: <paramref name="stored"/> rows leave an unchanged value unjudged. </summary>
-    public static string RustHelper(TableModel table, RustTable rust, IReadOnlyList<ForeignRow> rows, ProjectSettings project, DialectInfo di)
+    public static string RustHelper(TableModel table, RustTable rust, IReadOnlyList<ForeignRow> rows, ProjectSettings project, DialectInfo di, string suffix = "")
     {
         var o = new StringBuilder();
         o.Append("/// A foreign key may only name a row the caller can see (a row of their tenant or of their owner): another's is refused in the words of a missing one. A value an update leaves as it is stays unjudged.\n");
-        o.Append($"async fn refuse_foreign_rows(pool: &Pool, user: &crate::auth::CurrentUser, row: &{rust.Struct}, stored: Option<&{rust.Struct}>) -> ApiResult<()> {{\n");
+        o.Append($"async fn refuse_foreign_rows{suffix}(pool: &Pool, user: &crate::auth::CurrentUser, row: &{rust.Struct}, stored: Option<&{rust.Struct}>) -> ApiResult<()> {{\n");
         o.Append("    use crate::auth::Scope;\n");
         o.Append($"    let refused = || ApiError::Rejected(400, \"{ForeignRowWords.Type}\", \"{ForeignRowWords.Title}\", \"{ForeignRowWords.Detail(ForeignRowPlan.Noun(table))}\".into());\n");
         foreach (var row in rows)

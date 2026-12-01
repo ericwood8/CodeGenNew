@@ -17,10 +17,10 @@ public static class ChildTestRow
         foreach (var c in grid.Link.ReferencingTableColumns)
         {
             string name = JsonNames.Camel(c.Name);
-            if (c.Name.Equals(grid.KeyName, StringComparison.OrdinalIgnoreCase))
-                members.Add($"\"{name}\": " + (grid.KeyIsText ? "\"" + ApiSampleValues.KeyText(grid.KeyColumn!) + "\"" : c.IsGuidColumn ? "\"00000000-0000-0000-0000-000000000001\"" : "1"));
-            else if (c.Name.Equals(grid.Link.ReferencingColumns[0], StringComparison.OrdinalIgnoreCase))
+            if (c.Name.Equals(grid.Link.ReferencingColumns[0], StringComparison.OrdinalIgnoreCase))   // first: the key of an extension is the link
                 members.Add($"\"{name}\": {parentKeyJson}");
+            else if (c.Name.Equals(grid.KeyName, StringComparison.OrdinalIgnoreCase))
+                members.Add($"\"{name}\": " + (grid.KeyIsText ? "\"" + ApiSampleValues.KeyText(grid.KeyColumn!) + "\"" : c.IsGuidColumn ? "\"00000000-0000-0000-0000-000000000001\"" : "1"));
             else if (!c.IsNullable && !c.IsComputed)
                 members.Add($"\"{name}\": " + (c.IsBooleanColumn ? "false" : c.IsGuidColumn ? "\"00000000-0000-0000-0000-000000000001\"" : TemplateHelpers.IsDate(c) ? "\"2026-01-01\"" : TemplateHelpers.IsNumber(c) ? "0" : "\"\""));
         }

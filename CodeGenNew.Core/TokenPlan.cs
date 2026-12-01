@@ -42,6 +42,10 @@ public static class TokenPlan
 
     public static bool IsListed(string table, ProjectSettings project) => Entries(project).Any(e => e.Table.EqualsIgnoreCase(table));
 
+    /// <summary> The columns are those of a session or token table whether or not <c>TokenTables</c> names it: the hash of a token and a time it expires. Another table's screen shows no grid of such rows. </summary>
+    public static bool HoldsTokens(IReadOnlyCollection<ColumnModel> columns) =>
+        columns.Any(c => c.IsStringColumn && c.Name.EndsWithIgnoreCase("TokenHash")) && columns.Any(c => LogTablePlan.HasTimeOfDay(c) && ExpiryStems.Any(s => c.Name.ContainsIgnoreCase(s)));
+
     public static TokenShape? For(TableModel table, ProjectSettings project) => IsListed(table.TableName, project) && Resolve(table, project, out _) is { } shape ? shape : null;
 
     /// <summary> Everything wrong with the TokenTables and TokenAnonymousSpend settings for this database. </summary>

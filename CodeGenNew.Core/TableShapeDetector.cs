@@ -85,10 +85,21 @@ public static class TableShapeDetector
         return Judge("Single-row table", "SingleRowTables", table.TableName, "holds one row; if the application keeps only one, a form shows it instead of a list", table, project, project.SingleRowTables, (_, _) => null);
     }
 
-    private static ShapeSuggestion? Extension(TableModel table, ProjectSettings project) =>
-        ExtensionPlan.For(table, project) is { } shape
-            ? new ShapeSuggestion("One-to-one extension", "", "", true, $"its key is also its foreign key to {shape.Base.ReferencedTable}, so it adds columns to a row of {shape.Base.ReferencedTable}")
-            : null;
+    private static ShapeSuggestion? Extension(TableModel table, ProjectSettings project)
+    {
+        if (ExtensionPlan.For(table, project) is not { } shape)
+            return null;
+        string parent = shape.Base.ReferencedTable, why = $"its key is also its foreign key to {parent}, so it adds columns to a row of {parent}";
+        // listed already: only the label is left to say
+        if (EditableChild.IsListedExtension(table, project) || project.NoApiFor(table.TableName, default))
+            return new ShapeSuggestion("One-to-one extension", "", "", true, why);
+        // the form of the base row has one section per child table, so the table may have one link to it
+        if (table.ForeignKeys.Count(f => f.ReferencedTable.EqualsIgnoreCase(parent)) > 1)
+            return new ShapeSuggestion("One-to-one extension", "EditableChildren", $"{parent}.{table.TableName}", false, $"{why}, but has another foreign key to {parent}");
+        if (project.DetailMasterTables is { Length: > 0 } masters && !masters.Contains(parent, StringComparer.OrdinalIgnoreCase))
+            why += $"; add {parent} to DetailMasterTables too, so its form has sections";
+        return new ShapeSuggestion("One-to-one extension", "EditableChildren", $"{parent}.{table.TableName}", true, why);
+    }
 
     private static ShapeSuggestion? Tree(TableModel table, ProjectSettings project, ColumnModel key)
     {

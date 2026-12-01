@@ -182,7 +182,15 @@
     // a foreign key may only name a row the caller can see (a tenant's or an owner's)
     var foreignDatabase = CodeGenNew.Core.References.ForeignRowWords.Applies(Project) && !log ? RatePlan.Remembered(Project) : null;
     var foreignRows = foreignDatabase is null ? new List<CodeGenNew.Core.References.ForeignRow>() : CodeGenNew.Core.References.ForeignRowPlan.For(Model, Project, foreignDatabase).ToList();
-    string userArgument = auth && (scoped || userPlan is not null || gated || tenanted || foreignRows.Count > 0) ? ", Extension(user): Extension<CurrentUser>" : "";
+    // EditableChildren: the child lists and one-to-one extensions saved with a row of this table (RustExtensionWriter)
+    var extensions = log ? [] : CodeGenNew.Core.References.ExtensionSave.Of(Model, Project, RatePlan.Remembered(Project));
+    var childLists = log ? [] : CodeGenNew.Core.References.ChildListSave.Of(Model, Project, RatePlan.Remembered(Project));
+    foreach (var list in childLists.Where(l => l.Problem is not null))
+        Error(list.Problem);
+    bool savesChildren = extensions.Count + childLists.Count > 0;
+    if (savesChildren && (insertFn != "repo::insert" || updateFn != "repo::update" || makerNames is not null || idNames is not null || rateNames is not null || priceNames is not null || TableShapes.For(Model, Project).DefaultRow is not null))
+        Error($"{Model.TableName} saves child rows in its form (EditableChildren) and has a save rule of its own; the Rust API does not do both.");
+    string userArgument = auth && (scoped || userPlan is not null || gated || tenanted || foreignRows.Count > 0 || RustExtensionWriter.NeedsUser(extensions, childLists)) ? ", Extension(user): Extension<CurrentUser>" : "";
     string userRead = scoped || tenanted ? userArgument : "";   // the reading handlers need the caller only to scope the rows
     // what a repository function that filters takes after the pool: the owner scope and the tenant
     string tenancyArgument = tenantTable ? "&Tenancy::of_tenants(&user)" : people ? "&Tenancy::of_members(&user)" : sharedTenant ? "&Tenancy::of_shared(&user)" : "&Tenancy::of(&user)";
@@ -238,7 +246,10 @@
             Line($"use crate::models::{totalsNames.Extra.Module}::{totalsNames.Extra.Struct};");
     }
     Line($"use crate::repos::{t.Module} as repo;");
-    Line(log ? (ledger || stockRoutes ? "use crate::support::{ApiError, ApiJson, ApiResult, Db, Pool, created};" : "use crate::support::{ApiError, ApiResult, Pool};") : textKey ? "use crate::support::{ApiError, ApiJson, ApiResult, Pool, created, path_segment};" : usesDb ? "use crate::support::{ApiError, ApiJson, ApiResult, Db, Pool, created};" : "use crate::support::{ApiError, ApiJson, ApiResult, Pool, created};");
+    string supportUse = log ? (ledger || stockRoutes ? "use crate::support::{ApiError, ApiJson, ApiResult, Db, Pool, created};" : "use crate::support::{ApiError, ApiResult, Pool};") : textKey ? "use crate::support::{ApiError, ApiJson, ApiResult, Pool, created, path_segment};" : usesDb ? "use crate::support::{ApiError, ApiJson, ApiResult, Db, Pool, created};" : "use crate::support::{ApiError, ApiJson, ApiResult, Pool, created};";
+    if (savesChildren && !tenantTable)
+        supportUse = supportUse.Replace("ApiJson, ", "");   // the bodies are read from their bytes
+    Line(supportUse);
     if (validate && !log)
         Line($"use crate::validation::{t.Module}::validate;");
     if (gated && !log)
@@ -604,7 +615,10 @@
     Line();
     if (!log)   // a log table has no write routes
     {
-    Line($"async fn create(State(pool): State<Pool>{userArgument}, ApiJson({(guidKey || ownerField is not null || userPlan is not null || gated || tenantField is not null || nameActive is not null || contentPlan is not null || assetPlan is not null || linkTable || defNames is not null || snapNames is not null || docNames is not null || taxNames is not null || allowNames is not null || makerNames is not null || idNames is not null || rateNames is not null || priceNames is not null || payNames is not null ? "mut " : "")}row): ApiJson<{t.Struct}>) -> ApiResult<Response> {{");
+    bool createMutable = guidKey || ownerField is not null || userPlan is not null || gated || tenantField is not null || nameActive is not null || contentPlan is not null || assetPlan is not null || linkTable || defNames is not null || snapNames is not null || docNames is not null || taxNames is not null || allowNames is not null || makerNames is not null || idNames is not null || rateNames is not null || priceNames is not null || payNames is not null;
+    Line(savesChildren
+        ? $"async fn create(State(pool): State<Pool>{userArgument}, body: axum::body::Bytes) -> ApiResult<Response> {{\n{RustExtensionWriter.Read(t, createMutable)}"
+        : $"async fn create(State(pool): State<Pool>{userArgument}, ApiJson({(createMutable ? "mut " : "")}row): ApiJson<{t.Struct}>) -> ApiResult<Response> {{");
     if (tenantTable)
     {
         Line("    if !user.is_platform() {");
@@ -701,7 +715,7 @@
         Line(RustOrderQuantityWriter.CreateLine);
     if (foreignRows.Count > 0)
         Line("    refuse_foreign_rows(&pool, &user, &row, None).await?;");
-    Line(makerNames is not null ? RustManufacturerWriter.InsertLines : idNames is not null ? RustPartyWriter.InsertLines : rateNames is not null ? RustRateWriter.InsertLines : priceNames is not null ? RustPriceWriter.InsertLines : $"    let row = {insertFn}(&pool, &row).await?;");
+    Line(makerNames is not null ? RustManufacturerWriter.InsertLines : idNames is not null ? RustPartyWriter.InsertLines : rateNames is not null ? RustRateWriter.InsertLines : priceNames is not null ? RustPriceWriter.InsertLines : savesChildren ? RustExtensionWriter.Save(extensions, childLists, "    let row = repo::insert_in(&mut tx, &row).await?;\n", $"{(textKey ? "&" : "")}row.{t.Key.Name}") : $"    let row = {insertFn}(&pool, &row).await?;");
     if (defNames is not null)
         Line($"    let row = if moves_default {{\n        move_default(&pool, &row).await?;\n        repo::get_by_id(&pool, {(textKey ? "&" : "")}row.{t.Key.Name}).await?.ok_or(ApiError::NotFound)?\n    }} else {{\n        row\n    }};");
     if (tenantTable)
@@ -754,9 +768,19 @@
     if (foreignRows.Count > 0)
     {
         Line(CodeGenNew.Core.References.ForeignRowRouters.RustHelper(Model, t, foreignRows, Project, DialectInfo.For(Model.Dialect)).TrimEnd('\n'));
+        if (!savesChildren)
+            Line();
+    }
+    if (savesChildren)
+    {
+        Line();
+        Line(RustExtensionWriter.Helpers(t, extensions, childLists, Project, DialectInfo.For(Model.Dialect)).TrimEnd('\n'));
         Line();
     }
-    Line($"async fn update(State(pool): State<Pool>, Path(id): Path<{keyType}>{userArgument}, ApiJson({(userPlan is not null || gated || tenantField is not null || nameActive is not null || contentPlan is not null || assetPlan is not null || linkTable || defNames is not null || snapNames is not null || docNames is not null || taxNames is not null || allowNames is not null || makerNames is not null || idNames is not null || rateNames is not null || priceNames is not null || payNames is not null ? "mut " : "")}row): ApiJson<{t.Struct}>) -> ApiResult<Json<{t.Struct}>> {{");
+    bool updateMutable = userPlan is not null || gated || tenantField is not null || nameActive is not null || contentPlan is not null || assetPlan is not null || linkTable || defNames is not null || snapNames is not null || docNames is not null || taxNames is not null || allowNames is not null || makerNames is not null || idNames is not null || rateNames is not null || priceNames is not null || payNames is not null;
+    Line(savesChildren
+        ? $"async fn update(State(pool): State<Pool>, Path(id): Path<{keyType}>{userArgument}, body: axum::body::Bytes) -> ApiResult<Json<{t.Struct}>> {{\n{RustExtensionWriter.Read(t, updateMutable)}"
+        : $"async fn update(State(pool): State<Pool>, Path(id): Path<{keyType}>{userArgument}, ApiJson({(updateMutable ? "mut " : "")}row): ApiJson<{t.Struct}>) -> ApiResult<Json<{t.Struct}>> {{");
     Line($"    if row.{t.Key.Name} != id {{");
     Line("        return Err(ApiError::BadRequest(\"The id in the URL and the id in the body differ.\".into()));");
     Line("    }");
@@ -859,6 +883,8 @@
         Line(RustRateWriter.UpdateLines(idArg));
     else if (priceNames is not null)
         Line(RustPriceWriter.UpdateLines(idArg));
+    else if (savesChildren)
+        Line(RustExtensionWriter.Save(extensions, childLists, $"    let saved = repo::update_in(&mut tx, {idArg}, &row).await?.ok_or(ApiError::NotFound)?;\n", idArg) + "\n    Ok(Json(saved))");
     else
     Line($"    {updateFn}(&pool, {idArg}, &row).await?.map(Json).ok_or(ApiError::NotFound)");
     Line("}");

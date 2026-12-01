@@ -33,7 +33,7 @@ public class ColumnModel
 
     #region Private Strings
     private static readonly string[] LongTextNameEndings = ["Note", "Notes", "Comment", "Comments", "Remarks", "Memo"];
-    private static readonly string[] CredentialNameEndings = ["Salt", "Secret", "ApiKey", "Token"];
+    private static readonly string[] CredentialNameEndings = ["Salt", "Secret", "ApiKey", "Token", "TokenHash", "SecretHash", "ApiKeyHash"];
     private static readonly string[] StampNameStarts = ["Create", "Modif", "Updated", "LastChang", "LastUpdat"];
     #endregion
 
@@ -408,7 +408,7 @@ public class ColumnModel
     /// <summary> The same for a caption: a yes / no column drops its leading Is ("Taxable" for IsTaxable). </summary>
     public string FlagWords => Labels.Words(Name, IsBooleanColumn);
 
-    /// <summary> A text column that holds a credential, judged by its name (a name with Password in it, or one that ends in Salt, Secret, ApiKey or Token): the generated screens show it neither in the grid nor in the form,
+    /// <summary> A text column that holds a credential, judged by its name (a name with Password in it, or one that ends in Salt, Secret, ApiKey or Token, or in the hash of one of the last three): the generated screens show it neither in the grid nor in the form,
     /// and a row that is edited keeps the value it was read with. Keep such a table out of the API with <c>NoApiTables</c> when its rows must not be read at all. </summary>
     public bool IsCredentialColumn =>
         IsUserCredential || IsStringColumn && (Name.ContainsIgnoreCase("Password") || Array.Exists(CredentialNameEndings, s => Name.EndsWithIgnoreCase(s)));

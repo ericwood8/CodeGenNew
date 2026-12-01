@@ -23,6 +23,15 @@ public static class EditableChild
         && !fk.ReferencingTable.EqualsIgnoreCase(parent.TableName)
         && parent.ChildForeignKeys.Count(o => o.ReferencingTable.EqualsIgnoreCase(fk.ReferencingTable)) == 1;
 
+    /// <summary> Whether <paramref name="child"/> is a one-to-one extension the project lists, asked of the extension itself (its repository writes the functions a parent's transaction calls). </summary>
+    public static bool IsListedExtension(TableModel child, ProjectSettings project) =>
+        project.EditableChildren.Length > 0 && ExtensionPlan.For(child, project) is { } shape
+        && project.EditableChildren.Any(e => e.EqualsIgnoreCase(child.TableName) || e.EqualsIgnoreCase(shape.Base.ReferencedTable + "." + child.TableName));
+
+    /// <summary> Whether the project lists <paramref name="child"/> as an editable child of some table, asked of the child itself (its repository writes the functions a parent's transaction calls). </summary>
+    public static bool IsListedChild(TableModel child, ProjectSettings project) =>
+        project.EditableChildren.Any(e => e.EqualsIgnoreCase(child.TableName) || e.EndsWithIgnoreCase("." + child.TableName));
+
     /// <summary> The property of the request body that holds the extension's columns as one object: the table's name, camel cased (<c>customerProfile</c>). </summary>
     public static string ExtensionJsonName(ChildForeignKeyModel fk) => JsonNames.Camel(fk.ReferencingTable);
 

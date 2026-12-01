@@ -488,6 +488,8 @@
         {
             // the rows of the form's own child list: plain objects the inputs edit, sent with the row (withChildren below)
             T($"  const [{child.Variable}Rows, set{child.Name}Rows] = useState<any[]>([]);");
+            if (child.IsExtension)
+                T($"  const [{child.Variable}Read, set{child.Name}Read] = useState(true); // false until the stored row has arrived, so a save in between leaves it alone");
             if (child.EditColumns.Any(c => child.EditLookupOf(c) is not null && !child.EditTypeAhead(c)))
                 T($"  const [{child.Variable}Options, set{child.Name}Options] = useState<Record<string, {{ id: any; name: string }}[]>>({{}});");
             foreach (var c in child.EditColumns.Where(child.EditTypeAhead))
@@ -562,7 +564,8 @@
         string body = editableChildren.Count > 0 ? $"withChildren({variable})" : variable;
         if (editableChildren.Count > 0)
         {
-            T($"  const withChildren = (row: {baseName}): {baseName} => ({{ ...row, {string.Join(", ", editableChildren.Select(ch => $"{ch.JsonName}: {ch.Variable}Rows"))} }}) as {baseName};");
+            var members = editableChildren.Select(ch => ch.IsExtension ? $"...({ch.Variable}Read ? {{ {ch.JsonName}: {ch.Variable}Rows[0] ?? null }} : {{}})" : $"{ch.JsonName}: {ch.Variable}Rows");
+            T($"  const withChildren = (row: {baseName}): {baseName} => ({{ ...row, {string.Join(", ", members)} }}) as {baseName};");
             T();
         }
         T($"  const submit = async ({variable}: {baseName}): Promise<void> => {{");
@@ -719,6 +722,7 @@
         {
             T($"    set{child.Name}Rows([]);");
             if (!child.IsEditable) T($"    set{child.Name}Columns([]);");
+            if (child.IsExtension) T($"    set{child.Name}Read(true);");
         }
         T("  };");
         T();
@@ -873,11 +877,23 @@
                 else defaults.Add($"{JsonNames.Camel(c.Name)}: ''");
             }
             T();
-            T($"  // {child.Title} are part of this form: the rows that point at the row being edited are read once, edited here and sent with the row under '{child.JsonName}'.");
-            T("  // The API makes the table match the list: a row with its key is changed, a row without one is added, a row left out is removed.");
+            if (child.IsExtension)
+            {
+                T($"  // {child.Title} is a section of this form: the one row that extends the row being edited is read once, edited here and sent with the row as the object '{child.JsonName}'.");
+                T("  // The API adds or changes the row to match the object; null removes it.");
+            }
+            else
+            {
+                T($"  // {child.Title} are part of this form: the rows that point at the row being edited are read once, edited here and sent with the row under '{child.JsonName}'.");
+                T("  // The API makes the table match the list: a row with its key is changed, a row without one is added, a row left out is removed.");
+            }
             T($"  const load{child.Name} = (parentId: {keyTs}) => {{");
+            if (child.IsExtension)
+                T($"    set{child.Name}Read(false);");
             T($"    request<any[]>('{apiPrefix}/{child.ApiRoute}').then((rows) => {{");
             T($"      set{child.Name}Rows(rows.filter((r) => r['{child.ForeignKeyJson}'] === parentId).map((r) => ({{ ...r{string.Concat(childDates.Select(c => $", {JsonNames.Camel(c.Name)}: r['{JsonNames.Camel(c.Name)}']?.substring(0, 10) ?? null"))} }})));");
+            if (child.IsExtension)
+                T($"      set{child.Name}Read(true);");
             T("    }).catch(() => {});");
             T("  };");
             T();
@@ -1455,13 +1471,13 @@
             T();
             T("            <fieldset>");
             T($"              <legend>{child.Title}</legend>");
-            if (EditableChild.UsesCards(child.Link))
+            if (child.UsesCards)
             {
                 // too many columns for one table: each row is a block of labelled fields that wrap, so no box is squeezed
                 T($"              {{{child.Variable}Rows.map((row, index) => (");
                 T("                <div key={index} style={{ border: '1px solid #8886', borderRadius: 6, padding: '4px 12px 12px', marginBottom: 12 }}>");
                 T("                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>");
-                T($"                    <strong>{child.Words} {{index + 1}}</strong>");
+                T(child.IsExtension ? $"                    <strong>{child.Words}</strong>" : $"                    <strong>{child.Words} {{index + 1}}</strong>");
                 T($"                    <button type=\"button\" onClick={{() => remove{child.Name}(row)}}>Remove</button>");
                 T("                  </div>");
                 T("                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(11rem, 1fr))', gap: '0 12px' }}>");
@@ -1470,7 +1486,9 @@
                 T("                  </div>");
                 T("                </div>");
                 T("              ))}");
-                T($"              <button type=\"button\" onClick={{add{child.Name}}}>Add {child.Words}</button>");
+                T(child.IsExtension
+                    ? $"              {{{child.Variable}Rows.length === 0 && <button type=\"button\" onClick={{add{child.Name}}}>Add {child.Words}</button>}}"
+                    : $"              <button type=\"button\" onClick={{add{child.Name}}}>Add {child.Words}</button>");
                 T("            </fieldset>");
                 continue;
             }
@@ -1676,6 +1694,20 @@
         foreach (var child in editableChildren)
         {
             // the rows of an editable child list are part of the form: they can be added and removed before the row is saved; jsdom has no showModal, so the test gives the dialog one that just opens it
+            if (child.IsExtension)
+            {
+                S();
+                S($"  it('adds and removes the {child.Title.ToLowerInvariant()} section in the form', async () => {{");
+                S("    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };");
+                S($"    render(<MemoryRouter><{pageName} /></MemoryRouter>);");
+                S($"    fireEvent.click(await screen.findByText('Add New'));");
+                S($"    fireEvent.click(await screen.findByText('Add {child.Words}'));");
+                S($"    expect(screen.queryByText('Add {child.Words}')).toBeNull();");
+                S("    fireEvent.click(screen.getByText('Remove'));");
+                S($"    expect(screen.getByText('Add {child.Words}')).toBeInTheDocument();");
+                S("  });");
+                continue;
+            }
             S();
             S($"  it('adds and removes {child.Title.ToLowerInvariant()} rows in the form', async () => {{");
             S("    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };");

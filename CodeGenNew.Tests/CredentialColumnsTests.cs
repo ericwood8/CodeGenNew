@@ -173,4 +173,40 @@ public class CredentialColumnsTests
         UserTable.MarkCredentials(table, Project(("ApiAuth", "true")));
         Assert.IsFalse(table.Columns.Single(c => c.Name == "Pword").IsCredentialColumn, "another project starts clean");
     }
+
+    private static ChildForeignKeyModel Child(string table, params ColumnModel[] columns) => new()
+    {
+        ConstraintName = "FK_" + table,
+        ReferencingSchema = "dbo",
+        ReferencingTable = table,
+        ReferencingColumns = ["EmployeeId"],
+        ReferencedColumns = ["EmployeeId"],
+        ReferencingPrimaryKeyColumns = [table + "Id"],
+        ReferencingTableColumns = [Sample.Column(table + "Id", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1), Sample.Column("EmployeeId", SqlDbType.Int, ordinal: 2), .. columns],
+    };
+
+    [TestMethod]
+    public void A_child_grid_shows_no_credential_and_a_table_of_tokens_gets_no_grid()
+    {
+        var parent = Sample.Table("Employee", [Sample.Column("EmployeeId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1)], childForeignKeys:
+        [
+            Child("Device", Sample.Column("Label", SqlDbType.VarChar, characters: 50, ordinal: 3), Sample.Column("ApiKey", SqlDbType.VarChar, characters: 80, ordinal: 4), Sample.Column("PushTokenHash", SqlDbType.VarChar, characters: 64, ordinal: 5)),
+            Child("AuthToken", Sample.Column("TokenHash", SqlDbType.VarChar, characters: 64, ordinal: 3), Sample.Column("ExpiresOn", SqlDbType.DateTime2, ordinal: 4)),
+        ]);
+
+        var grid = ChildGrid.For(parent, Project(("EditableChildren", "Device"))).Single();
+
+        Assert.AreEqual("Device", grid.Table, "AuthToken holds token hashes and an expiry");
+        CollectionAssert.IsSubsetOf(new[] { "ApiKey", "PushTokenHash" }, grid.HiddenColumns.ToList());
+        CollectionAssert.AreEqual(new[] { "Label" }, grid.EditColumns.Select(c => c.Name).ToArray());
+    }
+
+    [TestMethod]
+    public void The_user_table_shown_as_a_child_keeps_its_password_hash_hidden_whatever_it_is_called()
+    {
+        var team = Sample.Table("Team", [Sample.Column("EmployeeId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1)], childForeignKeys:
+            [Child("Employee", Sample.Column("Pword", SqlDbType.VarChar, characters: 200, ordinal: 3))]);
+
+        Assert.Contains("Pword", ChildGrid.For(team, Project(("ApiAuth", "true"), ("UserTable", "Employee"))).Single().HiddenColumns.ToList());
+    }
 }

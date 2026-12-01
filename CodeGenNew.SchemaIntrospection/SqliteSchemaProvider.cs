@@ -163,8 +163,11 @@ public partial class SqliteSchemaProvider : SchemaProviderBase
         var uniqueColumns = indexes.Where(i => i.IsUnique && i.Origin != "pk" && !i.IsPartial).SelectMany(i => i.Columns).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var primaryKey = info.Where(c => c.PrimaryKeyPosition > 0).ToList();
-        // INTEGER PRIMARY KEY is an alias of the row id: the database fills it in (a WITHOUT ROWID table has no row id)
-        bool rowIdAlias = !definition.WithoutRowId && primaryKey.Count == 1 && string.Equals(primaryKey[0].Type?.Trim(), "INTEGER", StringComparison.OrdinalIgnoreCase);
+        // INTEGER PRIMARY KEY is an alias of the row id: the database fills it in (a WITHOUT ROWID table has no row id). One that is also a foreign key names a row of another table
+        // (a one-to-one extension), so the writer gives it
+        bool rowIdAlias = !definition.WithoutRowId && primaryKey.Count == 1 && string.Equals(primaryKey[0].Type?.Trim(), "INTEGER", StringComparison.OrdinalIgnoreCase)
+            && !(await ReadForeignKeyRowsAsync(connection, schemaName, tableName, children: false, cancellationToken))
+                .Any(f => f.ReferencingColumns.Count == 1 && f.ReferencingColumns[0].Equals(primaryKey[0].Name, StringComparison.OrdinalIgnoreCase));
 
         // a constraint over two columns has no column of its own here; WithChecks gives one that puts two dates in order to the later one
         var checks = definition.Checks.Select(c => (Column: c.Column ?? ColumnMentionedBy(c.Expression, info), c.Expression)).ToList();

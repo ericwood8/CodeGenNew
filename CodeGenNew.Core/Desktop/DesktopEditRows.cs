@@ -7,9 +7,9 @@ namespace CodeGenNew.Core.Desktop;
 /// write the same text from here; they differ only in how the view model reads the lists and saves the rows. </summary>
 public static class DesktopEditRows
 {
-    /// <summary> The children of <paramref name="table"/> a desktop dialog edits in place: the web rule (<see cref="EditableChild"/>) and columns the desktop controls can hold. A name / active parent shows its children read-only. </summary>
+    /// <summary> The children of <paramref name="table"/> a desktop dialog edits in place: the web rule (<see cref="EditableChild"/>) and columns the desktop controls can hold. </summary>
     public static bool Applies(ChildGrid grid, TableModel parent) =>
-        grid.IsEditable && grid.KeyName is not null && !grid.IsNameActive && !TableModel.HasNameActiveShape(parent.Columns)
+        grid.IsEditable && grid.KeyName is not null && !grid.IsNameActive
         && grid.EditColumns.Count > 0 && grid.EditColumns.All(c => Kind(grid, c) is not null);
 
     private enum Cell { Lookup, Choices, Boolean, Date, Money, Decimal, Whole, Guid, Text }
@@ -110,7 +110,7 @@ public static class DesktopEditRows
                         break;
                     case Cell.Boolean:
                         bool on = !c.IsNullable && c.DatabaseDefaultSql is not null && c.DatabaseDefaultSql.Trim('(', ')', ' ') == "1";
-                        L(c.IsNullable ? $"    public bool? {p} {{ get; set; }}" : $"    public bool {p} {{ get; set; }}{(on ? " = true" : "")};");
+                        L(c.IsNullable ? $"    public bool? {p} {{ get; set; }}" : $"    public bool {p} {{ get; set; }}{(on ? " = true;" : "")}");
                         break;
                     case Cell.Date:
                         L($"    public DateTimeOffset? {p} {{ get; set; }}{(c.IsNullable ? "" : " = new DateTimeOffset(DateTime.Today)")};");
@@ -288,6 +288,8 @@ public static class DesktopEditRows
             L($"    private readonly ObservableCollection<{row}> _rows;");
             L($"    private readonly {LookupsClass(parent, child.Member)} _lookups;");
             L("    private readonly StackPanel _lines = new() { Spacing = 4 };");
+            if (grid.IsExtension)
+                L("    private readonly Button _add;   // shown while there is no row: one row at most");
             L();
             L($"    public {PanelClass(parent, child.Member)}(ObservableCollection<{row}> rows, {LookupsClass(parent, child.Member)} lookups)");
             L("    {");
@@ -300,6 +302,8 @@ public static class DesktopEditRows
             L($"        AutomationProperties.SetName(add, \"Add {grid.Words.Replace("\"", "'")}\");");
             L($"        add.Click += (_, _) => _rows.Add(new {row}());");
             L("        Children.Add(add);");
+            if (grid.IsExtension)
+                L("        _add = add;");
             L("        _rows.CollectionChanged += (_, _) => Refresh();");
             L("        Refresh();");
             L("    }");
@@ -308,6 +312,8 @@ public static class DesktopEditRows
             L("    public void Refresh()");
             L("    {");
             L("        _lines.Children.Clear();");
+            if (grid.IsExtension)
+                L("        _add.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;");
             L("        if (_rows.Count == 0)");
             L("        {");
             L("            _lines.Children.Add(new TextBlock { Text = \"Nothing yet.\", FontStyle = Windows.UI.Text.FontStyle.Italic });");

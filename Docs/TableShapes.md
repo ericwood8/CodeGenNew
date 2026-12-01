@@ -92,7 +92,7 @@ Every one of these needs a single whole-number key unless the row says otherwise
 | Row approvals | `RowApprovals` | `ApiAuth`, a `UserTable` whose `UserRoleColumn` is a yes/no column, and a `<Table>Approval` side table with a foreign key back to the row |
 | System-versioned table | `TemporalTables` | SQL Server only; the table is not also an audit table |
 | Key sequence | `KeySequenceTables` | SQL Server only; the key comes from the key-sequence table instead of IDENTITY |
-| One-to-one extension | none | Detected from the key: the one-column primary key is also a foreign key to another table's primary key. The generator finds it with `ExtensionPlan.For`, with no setting, and the menu shows it as a label |
+| One-to-one extension | `EditableChildren=Parent.Child` | Detected from the key: the one-column primary key is also a foreign key to another table's primary key (`ExtensionPlan.For`). Listed, it is one section of the parent's form in every front end, saved as one object with the parent by the ASP.NET, Python and Rust APIs and WinUI3, also when the parent is the user table or a tenant-owned table |
 
 `TableShapes.For(table, project)` gathers the shapes one table has, as shape objects (`QueueShape`, `LogShape`, `TreeShape`, `TenantOwnedShape` and the others). A table may have several at once. Each shape is worked out the first time it is asked for. The planners that own a rule (for example `LogTablePlan`, `SnapshotPlan`, `DefaultRowPlan`) are the place to read the exact checks and the exact problem messages.
 
@@ -102,7 +102,7 @@ Every one of these needs a single whole-number key unless the row says otherwise
 
 | Shape | Setting item suggested | Signal |
 |---|---|---|
-| One-to-one extension | none | The one-column key is also a foreign key to another table |
+| One-to-one extension | `EditableChildren` | The one-column key is also a foreign key to another table; two links to that table are a note only |
 | Tree | `TreeTables` | Exactly one nullable single-column foreign key from the table to its own key; two or more are listed as ambiguous with each column named |
 | Soft delete | `SoftDeleteTables` | A yes/no column named `IsDeleted`, `Deleted`, `IsRemoved`, `Removed`, `IsVoided`, `Voided` or `IsArchived`; a nullable `DeletedOn` with no flag is a note only. Never for a log or single-row table |
 | Default row | `DefaultRowTables` | A yes/no column named `IsDefault`, `Default`, `IsPrimary`, `Primary`, `IsMain`, `IsPreferred` or `IsCurrent` and one single-column foreign key (with a column ending in `Type` or `Kind` added to the group); several foreign keys ask for the group; the note says when a unique filtered index on the flag already allows one row per group |

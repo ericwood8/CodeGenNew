@@ -147,6 +147,9 @@ public sealed class ApiTestPlan
     public string Expression(ColumnModel c)
     {
         string sample = c.ValidExample(_project, _model.TableName);
+        // a one-to-one extension takes the key of a base row that has none yet, so each new row adds its own
+        if (c.IsPrimaryKey && !c.IsIdentity && ExtensionPlan.For(_model, _project) is not null && ParentRoute(c, out string baseKey) is { Length: > 0 } baseRoute)
+            return $"await ApiFixture.{(c.IsStringColumn || c.IsGuidColumn ? "NewParentCodeAsync" : "NewParentKeyAsync")}({ApiSampleValues.Json(baseRoute)}, {ApiSampleValues.Json(baseKey)}, {ApiSampleValues.Json(ParentTable(c))})";
         if (c.IsPrimaryKey)
         {
             if (KeyType.Kind == KeyKind.Guid)

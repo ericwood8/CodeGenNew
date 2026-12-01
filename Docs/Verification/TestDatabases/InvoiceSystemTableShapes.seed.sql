@@ -258,6 +258,13 @@ WHERE v.C IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.CustomerAddress a WHERE 
 INSERT INTO dbo.CustomerProfile (CustomerId, PreferredLanguage, PreferredCurrency, LoyaltyPoints, MarketingOptIn)
 SELECT v.C, v.L, v.Cu, v.P, v.M FROM (VALUES (@c1, 'en', 'USD', 120, 1), (@c2, 'es', 'USD', 0, 0), (@c3, 'fr', 'CAD', 45, 1)) v (C, L, Cu, P, M)
 WHERE v.C IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.CustomerProfile p WHERE p.CustomerId = v.C);
+INSERT INTO dbo.EmployeeProfile (EmployeeId, PreferredLanguage, TimeZone, EmailNotifications, About)
+SELECT v.E, v.L, v.Z, v.M, v.A FROM (VALUES (@jdoe, 'en', 'America/Chicago', 1, N'Looks after the system.'), (@akim, 'es', NULL, 0, NULL)) v (E, L, Z, M, A)
+WHERE v.E IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.EmployeeProfile p WHERE p.EmployeeId = v.E);
+IF OBJECT_ID('dbo.OrganizationProfile', 'U') IS NOT NULL
+    INSERT INTO dbo.OrganizationProfile (OrganizationId, TenantId, Website, Industry, EmployeeCount)
+    SELECT TOP 2 o.OrganizationId, o.TenantId, N'https://example.com', N'Wholesale', 25 FROM dbo.Organization o
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.OrganizationProfile) ORDER BY o.OrganizationId;
 
 -- 23, 24, 25, 26. Locales, a document with versions per edit and language, channels and the links with a schedule
 INSERT INTO dbo.Locale (LocaleCode, Name, FallbackLocaleCode, IsDefault) SELECT v.C, v.N, v.F, v.D FROM (VALUES ('en', 'English', CAST(NULL AS VARCHAR(10)), 1)) v (C, N, F, D) WHERE NOT EXISTS (SELECT 1 FROM dbo.Locale l WHERE l.LocaleCode = v.C);

@@ -543,10 +543,19 @@ pub async fn parent_key(client: &Client, route: &str, key_property: &str, fallba
     if let Some(key) = reply.json().as_array().and_then(|rows| rows.first()).map(|row| row[key_property].clone()) {
         return Some(key);
     }
-    let Some(body) = body.filter(|_| depth < MAX_DEPTH) else {
+    let Some(body) = body else {
         skip(&format!("there is no row in {route} for a foreign key to point at"));
         return None;
     };
+    new_parent_key(client, route, key_property, body, depth).await
+}
+
+/// The key of a row added to the parent, also for a one-to-one extension, whose key is its parent's and is used once.
+pub async fn new_parent_key(client: &Client, route: &str, key_property: &str, body: crate::test_bodies::Body<'_>, depth: u8) -> Option<Value> {
+    if depth >= MAX_DEPTH {
+        skip(&format!("there is no row in {route} for a foreign key to point at"));
+        return None;
+    }
     let created = client.post(route, &body.await?).await;
     if !created.status.is_success() {
         skip(&format!("there is no row in {route} for a foreign key to point at, and adding one answered {}", created.status));
