@@ -112,6 +112,11 @@
     var makerNames = !scoped && !tenantTable && !people && !sharedTenant && !log ? RustManufacturerWriter.NamesFor(ManufacturerNumberPlan.For(Model, Project), t, Project, DialectInfo.For(Model.Dialect), keyType) : null;
     // OrderQuantityTables: a line is saved only when its quantity follows the order rule of its product, and GET order-rule answers that rule
     var orderNames = !tenantTable && !people && !sharedTenant && !log ? RustOrderQuantityWriter.NamesFor(OrderQuantityPlan.For(Model, Project), t, Project, DialectInfo.For(Model.Dialect), keyType) : null;
+    // PackingTables: the unit table has the roll-up, packing list and check routes, and the unit and content tables check a save
+    var packUnitNames = !tenantTable && !people && !sharedTenant && !log ? RustPackingWriter.NamesFor(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project), Project, DialectInfo.For(Model.Dialect)) : null;
+    var packContentNames = !tenantTable && !people && !sharedTenant && !log ? RustPackingWriter.NamesFor(CodeGenNew.Core.Packing.PackingPlan.ForContent(Model, Project), Project, DialectInfo.For(Model.Dialect)) : null;
+    var packItemNames = !tenantTable && !people && !sharedTenant && !log ? RustPackingWriter.NamesFor(CodeGenNew.Core.Packing.PackingPlan.ForItem(Model, Project), Project, DialectInfo.For(Model.Dialect)) : null;
+    var packNames = packUnitNames ?? packContentNames ?? packItemNames;
     // RateTables: a rate keeps its currencies trimmed and upper case, a rate above zero and one row per pair and day, and GET rate answers the latest rate on or before a day
     var ratePlan = !scoped && !tenanted && !log ? RatePlan.For(Model, Project) : null;
     var rateNames = ratePlan is null ? null : new RustRateWriter.Names(t.Struct, t.Table, DialectInfo.For(Model.Dialect).Quote(ratePlan.Key.DbName), keyType, t.FieldOf(ratePlan.From).Name, DialectInfo.For(Model.Dialect).Quote(ratePlan.From.DbName),
@@ -217,7 +222,7 @@
     else if (ledger || stockRoutes)
         Line("    response::{IntoResponse, Response},");
     bool usesPost = t.Clone is not null || treePlan is not null || softRoutes || contentPlan is not null || defNames is not null || shipRoutes;
-    bool usesDb = orderNames is not null || treePlan is not null && !treeLimited || effNames is not null || contentPlan is not null || defNames is not null || makerNames is not null || idNames is not null || partyNames is not null || rateNames is not null || priceNames is not null || payNames?.HasRoute == true || catalogRoutes || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null;
+    bool usesDb = orderNames is not null || packNames is not null || treePlan is not null && !treeLimited || effNames is not null || contentPlan is not null || defNames is not null || makerNames is not null || idNames is not null || partyNames is not null || rateNames is not null || priceNames is not null || payNames?.HasRoute == true || catalogRoutes || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null;
     Line(log ? (ledger || stockRoutes ? "    routing::{get, post}," : "    routing::get,") : roles ? (usesPost ? "    routing::{MethodRouter, get, post}," : "    routing::{MethodRouter, get},") : (usesPost ? "    routing::{get, post}," : "    routing::get,"));
     if (roles || softAdmin)
         Line("    middleware,");
@@ -320,6 +325,8 @@
         sb.Append(RustManufacturerWriter.RouteLines(t.Route, readLayer));
     if (orderNames is not null)
         sb.Append(RustOrderQuantityWriter.RouteLine(t.Route, readLayer));
+    if (packUnitNames is not null)
+        sb.Append(RustPackingWriter.RouteLines(packUnitNames, t.Route, readLayer));
     if (partyNames is not null)
         sb.Append(RustPartyWriter.RouteLine(t.Route, readLayer));
     if (rateNames is not null)
@@ -373,6 +380,12 @@
         Line(RustManufacturerWriter.Code(makerNames, t.Route));
     if (orderNames is not null)
         Line(RustOrderQuantityWriter.Code(orderNames));
+    if (packUnitNames is not null)
+        Line(RustPackingWriter.UnitCode(packUnitNames));
+    else if (packContentNames is not null)
+        Line(RustPackingWriter.ContentCode(packContentNames));
+    else if (packItemNames is not null)
+        Line(RustPackingWriter.ItemCode(packItemNames));
     if (idNames is not null)
         Line(RustPartyWriter.CheckCode(idNames));
     if (partyNames is not null)
@@ -721,6 +734,8 @@
         Line("    let moves_default = settle_default(&pool, None, &mut row).await?;");
     if (orderNames is not null)
         Line(RustOrderQuantityWriter.CreateLine);
+    if (packNames is not null && packItemNames is null)
+        Line(RustPackingWriter.CreateLine(packUnitNames is not null));
     if (foreignRows.Count > 0)
         Line("    refuse_foreign_rows(&pool, &user, &row, None).await?;");
     Line(makerNames is not null ? RustManufacturerWriter.InsertLines : idNames is not null ? RustPartyWriter.InsertLines : rateNames is not null ? RustRateWriter.InsertLines : priceNames is not null ? RustPriceWriter.InsertLines : defNames is not null ? RustDefaultWriter.CreateLines(t.Key.Name) : savesChildren ? RustExtensionWriter.Save(extensions, childLists, "    let row = repo::insert_in(&mut tx, &row).await?;\n", $"{(textKey ? "&" : "")}row.{t.Key.Name}") : $"    let row = {insertFn}(&pool, &row).await?;");
@@ -866,6 +881,10 @@
     }
     if (orderNames is not null)
         Line(RustOrderQuantityWriter.UpdateLine);
+    if (packItemNames is not null && packUnitNames is null && packContentNames is null)
+        Line(RustPackingWriter.ItemUpdateLine);
+    else if (packNames is not null)
+        Line(RustPackingWriter.UpdateLine(packUnitNames is not null));
     if (foreignRows.Count > 0)
     {
         Line($"    let before_save = repo::get_by_id(&pool, {idArg}).await?.ok_or(ApiError::NotFound)?;");

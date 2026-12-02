@@ -101,6 +101,7 @@
         L("            NavView.MenuItems.Add(new NavigationViewItem { Content = label, Tag = tag });");
         L("            first ??= tag;");
         L("        }");
+        L("        NavView.MenuItems.Add(new NavigationViewItem { Content = \"" + AboutScreens.Title + "\", Tag = \"" + AboutScreens.Tag + "\" });");   // every app has an About page
         L("        return first;");
         L("    }");
     }
@@ -112,6 +113,7 @@
         L("    {");
         foreach (var e in menu)
             L($"        NavView.MenuItems.Add(new NavigationViewItem {{ Content = \"{e.Label}\", Tag = \"{e.Tag}\" }});");
+        L("        NavView.MenuItems.Add(new NavigationViewItem { Content = \"" + AboutScreens.Title + "\", Tag = \"" + AboutScreens.Tag + "\" });");   // every app has an About page
         L("    }");
     }
     L();
@@ -188,10 +190,13 @@
         L($"            \"{tokenPage.Name}\" => new {TokenDesktopCode.PageClass(tokenPage)}(_api),");
     foreach (var usagePage in usagePages)
         L($"            \"{usagePage.Name}\" => new {usagePage.PageClass}(_api),");
+    L("            \"" + AboutScreens.Tag + "\" => new AboutPage(),");
     L("            _ => MainContent.Content");
     L("        };");
     L("    }");
     L("}");
+    L($"@@@FILE {Project.ViewsFolder ?? "Views"}/AboutPage.cs@@@");
+    L(AboutScreens.DesktopPage(viewNamespace, Project).TrimEnd('\n'));
     L("@@@FILE Services/ApiClients.cs@@@");
     L($"namespace {UnoNames.ServicesNamespace(Project)};");
     L();

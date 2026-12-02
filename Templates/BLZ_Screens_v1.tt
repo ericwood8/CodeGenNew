@@ -54,6 +54,7 @@
                 L("        }");
             }
         }
+        L($"        <NavLink href=\"{AboutScreens.Route}\">{AboutScreens.Title}</NavLink>");   // every app has an About page
         L("    }");
         L("</nav>");
         L();
@@ -89,6 +90,7 @@
         L("<nav class=\"rail\">");
         foreach (var e in entries)
             L($"    <NavLink href=\"{e.Route}\">{e.Label}</NavLink>");
+        L($"    <NavLink href=\"{AboutScreens.Route}\">{AboutScreens.Title}</NavLink>");   // every app has an About page
         L("</nav>");
     }
     L("@@@FILE Pages/Home.razor@@@");
@@ -140,6 +142,8 @@
         L($"    protected override void OnInitialized() => Navigation.NavigateTo(\"{(Project.Dashboard ? "dashboard" : screens.Count > 0 ? ScreenNames.Route(screens[0].TableName) : "")}\", replace: true);");
         L("}");
     }
+    L("@@@FILE Pages/AboutPage.razor@@@");
+    o.Append(AboutScreens.BlazorPage(Project));
     L("@@@FILE Services/ApiClients.cs@@@");
     L("namespace " + BlazorNames.Namespace(Project) + ".Services;");
     L();

@@ -234,8 +234,8 @@ public sealed partial class <#= table #>DetailDialog : ContentDialog
 <#
         }
 #>
-        Loaded += (_, _) => _loading = ViewModel.LoadLookupsAsync();
-    }
+        Loaded += (_, _) => _loading = ViewModel.LoadLookupsAsync();<#= CodeGenNew.Core.DialogFocus.OpenedLine #>
+    }<#= CodeGenNew.Core.DialogFocus.Method #>
 
     // ShowAsync() returns the moment the dialog closes, which can be before the dialog's own LoadLookupsAsync() has finished. A caller that is about to
     // reload the list or open another dialog calls this instead and waits for that load first.

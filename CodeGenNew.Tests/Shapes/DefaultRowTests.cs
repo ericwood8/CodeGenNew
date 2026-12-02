@@ -63,7 +63,7 @@ public class DefaultRowTests
         Expect.Contains(code, "CheckDefaultAsync(ShopContext context, CustomerAddress row)");
         Expect.Contains(code, "others = others.Where(x => x.CustomerId == group0);");
         Expect.Contains(code, "others = others.Where(x => x.AddressType == group1);");
-        Expect.Contains(code, "DefaultRows.InSaveTransactionAsync(context");
+        Expect.Contains(code, "default-row-taken");
         Expect.Contains(code, "CheckDefaultDeleteAsync(ShopContext context, int id)");
         Expect.Contains(code, "/make-default\", (ShopContext context, int id) => MakeDefaultAsync(context, id)");
         Assert.IsTrue(RowShapeWriter.HasSaveCheck(Address(), Project()));
@@ -103,7 +103,7 @@ public class DefaultRowTests
         var project = Project();
         var plan = ApiTestPlan.For(Address(), project)!;
         string tests = RowShapeTests.Methods(plan, Address(), project);
-        Expect.Contains(tests, "A_row_saved_with_the_default_mark_takes_it_from_the_others_of_its_group");
+        Expect.Contains(tests, "A_row_saved_with_the_default_mark_is_refused_while_another_row_of_its_group_holds_it");
         Expect.Contains(tests, "Make_default_moves_the_mark_to_the_row");
         Expect.Contains(tests, "b[\"customerId\"] = first[\"customerId\"]?.DeepClone();");
     }

@@ -22,7 +22,7 @@ public static class NumericClassifier
         (NumericKind.Quarter, ["Quarter", "Qtr", "QuarterNumber", "FiscalQuarter"], []),
         (NumericKind.WeekNumber, ["Week", "WeekNumber", "WeekNo", "WeekOfYear"], []),
         (NumericKind.Percentage, ["Percent", "Percentage", "Pct"], ["Percent", "Percentage", "Pct"]),
-        (NumericKind.Count, ["Quantity", "Qty", "Count"], ["Count", "Qty", "Quantity"]),
+        (NumericKind.Count, ["Quantity", "Qty", "Count", "OnHand", "Stock", "Reserved", "Inventory", "Backordered"], ["Count", "Qty", "Quantity", "OnHand", "Reserved", "Stock", "Inventory"]),
         (NumericKind.Sequence, ["SortOrder", "Sequence", "SeqNo", "DisplayOrder"], ["SortOrder", "Sequence", "DisplayOrder"])
     ];
 
@@ -61,6 +61,15 @@ public static class NumericClassifier
         var words = ScreenNames.Words(columnName).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => w.ToLowerInvariant());
         return words.Any(word => list.Contains(word) || (word.EndsWith("es") && list.Contains(word[..^2])) || (word.EndsWith('s') && list.Contains(word[..^1])));
     }
+
+    private static readonly string[] QuantityWords = ["qty", "quantity", "stock", "inventory", "reserved", "backordered"];
+
+    // a quantity that is a change, a difference or a running balance can be negative
+    private static readonly string[] SignedWords = ["change", "delta", "adjustment", "adjust", "variance", "diff", "difference", "net", "balance", "ledger"];
+
+    /// <summary> Whether a column's NAME says it counts items or stock (Quantity, Qty, StockOnHand, QtyReserved, Inventory), which can never be negative; a name that also says it is a change or a balance is not. </summary>
+    public static bool IsQuantityName(string columnName) =>
+        (HasWord(columnName, QuantityWords) || columnName.Replace("_", "").Contains("OnHand", StringComparison.OrdinalIgnoreCase)) && !HasWord(columnName, SignedWords);
 
     /// <summary> The decimal places a decimal column keeps in a number box: its scale, between 0 and 8 (2 when unknown). </summary>
     public static int DecimalPlaces(ColumnModel column) => Math.Clamp(column.Scale ?? 2, 0, 8);

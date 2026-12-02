@@ -22,7 +22,7 @@ public class EnforcedValidationTests
         Sample.Column("EmailTemplate", SqlDbType.NVarChar, nullable: true, characters: 200, ordinal: 6),
         Sample.Column("Latitude", SqlDbType.Decimal, nullable: true, precision: 9, scale: 6, ordinal: 7),
         Sample.Column("Balance", SqlDbType.Decimal, precision: 18, scale: 2, ordinal: 8, currency: true),
-        Sample.Column("Stock", SqlDbType.Int, ordinal: 9),
+        Sample.Column("Pieces", SqlDbType.Int, ordinal: 9),
         Sample.Column("Discount", SqlDbType.Decimal, precision: 5, scale: 2, ordinal: 10, check: new CheckRange(0, false, null, false)),
         Sample.Column("BirthDate", SqlDbType.Date, nullable: true, ordinal: 11)
     ], dialect: dialect);
@@ -35,7 +35,7 @@ public class EnforcedValidationTests
     }
 
     private static readonly (string Key, string Value)[] Guarded =
-        [("NonNegativeColumns", "Balance,Stock,Discount"), ("NotFutureDateColumns", "Contact.BirthDate")];
+        [("NonNegativeColumns", "Balance,Pieces,Discount"), ("NotFutureDateColumns", "Contact.BirthDate")];
 
     // ------------------------------------------------------------------ the classification
 
@@ -63,7 +63,7 @@ public class EnforcedValidationTests
         var balance = table.Columns.Single(c => c.Name == "Balance").RuleOf(project, "Contact")!;
         Assert.AreEqual(0, balance.Min);
         Assert.IsNull(balance.Max);
-        Assert.AreEqual(0, table.Columns.Single(c => c.Name == "Stock").RuleOf(project, "Contact")!.Min);
+        Assert.AreEqual(0, table.Columns.Single(c => c.Name == "Pieces").RuleOf(project, "Contact")!.Min);
         Assert.IsNull(table.Columns.Single(c => c.Name == "Balance").RuleOf(Project(), "Contact"), "without the list the schema says nothing");
     }
 
@@ -88,7 +88,7 @@ public class EnforcedValidationTests
         string validator = await Rendered("CS_Validator_v1.tt", Contact(), Project(Guarded));
 
         Expect.Contains(validator, "RuleFor(x => x.Balance).GreaterThanOrEqualTo(0m);");
-        Expect.Contains(validator, "RuleFor(x => x.Stock).GreaterThanOrEqualTo(0);");
+        Expect.Contains(validator, "RuleFor(x => x.Pieces).GreaterThanOrEqualTo(0);");
         Expect.Contains(validator, "RuleFor(x => x.BirthDate).Must(value => value is null || value.Value.Date <= DateTime.Today).WithMessage(\"Birth Date must not be later than today.\");");
         Expect.DoesNotContain(await Rendered("CS_Validator_v1.tt", Contact(), Project()), "RuleFor(x => x.Balance)");
     }
@@ -130,7 +130,7 @@ public class EnforcedValidationTests
     {
         var guards = ValueGuards.Of(Contact(), Project(Guarded));
 
-        CollectionAssert.AreEqual(new[] { "Balance", "Stock", "BirthDate" }, guards.Select(g => g.Column.Name).ToArray(), "Discount has a CHECK of its own");
+        CollectionAssert.AreEqual(new[] { "Balance", "Pieces", "BirthDate" }, guards.Select(g => g.Column.Name).ToArray(), "Discount has a CHECK of its own");
         Assert.AreEqual(ValueGuardKind.NotFuture, guards.Single(g => g.Column.Name == "BirthDate").Kind);
         Assert.IsEmpty(ValueGuards.Of(Contact(), Project()).ToList(), "no list, no guard");
         Assert.IsEmpty(ValueGuards.Of(Contact(), null).ToList());
@@ -155,8 +155,8 @@ public class EnforcedValidationTests
         Expect.Contains(update, "IF (@pdteBirthDate IS NOT NULL AND TRY_CAST(@pdteBirthDate AS DATE) > CAST(GETDATE() AS DATE) AND NOT EXISTS (");
 
         string save = await Rendered("SP_Save_v1.tt", Contact(), project);
-        Expect.Contains(save, "IF (@plngStock IS NOT NULL AND @plngStock < 0 AND NOT EXISTS (");
-        Expect.Contains(save, "'[Stock] must not be negative.', 1;");
+        Expect.Contains(save, "IF (@plngPieces IS NOT NULL AND @plngPieces < 0 AND NOT EXISTS (");
+        Expect.Contains(save, "'[Pieces] must not be negative.', 1;");
 
         foreach (string template in new[] { "SP_Insert_v1.tt", "SP_Update_v1.tt", "SP_Save_v1.tt" })
             Expect.DoesNotContain(await Rendered(template, Contact(), Project()), "must not be negative");
@@ -173,7 +173,7 @@ public class EnforcedValidationTests
         Expect.Contains(pgInsert, "\"pdteBirthDate\"::date > current_date");
 
         string pgUpdate = await Rendered("SP_Update_v1.tt", Contact(SqlDialect.PostgreSql), project);
-        Expect.Contains(pgUpdate, "RAISE EXCEPTION '\"Stock\" must not be negative.';");
+        Expect.Contains(pgUpdate, "RAISE EXCEPTION '\"Pieces\" must not be negative.';");
         string pgSave = await Rendered("SP_Save_v1.tt", Contact(SqlDialect.PostgreSql), project);
         Expect.Contains(pgSave, "RAISE EXCEPTION '\"BirthDate\" must not be later than today.';");
 
@@ -181,7 +181,7 @@ public class EnforcedValidationTests
         Expect.Contains(myInsert, "IF (`pdecBalance` IS NOT NULL AND `pdecBalance` < 0) THEN");
         Expect.Contains(myInsert, "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '`Balance` must not be negative.';");
         Expect.Contains(myInsert, "DATE(`pdteBirthDate`) > CURDATE()");
-        Expect.Contains(await Rendered("SP_Update_v1.tt", Contact(SqlDialect.MySql), project), "`Stock` must not be negative.");
+        Expect.Contains(await Rendered("SP_Update_v1.tt", Contact(SqlDialect.MySql), project), "`Pieces` must not be negative.");
         Expect.Contains(await Rendered("SP_Save_v1.tt", Contact(SqlDialect.MySql), project), "`BirthDate` must not be later than today.");
 
         Expect.DoesNotContain(await Rendered("SP_Insert_v1.tt", Contact(SqlDialect.PostgreSql), Project()), "must not be negative");

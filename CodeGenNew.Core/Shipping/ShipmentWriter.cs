@@ -206,6 +206,8 @@ public static class {{ClassOf(s)}}
         var work = await ReadAsync(context, order, cancellationToken);
         if (work.WrongOrder)
             throw new ShipmentRuleException({{Quoted(ShipmentWords.WrongOrder)}});
+        if (await context.Set<{{item}}>().AsNoTracking().AnyAsync(x => x.{{N(s.Quantity)}} <= 0 && context.Set<{{shipment}}>().Any(h => h.{{N(s.Key)}} == x.{{N(s.ItemShipment)}} && h.{{N(s.Order)}} == order), cancellationToken))
+            throw new ShipmentRuleException({{Quoted(ShipmentWords.ZeroShipped)}});
         if (work.Lines.Any(x => x.Allocated > x.Ordered))
             throw new ShipmentRuleException({{Quoted(ShipmentWords.OverShipped)}});
         var status = Word(head.Status);

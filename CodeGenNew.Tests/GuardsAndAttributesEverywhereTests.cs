@@ -10,13 +10,13 @@ public class GuardsAndAttributesEverywhereTests
     private static ProjectSettings Project(params (string Key, string Value)[] values) =>
         ProjectSettings.FromValues(values.Select(v => new KeyValuePair<string, string>(v.Key, v.Value)).Append(new("ProjectName", "Acme")));
 
-    private static readonly (string Key, string Value)[] Rules = [("NonNegativeColumns", "Quantity,Weight"), ("NotFutureDateColumns", "Stock.ShippedOn")];
+    private static readonly (string Key, string Value)[] Rules = [("NonNegativeColumns", "Pieces,Weight"), ("NotFutureDateColumns", "Stock.ShippedOn")];
 
     private static TableModel Stock(SqlDialect dialect = SqlDialect.SqlServer) => Sample.Table("Stock",
     [
         Sample.Column("StockId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1),
         Sample.Column("Cube", SqlDbType.VarChar, characters: 40, ordinal: 2),
-        Sample.Column("Quantity", SqlDbType.Int, ordinal: 3),
+        Sample.Column("Pieces", SqlDbType.Int, ordinal: 3),
         Sample.Column("Weight", SqlDbType.Decimal, nullable: true, precision: 9, scale: 2, ordinal: 4),
         Sample.Column("ShippedOn", SqlDbType.Date, nullable: true, ordinal: 5),
         Sample.Column("BillingZip", SqlDbType.VarChar, nullable: true, characters: 20, ordinal: 6),
@@ -40,18 +40,18 @@ public class GuardsAndAttributesEverywhereTests
         var project = Project(Rules);
 
         string sqlServer = await Rendered("SP_Clone_v1.tt", Stock(), project);
-        Expect.Contains(sqlServer, "IF EXISTS (SELECT 1 FROM [dbo].[Stock] AS [src] WHERE [src].[StockId] = @CopyFromStockId AND [src].[Quantity] IS NOT NULL AND [src].[Quantity] < 0)");
-        Expect.Contains(sqlServer, "THROW 50000, '[Quantity] must not be negative.', 1;");
+        Expect.Contains(sqlServer, "IF EXISTS (SELECT 1 FROM [dbo].[Stock] AS [src] WHERE [src].[StockId] = @CopyFromStockId AND [src].[Pieces] IS NOT NULL AND [src].[Pieces] < 0)");
+        Expect.Contains(sqlServer, "THROW 50000, '[Pieces] must not be negative.', 1;");
         Expect.Contains(sqlServer, "CAST([src].[ShippedOn] AS DATE) > CAST(GETDATE() AS DATE)");
-        Assert.IsLessThan(sqlServer.IndexOf("INSERT INTO", StringComparison.Ordinal), sqlServer.IndexOf("[Quantity] must not be negative", StringComparison.Ordinal), "the check comes before the copy");
+        Assert.IsLessThan(sqlServer.IndexOf("INSERT INTO", StringComparison.Ordinal), sqlServer.IndexOf("[Pieces] must not be negative", StringComparison.Ordinal), "the check comes before the copy");
 
         string postgres = await Rendered("SP_Clone_v1.tt", Stock(SqlDialect.PostgreSql), project);
-        Expect.Contains(postgres, "AND \"src\".\"Quantity\" IS NOT NULL AND \"src\".\"Quantity\" < '0') THEN");
-        Expect.Contains(postgres, "RAISE EXCEPTION '\"Quantity\" must not be negative.';");
+        Expect.Contains(postgres, "AND \"src\".\"Pieces\" IS NOT NULL AND \"src\".\"Pieces\" < '0') THEN");
+        Expect.Contains(postgres, "RAISE EXCEPTION '\"Pieces\" must not be negative.';");
 
         string mySql = await Rendered("SP_Clone_v1.tt", Stock(SqlDialect.MySql), project);
-        Expect.Contains(mySql, "AND `src`.`Quantity` IS NOT NULL AND `src`.`Quantity` < 0) THEN");
-        Expect.Contains(mySql, "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '`Quantity` must not be negative.';");
+        Expect.Contains(mySql, "AND `src`.`Pieces` IS NOT NULL AND `src`.`Pieces` < 0) THEN");
+        Expect.Contains(mySql, "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '`Pieces` must not be negative.';");
         Expect.Contains(mySql, "DATE(`src`.`ShippedOn`) > CURDATE()");
 
         foreach (var dialect in new[] { SqlDialect.SqlServer, SqlDialect.PostgreSql, SqlDialect.MySql })
@@ -66,11 +66,11 @@ public class GuardsAndAttributesEverywhereTests
         var project = Project(Rules);
 
         string sqlServer = await Rendered("SP_Update_v1.tt", Stock(), project);
-        Expect.Contains(sqlServer, "TRY_CAST(@plngQuantity AS decimal(38, 10)) < 0 AND NOT EXISTS (SELECT 1 FROM [dbo].[Stock] WHERE [StockId] = @plngStockId AND [Quantity] = TRY_CAST(@plngQuantity AS decimal(38, 10))))");
+        Expect.Contains(sqlServer, "TRY_CAST(@plngPieces AS decimal(38, 10)) < 0 AND NOT EXISTS (SELECT 1 FROM [dbo].[Stock] WHERE [StockId] = @plngStockId AND [Pieces] = TRY_CAST(@plngPieces AS decimal(38, 10))))");
         Expect.Contains(sqlServer, "AND NOT EXISTS (SELECT 1 FROM [dbo].[Stock] WHERE [StockId] = @plngStockId AND CAST([ShippedOn] AS DATE) = TRY_CAST(@pdteShippedOn AS DATE))");
 
         string save = await Rendered("SP_Save_v1.tt", Stock(), project);
-        Expect.Contains(save, "@plngQuantity < 0 AND NOT EXISTS (SELECT 1 FROM [dbo].[Stock] WHERE [StockId] = @plngStockId AND [Quantity] = @plngQuantity))");
+        Expect.Contains(save, "@plngPieces < 0 AND NOT EXISTS (SELECT 1 FROM [dbo].[Stock] WHERE [StockId] = @plngStockId AND [Pieces] = @plngPieces))");
         string insert = await Rendered("SP_Insert_v1.tt", Stock(), project);
         Expect.DoesNotContain(insert, "NOT EXISTS (SELECT 1 FROM [dbo].[Stock] WHERE [StockId]");
 
@@ -130,16 +130,16 @@ public class GuardsAndAttributesEverywhereTests
     public async Task The_bulk_update_stops_and_undoes_a_rewrite_that_leaves_a_column_outside_its_rule()
     {
         var database = new DatabaseModel { DatabaseName = "Acme", SchemaName = "dbo", Dialect = SqlDialect.SqlServer, Tables = [Stock()] };
-        var project = Project(("BulkUpdateColumns", "Quantity"), ("BulkUpdateExpression", "{column} - 100"), ("NonNegativeColumns", "Quantity"));
+        var project = Project(("BulkUpdateColumns", "Pieces"), ("BulkUpdateExpression", "{column} - 100"), ("NonNegativeColumns", "Pieces"));
 
         string sql = await Rendered("SP_BulkUpdate_v1.tt", database, project);
 
         Expect.Contains(sql, "DECLARE @Changes1 TABLE ([Before] int NULL, [After] int NULL);");
-        Expect.Contains(sql, "UPDATE [dbo].[Stock] SET [Quantity] = [Quantity] - 100 OUTPUT deleted.[Quantity], inserted.[Quantity] INTO @Changes1 WHERE [Quantity] IS NOT NULL;");
+        Expect.Contains(sql, "UPDATE [dbo].[Stock] SET [Pieces] = [Pieces] - 100 OUTPUT deleted.[Pieces], inserted.[Pieces] INTO @Changes1 WHERE [Pieces] IS NOT NULL;");
         Expect.Contains(sql, "IF EXISTS (SELECT 1 FROM @Changes1 WHERE [After] IS NOT NULL AND [After] < 0 AND ([Before] IS NULL OR [Before] <> [After]))");
-        Expect.Contains(sql, "THROW 50000, 'Stock: [Quantity] must not be negative. (after the rewrite)', 1;");
+        Expect.Contains(sql, "THROW 50000, 'Stock: [Pieces] must not be negative. (after the rewrite)', 1;");
         Assert.IsLessThan(sql.IndexOf("COMMIT TRANSACTION", StringComparison.Ordinal), sql.IndexOf("(after the rewrite)", StringComparison.Ordinal), "the check comes before the commit");
-        Expect.DoesNotContain(await Rendered("SP_BulkUpdate_v1.tt", database, Project(("BulkUpdateColumns", "Quantity"), ("BulkUpdateExpression", "{column} - 100"))), "after the rewrite");
+        Expect.DoesNotContain(await Rendered("SP_BulkUpdate_v1.tt", database, Project(("BulkUpdateColumns", "Pieces"), ("BulkUpdateExpression", "{column} - 100"))), "after the rewrite");
     }
 
     // ------------------------------------------------------------------ attributes

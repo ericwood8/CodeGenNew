@@ -68,7 +68,7 @@
         string Gate(string jsx) => gated ? "{canWrite && " + jsx + "}" : jsx;
         bool nameActive = form.IsNameActive;   // a Name and an IsActive column: the whole list is read, narrowed by a name box and an Active only check box on the page, with no paging or sort
         string problemCall = odata ? "problemText" : "problemDetail";   // reads the API's own words from a problem answer
-        bool partyTaken = !odata && (PartyScreens.SaysTaken(Model, Project) || ManufacturerNumberScreens.HasBox(Model, Project) || OrderQuantityScreens.HasBox(Model, Project) || TableShapes.For(Model, Project).DefaultRow is not null);   // an identifier pair or a manufacturer number another row holds, and a default row that cannot move, are refused (409) in the API's own words
+        bool partyTaken = !odata && (PartyScreens.SaysTaken(Model, Project) || ManufacturerNumberScreens.HasBox(Model, Project) || OrderQuantityScreens.HasBox(Model, Project) || TableShapes.For(Model, Project).DefaultRow is not null || CodeGenNew.Core.Shipping.ShipmentPlan.IsItem(Model.TableName, Project) || CodeGenNew.Core.Shipping.ShipmentPlan.IsShipment(Model.TableName, Project));   // an identifier pair or a manufacturer number another row holds, and a default row that cannot move, are refused (409) in the API's own words
         string pageName = odata ? baseName + "ODataPage" : baseName + "Page";
         string apiVar = odata ? ReactNames.ODataApiVar(Model.TableName) : ReactNames.ApiVar(Model.TableName);
         string apiFile = odata ? ReactNames.ODataApiFile(Model.TableName) : ReactNames.ApiFile(Model.TableName);
@@ -117,6 +117,7 @@
         var gridColumns = form.GridColumns;
         IReadOnlyList<ColumnModel> sortableColumns = nameActive ? [] : columnList.Where(c => c.Sortable).Select(c => c.Column).ToList();
         bool canClone = form.CanClone;
+        bool undoDelete = !oneRow && !odata && UndoScreens.Applies(Model, Project);   // the row just deleted is saved again by Undo
         var formPages = form.Pages;
         bool tabbed = form.IsTabbed;
 
@@ -286,6 +287,7 @@
         }
         if (!oneRow) T("  const [loaded, setLoaded] = useState(false); // true once a page has arrived, so \"Nothing found.\" is not shown while waiting");
         T("  const [error, setError] = useState<string | null>(null);");
+        if (undoDelete) T($"  const [undoRow, setUndoRow] = useState<{baseName} | null>(null); // the row just deleted, for Undo");
         bool makerBox = !oneRow && ManufacturerNumberScreens.HasBox(Model, Project);   // ManufacturerNumberTables: find by number, and the address that opens a product
         if (makerBox)
             foreach (string line in ManufacturerNumberScreens.ReactHandlers(apiVar, setList, !nameActive)) T(line);
@@ -306,6 +308,9 @@
         bool shipBox = !oneRow && CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project);   // ShipmentTables: the shipping bar
         if (shipBox)
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactHandlers(apiVar)) T(line);
+        bool packBox = !oneRow && CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project);   // PackingTables: the packing bar
+        if (packBox)
+            foreach (string line in CodeGenNew.Core.Packing.PackingScreens.ReactHandlers(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!, apiVar)) T(line);
         bool paymentBox = !oneRow && PaymentScreens.HasBox(Model, Project);   // InstallmentTables: what the installments of a document come to, over the REST route on the OData page too
         if (paymentBox)
             foreach (string line in PaymentScreens.ReactHandlers(apiVar)) T(line);
@@ -493,7 +498,9 @@
         {
         T($"  const deleteRow = async (id: {keyTs}): Promise<void> => {{");
         T("    try {");
+        if (undoDelete) T($"      const removed = {listName}.find((row) => row.{keyProp} === id);");
         T($"      await {apiVar}.delete(id);");
+        if (undoDelete) T("      setUndoRow(removed ?? null);");
         T($"      {setList}((rows) => rows.filter((row) => row.{keyProp} !== id));");
         T("      load(page); // read the page again: the total, the rows that move up and the last page all change");
         T("    } catch (err) {");
@@ -517,6 +524,20 @@
         T("      await deleteRow(id);");
         T("    });");
         T("  };");
+        if (undoDelete)
+        {
+            T();
+            T("  const undoDelete = async (): Promise<void> => {");
+            T("    if (!undoRow) return;");
+            T("    try {");
+            T($"      await {apiVar}.create({{ ...undoRow, {keyProp}: 0 }});");
+            T("      setUndoRow(null);");
+            T("      load(page);");
+            T("    } catch {");
+            T($"      setError('{UndoScreens.FailedText}');");
+            T("    }");
+            T("  };");
+        }
         }
         if (canClone && !oneRow)
         {
@@ -878,6 +899,8 @@
             foreach (string line in CatalogScreens.ReactBox()) T(line);
         if (shipBox)
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactBox()) T(line);
+        if (packBox)
+            foreach (string line in CodeGenNew.Core.Packing.PackingScreens.ReactBox(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!)) T(line);
         if (paymentBox)
             foreach (string line in PaymentScreens.ReactBox()) T(line);
         if (taxBox)
@@ -891,6 +914,7 @@
         }
         T();
         T("      {error && !selectedRow && <p>{error}</p>}"); // while the dialog is open the error shows inside it
+        if (undoDelete) T($"      {{undoRow && !selectedRow && <p role=\"status\">{UndoScreens.DeletedText} <button type=\"button\" onClick={{() => void undoDelete()}}>{UndoScreens.Caption}</button></p>}}");
         T();
         if (!oneRow)
         {
@@ -1030,7 +1054,7 @@
         else
         {
         T("        <dialog");
-        T("          ref={(el) => { if (el && !el.open) el.showModal(); }}");
+        T("          ref={(el) => { if (el && !el.open) { el.showModal(); el.querySelector<HTMLElement>(':is(input, select, textarea):not([type=hidden]):not([readonly]):not([disabled])')?.focus(); } }}");
         T("          onCancel={(event) => { event.preventDefault(); cancel(); }}");
         T("        >");
         }

@@ -57,6 +57,7 @@
     bool roleMenu = TenantPlan.HasDesktopRoles(Project) || features || tokenPages.Count > 0 || usagePages.Count > 0;
     var sb = new StringBuilder();
     void Line(string text = "") => sb.Append(text).Append('\n');
+    Line("@@@FILE MainWindow.Screens.cs@@@");
 
     Line($"using {viewNamespace};");
     if (dashboard || stripTables.Count > 0 || roleMenu || screens.Any(HasBar))
@@ -107,6 +108,7 @@
             Line($"        if (DesktopSession.HasRole([{CSharpText.Quote(Project.AuthAdminRole)}]))\n            NavView.MenuItems.Add(new NavigationViewItem {{ Content = \"{tokenPage.Label}\", Tag = \"{tokenPage.Name}\" }});");
         foreach (var usagePage in usagePages)
             Line($"        if (DesktopSession.HasRole([{CSharpText.Quote(Project.AuthAdminRole)}]))\n            NavView.MenuItems.Add(new NavigationViewItem {{ Content = \"{usagePage.Label}\", Tag = \"{usagePage.Name}\" }});");
+        Line("        NavView.MenuItems.Add(new NavigationViewItem { Content = \"" + AboutScreens.Title + "\", Tag = \"" + AboutScreens.Tag + "\" });");   // every app has an About page
         Line("    }");
     }
     else
@@ -129,6 +131,7 @@
             Line(membersLine);
         if (subscription)
             Line(subscriptionLine);
+        Line("        NavView.MenuItems.Add(new NavigationViewItem { Content = \"" + AboutScreens.Title + "\", Tag = \"" + AboutScreens.Tag + "\" });");   // every app has an About page
         Line("    }");
     }
     Line();
@@ -205,9 +208,12 @@
         Line($"            \"{tokenPage.Name}\" => new {TokenDesktopCode.PageClass(tokenPage)}(_context),");
     foreach (var usagePage in usagePages)
         Line($"            \"{usagePage.Name}\" => new {usagePage.PageClass}(_context),");
+    Line("            \"" + AboutScreens.Tag + "\" => new AboutPage(),");
     Line("            _ => MainContent.Content");
     Line("        };");
     Line("    }");
     Line("}");
+    Line($"@@@FILE {Project.ViewsFolder ?? "Views"}/AboutPage.cs@@@");
+    sb.Append(AboutScreens.DesktopPage(viewNamespace, Project));
     Write(sb.ToString());
 #>

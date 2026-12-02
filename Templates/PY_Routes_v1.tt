@@ -174,6 +174,11 @@
     var stockLevel = log || tenantTable ? null : PythonStockWriter.LevelFor(StockPlan.ForLevel(Model, Project), t);   // StockTables: the level table refuses a change of the quantities by hand
     // ShipmentTables: the shipment's module checks every write of the shipments, their items, the order and its lines, and has the routes open, ship-open, slip and tracking
     var shippingNames = log || tenantTable ? null : PythonShipmentWriter.NamesFor(ShipmentPlan.ForShipment(Model, Project), Project);
+    // PackingTables: the unit table has the roll-up, check and packing list routes and the content table the checks of a save
+    var packUnitNames = log || tenantTable ? null : PythonPackingWriter.NamesFor(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project), Project);
+    var packContentNames = log || tenantTable ? null : PythonPackingWriter.NamesFor(CodeGenNew.Core.Packing.PackingPlan.ForContent(Model, Project), Project);
+    var packItemNames = log || tenantTable ? null : PythonPackingWriter.NamesFor(CodeGenNew.Core.Packing.PackingPlan.ForItem(Model, Project), Project);
+    var packNames = packUnitNames ?? packContentNames;
     var catalogNames = log || tenantTable ? null : PythonCatalogWriter.NamesFor(CatalogPlan.ForProduct(Model, Project), t, Project);   // FacetTables: the product table also has the facets and narrow routes
     string TenantRefusal(string row) => tenantTable ? $"    refuse_other_tenant_row({row}.{key}, user)"
         : people ? $"    refuse_non_member(session, {row}.{key}, user)"
@@ -304,8 +309,8 @@
     // a foreign key may only name a row the caller can see (a tenant's or an owner's)
     var foreignDatabase = CodeGenNew.Core.References.ForeignRowWords.Applies(Project) && !log ? RatePlan.Remembered(Project) : null;
     var foreignRows = foreignDatabase is null ? new List<CodeGenNew.Core.References.ForeignRow>() : CodeGenNew.Core.References.ForeignRowPlan.For(Model, Project, foreignDatabase).ToList();
-    Line("from fastapi import " + string.Join(", ", new[] { "APIRouter", "Depends" }.Concat(search || priceNames is not null || effNames is not null || contentNames is not null || rateNames is not null || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null || payNames?.HasRoute == true || stockNames is not null || catalogNames is not null || shippingNames is not null ? ["Query"] : []).Concat(log && payNames?.Kind != PythonPaymentWriter.Kind.Ledger ? [] : ["Response"])));
-    if (shippingNames is not null)
+    Line("from fastapi import " + string.Join(", ", new[] { "APIRouter", "Depends" }.Concat(search || priceNames is not null || effNames is not null || contentNames is not null || rateNames is not null || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null || payNames?.HasRoute == true || stockNames is not null || catalogNames is not null || shippingNames is not null || packNames is not null ? ["Query"] : []).Concat(log && payNames?.Kind != PythonPaymentWriter.Kind.Ledger ? [] : ["Response"])));
+    if (shippingNames is not null || packUnitNames is not null)
         Line("from fastapi.responses import HTMLResponse");
     if (makerRedirect)
         Line("from fastapi.responses import RedirectResponse");
@@ -385,6 +390,12 @@
             Line($"from app.models.{related.Module} import {related.Class}");
     if (shippingNames is not null)
         foreach (var import in PythonShipmentWriter.Imports(shippingNames))
+            Line(import);
+    if (packNames is not null)
+        foreach (var import in PythonPackingWriter.Imports(packNames, packUnitNames is not null))
+            Line(import);
+    if (packItemNames is not null && packNames is null)
+        foreach (var import in PythonPackingWriter.ItemImports(packItemNames))
             Line(import);
     if (makerNames?.Numbers is { } makerNumbers)
         Line($"from app.models.{makerNumbers.Module} import {makerNumbers.Class}");
@@ -660,6 +671,12 @@
         Line();
         Line(PythonShipmentWriter.Helpers(shippingNames).TrimEnd('\n'));
     }
+    if (packNames is not null)
+    {
+        Line();
+        Line();
+        Line((packUnitNames is not null ? PythonPackingWriter.UnitHelpers(packNames) : PythonPackingWriter.ContentHelpers(packNames)).TrimEnd('\n'));
+    }
     if (stockLevel is not null)
     {
         Line();
@@ -798,6 +815,18 @@
     {
         Line();
         Line(PythonShipmentWriter.Routes(shippingNames, readDepends, userParameter, writeDepends).TrimEnd('\n'));
+        Line();
+    }
+    if (packItemNames is not null && packNames is null)
+    {
+        Line();
+        Line();
+        Line(PythonPackingWriter.ItemHelpers(packItemNames).TrimEnd('\n'));
+    }
+    if (packUnitNames is not null)
+    {
+        Line();
+        Line(PythonPackingWriter.Routes(packUnitNames, readDepends, userParameter).TrimEnd('\n'));
         Line();
     }
     if (totalsNames is not null)
@@ -1069,6 +1098,8 @@
         Line($"    row.{defNames.Flag} = settle_default(session, None, {PythonDefaultWriter.GroupArgument(defNames, a => "body." + a)}, body.{defNames.Flag})");
     if (orderNames is not null)
         Line(PythonOrderQuantityWriter.CreateLine);
+    if (packNames is not null)
+        Line(PythonPackingWriter.CreateLine(packNames, packUnitNames is not null));
     if (foreignRows.Count > 0)
         Line("    refuse_foreign_rows(session, user, row)");
     Line("    session.add(row)");
@@ -1210,6 +1241,10 @@
     Line("        setattr(row, name, value)");
     if (orderNames is not null)
         Line(PythonOrderQuantityWriter.UpdateLine);
+    if (packNames is not null)
+        Line(PythonPackingWriter.UpdateLine(packNames, packUnitNames is not null));
+    else if (packItemNames is not null)
+        Line(PythonPackingWriter.ItemUpdateLine);
     if (makerNames is not null)
     {
         Line("    check_manufacturer_number(session, row)");

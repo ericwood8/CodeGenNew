@@ -483,7 +483,7 @@ CREATE TABLE dbo.PaymentTransaction (
 );
 GO
 
--- 20. Shipments and split fulfilment
+-- 20. Shipments and split fulfillment
 IF OBJECT_ID('dbo.Shipment', 'U') IS NULL
 CREATE TABLE dbo.Shipment (
     ShipmentId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Shipment PRIMARY KEY,

@@ -431,6 +431,13 @@ public sealed partial class <#= table #>DetailMasterDialog : ContentDialog
             args.Cancel = true;
         }
 <# } #>
+<# if (CodeGenNew.Core.Packing.PackingPlan.IsListed(Model.TableName, Project)) { #>
+        catch (PackingRuleException refused)
+        {
+            ViewModel.ErrorMessage = refused.Message;   // PackingTables: the rules refused the save and nothing was written
+            args.Cancel = true;
+        }
+<# } #>
         finally
         {
             deferral.Complete();

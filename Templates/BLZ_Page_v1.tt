@@ -180,6 +180,7 @@
         var childLookups = children.SelectMany(ch => ch.Lookups).GroupBy(l => l.Field).Select(g => g.First()).ToList();
         var readOnlyChildren = children.Where(ch => !ch.IsEditable).ToList();
         var editableChildren = children.Where(ch => ch.IsEditable).ToList();
+        bool undoDelete = !oneRow && !logOnly && !odata && !nameActive && children.Count == 0 && UndoScreens.Applies(Model, Project);   // the row just deleted is saved again by Undo
         // the boxes of an editable child row are the Components' (a money box, a type-ahead), so the page needs that namespace for them too
         bool childBoxesNeedComponents = editableChildren.Any(ch => ch.EditColumns.Any(c => ch.Grid.IsMoneyInput(c) || ch.Grid.Lookups.Any(l => l.TypeAhead && l.ColumnName.EqualsIgnoreCase(c.Name))));
 
@@ -283,6 +284,13 @@
             L($"<DashboardStrip Table=\"{Model.TableName}\" />");   // BLZ_Dashboard: shows nothing for a table with no cards
         L($"<h1>{heading}</h1>");
         if (!oneRow && !logOnly) L(Gate("", "<button type=\"button\" @onclick=\"Add\">Add New</button>"));
+        if (undoDelete)
+        {
+            L("@if (deleted is not null)");
+            L("{");
+            L($"    <p role=\"status\">{UndoScreens.DeletedText} <button type=\"button\" @onclick=\"UndoAsync\">{UndoScreens.Caption}</button></p>");
+            L("}");
+        }
         if (TableShapes.For(Model, Project).Asset is not null)
             L(Gate("", $"<label>{AssetScreens.UploadCaption} <InputFile OnChange=\"UploadAsync\"{(AssetScreens.Accept(Project).Length > 0 ? $" accept=\"{AssetScreens.Accept(Project)}\"" : "")} /></label>"));
         if (treeScreen is not null) L(CodeGenNew.Core.Trees.TreeScreens.BlazorButton);
@@ -356,6 +364,9 @@
         bool shipBox = !oneRow && !nameActive && CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project);   // ShipmentTables: the shipping bar
         if (shipBox)
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.BlazorBox()) L(line);
+        bool packBox = !oneRow && !nameActive && CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project);   // PackingTables: the packing bar
+        if (packBox)
+            foreach (string line in CodeGenNew.Core.Packing.PackingScreens.BlazorBox(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!)) L(line);
         bool paymentBox = !oneRow && !nameActive && PaymentScreens.HasBox(Model, Project);   // InstallmentTables: what the installments of a document come to, over the REST route on the OData page too
         if (paymentBox)
             foreach (string line in PaymentScreens.BlazorBox()) L(line);
@@ -1647,6 +1658,8 @@
         L("        try");
         L("        {");
         L("            await Client.DeleteAsync(item.§K);");
+        if (undoDelete)
+            L("            deleted = item;");
         L($"            await {reload};");
         L("        }");
         L("        catch (ApiException ex)");
@@ -1656,6 +1669,26 @@
         L("        }");
         L("        catch (HttpRequestException) { message = \"Problem while deleting!\"; }");
         L("    }");
+        if (undoDelete)
+        {
+            L();
+            L("    // The row just deleted is saved again from what the page held (it gets a new key).");
+            L("    private §T? deleted;");
+            L();
+            L("    private async Task UndoAsync()");
+            L("    {");
+            L("        if (deleted is null) return;");
+            L("        try");
+            L("        {");
+            L("            deleted.§K = 0;");
+            L("            await Client.CreateAsync(deleted);");
+            L("            deleted = null;");
+            L($"            await {reload};");
+            L("        }");
+            L("        catch (ApiException) { message = \"" + UndoScreens.FailedText + "\"; }");
+            L("        catch (HttpRequestException) { message = \"" + UndoScreens.FailedText + "\"; }");
+            L("    }");
+        }
         if (canClone)
         {
             L();
@@ -1692,6 +1725,8 @@
             foreach (string line in PriceScreens.BlazorHandlers("Client", priceHandlers)) L(line);
         if (shipBox)
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.BlazorHandlers(odata ? "ShapeClient" : "Client")) L(line);
+        if (packBox)
+            foreach (string line in CodeGenNew.Core.Packing.PackingScreens.BlazorHandlers(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!, odata ? "ShapeClient" : "Client")) L(line);
         if (paymentBox)
             foreach (string line in PaymentScreens.BlazorHandlers("Client")) L(line);
         if (paidBox)

@@ -193,7 +193,7 @@ export function RowShapeDialog<Row extends object>({ title, columns, idKey, load
   };
 
   return (
-    <dialog ref={(el) => { if (el && !el.open) el.showModal(); }} onCancel={(event) => { event.preventDefault(); close(); }}>
+    <dialog ref={(el) => { if (el && !el.open) { el.showModal(); el.querySelector<HTMLElement>(':is(input, select, textarea):not([type=hidden]):not([readonly]):not([disabled])')?.focus(); } }} onCancel={(event) => { event.preventDefault(); close(); }}>
       <h2>{title}</h2>
       {validOn && (
         <label>Valid on <input type="date" value={day} onChange={(event) => { if (event.target.value) setDay(event.target.value); }} /></label>
@@ -261,7 +261,7 @@ export function TreeDialog({ title, load, maxDepth, onAddChild, onClose }: {
   });
 
   return (
-    <dialog ref={(el) => { if (el && !el.open) el.showModal(); }} onCancel={(event) => { event.preventDefault(); onClose(); }}>
+    <dialog ref={(el) => { if (el && !el.open) { el.showModal(); el.querySelector<HTMLElement>(':is(input, select, textarea):not([type=hidden]):not([readonly]):not([disabled])')?.focus(); } }} onCancel={(event) => { event.preventDefault(); onClose(); }}>
       <h2>{title}</h2>
       {error && <p role="alert">{error}</p>}
       <div>

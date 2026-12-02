@@ -507,6 +507,9 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, IHostEn
 <# if (Project.ShipmentTables.Length > 0) { #>
             ShipmentRuleException rule => ApiProblems.Problem(StatusCodes.Status409Conflict, "<#= CodeGenNew.Core.Shipping.ShipmentWords.RuleType #>", "<#= CodeGenNew.Core.Shipping.ShipmentWords.RuleTitle #>", rule.Message),
 <# } #>
+<# if (Project.PackingTables.Length > 0) { #>
+            PackingRuleException packing => ApiProblems.Problem(StatusCodes.Status400BadRequest, packing.Type, packing.Title, packing.Message),
+<# } #>
             DbUpdateException update => ApiProblems.Describe(update),
 <# if (dialect == SqlDialect.Sqlite) { #>
             Microsoft.Data.Sqlite.SqliteException refused when ApiProblems.IsRefusal(refused) => ApiProblems.Describe(new DbUpdateException(refused.Message, refused)),

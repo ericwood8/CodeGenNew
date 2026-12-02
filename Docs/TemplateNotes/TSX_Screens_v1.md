@@ -22,3 +22,7 @@ A master-detail screen whose child table has no screen is named in a comment at 
 **Sign-in** (`Auth=true`): with `ReadRoles` or `TableReadRoles` the entries of the tables whose reads are limited carry `roles: ['Administrator', 'Hr']`; the Shell hides them from the menu and `RequireAuth` sends another role to the start page. See `TSX_EssentialAuth_v1.md`.
 
 With `ManufacturerNumberTables` it also exports `addressRoutes` (`<screen>/by/:manufacturer/*`), which `App.tsx` routes without a menu entry. An app written before the setting needs its `App.tsx` written again (`--replace`).
+
+## About page
+
+Every app gets an About page as the last entry of the main menu (the application name, its version and the generator), written with the screens by this template from `AboutScreens`; it does not depend on any setting.

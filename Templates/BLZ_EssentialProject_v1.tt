@@ -130,6 +130,26 @@ await builder.Build().RunAsync();
                 if (box.validity.valid && box.matches(':invalid')) box.setCustomValidity('');
         }, true);
     </script>
+    <script>
+        // A dialog (role="dialog") puts the cursor in its first editable box when it opens, and Escape presses the Cancel (or Close) button of the topmost one.
+        const editableBox = ':is(input, select, textarea):not([type=hidden]):not([readonly]):not([disabled])';
+        new MutationObserver(records => {
+            for (const record of records)
+                for (const node of record.addedNodes) {
+                    if (node.nodeType !== 1) continue;
+                    const dialog = node.matches('[role=dialog]') ? node : node.querySelector('[role=dialog]');
+                    if (dialog) dialog.querySelector(editableBox)?.focus();
+                }
+        }).observe(document.body, { childList: true, subtree: true });
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || event.defaultPrevented) return;
+            const dialogs = document.querySelectorAll('[role=dialog]');
+            const cancel = [...(dialogs[dialogs.length - 1]?.querySelectorAll('button') ?? [])].reverse().find(button => /^(Cancel|Close)$/.test(button.textContent.trim()));
+            if (!cancel) return;
+            event.preventDefault();
+            cancel.click();
+        });
+    </script>
 <# if (Project.ShipmentTables.Length > 0) { #>
     <script>
         // Shipments (ShipmentTables): the page hands the packing slip over and the browser shows it in a window of its own, to print.

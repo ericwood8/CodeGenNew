@@ -50,3 +50,7 @@ cd <ProjectName>.Uno   && dotnet run -f net11.0-desktop
 The second round (sign-in, guarded columns, master-detail dialog, dashboard, junction editor, OData page) was checked the same way, each in its own note: the sign-in page with a wrong and a right password, the screens without write buttons for a non-administrator, the guard note for a non-manager, an Item dialog with its two child grids and the child's own dialog from Edit, the dashboard's cards and bar lists, a junction editor moving a tag in and out of a SQLite table, and an OData list page with a search.
 
 **Grid control.** `WinUI3Grid=TableView` also applies to the Uno list page (`UNO_MasterScreen`): the same `WinUI.TableView` table as the WinUI3 page (columns built in code, a template Actions column, the API sorts, numbers right-aligned, widths kept in `GridWidths.json`), with `WinUI.TableView` added to the Uno project by `UNO_EssentialProject` (regenerate it with replace) and the width store written by `UNO_GridColumns`. The Uno build of the control has no `CanGroupColumns`, so the page does not set it. Checked on the desktop head (UI Automation) and the browser head (a screenshot) over a scratch SQLite API: rows, a descending sort with the arrow, a column resize kept, the Edit dialog.
+
+## About page
+
+Every app gets an About page as the last entry of the main menu (the application name, its version and the generator), written with the screens by this template from `AboutScreens`; it does not depend on any setting.

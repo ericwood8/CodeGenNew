@@ -61,7 +61,7 @@
 
         L($"@@@FILE {apiFolder}/{stem}Api.ts@@@");
         L(TableShapes.For(Model, Project).Asset is not null ? "import { downloadFile, fetchBlob, lookupQuery, request, uploadFile } from './client';"
-            : CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project) ? "import { fetchBlob, lookupQuery, request } from './client';" : "import { lookupQuery, request } from './client';");
+            : CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project) || CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project) ? "import { fetchBlob, lookupQuery, request } from './client';" : "import { lookupQuery, request } from './client';");
         L($"import type {{ {baseName} }} from '../{modelsFolder}/{stem}';");
         L();
         L($"const apiUrl = '{apiPrefix}/{stem.Pluralize()}';");
@@ -218,6 +218,8 @@
         }
         if (CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project))
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactApiLines()) L(line);
+        if (CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project))
+            foreach (string line in CodeGenNew.Core.Packing.PackingScreens.ReactApiLines(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!)) L(line);
         if (StockScreens.HasBox(Model, Project))
         {
             L();

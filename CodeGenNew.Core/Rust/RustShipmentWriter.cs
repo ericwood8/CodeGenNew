@@ -45,7 +45,7 @@ public static class RustShipmentWriter
             ("§O_STATUS_FIELD", O(s.OrderStatus)),
             ("§SHIPMENT_TABLE", n.Shipment.Table), ("§ITEM_TABLE", n.Item.Table), ("§LINE_TABLE", n.Line.Table), ("§ORDER_TABLE", n.Order.Table),
             ("§SHIPMENT_LIST", n.Shipment.SelectList), ("§ITEM_LIST", n.Item.SelectList), ("§LINE_LIST", n.Line.SelectList), ("§ORDER_LIST", n.Order.SelectList),
-            ("§SQ_KEY", Q(s.Key)), ("§SQ_ORDER", Q(s.Order)), ("§SQ_STATUS", Q(s.Status)), ("§IQ_KEY", Q(s.ItemKey)), ("§IQ_SHIPMENT", Q(s.ItemShipment)),
+            ("§SQ_KEY", Q(s.Key)), ("§SQ_ORDER", Q(s.Order)), ("§SQ_STATUS", Q(s.Status)), ("§IQ_KEY", Q(s.ItemKey)), ("§IQ_SHIPMENT", Q(s.ItemShipment)), ("§IQ_QTY", Q(s.Quantity)),
             ("§LQ_KEY", Q(s.LineKey)), ("§LQ_ORDER", Q(s.LineOrder)), ("§OQ_KEY", Q(s.OrderKey)), ("§OQ_STATUS", Q(s.OrderStatus)),
             ("§SHIPMENT", n.Shipment.Struct), ("§ITEM", $"crate::models::{n.Item.Module}::{n.Item.Struct}"), ("§LINE", $"crate::models::{n.Line.Module}::{n.Line.Struct}"), ("§ORDER", $"crate::models::{n.Order.Module}::{n.Order.Struct}"),
             ("§ROUTE", n.Shipment.Route),
@@ -56,7 +56,7 @@ public static class RustShipmentWriter
             ("§RULE_TYPE", Text(ShipmentWords.RuleType)), ("§RULE_TITLE", Text(ShipmentWords.RuleTitle)), ("§BAD_TYPE", Text(ShipmentWords.InvalidType)), ("§BAD_TITLE", Text(ShipmentWords.InvalidTitle)),
             ("§W_ORDER", Text(ShipmentWords.NeedsOrder)), ("§W_CARRIER", Text(ShipmentWords.NeedsCarrier)), ("§W_NO_ORDER", Text(ShipmentWords.OrderMissing)),
             ("§W_STATUS", Text(ShipmentWords.OrderNotShippable)), ("§W_NOTHING", Text(ShipmentWords.NothingOpen)), ("§W_OVER", Text(ShipmentWords.OverShipped)),
-            ("§W_WRONG", Text(ShipmentWords.WrongOrder)), ("§W_DERIVED", Text(ShipmentWords.DerivedStatus)),
+            ("§W_WRONG", Text(ShipmentWords.WrongOrder)), ("§W_ZERO", Text(ShipmentWords.ZeroShipped)),("§W_DERIVED", Text(ShipmentWords.DerivedStatus)),
             ("§STYLE", Text(ShipmentWriter.SlipStyle)),
         ]);
     }
@@ -186,6 +186,12 @@ pub(crate) async fn settle_order(tx: &mut sqlx::Transaction<'_, crate::support::
     let (lines, wrong) = order_lines(tx, order).await?;
     if wrong {
         return Err(shipment_rule(§W_WRONG));
+    }
+    let mut zero = sqlx::QueryBuilder::<crate::support::Db>::new(r#"SELECT COUNT(*) FROM §ITEM_TABLE WHERE §IQ_QTY <= 0 AND §IQ_SHIPMENT IN (SELECT §SQ_KEY FROM §SHIPMENT_TABLE WHERE §SQ_ORDER = "#);
+    zero.push_bind(order);
+    zero.push(")");
+    if zero.build_query_scalar::<i64>().fetch_one(&mut **tx).await? > 0 {
+        return Err(shipment_rule(§W_ZERO));
     }
     if lines.iter().any(|line| line.allocated > line.ordered) {
         return Err(shipment_rule(§W_OVER));

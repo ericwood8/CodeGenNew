@@ -1,4 +1,5 @@
 using CodeGenNew.Core.Allowance;
+using CodeGenNew.Core.Api;
 using CodeGenNew.Core.Catalog;
 using CodeGenNew.Core.Manufacturer;
 using System.Text.RegularExpressions;
@@ -6,6 +7,7 @@ using CodeGenNew.Core.Party;
 using CodeGenNew.Core.Payment;
 using CodeGenNew.Core.Price;
 using CodeGenNew.Core.Rate;
+using CodeGenNew.Core.Packing;
 using CodeGenNew.Core.Shipping;
 using CodeGenNew.Core.Stock;
 using CodeGenNew.Core.Tax;
@@ -32,7 +34,7 @@ public static class DatabaseShapeDetector
         {
             foreach (var s in TableShapeDetector.Of(table, project))
                 yield return new(table.TableName, s);
-            foreach (var s in new[] { Polymorphic(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Cart(table, database, project), SavedList(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Shipments(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
+            foreach (var s in new[] { Polymorphic(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Cart(table, database, project), SavedList(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Shipments(table, database, project), Packing(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
                 Approval(table, database, project), RateDocument(table, database, project), DocumentTotals(table, database, project) })
                 if (s is not null)
                     yield return new(table.TableName, s);
@@ -439,8 +441,26 @@ public static class DatabaseShapeDetector
         var entry = new ShipmentPlan.Entry(table.TableName, table.TableName + "Item", ShipmentPlan.DefaultQuantity, ShipmentPlan.DefaultQuantity);
         if (ShipmentPlan.Resolve(entry, project, database, out _) is not { } shape)
             return null;
-        return Payment("ShipmentTables", "Shipments and split fulfilment", $"{table.TableName}:{shape.Item.TableName}", $"{shape.Item.TableName} ships a quantity of {shape.Line.TableName} rows of one {shape.OrderTable.TableName}",
+        return Payment("ShipmentTables", "Shipments and split fulfillment", $"{table.TableName}:{shape.Item.TableName}", $"{shape.Item.TableName} ships a quantity of {shape.Line.TableName} rows of one {shape.OrderTable.TableName}",
             p => ShipmentPlan.Problems(database, p), table.TableName, project, project.ShipmentTables);
+    }
+
+    private static readonly string[] PackingNames = ["Unit", "Package", "Pallet", "Carton", "Container", "Packaging"];
+
+    /// <summary> A table named like a packing unit that holds units of its own kind (a nullable key to itself) and has a <c>&lt;Table&gt;Item</c> table of what it holds. The unit table must also be listed in <c>TreeTables</c>, which the suggestion adds when it checks the setting. </summary>
+    private static ShapeSuggestion? Packing(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (PackingPlan.IsListed(table.TableName, project) || !PackingNames.Any(table.TableName.ContainsIgnoreCase)
+            || !table.ForeignKeys.Any(f => f.ReferencedTable.EqualsIgnoreCase(table.TableName) && f.ReferencingColumns.Count == 1 && table.FindColumn(f.ReferencingColumns[0]) is { IsNullable: true }))
+            return null;
+        string content = table.TableName + "Item";
+        if (!database.Tables.Any(t => t.TableName.EqualsIgnoreCase(content)))
+            return null;
+        string tree = table.ForeignKeys.First(f => f.ReferencedTable.EqualsIgnoreCase(table.TableName)).ReferencingColumns[0];
+        var listed = project.WithOverrides([new("PackingTables", string.Join(",", project.PackingTables.Append(table.TableName))), new("TreeTables", string.Join(",", project.TreeTables.Append(TreePlan.IsListed(table.TableName, project) ? null : table.TableName + ":" + tree).OfType<string>()))]);
+        string? problem = PackingPlan.Problems(database, listed).FirstOrDefault(p => p.StartsWith($"PackingTables: {table.TableName}", StringComparison.OrdinalIgnoreCase)) ?? TreePlan.Problem(table, listed);
+        string why = $"{table.TableName} holds units of its own kind and {content} says what each holds, which look like packing units (a pallet that holds cartons that hold items); {table.TableName} is also listed in TreeTables";
+        return new ShapeSuggestion("Packing hierarchy", "PackingTables", table.TableName, problem is null, problem is null ? why : $"{why}, but {problem}");
     }
 
     /// <summary> A document line with a key to a tax category table, a tax rate, a taxable amount and a tax amount. </summary>

@@ -56,8 +56,11 @@ check("deleting the primary name hands the mark on", flag("/api/partynames", n1,
 
 # contact methods: one preferred per party and type
 c1 = made("/api/contactmethods", {"partyId": party, "methodType": "email", "value": "a@" + tag.lower() + ".test", "isPreferred": False}, "contactMethodId")
-c2 = made("/api/contactmethods", {"partyId": party, "methodType": "email", "value": "b@" + tag.lower() + ".test", "isPreferred": True}, "contactMethodId")
-check("a contact method saved with the mark takes it from the other of its type", flag("/api/contactmethods", c2, "isPreferred") is True and flag("/api/contactmethods", c1, "isPreferred") is False)
+refused = client.post("/api/contactmethods", json={"contactMethodId": 0, "partyId": party, "methodType": "email", "value": "b@" + tag.lower() + ".test", "isPreferred": True})
+check("a contact method saved with the mark is refused while the other of its type holds it", refused.status_code == 409 and flag("/api/contactmethods", c1, "isPreferred") is True, refused.text)
+c2 = made("/api/contactmethods", {"partyId": party, "methodType": "email", "value": "b@" + tag.lower() + ".test", "isPreferred": False}, "contactMethodId")
+check("make-default moves the preferred method", client.post(f"/api/contactmethods/{c2}/make-default").status_code in (200, 204)
+      and flag("/api/contactmethods", c2, "isPreferred") is True and flag("/api/contactmethods", c1, "isPreferred") is False)
 c3 = made("/api/contactmethods", {"partyId": party, "methodType": "phone", "value": "555 " + tag, "isPreferred": False}, "contactMethodId")
 check("each type has its own preferred method", flag("/api/contactmethods", c3, "isPreferred") is True and flag("/api/contactmethods", c2, "isPreferred") is True)
 c4 = made("/api/contactmethods", {"partyId": other, "methodType": "email", "value": "c@" + tag.lower() + ".test", "isPreferred": False}, "contactMethodId")

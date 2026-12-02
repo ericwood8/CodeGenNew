@@ -616,6 +616,7 @@ export abstract class CrudScreen<T, K extends number | string = number> implemen
   @ViewChild('editDialog') set editDialog(element: ElementRef<HTMLDialogElement> | undefined) {
     if (element && !element.nativeElement.open) {
       element.nativeElement.showModal();
+      setTimeout(() => element.nativeElement.querySelector<HTMLElement>(':is(input, select, textarea):not([type=hidden]):not([readonly]):not([disabled])')?.focus());
       // the fields take their values a moment after the dialog is in the page
       const form = element.nativeElement.querySelector('form');
       if (form && !this.adding && this.storedValues === null) setTimeout(() => { if (this.storedValues === null) this.storedValues = snapshotOf(form); });
@@ -962,7 +963,7 @@ export class RowShapeDialogComponent implements OnInit {
 
   // the dialog is only in the page while it is wanted: open it as soon as it is rendered
   @ViewChild('box') set box(element: ElementRef<HTMLDialogElement> | undefined) {
-    if (element && !element.nativeElement.open) element.nativeElement.showModal();
+    if (element && !element.nativeElement.open) { element.nativeElement.showModal(); setTimeout(() => element.nativeElement.querySelector<HTMLElement>(':is(input, select, textarea):not([type=hidden]):not([readonly]):not([disabled])')?.focus()); }
   }
 
   ngOnInit(): void {
@@ -1059,7 +1060,7 @@ export class TreeDialogComponent implements OnInit {
 
   // the dialog is only in the page while it is wanted: open it as soon as it is rendered
   @ViewChild('box') set box(element: ElementRef<HTMLDialogElement> | undefined) {
-    if (element && !element.nativeElement.open) element.nativeElement.showModal();
+    if (element && !element.nativeElement.open) { element.nativeElement.showModal(); setTimeout(() => element.nativeElement.querySelector<HTMLElement>(':is(input, select, textarea):not([type=hidden]):not([readonly]):not([disabled])')?.focus()); }
   }
 
   ngOnInit(): void {

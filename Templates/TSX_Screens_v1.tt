@@ -43,6 +43,7 @@
 
     var sb = new StringBuilder();
     void Line(string text = "") => sb.Append(text).Append('\n');
+    Line("@@@FILE screens.tsx@@@");
 
     // With Dashboard=true the dashboard is the first screen; with DashboardStrip=true each table that has cards shows them above its page.
     var stripTables = Project.DashboardStrip ? DashboardPlan.Build(Database, Project).StripTables.Where(name => screens.Any(t => t.TableName.EqualsIgnoreCase(name))).ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>();
@@ -83,6 +84,7 @@
     var usagePages = UsageScreens.Pages(Database, Project);   // the administrator sees the usage of the tenant (TSX_Usage)
     foreach (var usagePage in usagePages)
         Line($"import {{ {usagePage.Name}Page }} from './{pagesFolder}/{usagePage.Name}Page';");
+    Line($"import {{ AboutPage }} from './{pagesFolder}/AboutPage';");   // every app has an About page
     if (cart is not null)
     {
         Line($"import {{ ShoppingCartPage }} from './{pagesFolder}/ShoppingCartPage';");
@@ -139,6 +141,7 @@
         string adminRole = WriteRolePlan.Literal([Project.AuthAdminRole], (char)39);
         Line($"  {{ path: '{usagePage.Path}', label: '{usagePage.Label}', element: <{usagePage.Name}Page />, roles: [{adminRole}] }},");
     }
+    Line($"  {{ path: '{AboutScreens.Route}', label: '{AboutScreens.Title}', element: <AboutPage /> }},");
     Line("];");
     // ManufacturerNumberTables: <screen>/by/<manufacturer code>/<catalog number> opens the screen on that product; the shell routes these without a menu entry
     if (Project.ManufacturerNumberTables.Length > 0)
@@ -149,5 +152,7 @@
             Line($"  {{ path: '{ScreenNames.Route(t.TableName)}/{ManufacturerNumberScreens.AddressSegment}/:manufacturer/*', element: {(Replaced(t) ? ODataElement(t) : Element(t))}{RolesOf(t)} }},");
         Line("];");
     }
+    Line($"@@@FILE {pagesFolder}/AboutPage.tsx@@@");
+    sb.Append(AboutScreens.ReactPage(Project));
     Write(sb.ToString());
 #>

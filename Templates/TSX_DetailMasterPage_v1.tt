@@ -62,7 +62,7 @@
         string Gate(string jsx) => gated ? "{canWrite && " + jsx + "}" : jsx;
         bool nameActive = form.IsNameActive;   // a Name and an IsActive column: the whole list is read, narrowed by a name box and an Active only check box on the page, with no paging or sort
         string problemCall = odata ? "problemText" : "problemDetail";   // reads the API's own words from a problem answer
-        bool partyTaken = !odata && (PartyScreens.SaysTaken(Model, Project) || ManufacturerNumberScreens.HasBox(Model, Project) || OrderQuantityScreens.HasBox(Model, Project) || TableShapes.For(Model, Project).DefaultRow is not null);   // an identifier pair or a manufacturer number another row holds, and a default row that cannot move, are refused (409) in the API's own words
+        bool partyTaken = !odata && (PartyScreens.SaysTaken(Model, Project) || ManufacturerNumberScreens.HasBox(Model, Project) || OrderQuantityScreens.HasBox(Model, Project) || TableShapes.For(Model, Project).DefaultRow is not null || CodeGenNew.Core.Shipping.ShipmentPlan.IsItem(Model.TableName, Project) || CodeGenNew.Core.Shipping.ShipmentPlan.IsShipment(Model.TableName, Project));   // an identifier pair or a manufacturer number another row holds, and a default row that cannot move, are refused (409) in the API's own words
         string pageName = odata ? baseName + "ODataDetailMasterPage" : baseName + "DetailMasterPage";
         string apiVar = odata ? ReactNames.ODataApiVar(Model.TableName) : ReactNames.ApiVar(Model.TableName);
         string apiFile = odata ? ReactNames.ODataApiFile(Model.TableName) : ReactNames.ApiFile(Model.TableName);
@@ -992,6 +992,12 @@
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactHandlers(apiVar)) T(line);
             T();
         }
+        bool packBox = CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project);   // PackingTables: the packing bar
+        if (packBox)
+        {
+            foreach (string line in CodeGenNew.Core.Packing.PackingScreens.ReactHandlers(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!, apiVar)) T(line);
+            T();
+        }
 
         // ================= render
         T("  return (");
@@ -1000,6 +1006,8 @@
         T("      " + Gate("<button type=\"button\" onClick={add}>Add New</button>"));
         if (shipBox)
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactBox()) T(line);
+        if (packBox)
+            foreach (string line in CodeGenNew.Core.Packing.PackingScreens.ReactBox(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!)) T(line);
         if (treeScreen is not null) T(CodeGenNew.Core.Trees.TreeScreens.ReactButton);
         if (softScreen) T("      <button type=\"button\" onClick={() => setShapeView('deleted')}>Show deleted</button>");
         if (validOnScreen) T("      <button type=\"button\" onClick={() => setShapeView('validOn')}>Valid on...</button>");
@@ -1197,7 +1205,7 @@
         if (treeScreen is not null) T(CodeGenNew.Core.Trees.TreeScreens.ReactDialog(treeScreen, title, shapeApi, gated));
         T("      {selectedRow && (");
         T("        <dialog");
-        T("          ref={(el) => { if (el && !el.open) el.showModal(); }}");
+        T("          ref={(el) => { if (el && !el.open) { el.showModal(); el.querySelector<HTMLElement>(':is(input, select, textarea):not([type=hidden]):not([readonly]):not([disabled])')?.focus(); } }}");
         T("          onCancel={(event) => { event.preventDefault(); cancel(); }}");
         T("        >");
         T("          {error && <p role=\"alert\">{error}</p>}");

@@ -16,3 +16,7 @@ screen. MainWindow.xaml keeps an empty <NavigationView> (no MenuItems) and MainW
 plus the SelectionChanged handler that calls ShowPage(tag), and owns the `_context` field the pages are created with. Adding a table is a regenerate.
 A screen is <Table>ListPage (WinUI3_MasterScreen), created as new <Table>ListPage(_context).
 ```
+
+## About page
+
+Every app gets an About page as the last entry of the main menu (the application name, its version and the generator), written with the screens by this template from `AboutScreens`; it does not depend on any setting.

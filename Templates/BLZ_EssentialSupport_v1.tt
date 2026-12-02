@@ -14,31 +14,19 @@ using System.Text.Json;
 
 namespace <#= ns #>.Services;
 
-public class ApiException(int status, string message<# if (Project.RateTables.Length > 0 || Project.OrderQuantityTables.Length > 0) { #>, bool sentence = false<# } #>) : Exception(message)
+public class ApiException(int status, string message, bool sentence = false) : Exception(message)
 {
     public int Status => status;
-<# if (Project.RateTables.Length > 0 || Project.OrderQuantityTables.Length > 0) { #>
-    // true when the message is the API's own sentence of a refusal (RateTables, RateDocuments, OrderQuantityTables)
+
+    // true when the message is the API's own sentence of a refusal (a 409, or a rule of RateTables, RateDocuments or OrderQuantityTables)
     public bool Sentence => sentence;
-<# } #>
 
     // The sentence a screen shows for a failed save, delete or clone.
     public string Explain(string action) => Status switch
     {
-<# if (Project.RateTables.Length > 0 || Project.OrderQuantityTables.Length > 0) { #>
         _ when Sentence => Message,
-<# } #>
         <#= HttpStatus.BadRequest #> => action == "deleting" ? "It cannot be deleted because it is in use!" : "Some of the values are not acceptable!",
         <#= HttpStatus.NotFound #> => "It no longer exists!",
-<# if (Project.PartyTables.Length > 0) { #>
-        <#= HttpStatus.Conflict #> when Message == "<#= PartyWords.IdentifierTaken #>" => Message,   // an identifier another row holds (PartyTables): the API's own sentence
-<# } #>
-<# if (Project.ManufacturerNumberTables.Length > 0) { #>
-        <#= HttpStatus.Conflict #> when Message == "<#= ManufacturerWords.Taken #>" => Message,   // a manufacturer and catalog number another product holds (ManufacturerNumberTables)
-<# } #>
-<# if (Project.DefaultRowTables.Length > 0) { #>
-        <#= HttpStatus.Conflict #> when Message is "<#= DefaultRowScreens.GroupTakenText #>" or "<#= DefaultRowScreens.LeavesGroupText #>" => Message,   // a default row moved to another group (DefaultRowTables): the API's own sentence
-<# } #>
 <# if (SubscriptionFeature.IsEnabled(Project)) { #>
         <#= HttpStatus.PaymentRequired #> => Message,   // the subscription is paused or the plan allows no more: the API's own sentence
 <# } #>
@@ -66,14 +54,12 @@ public static class ApiSupport
         if ((int)response.StatusCode == <#= HttpStatus.PaymentRequired #>)
             message = await ProblemDetailAsync(response) ?? "<#= SubscriptionFeature.PausedFallback #>";
 <# } #>
-<# if (Project.PartyTables.Length > 0 || Project.DefaultRowTables.Length > 0 || Project.ManufacturerNumberTables.Length > 0) { #>
-        if ((int)response.StatusCode == <#= HttpStatus.Conflict #> && await ProblemDetailAsync(response) is { } refusal)
-            message = refusal;
-<# } #>
 <# if (Project.RateTables.Length > 0 || Project.OrderQuantityTables.Length > 0) { #>
         if ((int)response.StatusCode is <#= HttpStatus.BadRequest #> or <#= HttpStatus.Conflict #> && await RateRefusalAsync(response) is { } sentence)
             throw new ApiException((int)response.StatusCode, sentence, true);
 <# } #>
+        if ((int)response.StatusCode == <#= HttpStatus.Conflict #> && await ProblemDetailAsync(response) is { } refusal)
+            throw new ApiException((int)response.StatusCode, refusal, true);   // a rule or a duplicate: the API's own sentence
         throw new ApiException((int)response.StatusCode, message);
     }
 

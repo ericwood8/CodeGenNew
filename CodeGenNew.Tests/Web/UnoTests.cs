@@ -171,7 +171,7 @@ public class UnoTests
             Expect.Contains(projectFile, "<RootNamespace>Shop.App</RootNamespace>");
             Expect.Contains(Read("Shop.Uno/MainPage.xaml.cs"), "?? \"http://localhost:6001\"");
             Expect.Contains(Read("Shop.Uno/Properties/launchSettings.json"), "http://localhost:5195");
-            Expect.Contains(Read("Shop.Uno/Services/ApiSupport.cs"), "public class ApiException(int status, string message)");
+            Expect.Contains(Read("Shop.Uno/Services/ApiSupport.cs"), "public class ApiException(int status, string message, bool sentence = false)");
         }
         finally
         {

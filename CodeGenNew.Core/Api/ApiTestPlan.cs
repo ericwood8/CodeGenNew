@@ -45,7 +45,7 @@ public sealed class ApiTestPlan
 
         // the one column the update step changes: a free text column, else a bit column, else a whole number that has room to go up by one
         Changed = BodyColumns.FirstOrDefault(c => IsFreeText(c) && c.CharacterLength > 0 && PaymentPlan.BankSample(model, c, project) is null && !RatePlan.IsCurrency(model, c, project) && !RateDocumentPlan.IsCurrency(model, c, project))
-            ?? BodyColumns.FirstOrDefault(c => c.IsBooleanColumn && !c.IsPrimaryKey)
+            ?? BodyColumns.FirstOrDefault(c => c.IsBooleanColumn && !c.IsPrimaryKey && !Packing.PackingPlan.IsHazardColumn(model.TableName, c.Name, project))
             ?? BodyColumns.FirstOrDefault(HasRoomToGrow);
         ChangedJson = Changed is null ? "" : JsonNames.Camel(Changed.Name);
         ChangedType = Changed is null ? "" : Changed.IsStringColumn ? "string" : Changed.IsBooleanColumn ? "bool" : "long";
@@ -140,7 +140,7 @@ public sealed class ApiTestPlan
     /// <summary> The table a foreign key column points at: its ApiTests class is where a row for an empty parent comes from. </summary>
     private string ParentTable(ColumnModel c) => _model.ForeignKeys.First(f => f.ReferencingColumns.Count == 1 && f.ReferencingColumns[0] == c.Name).ReferencedTable;
 
-    private bool HasRoomToGrow(ColumnModel c) => c.IsIntegerColumn && !c.IsPrimaryKey && !Stock.StockPlan.IsManagedQuantity(_model.TableName, c.Name, _project) && !Shipping.ShipmentPlan.IsItemQuantity(_model.TableName, c.Name, _project) && !OrderQuantity.OrderQuantityScreens.IsQuantity(_model, c, _project) && ParentRoute(c, out string _).Length == 0
+    private bool HasRoomToGrow(ColumnModel c) => c.IsIntegerColumn && !c.IsPrimaryKey && !Stock.StockPlan.IsManagedQuantity(_model.TableName, c.Name, _project) && !Shipping.ShipmentPlan.IsItemQuantity(_model.TableName, c.Name, _project) && !Packing.PackingPlan.IsContentQuantity(_model.TableName, c.Name, _project) && !OrderQuantity.OrderQuantityScreens.IsQuantity(_model, c, _project) && ParentRoute(c, out string _).Length == 0
         && (_project.RangeFor(c) is not { } range || range.Max > long.Parse(c.ValidExample(_project, _model.TableName), CultureInfo.InvariantCulture));
 
     /// <summary> The C# expression of the value a new row's body holds for <paramref name="c"/>. </summary>

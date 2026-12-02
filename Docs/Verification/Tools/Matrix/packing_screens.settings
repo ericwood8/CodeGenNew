@@ -1,0 +1,10 @@
+# the packing bar of the unit list in every front end: python matrix_check.py Pack --settings-file Matrix/packing_screens.settings --frontend
+@schema=packing_tables
+@stack=api,blazor,uno,winui3,react,angular
+ShipmentTables=Shipment:ShipmentItem
+TreeTables=HandlingUnit:ParentHandlingUnitId
+PackingTables=HandlingUnit:HandlingUnitItem
+AccessMode=Ef
+ApiTests=true
+BlazorTests=true
+DesktopTests=true

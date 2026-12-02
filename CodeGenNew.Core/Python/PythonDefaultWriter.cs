@@ -11,7 +11,8 @@ public static class PythonDefaultWriter
     public static string GroupArgument(Names n, Func<string, string> value) => "{" + string.Join(", ", n.Groups.Select(g => $"\"{g}\": {value(g)}")) + "}";
 
     /// <summary> The helpers above the routes. </summary>
-    public static string Helpers(Names n) => Fill(HelperText, n, ("§MOVED_TYPE", DefaultRowScreens.MovedType), ("§MOVED_TITLE", DefaultRowScreens.MovedTitle), ("§LEAVES_TEXT", DefaultRowScreens.LeavesGroupText), ("§TAKEN_TEXT", DefaultRowScreens.GroupTakenText));
+    public static string Helpers(Names n) => Fill(HelperText, n, ("§MOVED_TYPE", DefaultRowScreens.MovedType), ("§MOVED_TITLE", DefaultRowScreens.MovedTitle), ("§LEAVES_TEXT", DefaultRowScreens.LeavesGroupText), ("§TAKEN_TEXT", DefaultRowScreens.GroupTakenText),
+        ("§MANY_TYPE", DefaultRowScreens.ManyType), ("§MANY_TITLE", DefaultRowScreens.ManyTitle), ("§MANY_TEXT", DefaultRowScreens.ManyText));
 
     /// <summary> <c>POST {id}/make-default</c>. </summary>
     public static string Route(Names n, string route, string schema, string keyType, string writeDepends, string userParameter) =>
@@ -32,9 +33,9 @@ def _others_of_group(row_id, groups: dict) -> list:
     return conditions
 
 
-def settle_default(session: Session, row_id, groups: dict, wants_default: bool) -> bool:
-    """Exactly one row of a group is the default: a row saved without the mark is marked when its group has no default, and a row saved with it takes the mark from the others of its group (in the transaction the caller commits).
-    Returns the mark the row is saved with."""
+def settle_default(session: Session, row_id, groups: dict, wants_default: bool, move: bool = False) -> bool:
+    """Exactly one row of a group is the default: a row saved without the mark is marked when its group has no default, and a row saved with it while another row holds it is refused; only Make default (move) takes the
+    mark from the others of its group (in the transaction the caller commits). Returns the mark the row is saved with."""
     with session.no_autoflush:
         others = _others_of_group(row_id, groups) + [§CLASS.§FLAG.is_(True)]
         has_default = session.scalars(select(§CLASS.§KEY).where(*others).limit(1)).first() is not None
@@ -50,6 +51,8 @@ def settle_default(session: Session, row_id, groups: dict, wants_default: bool) 
         if not wants_default:
             return not has_default
         if has_default:
+            if not move:
+                raise ApiError(409, "§MANY_TITLE", problem_type="§MANY_TYPE", detail="§MANY_TEXT")
             session.execute(sql_update(§CLASS).where(*others).values({§CLASS.§FLAG: False}))
     return True
 
@@ -73,7 +76,7 @@ def make_default(id: §KEYTYPE, session: Session = Depends(get_session)§USER):
     if row is None:
         raise ApiError(404, "Not found.")
     if not row.§FLAG:
-        settle_default(session, id, §GROUPS, True)
+        settle_default(session, id, §GROUPS, True, move=True)
         row.§FLAG = True
         session.commit()
         session.refresh(row)

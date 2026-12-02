@@ -67,10 +67,18 @@
     // ShipmentTables: a save is checked against the ordered quantities and writes the order's status in the same transaction
     var shipmentShapes = ShipmentPlan.All(Database, Project).ToList();
     bool shipments = shipmentShapes.Count > 0;
-    bool wraps = totals || shipments;
+    // PackingTables: a save is checked against the packing rules before anything is written
+    var packingShapes = CodeGenNew.Core.Packing.PackingPlan.All(Database, Project).ToList();
+    bool packing = packingShapes.Count > 0;
+    bool transacts = totals || shipments;
+    bool wraps = totals || shipments || packing;
     void TotalsStart(bool asynchronous)
     {
         string wait = asynchronous ? "await " : "";
+        if (packing)
+            Line(asynchronous ? "        await Packing.CheckAsync(this, cancellationToken);" : "        Packing.Check(this);");
+        if (!transacts)
+            return;
         if (totals)
             Line(asynchronous
                 ? "        var totalsPending = await DocumentTotals.CollectAsync(this, cancellationToken);"
@@ -91,6 +99,8 @@
     void TotalsEnd(bool asynchronous)
     {
         string wait = asynchronous ? "await " : "";
+        if (!transacts)
+            return;
         if (totals)
             Line("        " + wait + "DocumentTotals.Apply" + (asynchronous ? "Async(this, totalsPending, cancellationToken);" : "(this, totalsPending);"));
         if (shipments)
@@ -518,6 +528,8 @@
         Line(DocumentTotalsWriter.Context(totalsShapes, contextType).TrimEnd('\n'));
     if (shipments)
         Line(ShipmentWriter.Context(shipmentShapes, contextType, Project).TrimEnd('\n'));
+    if (packing)
+        Line(CodeGenNew.Core.Packing.PackingWriter.Context(packingShapes, contextType).TrimEnd('\n'));
     if (textColumns.Count > 0)
     {
         Line();

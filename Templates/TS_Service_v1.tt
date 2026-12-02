@@ -246,6 +246,8 @@
             foreach (string line in PaymentScreens.AngularServiceLines("apiUrl", PaymentScreens.Paid)) L(line);
         if (CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project))
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.AngularServiceLines("apiUrl")) L(line);
+        if (CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project))
+            foreach (string line in CodeGenNew.Core.Packing.PackingScreens.AngularServiceLines(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!, "apiUrl")) L(line);
         if (StockScreens.HasBox(Model, Project))
             foreach (string line in StockScreens.AngularServiceLines("apiUrl", StockScreens.Placed(Model, Project))) L(line);
         if (CatalogScreens.HasBox(Model, Project))

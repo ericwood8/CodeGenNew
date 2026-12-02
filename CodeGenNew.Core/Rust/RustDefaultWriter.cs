@@ -54,7 +54,8 @@ public static class RustDefaultWriter
         string differs = string.Join(" || ", n.Groups.Select(g => $"stored.{g.Field} != row.{g.Field}"));
         return TemplateText.FillAll(Text, ("§STRUCT", n.Struct), ("§KEYFIELD", n.KeyField), ("§KEYCOLUMN", n.KeyColumn), ("§KT", n.KeyType), ("§FLAGFIELD", n.FlagField), ("§FLAGCOLUMN", n.FlagColumn),
             ("§TABLE", n.Table), ("§GROUPS", groups.ToString()), ("§DIFFERS", differs), ("§MOVED_TYPE", DefaultRowScreens.MovedType), ("§MOVED_TITLE", DefaultRowScreens.MovedTitle),
-            ("§LEAVES_TEXT", DefaultRowScreens.LeavesGroupText), ("§TAKEN_TEXT", DefaultRowScreens.GroupTakenText));
+            ("§LEAVES_TEXT", DefaultRowScreens.LeavesGroupText), ("§TAKEN_TEXT", DefaultRowScreens.GroupTakenText),
+            ("§MANY_TYPE", DefaultRowScreens.ManyType), ("§MANY_TITLE", DefaultRowScreens.ManyTitle), ("§MANY_TEXT", DefaultRowScreens.ManyText));
     }
 
     private const string Text = """"
@@ -63,7 +64,7 @@ fn push_group(builder: &mut sqlx::QueryBuilder<Db>, row: &§STRUCT) {
 §GROUPS}
 
 /// Exactly one row of a group is the default: a row saved without the mark gets it when its group has none. A row that asks for the mark while another row holds it is saved without it and gets it from
-/// `move_default` after the row is written (true is returned), so the group never has two marks and never has none.
+/// refused (409): a save never leaves two marks in a group, and Make default (`move_default`) is how the mark moves.
 async fn settle_default(pool: &Pool, row_id: Option<§KT>, row: &mut §STRUCT) -> ApiResult<bool> {
     let mut builder = sqlx::QueryBuilder::<Db>::new(r#"SELECT COUNT(*) FROM §TABLE WHERE §FLAGCOLUMN = "#);
     builder.push_bind(true);
@@ -93,8 +94,7 @@ async fn settle_default(pool: &Pool, row_id: Option<§KT>, row: &mut §STRUCT) -
         return Ok(false);
     }
     if has_default {
-        row.§FLAGFIELD = false;
-        return Ok(true);
+        return Err(ApiError::Rejected(409, "§MANY_TYPE", "§MANY_TITLE", "§MANY_TEXT".into()));
     }
     Ok(false)
 }

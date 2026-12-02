@@ -241,7 +241,7 @@ public class CrudScreenTests
         Expect.Contains(ts, "protected newRow(): Holiday {");
         Expect.Contains(ts, "protected override prepareEdit(copy: Holiday): Holiday {");
         // everything the base does is not repeated in the class
-        foreach (string repeated in new[] { "submit(", "delete(", "cancel(", "onPageChange(", "sortBy(", "load()", "goBack", "@HostListener", "@ViewChild", "private showError" })
+        foreach (string repeated in new[] { "submit(", "service.delete(", "cancel(", "onPageChange(", "sortBy(", "load()", "goBack", "@HostListener", "@ViewChild", "private showError" })
             Expect.DoesNotContain(ts, repeated);
         Expect.Contains(ts, "import { GridColumns } from '../../grid-columns';");
         Expect.Contains(ts, "readonly columns = new GridColumns(this.gridKey, [");

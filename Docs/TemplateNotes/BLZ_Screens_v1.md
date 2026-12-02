@@ -52,3 +52,7 @@ The app is at `http://localhost:5190`.
 - **`OData=true`:** each table served as OData also gets a menu entry for its OData page after the REST ones (`<table>-odata`, "<Table> (OData)"), and `AddApiClients()` registers its `<Table>ODataClient`. `ODataScreens=Replace` leaves the menu as it is (the OData page has the REST page's route).
 - **`Auth=true`:** `NavMenu` shows only to a signed-in person and leaves out the screens `ReadRoles` or `TableReadRoles` limit to other roles (it draws again when someone signs in or out); `Home` opens the first screen the role may read, the sign-in page for a person who is not signed in, and says "There is no screen your role may read." when there is none. See `BLZ_EssentialAuth_v1.md`.
 - The Blazor stack now has two more essentials groups: `Auth` (`Auth=true`) and `OData` (`OData=true`).
+
+## About page
+
+Every app gets an About page as the last entry of the main menu (the application name, its version and the generator), written with the screens by this template from `AboutScreens`; it does not depend on any setting.

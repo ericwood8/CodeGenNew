@@ -327,10 +327,9 @@ public class RateDocumentTests
         Expect.Contains(with, "type.GetString()?.StartsWith(\"" + ProblemTypes.Prefix + "rate-\")");
         Expect.Contains(with, "throw new ApiException((int)response.StatusCode, sentence, true);");
         string without = (await Repo.Cache.RunAsync(Repo.Template(template), ProjectSettings.FromValues(new Dictionary<string, string> { ["ProjectName"] = "Shop" }))).GeneratedText!.Replace("\r\n", "\n");
-        Assert.DoesNotContain("Sentence", without);
         Assert.DoesNotContain("RateRefusalAsync", without);
-        Expect.Contains(without, "public class ApiException(int status, string message) : Exception(message)\n{\n    public int Status => status;\n\n    // The sentence a screen shows");
-        Expect.Contains(without, "    {\n        400 => action ==");
+        Expect.Contains(without, "public class ApiException(int status, string message, bool sentence = false) : Exception(message)");
+        Expect.Contains(without, "    {\n        _ when Sentence => Message,\n        400 => action ==");
     }
 
     [TestMethod]

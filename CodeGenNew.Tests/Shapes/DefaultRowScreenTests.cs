@@ -170,26 +170,15 @@ public class DefaultRowScreenTests
         Expect.Contains(rust, "ApiError::Rejected(409, \"" + DefaultRowScreens.MovedType + "\", \"" + DefaultRowScreens.MovedTitle + "\", \"" + DefaultRowScreens.LeavesGroupText + "\".into())");
         Expect.Contains(rust, "\"" + DefaultRowScreens.GroupTakenText + "\".into())");
 
-        // the Blazor and Uno clients read the sentence (Angular shows the detail of any 409, React above); a project without default rows has no such line
+        // the Blazor and Uno clients show the API's own sentence of any 409
         foreach (string template in new[] { "BLZ_EssentialSupport_v1.tt", "UNO_EssentialSupport_v1.tt" })
         {
-            foreach (bool listed in new[] { true, false })
-            {
-                var project = ProjectSettings.FromValues(new Dictionary<string, string> { ["ProjectName"] = "Shop", ["DefaultRowTables"] = listed ? "CustomerAddress:IsDefault:CustomerId+AddressType" : "" });
-                var result = await Repo.Cache.RunAsync(Repo.Template(template), project);
-                Assert.IsTrue(result.Success, $"{template}: {string.Join(" | ", result.Errors)}");
-                string support = result.GeneratedText!.ReplaceLineEndings("\n");
-                string line = "Message is \"" + DefaultRowScreens.GroupTakenText + "\" or \"" + DefaultRowScreens.LeavesGroupText + "\" => Message";
-                if (listed)
-                {
-                    Expect.Contains(support, line);
-                    Expect.Contains(support, "await ProblemDetailAsync(response) is { } refusal");
-                }
-                else
-                {
-                    Assert.DoesNotContain(line, support);
-                }
-            }
+            var project = ProjectSettings.FromValues(new Dictionary<string, string> { ["ProjectName"] = "Shop" });
+            var result = await Repo.Cache.RunAsync(Repo.Template(template), project);
+            Assert.IsTrue(result.Success, $"{template}: {string.Join(" | ", result.Errors)}");
+            string support = result.GeneratedText!.ReplaceLineEndings("\n");
+            Expect.Contains(support, "await ProblemDetailAsync(response) is { } refusal");
+            Expect.Contains(support, "throw new ApiException((int)response.StatusCode, refusal, true);");
         }
     }
 
@@ -200,7 +189,7 @@ public class DefaultRowScreenTests
         Assert.IsTrue(report.Success, string.Join("\n", report.Errors));
 
         string python = FileEnding(files, "app/routes/customer_address.py");
-        Expect.Contains(python, "def settle_default(session: Session, row_id, groups: dict, wants_default: bool) -> bool:");
+        Expect.Contains(python, "def settle_default(session: Session, row_id, groups: dict, wants_default: bool, move: bool = False) -> bool:");
         Expect.Contains(python, "row.is_default = settle_default(session, None, {\"customer_id\": body.customer_id, \"address_type\": body.address_type}, body.is_default)");
         Expect.Contains(python, "promote_default(session, row, {\"customer_id\": row.customer_id, \"address_type\": row.address_type})");
         Expect.Contains(python, "@router.post(\"/api/customeraddresses/{id}/make-default\", response_model=CustomerAddressSchema)");

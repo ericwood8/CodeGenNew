@@ -17,3 +17,7 @@ A master-detail screen whose child table has no screen is named in a comment at 
 **Roles** (`Auth=true`, `ApiAuth=true`): a screen of a table with `ReadRoles` carries `roles`; `app.routes.ts` then gets a `canRead` guard that sends a person whose role may not read it to the first screen they may (and the shell menu, from the Shell essentials group, lists only those). The Add New, Edit, Clone and Delete buttons of a table with `WriteRoles` are hidden by `canWrite`, and the generated spec checks Add New for a listed role and an unlisted one. A project made before needs `--replace` of the Auth and Shell essentials.
 
 With `ManufacturerNumberTables` the routes also hold `<screen>/by/:manufacturer/:number`.
+
+## About page
+
+Every app gets an About page as the last entry of the main menu (the application name, its version and the generator), written with the screens by this template from `AboutScreens`; it does not depend on any setting.

@@ -19,7 +19,8 @@ public static class ShipmentWords
     public const string OrderNotShippable = "The order is not in a status that can be shipped.";
     public const string NothingOpen = "Every line of the order is already on a shipment.";
     public const string OverShipped = "A line would be shipped in a greater quantity than was ordered.";
-    public const string WrongOrder = "A shipment can only hold lines of its own order.";
+    public const string ZeroShipped = "A shipment item must ship at least one.";
+    public const string WrongOrder ="A shipment can only hold lines of its own order.";
     public const string DerivedStatus = "Whether an order is shipped follows from its shipments, not from a change of its status.";
 }
 

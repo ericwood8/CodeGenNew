@@ -33,6 +33,13 @@ public static class DefaultRowScreens
 
     public const string MovedTitle = "Default row cannot move";
 
+    /// <summary> A save that marks a row as the default while another row of its group is already the default: refused, because two defaults would result (Make default moves the mark). </summary>
+    public const string ManyText = "Another row is already the default of its group, so this row cannot also be the default; use Make default to move the mark.";
+
+    public const string ManyType = ProblemTypes.Prefix + "default-row-taken";
+
+    public const string ManyTitle = "Default row already set";
+
     /// <summary> Shown for the flag of the saved row (the form shows it as text, since only the route moves it). </summary>
     public const string YesText = "Yes";
 

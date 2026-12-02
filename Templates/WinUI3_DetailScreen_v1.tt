@@ -230,8 +230,8 @@ public sealed partial class <#= table #>DetailDialog : ContentDialog
 <#
         }
 #>
-        Loaded += (_, _) => _loading = ViewModel.LoadLookupsAsync();
-    }
+        Loaded += (_, _) => _loading = ViewModel.LoadLookupsAsync();<#= CodeGenNew.Core.DialogFocus.OpenedLine #>
+    }<#= CodeGenNew.Core.DialogFocus.Method #>
 
     // ShowAsync() returns the moment the dialog closes, which can be before the dialog's own LoadLookupsAsync() has finished. A DbContext is not thread-safe, so a
     // caller that is about to use the same context (reload the list, open another dialog) calls this instead and waits for that load first.
@@ -275,6 +275,13 @@ public sealed partial class <#= table #>DetailDialog : ContentDialog
         catch (ShipmentRuleException refused)
         {
             ViewModel.ErrorMessage = refused.Message;   // ShipmentTables: the rules refused the save and nothing was written
+            args.Cancel = true;
+        }
+<# } #>
+<# if (CodeGenNew.Core.Packing.PackingPlan.IsListed(Model.TableName, Project)) { #>
+        catch (PackingRuleException refused)
+        {
+            ViewModel.ErrorMessage = refused.Message;   // PackingTables: the rules refused the save and nothing was written
             args.Cancel = true;
         }
 <# } #>

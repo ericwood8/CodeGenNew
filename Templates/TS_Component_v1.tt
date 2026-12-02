@@ -127,6 +127,7 @@
             return cut && column.Cut ? $"{{{{ cut({prop}) }}}}" : $"{{{{ {prop} }}}}";
         }
         bool readOnly = form.ReadOnly && !odata && !nameActive && !oneRow;
+        bool undoDelete = !oneRow && !readOnly && !odata && !nameActive && UndoScreens.Applies(Model, Project);   // the row just deleted is saved again by Undo
         var queue = readOnly ? TableShapes.For(Model, Project).Queue : null;   // a work queue also shows the counts by status and a Retry button on a failed row
         var inbound = readOnly ? TableShapes.For(Model, Project).Inbound : null;   // an inbound event table has a Processed button on a row that is not processed yet
         string rowsExpression = nameActive ? "visibleRows" : "rows";
@@ -152,6 +153,7 @@
         H("    <!-- Heading -->");
         H($"    <h1>{SingleRowPlan.Heading(title, oneRow)}</h1>");
         if (!oneRow && !readOnly) H($"    <button{writeOnly} (click)=\"add()\" class=\"btn\">Add New</button>");
+        if (undoDelete) H($"    <p *ngIf=\"undoRow\" role=\"status\">{UndoScreens.DeletedText} <button type=\"button\" (click)=\"undoDelete()\" class=\"btn\">{UndoScreens.Caption}</button></p>");
         if (assetTable is not null)
         {
             H($"    <input #uploadInput type=\"file\" accept=\"{AssetScreens.Accept(Project)}\" hidden (change)=\"upload($event)\" />");
@@ -236,6 +238,9 @@
         bool shipBox = !oneRow && CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project);   // ShipmentTables: the shipping bar
         if (shipBox)
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.AngularBox()) H(line);
+        bool packBox = !oneRow && CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project);   // PackingTables: the packing bar
+        if (packBox)
+            foreach (string line in CodeGenNew.Core.Packing.PackingScreens.AngularBox(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!)) H(line);
         bool paymentBox = !oneRow && PaymentScreens.HasBox(Model, Project);   // InstallmentTables: what the installments of a document come to, over the REST route on the OData screen too
         if (paymentBox)
             foreach (string line in PaymentScreens.AngularBox()) H(line);
@@ -860,6 +865,13 @@
         }
         T($"  protected readonly noun = '{form.Words}';");
         T($"  protected readonly idKey = '{keyProp}';");
+        if (undoDelete)
+        {
+            T("  private deleted: " + baseName + " | null = null;   // the row just deleted, for Undo");
+            T($"  override delete(id: number): void {{ this.deleted = this.rows.find((row) => row.{keyProp} === id) ?? null; super.delete(id); }}");
+            T($"  get undoRow(): {baseName} | null {{ return this.deleted && !this.rows.some((row) => row.{keyProp} === this.deleted!.{keyProp}) ? this.deleted : null; }}");
+            T($"  undoDelete(): void {{ if (this.deleted) this.service.create({{ ...this.deleted, {keyProp}: 0 }}).subscribe({{ next: () => {{ this.deleted = null; this.search(); }}, error: () => this.notifier.error('{UndoScreens.FailedText}') }}); }}");
+        }
         if (odata && (softScreen || validOnScreen || contentTable || assetTable is not null)) T($"  private readonly shapeService = inject({AngularNames.ServiceClass(Model.TableName)});");
         if (treeScreen is not null) foreach (string line in CodeGenNew.Core.Trees.TreeScreens.AngularMembers(treeScreen, odata ? "shapeService" : "service")) T(line);
         if (softScreen || validOnScreen)
@@ -968,7 +980,7 @@
                 T();
                 T("  // the dialog is only in the page while a row is shown: open it as soon as it is rendered");
                 T("  @ViewChild('viewDialog') set viewDialog(element: ElementRef<HTMLDialogElement> | undefined) {");
-                T("    if (element && !element.nativeElement.open) element.nativeElement.showModal();");
+                T("    if (element && !element.nativeElement.open) { element.nativeElement.showModal(); setTimeout(() => element.nativeElement.querySelector<HTMLElement>(':is(input, select, textarea):not([type=hidden]):not([readonly]):not([disabled])')?.focus()); }");
                 T("  }");
                 T();
             }
@@ -1143,6 +1155,8 @@
             foreach (string line in PriceScreens.AngularHandlers(priceHandlers)) T(line);
         if (shipBox)
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.AngularHandlers(odata ? "shapeService" : "service")) T(line);
+        if (packBox)
+            foreach (string line in CodeGenNew.Core.Packing.PackingScreens.AngularHandlers(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!, odata ? "shapeService" : "service")) T(line);
         if (paymentBox)
             foreach (string line in PaymentScreens.AngularHandlers()) T(line);
         if (paidBox)

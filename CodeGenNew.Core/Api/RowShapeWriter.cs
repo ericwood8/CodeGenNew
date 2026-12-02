@@ -22,7 +22,7 @@ namespace CodeGenNew.Core.Api;
 public static class RowShapeWriter
 {
     /// <summary> Whether the table's API has to call <c>CheckSaveAsync</c>. </summary>
-    public static bool HasSaveCheck(TableModel table, ProjectSettings project) => ManufacturerNumberPlan.IsProductTable(table.TableName, project) || OrderQuantityPlan.IsLineTable(table.TableName, project) || TableShapes.For(table, project).Tree is not null || TableShapes.For(table, project).Content is not null || TableShapes.For(table, project).Asset is not null || TableShapes.For(table, project).Effective is not null || TableShapes.For(table, project).DefaultRow is not null || SnapshotPlan.IsListed(table.TableName, project) || PolymorphicPlan.IsLinkTable(table.TableName, project) || PartyPlan.IsIdentifierTable(table.TableName, project) || RatePlan.IsListed(table.TableName, project) || PriceListPlan.IsListed(table.TableName, project) || PaymentPlan.IsListed(table.TableName, project) || RateDocumentPlan.IsListed(table.TableName, project) || TaxLinePlan.IsListed(table.TableName, project) || AllowanceChargePlan.IsListed(table.TableName, project) || StockPlan.IsLevel(table.TableName, project);
+    public static bool HasSaveCheck(TableModel table, ProjectSettings project) => ManufacturerNumberPlan.IsProductTable(table.TableName, project) || OrderQuantityPlan.IsLineTable(table.TableName, project) || TableShapes.For(table, project).Tree is not null || TableShapes.For(table, project).Content is not null || TableShapes.For(table, project).Asset is not null || TableShapes.For(table, project).Effective is not null || TableShapes.For(table, project).DefaultRow is not null || SnapshotPlan.IsListed(table.TableName, project) || PolymorphicPlan.IsLinkTable(table.TableName, project) || PartyPlan.IsIdentifierTable(table.TableName, project) || RatePlan.IsListed(table.TableName, project) || PriceListPlan.IsListed(table.TableName, project) || PaymentPlan.IsListed(table.TableName, project) || RateDocumentPlan.IsListed(table.TableName, project) || TaxLinePlan.IsListed(table.TableName, project) || AllowanceChargePlan.IsListed(table.TableName, project) || StockPlan.IsLevel(table.TableName, project) || Packing.PackingPlan.IsListed(table.TableName, project) || Packing.PackingPlan.ForItem(table, project) is not null;
 
     /// <summary> Whether the table's API has to call <c>CheckDeleteAsync</c>. </summary>
     public static bool HasDeleteCheck(TableModel table, ProjectSettings project) => TableShapes.For(table, project).Tree is not null || TableShapes.For(table, project).SoftDelete is not null || TableShapes.For(table, project).Asset is not null || TableShapes.For(table, project).DefaultRow is not null || PolymorphicPlan.RefusesDeleteOf(table.TableName, project) || StockPlan.IsLevel(table.TableName, project);
@@ -238,7 +238,8 @@ public static class RowShapeWriter
                 g++;
             }
             o.Append(Fill(DefaultRow, Pairs("§FLAG", flag, "§GROUPLINES", groupLines.ToString(), "§OLDLINES", oldLines.ToString(), "§GROUPDIFF", string.Join(" || ", differs),
-                "§MOVED_TYPE", DefaultRowScreens.MovedType, "§MOVED_TITLE", DefaultRowScreens.MovedTitle, "§LEAVES_TEXT", DefaultRowScreens.LeavesGroupText, "§TAKEN_TEXT", DefaultRowScreens.GroupTakenText)));
+                "§MOVED_TYPE", DefaultRowScreens.MovedType, "§MOVED_TITLE", DefaultRowScreens.MovedTitle, "§LEAVES_TEXT", DefaultRowScreens.LeavesGroupText, "§TAKEN_TEXT", DefaultRowScreens.GroupTakenText,
+                "§MANY_TYPE", DefaultRowScreens.ManyType, "§MANY_TITLE", DefaultRowScreens.ManyTitle, "§MANY_TEXT", DefaultRowScreens.ManyText)));
             save.Append("        if (await CheckDefaultAsync(context, row) is { } defaultProblem)\n            return defaultProblem;\n");
             delete.Insert(0, "        if (await CheckDefaultDeleteAsync(context, id) is { } defaultDeleteProblem)\n            return defaultDeleteProblem;\n");
             maps.Append(Fill("        app.MapPost(\"§R/{id}/make-default\", (§CTX context, §KT id) => MakeDefaultAsync(context, id))§AUTH;\n"));
@@ -394,6 +395,25 @@ public static class RowShapeWriter
         {
             o.Append(Shipping.ShipmentWriter.Code(shipping, contextType));
             maps.Append(Fill(Shipping.ShipmentWriter.MapLines(shipping)));
+        }
+
+        if (Packing.PackingPlan.ForUnit(table, project, database) is { } packingUnit)
+        {
+            o.Append(Packing.PackingWriter.UnitCode(packingUnit, contextType));
+            save.Append(Packing.PackingWriter.UnitSaveLines);
+            maps.Append(Fill(Packing.PackingWriter.MapLines(packingUnit, contextType)));
+        }
+
+        if (Packing.PackingPlan.ForItem(table, project, database) is { } packingItem)
+        {
+            o.Append(Packing.PackingWriter.ItemCode(packingItem, contextType));
+            save.Append(Packing.PackingWriter.ItemSaveLines);
+        }
+
+        if (Packing.PackingPlan.ForContent(table, project, database) is { } packingContent)
+        {
+            o.Append(Packing.PackingWriter.ContentCode(packingContent, contextType));
+            save.Append(Packing.PackingWriter.ContentSaveLines);
         }
 
         if (CatalogPlan.ForProduct(table, project, database) is { } catalog)
@@ -928,7 +948,7 @@ public static class AssetProblems
 """;
 
     private const string DefaultRow = """
-    /// <summary> Exactly one row of a group is the default: a row saved without the mark becomes the default when its group has none, and a row saved with it takes the mark from the others of its group in the same transaction. </summary>
+    /// <summary> Exactly one row of a group is the default: a row saved without the mark becomes the default when its group has none, and a row saved with it while another row of its group holds it is refused (409); Make default moves the mark. </summary>
     public static async Task<IResult?> CheckDefaultAsync(§CTX context, §T row)
     {
         var others = context.Set<§T>().Where(x => x.§K != row.§K);
@@ -948,9 +968,7 @@ public static class AssetProblems
                 row.§FLAG = true;
             return null;
         }
-        if (await others.AnyAsync(x => x.§FLAG))
-            await DefaultRows.InSaveTransactionAsync(context, () => others.Where(x => x.§FLAG).ExecuteUpdateAsync(s => s.SetProperty(x => x.§FLAG, false)));
-        return null;
+        return await others.AnyAsync(x => x.§FLAG) ? RowShapeProblems.Problem(409, "§MANY_TYPE", "§MANY_TITLE", "§MANY_TEXT") : null;
     }
 
     /// <summary> Before the default row of a group is deleted, the mark moves to the next row of the group (the lowest key), in one transaction, so the group keeps its default; the deleted row never keeps it, even as the only row of its group (a soft deleted row would hold the unique index). </summary>

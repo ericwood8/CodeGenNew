@@ -310,7 +310,7 @@
         T();
         T("      {viewing && (");
         T("        <dialog");
-        T("          ref={(el) => { if (el && !el.open) el.showModal(); }}");
+        T("          ref={(el) => { if (el && !el.open) { el.showModal(); el.querySelector<HTMLElement>(':is(input, select, textarea):not([type=hidden]):not([readonly]):not([disabled])')?.focus(); } }}");
         T("          onCancel={(event) => { event.preventDefault(); setViewing(null); }}");
         T("        >");
         T($"          <h2>{title}</h2>");

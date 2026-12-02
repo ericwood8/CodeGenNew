@@ -43,7 +43,7 @@ public static class PythonShipmentWriter
             ("§RULE_TYPE", Text(ShipmentWords.RuleType)), ("§RULE_TITLE", Text(ShipmentWords.RuleTitle)), ("§BAD_TYPE", Text(ShipmentWords.InvalidType)), ("§BAD_TITLE", Text(ShipmentWords.InvalidTitle)),
             ("§W_ORDER", Text(ShipmentWords.NeedsOrder)), ("§W_CARRIER", Text(ShipmentWords.NeedsCarrier)), ("§W_NO_ORDER", Text(ShipmentWords.OrderMissing)),
             ("§W_STATUS", Text(ShipmentWords.OrderNotShippable)), ("§W_NOTHING", Text(ShipmentWords.NothingOpen)), ("§W_OVER", Text(ShipmentWords.OverShipped)),
-            ("§W_WRONG", Text(ShipmentWords.WrongOrder)), ("§W_DERIVED", Text(ShipmentWords.DerivedStatus)),
+            ("§W_WRONG", Text(ShipmentWords.WrongOrder)), ("§W_ZERO", Text(ShipmentWords.ZeroShipped)),("§W_DERIVED", Text(ShipmentWords.DerivedStatus)),
             ("§STYLE", Text(ShipmentWriter.SlipStyle)),
         ]);
     }
@@ -111,6 +111,8 @@ def settle_order(session, order, derive):
     lines, wrong = order_shipping(session, order)
     if wrong:
         raise shipment_rule(§W_WRONG)
+    if session.scalar(select(func.count()).select_from(§ITEM).where(§ITEM.§I_QTY <= 0, §ITEM.§I_SHIPMENT.in_(select(§SHIPMENT.§S_KEY).where(§SHIPMENT.§S_ORDER == order)))):
+        raise shipment_rule(§W_ZERO)
     if any(line["allocated"] > line["ordered"] for line in lines):
         raise shipment_rule(§W_OVER)
     status = status_word(status)
