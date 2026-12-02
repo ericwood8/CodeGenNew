@@ -15,14 +15,14 @@ public sealed record OrderRuleRows(OrderQuantityShape Shape, bool FromParent)
             || OrderQuantityPlan.For(table, project, database) is not { } shape)
             return null;
         var boxes = editColumns.Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (!boxes.Contains(shape.Link.Name) || !boxes.Contains(shape.Quantity.Name))
+        if (!boxes.Contains(shape.Link.Name) || !boxes.Contains(shape.Shown.Name))
             return null;
         return new OrderRuleRows(shape, shape.Prices is { } p && p.Context.Name.EqualsIgnoreCase(parentColumn));
     }
 
     public string LinkJson => Json(Shape.Link);
 
-    public string QuantityJson => Json(Shape.Quantity);
+    public string QuantityJson => Json(Shape.Shown);
 
     public string KeyJson => Json(Shape.Key);
 

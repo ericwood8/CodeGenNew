@@ -35,7 +35,7 @@ public static class DatabaseShapeDetector
         {
             foreach (var s in TableShapeDetector.Of(table, project))
                 yield return new(table.TableName, s);
-            foreach (var s in new[] { Polymorphic(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Cart(table, database, project), SavedList(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Shipments(table, database, project), Packing(table, database, project), Lots(table, database, project), Identifiers(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
+            foreach (var s in new[] { Polymorphic(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Cart(table, database, project), SavedList(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Shipments(table, database, project), Packing(table, database, project), Lots(table, database, project), Identifiers(table, database, project), PackLevels(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
                 Approval(table, database, project), RateDocument(table, database, project), DocumentTotals(table, database, project) })
                 if (s is not null)
                     yield return new(table.TableName, s);
@@ -490,6 +490,18 @@ public static class DatabaseShapeDetector
             return null;
         string why = $"{table.TableName} pairs a scheme and a value with an item: a scheme and value belong to one row, and a lookup finds the item by any identifier";
         return new ShapeSuggestion("Item identifiers", "IdentifierTables", table.TableName, problem is null, problem is null ? why : $"{why}, but {problem}");
+    }
+
+    /// <summary> A table of the pack levels of an item: a key to the item, a key to a unit table that has a text code, and how many of the base unit one unit holds. </summary>
+    private static ShapeSuggestion? PackLevels(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (Units.UnitPlan.IsListed(table.TableName, project) || !table.TableName.ContainsIgnoreCase("Unit") || table.TableName.ContainsIgnoreCase("Handling"))
+            return null;
+        Units.UnitPlan.Resolve(table, project, database, out string? problem);
+        if (problem is not null && table.FindColumn(Units.UnitPlan.QuantityColumns.FirstOrDefault(c => table.FindColumn(c) is not null) ?? "") is null)
+            return null;
+        string why = $"{table.TableName} records how many of the base unit each unit of an item holds: a unit holds more than zero, an item has a unit once and one base unit, and a convert route turns a quantity in one unit into another";
+        return new ShapeSuggestion("Units of measure", "UnitTables", table.TableName, problem is null, problem is null ? why : $"{why}, but {problem}");
     }
 
     /// <summary> A document line with a key to a tax category table, a tax rate, a taxable amount and a tax amount. </summary>

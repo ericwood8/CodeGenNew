@@ -13,6 +13,7 @@ using CodeGenNew.Core.Shipping;
 using CodeGenNew.Core.Stock;
 using CodeGenNew.Core.Tax;
 using CodeGenNew.Core.Tenant;
+using CodeGenNew.Core.Units;
 using CodeGenNew.Core.Usage;
 
 namespace CodeGenNew.Core;
@@ -107,6 +108,9 @@ public sealed class TableShapes
 
     /// <summary> The table as the category table of <c>ClassificationTables</c> (it carries the classified route); null when it is not. </summary>
     public ClassifyShape? Category => Shape<ClassifyShape>();
+
+    /// <summary> The table as the pack level table of <c>UnitTables</c> (it carries the convert route); null when it is not. </summary>
+    public UnitShape? Unit => Shape<UnitShape>();
 
     /// <summary> The table as the identifier table of <c>IdentifierTables</c> (it carries the lookup route); null when it is not. </summary>
     public IdentifierShape? Identifier => Shape<IdentifierShape>();
@@ -207,7 +211,7 @@ public sealed class TableShapes
     }
 
     private static readonly Type[] Known = [typeof(SoftDeleteShape), typeof(QueueShape), typeof(InboundShape), typeof(TokenShape), typeof(UsageShape), typeof(LogShape), typeof(TreeShape), typeof(ContentShape), typeof(AssetShape), typeof(EffectiveShape), typeof(DefaultRowShape), typeof(ExtensionShape), typeof(TaxLineShape), typeof(NameActiveShape), typeof(TenantOwnedShape), typeof(JunctionShape), typeof(UserTableShape), typeof(OwnerLinkShape), typeof(OwnerColumnShape), typeof(TenantTableShape),
-        typeof(RateShape), typeof(ShipmentShape), typeof(PackingShape), typeof(PackingContentOf), typeof(LotShape), typeof(LotSerialOf), typeof(IdentifierShape), typeof(RelationShape), typeof(ClassifyShape), typeof(PriceListShape), typeof(PriceListHeadShape), typeof(SingleRowShape), typeof(TemporalShape), typeof(KeySequenceShape)];
+        typeof(RateShape), typeof(ShipmentShape), typeof(PackingShape), typeof(PackingContentOf), typeof(LotShape), typeof(LotSerialOf), typeof(IdentifierShape), typeof(RelationShape), typeof(ClassifyShape), typeof(UnitShape), typeof(PriceListShape), typeof(PriceListHeadShape), typeof(SingleRowShape), typeof(TemporalShape), typeof(KeySequenceShape)];
     private static readonly Type[] NeedDatabase = [typeof(TenantMembershipShape), typeof(ApprovalTableShape), typeof(ApprovalSide), typeof(SnapshotShape), typeof(RateDocumentShape), typeof(PartyRootShape), typeof(PartyIdentifierShape), typeof(ManufacturerNumberShape), typeof(ManufacturerNumberListShape), typeof(OrderQuantityShape), typeof(OrderRuleProductShape), typeof(CartTableShape), typeof(SavedListTableShape),
         typeof(LinkShape), typeof(LinkedShape), typeof(ArchiveJob), typeof(PartitionJob), typeof(TaxCategoryShape), typeof(PermissionTableShape), typeof(FeatureTableShape), typeof(SubscriptionModel), typeof(SubscriptionPlanShape),
         typeof(PlanLimitModel)];
@@ -253,6 +257,7 @@ public sealed class TableShapes
         if (shape == typeof(LotSerialOf)) return (_database is null ? TracePlan.ForSerial(_table, _project) : TracePlan.ForSerial(_table, _project, _database)) is { } lots ? new LotSerialOf(lots) : null;
         if (shape == typeof(RelationShape)) return _database is null ? ClassifyPlan.ForRelation(_table, _project) : ClassifyPlan.ForRelation(_table, _project, _database);
         if (shape == typeof(ClassifyShape)) return _database is null ? ClassifyPlan.ForCategory(_table, _project) : ClassifyPlan.ForCategory(_table, _project, _database);
+        if (shape == typeof(UnitShape)) return _database is null ? UnitPlan.For(_table, _project) : UnitPlan.For(_table, _project, _database);
         if (shape == typeof(IdentifierShape)) return _database is null ? TracePlan.ForIdentifier(_table, _project) : TracePlan.ForIdentifier(_table, _project, _database);
         if (shape == typeof(ShipmentShape)) return _database is null ? ShipmentPlan.ForShipment(_table, _project) : ShipmentPlan.ForShipment(_table, _project, _database);
         if (shape == typeof(LedgerShape)) return _database is null ? LedgerPlan.For(_table, _project) : LedgerPlan.For(_table, _project, _database);

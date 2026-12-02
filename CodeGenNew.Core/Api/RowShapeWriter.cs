@@ -322,16 +322,19 @@ public static class RowShapeWriter
             maps.Append(Fill(ManufacturerNumberWriter.MapLines));
         }
 
+        if (Units.UnitPlan.ForLine(table, project, database) is { } unitLine)
+            save.Append(Units.UnitWriter.LineSaveLines(unitLine));
+
         if (OrderQuantityPlan.For(table, project, database) is { } orderLine)
         {
-            o.Append(OrderQuantityWriter.Code(orderLine, contextType));
+            o.Append(OrderQuantityWriter.Code(orderLine, contextType, Units.UnitPlan.ForLine(table, project, database)));
             save.Append(OrderQuantityWriter.SaveLines);
             maps.Append(Fill(OrderQuantityWriter.MapLine(orderLine, contextType)));
             // a parent that edits these lines in its own form checks them too: one method for each key the lines can be saved under
             if (project.EditableChildren.Any(entry => entry[(entry.IndexOf('.') + 1)..].Trim().EqualsIgnoreCase(table.TableName)))
                 foreach (var foreign in table.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1))
                     if (table.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(foreign.ReferencingColumns[0])) is { } parentLink)
-                        o.Append(OrderQuantityWriter.RowsCheck(orderLine, contextType, parentLink.CSharpBase(), parentLink));
+                        o.Append(OrderQuantityWriter.RowsCheck(orderLine, contextType, parentLink.CSharpBase(), parentLink, Units.UnitPlan.ForLine(table, project, database)));
         }
 
         if (RatePlan.For(table, project) is { } rate)
@@ -414,6 +417,12 @@ public static class RowShapeWriter
         {
             o.Append(Traceability.ClassifyWriter.Code(classified, contextType));
             maps.Append(Fill(Traceability.ClassifyWriter.MapLines(classified, contextType)));
+        }
+
+        if (Units.UnitPlan.For(table, project, database) is { } unitShape)
+        {
+            o.Append(Units.UnitWriter.Code(unitShape, contextType));
+            maps.Append(Fill(Units.UnitWriter.MapLines(unitShape, contextType)));
         }
 
         if (Traceability.TracePlan.ForIdentifier(table, project, database) is { } traceIdentifier)

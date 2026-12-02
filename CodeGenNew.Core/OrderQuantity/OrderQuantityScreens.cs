@@ -18,7 +18,7 @@ public static class OrderQuantityScreens
 
     public static OrderQuantityShape? Shape(TableModel table, ProjectSettings project) => OrderQuantityPlan.For(table, project);
 
-    public static bool IsQuantity(TableModel table, ColumnModel column, ProjectSettings project) => Shape(table, project) is { } s && s.Quantity.Name.EqualsIgnoreCase(column.Name);
+    public static bool IsQuantity(TableModel table, ColumnModel column, ProjectSettings project) => Shape(table, project) is { } s && s.Shown.Name.EqualsIgnoreCase(column.Name);
 
     private static string Json(ColumnModel column) => JsonNames.Camel(column.Name);
 
@@ -44,7 +44,7 @@ public static class OrderQuantityScreens
     public static IReadOnlyList<string> ReactHandlers(TableModel table, ProjectSettings project, string apiVar)
     {
         var s = Shape(table, project)!;
-        string link = Json(s.Link), quantity = Json(s.Quantity), key = Json(s.Key), none = s.Quantity.IsNullable ? "undefined" : "0";
+        string link = Json(s.Link), quantity = Json(s.Shown), key = Json(s.Key), none = s.Shown.IsNullable ? "undefined" : "0";
         return
         [
             "",
@@ -109,7 +109,7 @@ public static class OrderQuantityScreens
     public static IReadOnlyList<string> AngularHandlers(TableModel table, ProjectSettings project)
     {
         var s = Shape(table, project)!;
-        string link = Json(s.Link), quantity = Json(s.Quantity), key = Json(s.Key), none = s.Quantity.IsNullable ? "undefined" : "0";
+        string link = Json(s.Link), quantity = Json(s.Shown), key = Json(s.Key), none = s.Shown.IsNullable ? "undefined" : "0";
         return
         [
             "",
@@ -177,10 +177,10 @@ public static class OrderQuantityScreens
     public static IReadOnlyList<string> BlazorHandlers(TableModel table, ProjectSettings project, string client, string clientType)
     {
         var s = Shape(table, project)!;
-        string link = s.Link.CSharpName(), quantity = s.Quantity.CSharpName(), key = s.Key.CSharpName(), type = s.Quantity.CSharpBase();
+        string link = s.Link.CSharpName(), quantity = s.Shown.CSharpName(), key = s.Key.CSharpName(), type = s.Shown.CSharpBase();
         string productOf = s.Link.IsNullable ? $"row?.{link}" : $"row is null || row.{link} == 0 ? (int?)null : row.{link}";
-        string current = s.Quantity.IsNullable ? $"(line.{quantity} ?? 0)" : $"line.{quantity}";
-        string set = s.Quantity.IsNullable ? $"({type}?)rule.First" : $"({type})(rule.First ?? 0)";
+        string current = s.Shown.IsNullable ? $"(line.{quantity} ?? 0)" : $"line.{quantity}";
+        string set = s.Shown.IsNullable ? $"({type}?)rule.First" : $"({type})(rule.First ?? 0)";
         return
         [
             "",
@@ -332,8 +332,8 @@ public static class OrderQuantityScreens
             var s = rows.Shape;
             string product = s.Link.IsNullable ? $"line.{s.Link.CSharpName()} ?? 0" : $"line.{s.Link.CSharpName()}";
             string context = s.Prices is null ? "" : rows.FromParent ? $"isNew ? null : row?.{parentKey}" : $"line.{s.Prices.Context.CSharpName()}";
-            string quantity = s.Quantity.IsNullable ? $"(line.{s.Quantity.CSharpName()} ?? 0)" : $"line.{s.Quantity.CSharpName()}";
-            string set = s.Quantity.IsNullable ? $"({s.Quantity.CSharpBase()}?)first" : $"({s.Quantity.CSharpBase()})first";
+            string quantity = s.Shown.IsNullable ? $"(line.{s.Shown.CSharpName()} ?? 0)" : $"line.{s.Shown.CSharpName()}";
+            string set = s.Shown.IsNullable ? $"({s.Shown.CSharpBase()}?)first" : $"({s.Shown.CSharpBase()})first";
             o.Add($"        foreach (var line in {name}Edit.ToList())");
             o.Add("        {");
             o.Add($"            int product = {product};");
@@ -350,7 +350,7 @@ public static class OrderQuantityScreens
             o.Add($"                var rule = await {name}Client.{CsMethod}(product{(context.Length > 0 ? ", context" : "")});");
             o.Add($"                {name}Rules[line] = (asked, rule);");
             o.Add($"                if (line.{s.Key.CSharpName()} == 0 && rule.First is {{ }} first && ({quantity} == 0 || (decimal){quantity} == held.Rule?.First))");
-            o.Add($"                    line.{s.Quantity.CSharpName()} = {set};");
+            o.Add($"                    line.{s.Shown.CSharpName()} = {set};");
             o.Add("                read = true;");
             o.Add("            }");
             o.Add("            catch (Exception ex) when (ex is ApiException or HttpRequestException or System.Text.Json.JsonException) { }");
@@ -380,12 +380,15 @@ public static class OrderQuantityScreens
     public static IReadOnlyList<string> ReactBoxTests(TableModel table, ProjectSettings project, string apiVar, string pageName, string quantityLabel)
     {
         var s = Shape(table, project)!;
+        // the other numbers a line must have, so the money boxes of the form have a value to show
+        string others = string.Concat(table.Columns.Where(c => !c.IsPrimaryKey && !c.IsNullable && (c.IsNumericColumn || c.IsMoneyColumn) && !c.Name.EqualsIgnoreCase(s.Link.Name) && !c.Name.EqualsIgnoreCase(s.Shown.Name) && !c.IsIdentity)
+            .Select(c => $", {Json(c)}: 0"));
         return
         [
             "",
             "  it('writes the order rule under the quantity box and steps by it', async () => {",
             "    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };",
-            $"    const line = {{ {Json(s.Key)}: 1, {Json(s.Link)}: 1, {Json(s.Quantity)}: 500 }};",
+            $"    const line = {{ {Json(s.Key)}: 1, {Json(s.Link)}: 1, {Json(s.Shown)}: 500{others} }};",
             $"    vi.spyOn({apiVar}, 'getPage').mockResolvedValue({{ items: [line as never], page: 1, pageSize: 20, totalCount: 1, totalPages: 1 }});",
             $"    const asked = vi.spyOn({apiVar}, '{Method}').mockResolvedValue({SampleRule});",
             $"    render(<MemoryRouter><{pageName} /></MemoryRouter>);",
@@ -402,12 +405,12 @@ public static class OrderQuantityScreens
         var s = Shape(table, project)!;
         return "  it('puts the first quantity the order rule allows in a new line', () => {\n"
             + "    const http = TestBed.inject(HttpTestingController);\n"
-            + $"    const line = {{ {Json(s.Link)}: 1, {Json(s.Quantity)}: 0 }};\n"
+            + $"    const line = {{ {Json(s.Link)}: 1, {Json(s.Shown)}: 0 }};\n"
             + "    component.selectedRow = line as never;\n"
             + "    component.ngDoCheck();\n"
             + $"    const request = http.expectOne((r) => r.urlWithParams.endsWith('/{OrderQuantityPlan.RuleRoute}?{OrderQuantityPlan.ProductQuery}=1'));\n"
             + $"    request.flush({SampleRule});\n"
-            + $"    expect(line.{Json(s.Quantity)}).toBe(250);\n"
+            + $"    expect(line.{Json(s.Shown)}).toBe(250);\n"
             + $"    expect(component.orderRule?.text).toBe('{SampleWords}');\n"
             + "    component.selectedRow = null;\n"
             + "  });\n";

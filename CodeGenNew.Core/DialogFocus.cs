@@ -29,6 +29,9 @@ public static class DialogFocus
             }
             return null;
         }
+        // a person who has already started in a box keeps it
+        if (XamlRoot is not null && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is Microsoft.UI.Xaml.Controls.Control { } current && IsBox(current))
+            return;
         Find(this)?.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
     }
 

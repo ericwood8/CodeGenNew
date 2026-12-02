@@ -1634,3 +1634,68 @@ IF COL_LENGTH('dbo.PriceListLine', 'MinimumOrderQuantity') IS NULL
 IF COL_LENGTH('dbo.PriceListLine', 'OrderMultiple') IS NULL
     ALTER TABLE dbo.PriceListLine ADD OrderMultiple INT NULL CONSTRAINT CK_PriceListLine_OrderMultiple CHECK (OrderMultiple > 0);
 GO
+
+IF OBJECT_ID('dbo.UnitOfMeasure', 'U') IS NULL
+CREATE TABLE dbo.UnitOfMeasure (
+    UnitOfMeasureId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_UnitOfMeasure PRIMARY KEY,
+    Code VARCHAR(10) NOT NULL CONSTRAINT UQ_UnitOfMeasure_Code UNIQUE,
+    Name VARCHAR(60) NOT NULL,
+    Kind VARCHAR(10) NOT NULL
+);
+GO
+
+IF OBJECT_ID('dbo.ItemUnit', 'U') IS NULL
+CREATE TABLE dbo.ItemUnit (
+    ItemUnitId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ItemUnit PRIMARY KEY,
+    ItemId INT NOT NULL CONSTRAINT FK_ItemUnit_Item REFERENCES dbo.Item (ItemId),
+    UnitOfMeasureId INT NOT NULL CONSTRAINT FK_ItemUnit_Unit REFERENCES dbo.UnitOfMeasure (UnitOfMeasureId),
+    BaseQuantity DECIMAL(18,4) NOT NULL,
+    IsBase BIT NOT NULL CONSTRAINT DF_ItemUnit_IsBase DEFAULT 0,
+    IsSalesDefault BIT NOT NULL CONSTRAINT DF_ItemUnit_IsSalesDefault DEFAULT 0,
+    IsPurchaseDefault BIT NOT NULL CONSTRAINT DF_ItemUnit_IsPurchaseDefault DEFAULT 0,
+    Gtin VARCHAR(14) NULL,
+    CONSTRAINT UQ_ItemUnit UNIQUE (ItemId, UnitOfMeasureId)
+);
+GO
+
+-- lines stated in a unit (item 55): a line that names a unit and the quantity in it stores the quantity of the base unit
+IF COL_LENGTH('dbo.SalesOrderLine', 'UnitOfMeasureId') IS NULL
+    ALTER TABLE dbo.SalesOrderLine ADD UnitOfMeasureId INT NULL CONSTRAINT FK_SalesOrderLine_Unit REFERENCES dbo.UnitOfMeasure (UnitOfMeasureId);
+GO
+IF COL_LENGTH('dbo.SalesOrderLine', 'UnitQuantity') IS NULL
+    ALTER TABLE dbo.SalesOrderLine ADD UnitQuantity DECIMAL(18,4) NULL;
+GO
+IF COL_LENGTH('dbo.CartItem', 'UnitOfMeasureId') IS NULL
+    ALTER TABLE dbo.CartItem ADD UnitOfMeasureId INT NULL CONSTRAINT FK_CartItem_Unit REFERENCES dbo.UnitOfMeasure (UnitOfMeasureId);
+GO
+IF COL_LENGTH('dbo.CartItem', 'UnitQuantity') IS NULL
+    ALTER TABLE dbo.CartItem ADD UnitQuantity DECIMAL(18,4) NULL;
+GO
+
+-- the price of one unit on a line, and the stock ledger in a unit (item 55)
+IF COL_LENGTH('dbo.SalesOrderLine', 'PackPrice') IS NULL
+    ALTER TABLE dbo.SalesOrderLine ADD PackPrice DECIMAL(18,4) NULL;
+GO
+IF COL_LENGTH('dbo.CartItem', 'PackPrice') IS NULL
+    ALTER TABLE dbo.CartItem ADD PackPrice DECIMAL(18,4) NULL;
+GO
+IF COL_LENGTH('dbo.StockLedger', 'UnitOfMeasureId') IS NULL
+    ALTER TABLE dbo.StockLedger ADD UnitOfMeasureId INT NULL CONSTRAINT FK_StockLedger_Unit REFERENCES dbo.UnitOfMeasure (UnitOfMeasureId);
+GO
+IF COL_LENGTH('dbo.StockLedger', 'UnitQuantity') IS NULL
+    ALTER TABLE dbo.StockLedger ADD UnitQuantity DECIMAL(18,4) NULL;
+GO
+
+-- shipment items and the contents of a handling unit in a unit (item 55): they reach the item through the order line
+IF COL_LENGTH('dbo.ShipmentItem', 'UnitOfMeasureId') IS NULL
+    ALTER TABLE dbo.ShipmentItem ADD UnitOfMeasureId INT NULL CONSTRAINT FK_ShipmentItem_Unit REFERENCES dbo.UnitOfMeasure (UnitOfMeasureId);
+GO
+IF COL_LENGTH('dbo.ShipmentItem', 'UnitQuantity') IS NULL
+    ALTER TABLE dbo.ShipmentItem ADD UnitQuantity DECIMAL(18,4) NULL;
+GO
+IF COL_LENGTH('dbo.HandlingUnitItem', 'UnitOfMeasureId') IS NULL
+    ALTER TABLE dbo.HandlingUnitItem ADD UnitOfMeasureId INT NULL CONSTRAINT FK_HandlingUnitItem_Unit2 REFERENCES dbo.UnitOfMeasure (UnitOfMeasureId);
+GO
+IF COL_LENGTH('dbo.HandlingUnitItem', 'UnitQuantity') IS NULL
+    ALTER TABLE dbo.HandlingUnitItem ADD UnitQuantity DECIMAL(18,4) NULL;
+GO

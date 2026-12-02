@@ -8,23 +8,28 @@ public static class OrderQuantityWriter
         ("§FORMAT", OrderQuantityWords.NumberFormat), ("§TYPE", OrderQuantityWords.RefusedType), ("§TITLE", OrderQuantityWords.RefusedTitle), ("§REFUSED", OrderQuantityWords.Refused));
 
     /// <summary> The members of <c>&lt;Table&gt;Shape</c>. </summary>
-    public static string Code(OrderQuantityShape s, string contextType)
+    public static string Code(OrderQuantityShape s, string contextType, Units.UnitLineShape? unitLine = null)
     {
         // IgnoreQueryFilters drops the tenant filter with the soft-delete one, so a tenant-owned product is read within the caller's tenant (an OData write is checked before the row is stamped)
         string sameTenant = s.ProductTenant is null ? "" : $" && p.{s.ProductTenant.CSharpName()} == context.CurrentTenantId";
         string quantity = s.Quantity.CSharpName(), link = s.Link.CSharpName();
-        return TemplateText.FillAll(CodeText, ("§CTX", contextType), ("§T", s.Line.TableName), ("§K", s.Key.CSharpName()), ("§QTY", quantity), ("§LINKTYPE", s.Link.CSharpBase()), ("§KT", s.Key.CSharpBase()), ("§LINK", link),
+        return TemplateText.FillAll(CodeText, ("§JUDGED", Judged(s, unitLine)), ("§CTX", contextType), ("§T", s.Line.TableName), ("§K", s.Key.CSharpName()), ("§QTY", quantity), ("§LINKTYPE", s.Link.CSharpBase()), ("§KT", s.Key.CSharpBase()), ("§LINK", link),
             ("§PRODUCT", s.Product.TableName), ("§PK", s.ProductKey.CSharpName()), ("§SAMETENANT", sameTenant),
             ("§MINIMUM", Value(s.Minimum)), ("§MULTIPLE", Value(s.Multiple)),
             ("§CTXPARAM", s.Prices is { } p1 ? $", {p1.Context.CSharpBase()}{(p1.Context.CSharpBase().EndsWith('?') ? "" : "?")} {p1.Query}" : ""),
             ("§CTXARG", s.Prices is { } p2 ? $", row.{p2.Context.CSharpName()}" : ""),
-            ("§CTXSELECT", s.Prices is { } p3 ? $", x.{p3.Context.CSharpName()}" : ""),
-            ("§CTXSAME", s.Prices is { } p4 ? $" && stored.{p4.Context.CSharpName()} == row.{p4.Context.CSharpName()}" : ""),
+            ("§CTXSELECT", (s.Prices is { } p3 ? $", x.{p3.Context.CSharpName()}" : "") + (unitLine is null ? "" : $", x.{unitLine.Unit.CSharpName()}, x.{unitLine.Entered.CSharpName()}")),
+            ("§CTXSAME", (s.Prices is { } p4 ? $" && stored.{p4.Context.CSharpName()} == row.{p4.Context.CSharpName()}" : "") + (unitLine is null ? "" : $" && stored.{unitLine.Unit.CSharpName()} == row.{unitLine.Unit.CSharpName()} && stored.{unitLine.Entered.CSharpName()} == row.{unitLine.Entered.CSharpName()}")),
             ("§FROMPRICE", s.Prices is null ? "" : PriceLines(s)),
             ("§VISIBLEPARAM", s.ProductOwner is null ? "" : ", int[]? visible = null"),
             ("§HIDDEN", s.ProductOwner is null ? "" : $"        if (visible is not null && !await context.Set<{s.Product.TableName}>().AsNoTracking().IgnoreQueryFilters().AnyAsync(p => p.{s.ProductKey.CSharpName()} == product && visible.Contains(p.{s.ProductOwner.CSharpName()})))\n            return OrderRule.Of(null, null);   // a product of another owner tells nothing\n"),
             ("§NOLINK", s.Link.IsNullable ? $"        if (row.{link} is not {{ }} product)\n            return null;\n" : $"        var product = row.{link};\n"));
     }
+
+    /// <summary> What the rule judges: the quantity of the line, or the quantity in the unit when the line names a unit (<c>UnitLineTables</c>), so a multiple of 5 means 5 cases for a line in cases. </summary>
+    public static string Judged(OrderQuantityShape s, Units.UnitLineShape? unitLine) => unitLine is null
+        ? $"(decimal?)row.{s.Quantity.CSharpName()}"
+        : $"row.{unitLine.Unit.CSharpName()} is not null && row.{unitLine.Entered.CSharpName()} is not null ? (decimal?)row.{unitLine.Entered.CSharpName()}.Value : (decimal?)row.{s.Quantity.CSharpName()}";
 
     private static string Value(ColumnModel? column) => column is null ? "(decimal?)null" : $"(decimal?)p.{column.CSharpName()}";
 
@@ -115,7 +120,7 @@ public sealed record OrderRule(decimal? Minimum, decimal? Multiple, decimal? Fir
             && stored.§LINK == row.§LINK && stored.§QTY == row.§QTY§CTXSAME)
             return null;
 §NOLINK        var rule = await OrderRuleOfAsync(context, product§CTXARG);
-        return rule.Allows((decimal?)row.§QTY) ? null : rule.Refusal();
+        return rule.Allows(§JUDGED) ? null : rule.Refusal();
     }
 
     /// <summary> A copy is a new line: a quantity the rule does not allow today is not copied. </summary>
@@ -129,7 +134,8 @@ public sealed record OrderRule(decimal? Minimum, decimal? Multiple, decimal? Fir
 """;
 
     /// <summary> The rule for the rows a form of the parent saves with it (<c>EditableChildren</c>): <paramref name="s"/> is the line table, <c>parentLink</c> its key to the parent. </summary>
-    public static string RowsCheck(OrderQuantityShape s, string contextType, string parentType, ColumnModel parentLink) => TemplateText.FillAll(RowsText,
+    public static string RowsCheck(OrderQuantityShape s, string contextType, string parentType, ColumnModel parentLink, Units.UnitLineShape? unitLine = null) => TemplateText.FillAll(RowsText,
+        ("§JUDGED", Judged(s, unitLine)),
         ("§CTXSELECT", s.Prices is { } a ? $", x.{a.Context.CSharpName()}" : ""),
         // the child rows do not carry the parent's key yet
         ("§CTXSAME", s.Prices is { } b ? $" && x.{b.Context.CSharpName()} == {(b.Context.Name.EqualsIgnoreCase(parentLink.Name) ? "parentId" : "row." + b.Context.CSharpName())}" : ""),
@@ -148,7 +154,7 @@ public sealed record OrderRule(decimal? Minimum, decimal? Multiple, decimal? Fir
             if (stored.Any(x => x.§K == row.§K && x.§LINK == row.§LINK && x.§QTY == row.§QTY§CTXSAME))
                 continue;
             var rule = await OrderRuleOfAsync((§CTX)context, row.§LINK§CTXARG);
-            if (!rule.Allows((decimal?)row.§QTY))
+            if (!rule.Allows(§JUDGED))
                 return rule.Refusal();
         }
         return null;

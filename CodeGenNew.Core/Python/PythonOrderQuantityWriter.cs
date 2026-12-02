@@ -6,7 +6,7 @@ namespace CodeGenNew.Core.Python;
 public static class PythonOrderQuantityWriter
 {
     /// <summary> The line table and its product table as Python names. </summary>
-    public sealed record Names(string Quantity, string Link, PythonTable Product, string ProductKey, string? Minimum, string? Multiple, string? Tenant, string? ProductTenant, PriceNames? Prices = null, string? ProductOwner = null);
+    public sealed record Names(string Quantity, string Link, PythonTable Product, string ProductKey, string? Minimum, string? Multiple, string? Tenant, string? ProductTenant, PriceNames? Prices = null, string? ProductOwner = null, string? Unit = null, string? Entered = null);
 
     /// <summary> The price rows that carry a rule: <c>Context</c> is the line's field that leads to the currency, through <c>Parent</c> when there is one. </summary>
     public sealed record PriceNames(string Query, string Context, string ContextType, PythonTable? Parent, string? ParentKey, string? ParentCurrency, PythonTable Rows, string RowKey, string RowList, string RowItem,
@@ -23,7 +23,8 @@ public static class PythonOrderQuantityWriter
         var product = PythonTable.Of(shape.Product, project);
         return new Names(line.FieldOf(shape.Quantity).Name, line.FieldOf(shape.Link).Name, product, product.FieldOf(shape.ProductKey).Name,
             shape.Minimum is null ? null : product.FieldOf(shape.Minimum).Name, shape.Multiple is null ? null : product.FieldOf(shape.Multiple).Name,
-            shape.Tenant is null ? null : line.FieldOf(shape.Tenant).Name, shape.ProductTenant is null ? null : product.FieldOf(shape.ProductTenant).Name, PriceNamesFor(shape.Prices, line, project), shape.ProductOwner is null ? null : product.FieldOf(shape.ProductOwner).Name);
+            shape.Tenant is null ? null : line.FieldOf(shape.Tenant).Name, shape.ProductTenant is null ? null : product.FieldOf(shape.ProductTenant).Name, PriceNamesFor(shape.Prices, line, project), shape.ProductOwner is null ? null : product.FieldOf(shape.ProductOwner).Name,
+            Units.UnitPlan.ForLine(shape.Line, project) is { } unit ? line.FieldOf(unit.Unit).Name : null, Units.UnitPlan.ForLine(shape.Line, project) is { } entered ? line.FieldOf(entered.Entered).Name : null);
     }
 
     private static PriceNames? PriceNamesFor(OrderPriceSource? source, PythonTable line, ProjectSettings project)
@@ -81,7 +82,9 @@ public static class PythonOrderQuantityWriter
         ("§PRICEHELPER", n.Prices is null ? "" : PriceHelper(n.Prices)),
         ("§CTXPARAM", n.Prices is null ? "" : $", {n.Prices.Query}=None"),
         ("§OWNERSPARAM", n.ProductOwner is null ? "" : ", owners=None"),
-        ("§HIDDEN", n.ProductOwner is null ? "" : $"    if owners is not None:\n        with session.no_autoflush:\n            seen = session.scalars(select({n.Product.Class}.{n.ProductKey}).where({n.Product.Class}.{n.ProductKey} == product, {n.Product.Class}.{n.ProductOwner}.in_(owners)).limit(1)).first()\n        if seen is None:   # a product of another owner tells nothing\n            return {{\"minimum\": None, \"multiple\": None, \"first\": None, \"text\": \"\"}}\n"), ("§CTXKEY", n.Prices is null ? "" : $", row.{n.Prices.Context}"), ("§CTXARG", n.Prices is null ? "" : $", row.{n.Prices.Context}"),
+        ("§HIDDEN", n.ProductOwner is null ? "" : $"    if owners is not None:\n        with session.no_autoflush:\n            seen = session.scalars(select({n.Product.Class}.{n.ProductKey}).where({n.Product.Class}.{n.ProductKey} == product, {n.Product.Class}.{n.ProductOwner}.in_(owners)).limit(1)).first()\n        if seen is None:   # a product of another owner tells nothing\n            return {{\"minimum\": None, \"multiple\": None, \"first\": None, \"text\": \"\"}}\n"), ("§CTXKEY", n.Prices is null ? "" : $", row.{n.Prices.Context}"),
+        ("§UNITKEY", n.Unit is null || n.Entered is null ? "" : $", row.{n.Unit}, amount(row.{n.Entered})"),
+        ("§JUDGED", n.Unit is null || n.Entered is null ? $"row.{n.Quantity}" : $"row.{n.Entered} if row.{n.Unit} is not None and row.{n.Entered} is not None else row.{n.Quantity}"), ("§CTXARG", n.Prices is null ? "" : $", row.{n.Prices.Context}"),
         ("§CHOOSE", n.Prices is null ? "" : $"    priced = price_rule_of(session, product, {n.Prices.Query})\n    if priced is not None:\n        minimum, multiple = amount(priced[0]), amount(priced[1])\n"));
 
     private static string Value(Names n, string? field) => field is null ? "None" : $"found.{field} if found is not None else None";
@@ -132,7 +135,7 @@ def number_text(value: Decimal) -> str:
 
 
 def order_key(row) -> tuple:
-    return row.§LINK, amount(row.§QTY)§CTXKEY
+    return row.§LINK, amount(row.§QTY)§CTXKEY§UNITKEY
 
 
 def check_order_quantity(session: Session, row, stored: tuple | None) -> None:
@@ -140,7 +143,7 @@ def check_order_quantity(session: Session, row, stored: tuple | None) -> None:
     if stored == order_key(row) or row.§QTY is None or row.§LINK is None:
         return
     rule = order_rule_of(session, row.§LINK§TENANTARG§CTXARG)
-    quantity = amount(row.§QTY)
+    quantity = amount(§JUDGED)
     if (rule["minimum"] is not None and quantity < rule["minimum"]) or (rule["multiple"] is not None and quantity % rule["multiple"] != 0):
         session.rollback()
         raise ApiError(400, "§TITLE", problem_type="§TYPE", detail="§REFUSED" + rule["text"] + ".")

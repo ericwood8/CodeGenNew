@@ -47,7 +47,7 @@ public static class TraceWriter
 """, ("§CTX", contextType), ("§NAME", IdentifierClass(s)), ("§W_TYPE", TraceWords.InvalidType), ("§W_TITLE", TraceWords.InvalidTitle), ("§W_NEEDS", TraceWords.NeedsLookup), ("§W_NONE", TraceWords.NoIdentifier));
 
     /// <summary> The rules, written once into the context file. </summary>
-    public static string Context(IReadOnlyList<LotShape> lots, IReadOnlyList<IdentifierShape> identifiers, IReadOnlyList<RelationShape> relations, IReadOnlyList<ClassifyShape> classifies, string contextType)
+    public static string Context(IReadOnlyList<LotShape> lots, IReadOnlyList<IdentifierShape> identifiers, IReadOnlyList<RelationShape> relations, IReadOnlyList<ClassifyShape> classifies, string contextType, IReadOnlyList<Units.UnitShape>? units = null, IReadOnlyList<Units.UnitLineShape>? unitLines = null)
     {
         var o = new StringBuilder();
         o.Append("""
@@ -72,6 +72,10 @@ public sealed record TraceRefusal(int Status, string Type, string Title, string 
             o.Append(IdentifierRules(s, contextType));
         foreach (var s in relations)
             o.Append(ClassifyWriter.Relation(s, contextType));
+        foreach (var s in unitLines ?? [])
+            o.Append(Units.UnitWriter.Line(s, contextType));
+        foreach (var s in units ?? [])
+            o.Append(Units.UnitWriter.Rules(s, contextType));
         foreach (var s in classifies)
             o.Append(ClassifyWriter.Classified(s, contextType));
         o.Append($$"""
@@ -82,6 +86,13 @@ public static class Tracing
     {
         try
         {
+
+""");
+        foreach (var s in unitLines ?? [])
+            o.Append($$"""
+            foreach (var entry in context.ChangeTracker.Entries<{{s.Table.TableName}}>().Where(e => e.State is EntityState.Added or EntityState.Modified).ToList())
+                if (await {{Units.UnitWriter.LineClass(s)}}.ApplyAsync(context, entry.Entity) is { } refusedLine)
+                    throw new TraceRuleException(refusedLine.Status, refusedLine.Type, refusedLine.Title, refusedLine.Detail);
 
 """);
         foreach (var s in lots.Where(l => l.Serial is not null))
@@ -103,6 +114,13 @@ public static class Tracing
             foreach (var entry in context.ChangeTracker.Entries<{{s.Table.TableName}}>().Where(e => e.State is EntityState.Added or EntityState.Modified).ToList())
                 if (await {{ClassifyWriter.RulesClass(s)}}.CheckAsync(context, entry.Entity) is { } refusedRelation)
                     throw new TraceRuleException(refusedRelation.Status, refusedRelation.Type, refusedRelation.Title, refusedRelation.Detail);
+
+""");
+        foreach (var s in units ?? [])
+            o.Append($$"""
+            foreach (var entry in context.ChangeTracker.Entries<{{s.Table.TableName}}>().Where(e => e.State is EntityState.Added or EntityState.Modified).ToList())
+                if (await {{Units.UnitWriter.UnitsClass(s)}}.CheckAsync(context, entry.Entity) is { } refusedUnit)
+                    throw new TraceRuleException(refusedUnit.Status, refusedUnit.Type, refusedUnit.Title, refusedUnit.Detail);
 
 """);
         o.Append("""

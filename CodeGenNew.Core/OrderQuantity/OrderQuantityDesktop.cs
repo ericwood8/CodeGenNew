@@ -23,7 +23,7 @@ public static class OrderQuantityDesktop
         if (OrderQuantityScreens.Shape(table, project) is not { } s)
             return "";
         var link = form.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(s.Link.Name));
-        var quantity = form.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(s.Quantity.Name));
+        var quantity = form.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(s.Shown.Name));
         if (link is null || quantity is null)
             return "";
         var context = s.Prices is null ? null : form.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(s.Prices.Context.Name));
@@ -57,7 +57,7 @@ public static class OrderQuantityDesktop
     {
         if (OrderQuantityScreens.Shape(table, project) is not { } s)
             return "";
-        string row = s.Line.TableName, key = s.Key.CSharpName(), link = s.Link.CSharpName(), quantity = s.Quantity.CSharpName();
+        string row = s.Line.TableName, key = s.Key.CSharpName(), link = s.Link.CSharpName(), quantity = s.Shown.CSharpName();
         var o = new StringBuilder();
         void L(string text) => o.Append("        ").Append(text).Append('\n');
         L("await _ruleTask;   // the context serves one query at a time");
@@ -87,7 +87,7 @@ public static class OrderQuantityDesktop
     {
         if (OrderQuantityScreens.Shape(table, project) is not { } s)
             return "";
-        string link = s.Link.CSharpName(), quantity = s.Quantity.CSharpName();
+        string link = s.Link.CSharpName(), quantity = s.Shown.CSharpName();
         var o = new StringBuilder();
         void L(string text) => o.Append("            ").Append(text).Append('\n');
         L($"if (await {context}.Set<{s.Line.TableName}>().AsNoTracking().FirstOrDefaultAsync(x => x.{s.Key.CSharpName()} == id) is {{ }} copied)");
@@ -114,7 +114,7 @@ public static class OrderQuantityDesktop
         if (column.Name.EqualsIgnoreCase(rows.Shape.Link.Name))
             cell = cell.Replace($"row.{name} = (", $"row.{name} = (").Replace($"?.Id is {column.CSharpBase()} picked ? picked : null;\n", $"?.Id is {column.CSharpBase()} picked ? picked : null;\n                {box}.SelectionChanged += (_, _) => showRule();\n")
                 .Replace("row." + name + "Text = picked.Text;\n", "row." + name + "Text = picked.Text;\n                    showRule();\n");
-        else if (column.Name.EqualsIgnoreCase(rows.Shape.Quantity.Name))
+        else if (column.Name.EqualsIgnoreCase(rows.Shape.Shown.Name))
             cell = cell.Replace($"line.Children.Add({box});", $"var words = new TextBlock {{ Width = CellWidth, TextWrapping = TextWrapping.Wrap }};\n"
                 + $"                var held = new StackPanel {{ Spacing = 2 }};\n"
                 + $"                held.Children.Add({box});\n"
@@ -201,7 +201,7 @@ public static class OrderQuantityDesktop
             : foreign.ReferencingColumns.Any(c => c.EqualsIgnoreCase(source.Context.Name)) ? $"entity.{parent.PrimaryKeyColumns[0].CSharpName()}"
             : $"ruledLine.{source.Context.CSharpName()}";
         string rowContext = s.Prices is { } held && contextValue!.StartsWith("ruledLine.") ? $" && x.{held.Context.CSharpName()} == {contextValue}" : "";
-        string key = s.Key.CSharpName(), link = s.Link.CSharpName(), quantity = s.Quantity.CSharpName(), type = s.Quantity.CSharpBase();
+        string key = s.Key.CSharpName(), link = s.Link.CSharpName(), quantity = s.Shown.CSharpName(), type = s.Shown.CSharpBase();
         var o = new StringBuilder();
         void L(string text) => o.Append("        ").Append(text).Append('\n');
         L($"foreach (var ruledLine in {rows})");

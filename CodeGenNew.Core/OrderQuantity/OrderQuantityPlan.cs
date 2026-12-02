@@ -9,7 +9,11 @@ namespace CodeGenNew.Core.OrderQuantity;
 /// <c>Tenant</c> and <c>ProductTenant</c> are set when the line and the product are both tenant-owned (the rule is then read within the line's tenant). <c>Prices</c> is set when price rows carry a rule too.
 /// With <c>ProductOwner</c>, the product table's owner column, <c>GET order-rule</c> answers only for products the caller may see; a save judges every product. </summary>
 public sealed record OrderQuantityShape(TableModel Line, ColumnModel Key, ColumnModel Quantity, ColumnModel Link, TableModel Product, ColumnModel ProductKey, ColumnModel? Minimum, ColumnModel? Multiple,
-    ColumnModel? Tenant = null, ColumnModel? ProductTenant = null, OrderPriceSource? Prices = null, ColumnModel? ProductOwner = null);
+    ColumnModel? Tenant = null, ColumnModel? ProductTenant = null, OrderPriceSource? Prices = null, ColumnModel? ProductOwner = null, ColumnModel? Entered = null)
+{
+    /// <summary> The quantity box the rule is shown on: the quantity in the unit when the line names units (<c>UnitLineTables</c>), else the quantity. </summary>
+    public ColumnModel Shown => Entered ?? Quantity;
+}
 
 /// <summary> The price rows that carry an order rule (<c>PriceListTables</c>). The row that counts is of the list in force today in the order's currency with no customer group: <c>Context</c> is the line's
 /// column that leads to the currency, either the key to <c>Parent</c> (which holds <c>Currency</c>) or, with no parent, the line's own currency. </summary>
@@ -159,7 +163,7 @@ public static class OrderQuantityPlan
                 return null;
             }
         }
-        return new OrderQuantityShape(line, key, quantity, productLink, product, productKey, min, mult, within ? tenant : null, within ? productTenant : null, prices, OwnedTable.OwnerColumn(product, project));
+        return new OrderQuantityShape(line, key, quantity, productLink, product, productKey, min, mult, within ? tenant : null, within ? productTenant : null, prices, OwnedTable.OwnerColumn(product, project), Units.UnitPlan.ForLine(line, project, database)?.Entered);
     }
 
     // the price table of the product whose rows hold a minimum or a multiple (the column of the quantity break is not a minimum)

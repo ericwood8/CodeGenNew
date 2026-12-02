@@ -792,3 +792,22 @@ GO
 UPDATE l SET LotId = (SELECT TOP 1 x.LotId FROM dbo.Lot x WHERE x.ItemId = l.ItemId ORDER BY x.BestBefore, x.LotId)
 FROM dbo.StockLedger l WHERE l.LotId IS NULL AND l.Kind IN ('receipt', 'sale', 'return');
 GO
+
+-- units of measure and the pack levels of the items (item 55): each item is stocked by the each, the first items are also sold by the case and the first one by the pallet
+INSERT INTO dbo.UnitOfMeasure (Code, Name, Kind)
+SELECT v.Code, v.Name, v.Kind FROM (VALUES ('EA', 'Each', 'count'), ('BX', 'Box', 'count'), ('CS', 'Case', 'count'), ('PL', 'Pallet', 'count'), ('BAG', 'Bag', 'count'), ('KG', 'Kilogram', 'weight'), ('LB', 'Pound', 'weight'), ('L', 'Litre', 'volume'), ('M', 'Metre', 'length')) v (Code, Name, Kind)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.UnitOfMeasure x WHERE x.Code = v.Code);
+GO
+
+INSERT INTO dbo.ItemUnit (ItemId, UnitOfMeasureId, BaseQuantity, IsBase, IsSalesDefault, IsPurchaseDefault)
+SELECT i.ItemId, u.UnitOfMeasureId, 1, 1, 1, 0 FROM dbo.Item i CROSS JOIN dbo.UnitOfMeasure u
+WHERE u.Code = 'EA' AND NOT EXISTS (SELECT 1 FROM dbo.ItemUnit x WHERE x.ItemId = i.ItemId AND x.UnitOfMeasureId = u.UnitOfMeasureId);
+INSERT INTO dbo.ItemUnit (ItemId, UnitOfMeasureId, BaseQuantity, IsBase, IsSalesDefault, IsPurchaseDefault, Gtin)
+SELECT i.ItemId, u.UnitOfMeasureId, 12, 0, 0, 1, CASE WHEN i.ItemId % 2 = 0 THEN '1004567890' + RIGHT('0000' + CAST(i.ItemId AS VARCHAR(4)), 4) ELSE NULL END
+FROM (SELECT TOP (6) ItemId FROM dbo.Item ORDER BY ItemId) i CROSS JOIN dbo.UnitOfMeasure u
+WHERE u.Code = 'CS' AND NOT EXISTS (SELECT 1 FROM dbo.ItemUnit x WHERE x.ItemId = i.ItemId AND x.UnitOfMeasureId = u.UnitOfMeasureId);
+INSERT INTO dbo.ItemUnit (ItemId, UnitOfMeasureId, BaseQuantity, IsBase, IsSalesDefault, IsPurchaseDefault)
+SELECT i.ItemId, u.UnitOfMeasureId, 480, 0, 0, 0
+FROM (SELECT TOP (1) ItemId FROM dbo.Item ORDER BY ItemId) i CROSS JOIN dbo.UnitOfMeasure u
+WHERE u.Code = 'PL' AND NOT EXISTS (SELECT 1 FROM dbo.ItemUnit x WHERE x.ItemId = i.ItemId AND x.UnitOfMeasureId = u.UnitOfMeasureId);
+GO

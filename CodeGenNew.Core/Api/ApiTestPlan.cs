@@ -45,7 +45,7 @@ public sealed class ApiTestPlan
 
         // the one column the update step changes: a free text column, else a bit column, else a whole number that has room to go up by one
         Changed = BodyColumns.FirstOrDefault(c => IsFreeText(c) && c.CharacterLength > 0 && PaymentPlan.BankSample(model, c, project) is null && !RatePlan.IsCurrency(model, c, project) && !RateDocumentPlan.IsCurrency(model, c, project))
-            ?? BodyColumns.FirstOrDefault(c => c.IsBooleanColumn && !c.IsPrimaryKey && !Packing.PackingPlan.IsHazardColumn(model.TableName, c.Name, project))
+            ?? BodyColumns.FirstOrDefault(c => c.IsBooleanColumn && !c.IsPrimaryKey && !Packing.PackingPlan.IsHazardColumn(model.TableName, c.Name, project) && Units.UnitPlan.For(model, project)?.Base?.Name != c.Name)
             ?? BodyColumns.FirstOrDefault(HasRoomToGrow);
         ChangedJson = Changed is null ? "" : JsonNames.Camel(Changed.Name);
         ChangedType = Changed is null ? "" : Changed.IsStringColumn ? "string" : Changed.IsBooleanColumn ? "bool" : "long";
@@ -177,8 +177,8 @@ public sealed class ApiTestPlan
         if (IsFreeText(c))
             return $"ApiFixture.Unique({ApiSampleValues.Json(ApiSampleValues.Text(c, _project, _model.TableName))}, {c.CharacterLength})";
         string parentRoute = ParentRoute(c, out string parentKey);
-        // a related item is a second item, since an item is not related to itself
-        if (parentRoute.Length > 0 && !c.IsStringColumn && !c.IsGuidColumn && Traceability.ClassifyPlan.ForRelation(_model, _project) is { } relation && relation.Related.Name == c.Name)
+        // a related item is a second item, since an item is not related to itself; a pack level is a unit of its own, since an item has a unit once
+        if (parentRoute.Length > 0 && !c.IsStringColumn && !c.IsGuidColumn && (Traceability.ClassifyPlan.ForRelation(_model, _project) is { } relation && relation.Related.Name == c.Name || Units.UnitPlan.For(_model, _project) is { } unit && unit.Unit.Name == c.Name))
             return $"await ApiFixture.NewParentKeyAsync({ApiSampleValues.Json(parentRoute)}, {ApiSampleValues.Json(parentKey)}, {ApiSampleValues.Json(ParentTable(c))})";
         if (parentRoute.Length > 0)
             return $"await ApiFixture.{(c.IsStringColumn || c.IsGuidColumn ? "ExistingCodeAsync" : "ExistingKeyAsync")}({ApiSampleValues.Json(parentRoute)}, {ApiSampleValues.Json(parentKey)}, {sample}, {ApiSampleValues.Json(ParentTable(c))})";

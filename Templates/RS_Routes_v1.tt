@@ -124,6 +124,8 @@
     // RelationTables and ClassificationTables: the related items table checks its pair, the category table has the route classified
     var relationNames = !tenantTable && !people && !sharedTenant && !log ? RustClassifyWriter.RelationFor(CodeGenNew.Core.Traceability.ClassifyPlan.ForRelation(Model, Project), Project, DialectInfo.For(Model.Dialect)) : null;
     var categoryNames = !tenantTable && !people && !sharedTenant && !log ? RustClassifyWriter.CategoryFor(CodeGenNew.Core.Traceability.ClassifyPlan.ForCategory(Model, Project), Project, DialectInfo.For(Model.Dialect)) : null;
+    var unitNames = !tenantTable && !people && !sharedTenant && !log ? RustUnitWriter.For(CodeGenNew.Core.Units.UnitPlan.For(Model, Project), Project, DialectInfo.For(Model.Dialect)) : null;   // UnitTables: pack level rules and the route convert
+    var unitLineNames = !tenantTable && !people && !sharedTenant && !log ? RustUnitWriter.LineFor(CodeGenNew.Core.Units.UnitPlan.ForLine(Model, Project), Project, DialectInfo.For(Model.Dialect)) : null;   // UnitLineTables: a quantity in a unit becomes the quantity of the base unit
     // RateTables: a rate keeps its currencies trimmed and upper case, a rate above zero and one row per pair and day, and GET rate answers the latest rate on or before a day
     var ratePlan = !scoped && !tenanted && !log ? RatePlan.For(Model, Project) : null;
     var rateNames = ratePlan is null ? null : new RustRateWriter.Names(t.Struct, t.Table, DialectInfo.For(Model.Dialect).Quote(ratePlan.Key.DbName), keyType, t.FieldOf(ratePlan.From).Name, DialectInfo.For(Model.Dialect).Quote(ratePlan.From.DbName),
@@ -229,7 +231,7 @@
     else if (ledger || stockRoutes)
         Line("    response::{IntoResponse, Response},");
     bool usesPost = t.Clone is not null || treePlan is not null || softRoutes || contentPlan is not null || defNames is not null || shipRoutes;
-    bool usesDb = orderNames is not null || packNames is not null || traceLotNames is not null || traceSerialNames is not null || traceIdNames is not null || relationNames is not null || categoryNames is not null || treePlan is not null && !treeLimited || effNames is not null || contentPlan is not null || defNames is not null || makerNames is not null || idNames is not null || partyNames is not null || rateNames is not null || priceNames is not null || payNames?.HasRoute == true || catalogRoutes || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null;
+    bool usesDb = orderNames is not null || packNames is not null || traceLotNames is not null || traceSerialNames is not null || traceIdNames is not null || relationNames is not null || categoryNames is not null || unitNames is not null || unitLineNames is not null || treePlan is not null && !treeLimited || effNames is not null || contentPlan is not null || defNames is not null || makerNames is not null || idNames is not null || partyNames is not null || rateNames is not null || priceNames is not null || payNames?.HasRoute == true || catalogRoutes || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null;
     Line(log ? (ledger || stockRoutes ? "    routing::{get, post}," : "    routing::get,") : roles ? (usesPost ? "    routing::{MethodRouter, get, post}," : "    routing::{MethodRouter, get},") : (usesPost ? "    routing::{get, post}," : "    routing::get,"));
     if (roles || softAdmin)
         Line("    middleware,");
@@ -340,6 +342,8 @@
         sb.Append(RustTraceWriter.IdentifierRouteLine(t.Route, readLayer));
     if (categoryNames is not null)
         sb.Append(RustClassifyWriter.CategoryRouteLine(t.Route, readLayer));
+    if (unitNames is not null)
+        sb.Append(RustUnitWriter.RouteLine(t.Route, readLayer));
     if (partyNames is not null)
         sb.Append(RustPartyWriter.RouteLine(t.Route, readLayer));
     if (rateNames is not null)
@@ -409,6 +413,10 @@
         Line(RustClassifyWriter.RelationCode(relationNames));
     if (categoryNames is not null)
         Line(RustClassifyWriter.CategoryCode(categoryNames));
+    if (unitNames is not null)
+        Line(RustUnitWriter.Code(unitNames));
+    if (unitLineNames is not null)
+        Line(RustUnitWriter.LineCode(unitLineNames));
     if (idNames is not null)
         Line(RustPartyWriter.CheckCode(idNames));
     if (partyNames is not null)
@@ -659,7 +667,7 @@
     Line();
     if (!log)   // a log table has no write routes
     {
-    bool createMutable = guidKey || ownerField is not null || userPlan is not null || gated || tenantField is not null || nameActive is not null || contentPlan is not null || assetPlan is not null || linkTable || defNames is not null || snapNames is not null || docNames is not null || taxNames is not null || allowNames is not null || makerNames is not null || idNames is not null || rateNames is not null || priceNames is not null || payNames is not null;
+    bool createMutable = guidKey || unitLineNames is not null || ownerField is not null || userPlan is not null || gated || tenantField is not null || nameActive is not null || contentPlan is not null || assetPlan is not null || linkTable || defNames is not null || snapNames is not null || docNames is not null || taxNames is not null || allowNames is not null || makerNames is not null || idNames is not null || rateNames is not null || priceNames is not null || payNames is not null;
     Line(savesChildren
         ? $"async fn create(State(pool): State<Pool>{userArgument}, body: axum::body::Bytes) -> ApiResult<Response> {{\n{RustExtensionWriter.Read(t, createMutable)}"
         : $"async fn create(State(pool): State<Pool>{userArgument}, ApiJson({(createMutable ? "mut " : "")}row): ApiJson<{t.Struct}>) -> ApiResult<Response> {{");
@@ -755,6 +763,8 @@
         Line("    fill_snapshot(&pool, &mut row, None).await?;");
     if (defNames is not null)
         Line("    let moves_default = settle_default(&pool, None, &mut row).await?;");
+    if (unitLineNames is not null)
+        Line(RustUnitWriter.LineCall);
     if (orderNames is not null)
         Line(RustOrderQuantityWriter.CreateLine);
     if (packNames is not null && packItemNames is null)
@@ -765,6 +775,8 @@
         Line(RustTraceWriter.IdentifierCreateLine);
     if (relationNames is not null)
         Line(RustClassifyWriter.RelationCreateLine);
+    if (unitNames is not null)
+        Line(RustUnitWriter.CreateLine);
     if (foreignRows.Count > 0)
         Line("    refuse_foreign_rows(&pool, &user, &row, None).await?;");
     Line(makerNames is not null ? RustManufacturerWriter.InsertLines : idNames is not null ? RustPartyWriter.InsertLines : rateNames is not null ? RustRateWriter.InsertLines : priceNames is not null ? RustPriceWriter.InsertLines : defNames is not null ? RustDefaultWriter.CreateLines(t.Key.Name) : savesChildren ? RustExtensionWriter.Save(extensions, childLists, "    let row = repo::insert_in(&mut tx, &row).await?;\n", $"{(textKey ? "&" : "")}row.{t.Key.Name}") : $"    let row = {insertFn}(&pool, &row).await?;");
@@ -827,7 +839,7 @@
         Line(RustExtensionWriter.Helpers(t, extensions, childLists, Project, DialectInfo.For(Model.Dialect)).TrimEnd('\n'));
         Line();
     }
-    bool updateMutable = userPlan is not null || gated || tenantField is not null || nameActive is not null || contentPlan is not null || assetPlan is not null || linkTable || defNames is not null || snapNames is not null || docNames is not null || taxNames is not null || allowNames is not null || makerNames is not null || idNames is not null || rateNames is not null || priceNames is not null || payNames is not null;
+    bool updateMutable = unitLineNames is not null || userPlan is not null || gated || tenantField is not null || nameActive is not null || contentPlan is not null || assetPlan is not null || linkTable || defNames is not null || snapNames is not null || docNames is not null || taxNames is not null || allowNames is not null || makerNames is not null || idNames is not null || rateNames is not null || priceNames is not null || payNames is not null;
     Line(savesChildren
         ? $"async fn update(State(pool): State<Pool>, Path(id): Path<{keyType}>{userArgument}, body: axum::body::Bytes) -> ApiResult<Json<{t.Struct}>> {{\n{RustExtensionWriter.Read(t, updateMutable)}"
         : $"async fn update(State(pool): State<Pool>, Path(id): Path<{keyType}>{userArgument}, ApiJson({(updateMutable ? "mut " : "")}row): ApiJson<{t.Struct}>) -> ApiResult<Json<{t.Struct}>> {{");
@@ -908,6 +920,8 @@
         Line($"    let snapshot_stored = repo::get_by_id(&pool, {idArg}).await?.ok_or(ApiError::NotFound)?;");
         Line("    fill_snapshot(&pool, &mut row, Some(&snapshot_stored)).await?;");
     }
+    if (unitLineNames is not null)
+        Line(RustUnitWriter.LineCall);
     if (orderNames is not null)
         Line(RustOrderQuantityWriter.UpdateLine);
     if (packItemNames is not null && packUnitNames is null && packContentNames is null)
@@ -920,6 +934,8 @@
         Line(RustTraceWriter.IdentifierUpdateLine);
     if (relationNames is not null)
         Line(RustClassifyWriter.RelationUpdateLine);
+    if (unitNames is not null)
+        Line(RustUnitWriter.UpdateLine);
     if (foreignRows.Count > 0)
     {
         Line($"    let before_save = repo::get_by_id(&pool, {idArg}).await?.ok_or(ApiError::NotFound)?;");

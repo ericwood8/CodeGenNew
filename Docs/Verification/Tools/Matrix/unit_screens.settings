@@ -1,0 +1,11 @@
+# the Convert units box of the pack level list in every front end: python matrix_check.py UnitMatrix --settings-file Matrix/unit_screens.settings
+@schema=units
+@stack=api,blazor,uno,winui3
+UnitTables=ItemUnit
+UnitLineTables=OrderLine,ShipLine,ShipPack
+OrderQuantityTables=OrderLine:Quantity:ItemId:MinimumOrderQuantity:OrderMultiple
+IdentifierTables=ItemIdentifier
+AccessMode=Ef
+ApiTests=true
+BlazorTests=true
+DesktopTests=true

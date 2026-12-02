@@ -21,9 +21,13 @@ public static class TraceScreens
     public const string ItemsCaption = "Find items";
     public const string NeedsCode = "Give the commodity code.";
     public const string NoCode = "No category has that code.";
+    public const string ConvertCaption = "Convert";
+    public const string ConvertDesktopCaption = "Convert units";
+    public const string NeedsConvert = "Give the item, the two units and a quantity.";
+    public const string NoConvert = "That conversion is not possible for the item: check the units, and a whole number for an item not sold in fractions.";
 
     /// <summary> The table seen as the lot list or the identifier list: exactly one of the two is set. </summary>
-    public sealed record Box(LotShape? Lot, IdentifierShape? Identifier, ClassifyShape? Category = null);
+    public sealed record Box(LotShape? Lot, IdentifierShape? Identifier, ClassifyShape? Category = null, Units.UnitShape? Unit = null);
 
     private sealed record Field(string State, string Hint, string Label, bool Required);
 
@@ -39,6 +43,8 @@ public static class TraceScreens
             return new Box(null, identifier);
         if (ClassifyPlan.ForCategory(table, project, database) is { } category)
             return new Box(null, null, category);
+        if (Units.UnitPlan.For(table, project, database) is { } unit)
+            return new Box(null, null, null, unit);
         return null;
     }
 
@@ -49,6 +55,11 @@ public static class TraceScreens
         [
             new Step("Trace", TraceCaption, "traceLot", [new Field("Lot", "Lot", "Trace lot number", true)], NeedsLot, NoLot),
             new Step("Pick", PickCaption, "pickLots", [new Field("Item", "Item", "Pick item", true), new Field("Quantity", "Quantity", "Pick quantity", true)], NeedsPick, NeedsPick),
+        ]
+        : box.Unit is not null
+        ?
+        [
+            new Step("Convert", ConvertCaption, "convertUnits", [new Field("Item", "Item", "Convert item", true), new Field("FromUnit", "From unit", "Convert from unit", true), new Field("ToUnit", "To unit", "Convert to unit", true), new Field("Quantity", "Quantity", "Convert quantity", true)], NeedsConvert, NoConvert),
         ]
         : box.Category is not null
         ?
@@ -75,6 +86,7 @@ public static class TraceScreens
         {
             "Trace" => $"`{baseUrl}/{E(step.Fields[0])}/trace`",
             "Pick" => $"`{baseUrl}/pick?item={E(step.Fields[0])}&quantity={E(step.Fields[1])}`",
+            "Convert" => $"`{baseUrl}/convert?item={E(step.Fields[0])}&from={E(step.Fields[1])}&to={E(step.Fields[2])}&quantity={E(step.Fields[3])}`",
             "Items" => $"`{baseUrl}/classified?code={E(step.Fields[0])}${{{Camel(step.Fields[1].State)} ? `&scheme=${{encodeURIComponent({Camel(step.Fields[1].State)})}}` : ''}}`",
             _ => $"`{baseUrl}/identify?value={E(step.Fields[0])}${{{Camel(step.Fields[1].State)} ? `&scheme=${{encodeURIComponent({Camel(step.Fields[1].State)})}}` : ''}}`",
         };
@@ -185,6 +197,7 @@ public static class TraceScreens
         {
             "Trace" => $"$\"{route}/{E(step.Fields[0])}/trace\"",
             "Pick" => $"$\"{route}/pick?item={E(step.Fields[0])}&quantity={E(step.Fields[1])}\"",
+            "Convert" => $"$\"{route}/convert?item={E(step.Fields[0])}&from={E(step.Fields[1])}&to={E(step.Fields[2])}&quantity={E(step.Fields[3])}\"",
             "Items" => $"$\"{route}/classified?code={E(step.Fields[0])}{{(string.IsNullOrWhiteSpace({Camel(step.Fields[1].State)}) ? \"\" : \"&scheme=\" + Uri.EscapeDataString({Camel(step.Fields[1].State)}))}}\"",
             _ => $"$\"{route}/identify?value={E(step.Fields[0])}{{(string.IsNullOrWhiteSpace({Camel(step.Fields[1].State)}) ? \"\" : \"&scheme=\" + Uri.EscapeDataString({Camel(step.Fields[1].State)}))}}\"",
         };
@@ -244,7 +257,7 @@ public static class TraceScreens
 
     // WinUI3 and Uno
 
-    private static string DesktopCaption(Box box) => box.Lot is not null ? LotDesktopCaption : box.Category is not null ? ItemsCaption : IdentifierDesktopCaption;
+    private static string DesktopCaption(Box box) => box.Lot is not null ? LotDesktopCaption : box.Category is not null ? ItemsCaption : box.Unit is not null ? ConvertDesktopCaption : IdentifierDesktopCaption;
 
     public static string DesktopBox(Box box)
     {
@@ -313,6 +326,17 @@ public static class TraceScreens
 
 
 """.Replace("\r\n", "\n"), ("§IT", box.Lot!.Item.CSharpBase()), ("§NAME", TraceWriter.LotClass(box.Lot)), ("§CTX", context), ("§NEEDS", step.Needs)),
+                "Convert" => TemplateText.FillAll("""
+    public async Task ShowConvertAsync()
+    {
+        if (!§IT.TryParse((TraceItem ?? "").Trim(), out §IT item) || string.IsNullOrWhiteSpace(TraceFromUnit) || string.IsNullOrWhiteSpace(TraceToUnit)
+            || !decimal.TryParse((TraceQuantity ?? "").Trim(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out decimal quantity)) { TraceText = "§NEEDS"; return; }
+        var (answer, refusal) = await §NAME.ConvertAsync(§CTX, item, TraceFromUnit.Trim(), TraceToUnit.Trim(), quantity);
+        TraceText = answer?.Summary ?? refusal?.Detail ?? "§MISSING";
+    }
+
+
+""".Replace("\r\n", "\n"), ("§IT", box.Unit!.Item.CSharpBase()), ("§NAME", Units.UnitWriter.UnitsClass(box.Unit)), ("§CTX", context), ("§NEEDS", step.Needs), ("§MISSING", step.Missing)),
                 "Items" => TemplateText.FillAll("""
     public async Task ShowItemsAsync()
     {

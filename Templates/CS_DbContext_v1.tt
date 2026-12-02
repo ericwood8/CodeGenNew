@@ -75,16 +75,18 @@
     var traceIdentifiers = Database.Tables.Select(t => CodeGenNew.Core.Traceability.TracePlan.ForIdentifier(t, Project, Database)).OfType<CodeGenNew.Core.Traceability.IdentifierShape>().ToList();
     var traceRelations = Database.Tables.Select(t => CodeGenNew.Core.Traceability.ClassifyPlan.ForRelation(t, Project, Database)).OfType<CodeGenNew.Core.Traceability.RelationShape>().ToList();
     var traceClassifies = Database.Tables.Select(t => CodeGenNew.Core.Traceability.ClassifyPlan.ForCategory(t, Project, Database)).OfType<CodeGenNew.Core.Traceability.ClassifyShape>().ToList();
-    bool tracing = traceLots.Any(l => l.Serial is not null) || traceIdentifiers.Count > 0 || traceRelations.Count > 0;
+    var traceUnits = CodeGenNew.Core.Units.UnitPlan.All(Database, Project).ToList();
+    var traceUnitLines = CodeGenNew.Core.Units.UnitPlan.AllLines(Database, Project).ToList();
+    bool tracing = traceLots.Any(l => l.Serial is not null) || traceIdentifiers.Count > 0 || traceRelations.Count > 0 || traceUnits.Count > 0 || traceUnitLines.Count > 0;
     bool transacts = totals || shipments;
     bool wraps = totals || shipments || packing || tracing;
     void TotalsStart(bool asynchronous)
     {
         string wait = asynchronous ? "await " : "";
+        if (tracing)   // first: a line stated in a unit gets its quantity of the base unit before the packing and shipping rules read it
+            Line(asynchronous ? "        await Tracing.CheckAsync(this, cancellationToken);" : "        Tracing.Check(this);");
         if (packing)
             Line(asynchronous ? "        await Packing.CheckAsync(this, cancellationToken);" : "        Packing.Check(this);");
-        if (tracing)
-            Line(asynchronous ? "        await Tracing.CheckAsync(this, cancellationToken);" : "        Tracing.Check(this);");
         if (!transacts)
             return;
         if (totals)
@@ -538,8 +540,8 @@
         Line(ShipmentWriter.Context(shipmentShapes, contextType, Project).TrimEnd('\n'));
     if (packing)
         Line(CodeGenNew.Core.Packing.PackingWriter.Context(packingShapes, contextType).TrimEnd('\n'));
-    if (traceLots.Count > 0 || traceIdentifiers.Count > 0 || traceRelations.Count > 0 || traceClassifies.Count > 0)
-        Line(CodeGenNew.Core.Traceability.TraceWriter.Context(traceLots, traceIdentifiers, traceRelations, traceClassifies, contextType).TrimEnd('\n'));
+    if (traceLots.Count > 0 || traceIdentifiers.Count > 0 || traceRelations.Count > 0 || traceClassifies.Count > 0 || traceUnits.Count > 0 || traceUnitLines.Count > 0)
+        Line(CodeGenNew.Core.Traceability.TraceWriter.Context(traceLots, traceIdentifiers, traceRelations, traceClassifies, contextType, traceUnits, traceUnitLines).TrimEnd('\n'));
     if (textColumns.Count > 0)
     {
         Line();

@@ -186,6 +186,8 @@
     // RelationTables and ClassificationTables: the related items table checks its pair, the category table has the route classified
     var relationNames = log || tenantTable ? null : PythonClassifyWriter.RelationFor(CodeGenNew.Core.Traceability.ClassifyPlan.ForRelation(Model, Project), Project);
     var categoryNames = log || tenantTable ? null : PythonClassifyWriter.CategoryFor(CodeGenNew.Core.Traceability.ClassifyPlan.ForCategory(Model, Project), Project);
+    var unitNames = log || tenantTable ? null : PythonUnitWriter.For(CodeGenNew.Core.Units.UnitPlan.For(Model, Project), Project);   // UnitTables: pack level rules and the route convert
+    var unitLineNames = log || tenantTable ? null : PythonUnitWriter.LineFor(CodeGenNew.Core.Units.UnitPlan.ForLine(Model, Project), Project);   // UnitLineTables: a quantity in a unit becomes the quantity of the base unit
     var catalogNames = log || tenantTable ? null : PythonCatalogWriter.NamesFor(CatalogPlan.ForProduct(Model, Project), t, Project);   // FacetTables: the product table also has the facets and narrow routes
     string TenantRefusal(string row) => tenantTable ? $"    refuse_other_tenant_row({row}.{key}, user)"
         : people ? $"    refuse_non_member(session, {row}.{key}, user)"
@@ -412,6 +414,12 @@
             Line(import);
     if (categoryNames is not null)
         foreach (var import in PythonClassifyWriter.Imports(categoryNames))
+            Line(import);
+    if (unitNames is not null)
+        foreach (var import in PythonUnitWriter.Imports(unitNames))
+            Line(import);
+    if (unitLineNames is not null)
+        foreach (var import in PythonUnitWriter.LineImports(unitLineNames))
             Line(import);
     if (makerNames?.Numbers is { } makerNumbers)
         Line($"from app.models.{makerNumbers.Module} import {makerNumbers.Class}");
@@ -863,6 +871,18 @@
         Line();
         Line(PythonClassifyWriter.RelationHelpers(relationNames).TrimEnd('\n'));
     }
+    if (unitNames is not null)
+    {
+        Line();
+        Line();
+        Line(PythonUnitWriter.Helpers(unitNames).TrimEnd('\n'));
+    }
+    if (unitLineNames is not null)
+    {
+        Line();
+        Line();
+        Line(PythonUnitWriter.LineHelpers(unitLineNames).TrimEnd('\n'));
+    }
     if (packUnitNames is not null)
     {
         Line();
@@ -885,6 +905,12 @@
     {
         Line();
         Line(PythonClassifyWriter.CategoryRoutes(categoryNames, readDepends, userParameter).TrimEnd('\n'));
+        Line();
+    }
+    if (unitNames is not null)
+    {
+        Line();
+        Line(PythonUnitWriter.Routes(unitNames, readDepends, userParameter).TrimEnd('\n'));
         Line();
     }
     if (totalsNames is not null)
@@ -1154,6 +1180,8 @@
         Line("    fill_snapshot(session, row, True)");
     if (defNames is not null)
         Line($"    row.{defNames.Flag} = settle_default(session, None, {PythonDefaultWriter.GroupArgument(defNames, a => "body." + a)}, body.{defNames.Flag})");
+    if (unitLineNames is not null)
+        Line(PythonUnitWriter.LineCall);
     if (orderNames is not null)
         Line(PythonOrderQuantityWriter.CreateLine);
     if (packNames is not null)
@@ -1164,6 +1192,8 @@
         Line(PythonTraceWriter.IdentifierLine);
     if (relationNames is not null)
         Line(PythonClassifyWriter.RelationLine);
+    if (unitNames is not null)
+        Line(PythonUnitWriter.CheckLine);
     if (foreignRows.Count > 0)
         Line("    refuse_foreign_rows(session, user, row)");
     Line("    session.add(row)");
@@ -1303,6 +1333,8 @@
         Line("            continue");
     }
     Line("        setattr(row, name, value)");
+    if (unitLineNames is not null)
+        Line(PythonUnitWriter.LineCall);
     if (orderNames is not null)
         Line(PythonOrderQuantityWriter.UpdateLine);
     if (packNames is not null)
@@ -1315,6 +1347,8 @@
         Line(PythonTraceWriter.IdentifierLine);
     if (relationNames is not null)
         Line(PythonClassifyWriter.RelationLine);
+    if (unitNames is not null)
+        Line(PythonUnitWriter.CheckLine);
     if (makerNames is not null)
     {
         Line("    check_manufacturer_number(session, row)");

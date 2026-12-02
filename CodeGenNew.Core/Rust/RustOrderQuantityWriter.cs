@@ -8,7 +8,8 @@ public static class RustOrderQuantityWriter
 {
     /// <summary> The line table and its product table as Rust names; every database name is quoted. </summary>
     public sealed record Names(string Struct, string Table, string KeyColumn, string KeyType, RustField Link, string LinkColumn, RustField Quantity, string QuantityColumn,
-        string ProductTable, string ProductKey, string? Minimum, string? Multiple, string Real, RustField? Tenant, string? ProductTenant, PriceNames? Prices = null, string? ProductOwner = null);
+        string ProductTable, string ProductKey, string? Minimum, string? Multiple, string Real, RustField? Tenant, string? ProductTenant, PriceNames? Prices = null, string? ProductOwner = null,
+        RustField? UnitField = null, string? UnitColumn = null, RustField? EnteredField = null, string? EnteredColumn = null);
 
     /// <summary> The price rows that carry a rule: <c>Context</c> is the line's field that leads to the currency, through the parent table when there is one. </summary>
     public sealed record PriceNames(string Query, RustField Context, string ContextColumn, string? ParentSelect, string Select, string NoGroup, string Currency, string From, string To, string Break, string RowKey);
@@ -19,9 +20,11 @@ public static class RustOrderQuantityWriter
             return null;
         string Q(ColumnModel c) => dialect.Quote(c.DbName);
         string real = dialect.Dialect switch { SqlDialect.PostgreSql => "DOUBLE PRECISION", SqlDialect.MySql => "DOUBLE", _ => "REAL" };
+        var unit = Units.UnitPlan.ForLine(shape.Line, project);
         return new Names(line.Struct, line.Table, Q(shape.Key), keyType, line.FieldOf(shape.Link), Q(shape.Link), line.FieldOf(shape.Quantity), Q(shape.Quantity),
             RustTable.Of(shape.Product, project).Table, Q(shape.ProductKey), shape.Minimum is null ? null : Q(shape.Minimum), shape.Multiple is null ? null : Q(shape.Multiple), real,
-            shape.Tenant is null ? null : line.FieldOf(shape.Tenant), shape.ProductTenant is null ? null : Q(shape.ProductTenant), PriceNamesFor(shape.Prices, line, project, dialect, real), shape.ProductOwner is null ? null : Q(shape.ProductOwner));
+            shape.Tenant is null ? null : line.FieldOf(shape.Tenant), shape.ProductTenant is null ? null : Q(shape.ProductTenant), PriceNamesFor(shape.Prices, line, project, dialect, real), shape.ProductOwner is null ? null : Q(shape.ProductOwner),
+            unit is null ? null : line.FieldOf(unit.Unit), unit is null ? null : Q(unit.Unit), unit is null ? null : line.FieldOf(unit.Entered), unit is null ? null : Q(unit.Entered));
     }
 
     private static PriceNames? PriceNamesFor(OrderPriceSource? source, RustTable line, ProjectSettings project, DialectInfo dialect, string real)
@@ -44,6 +47,23 @@ public static class RustOrderQuantityWriter
 
     public const string UpdateLine = "    check_order_quantity(&pool, Some(id), &row).await?;";
 
+    private static string EnteredF64(Names n) => n.EnteredField!.BaseType switch
+    {
+        "Decimal" => $"row.{n.EnteredField.Name}.as_ref().and_then(rust_decimal::prelude::ToPrimitive::to_f64)",
+        "f32" => $"row.{n.EnteredField.Name}.map(|value| value as f64)",
+        _ => $"row.{n.EnteredField.Name}",
+    };
+
+    /// <summary> What the rule judges: the quantity in the unit when the line names a unit (<c>UnitLineTables</c>), else the quantity. </summary>
+    private static string Judged(Names n) => n.UnitField is null || n.EnteredField is null
+        ? "quantity.to_string().parse().unwrap_or(f64::NAN)"
+        : $"if row.{n.UnitField.Name}.is_some() && {EnteredF64(n)}.is_some() {{ {EnteredF64(n)}.unwrap_or(f64::NAN) }} else {{ quantity.to_string().parse().unwrap_or(f64::NAN) }}";
+
+    /// <summary> A saved line whose unit and quantity in the unit stay as they are is not judged again. </summary>
+    private static string UnitSame(Names n) => n.UnitField is null || n.EnteredField is null ? "" :
+        $"        builder.push({RustTable.Raw($" AND COALESCE({n.UnitColumn}, -1) = ")}).push_bind(row.{n.UnitField.Name}.unwrap_or(-1));\n"
+        + $"        builder.push({RustTable.Raw($" AND COALESCE(CAST({n.EnteredColumn} AS {n.Real}), -1) = ")}).push_bind({EnteredF64(n)}.unwrap_or(-1.0));\n";
+
     public static string Code(Names n)
     {
         string Column(string? column) => column is null ? "NULL" : $"CAST({column} AS {n.Real})";
@@ -65,7 +85,8 @@ public static class RustOrderQuantityWriter
             ("§CTXPARAM", n.Prices is null ? "" : $", {n.Prices.Query}: Option<{ContextType(n.Prices)}>"),
             ("§CHOOSE", n.Prices is null ? "" : $"    if let Some((minimum, multiple)) = price_rule_of(pool, product, {n.Prices.Query}).await? {{\n        return Ok(OrderRule::of(minimum, multiple));\n    }}\n"),
             ("§CHECKCTX", n.Prices is null ? "" : $", {Value(n.Prices.Context)}"),
-            ("§SAMECTX", n.Prices is null ? "" : $"        builder.push({RustTable.Raw($" AND {n.Prices.ContextColumn} = ")}).push_bind(row.{n.Prices.Context.Name}.clone());\n"),
+            ("§SAMECTX", (n.Prices is null ? "" : $"        builder.push({RustTable.Raw($" AND {n.Prices.ContextColumn} = ")}).push_bind(row.{n.Prices.Context.Name}.clone());\n") + UnitSame(n)),
+            ("§JUDGED", Judged(n)),
             ("§QUERYFIELD", n.Prices is null ? "" : $"    {n.Prices.Query}: Option<{ContextType(n.Prices)}>,\n"),
             ("§QUERYPASS", n.Prices is null ? "" : $", query.{n.Prices.Query}"),
             ("§OWNERUSER", n.ProductOwner is null || n.ProductTenant is not null ? "" : "axum::Extension(user): axum::Extension<crate::auth::CurrentUser>, "),
@@ -155,7 +176,7 @@ async fn check_order_quantity(pool: &Pool, row_id: Option<§KT>, row: &§STRUCT)
         }
     }
     let rule = order_rule_of(pool, Some(product)§CHECKTENANT§CHECKCTX).await?;
-    if rule.allows(quantity.to_string().parse().unwrap_or(f64::NAN)) {
+    if rule.allows(§JUDGED) {
         return Ok(());
     }
     Err(ApiError::Rejected(400, "§TYPE", "§TITLE", format!("§REFUSED{}.", rule.text)))

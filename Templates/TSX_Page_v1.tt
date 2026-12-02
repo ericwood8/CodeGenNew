@@ -1427,7 +1427,7 @@
         if (makerBox)
             foreach (string line in ManufacturerNumberScreens.ReactBoxTests(apiVar, pageName)) S(line);
         if (!odata && !nameActive && !oneRow && OrderQuantityScreens.Shape(Model, Project) is { } ruledTest)
-            foreach (string line in OrderQuantityScreens.ReactBoxTests(Model, Project, apiVar, pageName, ruledTest.Quantity.Label)) S(line);
+            foreach (string line in OrderQuantityScreens.ReactBoxTests(Model, Project, apiVar, pageName, ruledTest.Shown.Label)) S(line);
         if (partyBox)
             foreach (string line in PartyScreens.ReactBoxTests(apiVar, pageName, nameActive ? "getAll" : odata ? "queryPage" : "getPage")) S(line);
         if (rateNames is { } rateTests)
