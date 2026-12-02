@@ -17,7 +17,7 @@
         var entries = BlazorMenu.Entries(Database, Project);
         string Literal(string text) => "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
         string Link(BlazorMenuEntry e) => e.Route + "|" + e.Label;
-        string Expected(IEnumerable<BlazorMenuEntry> list) => string.Join(";", list.Select(Link));
+        string Expected(IEnumerable<BlazorMenuEntry> list) => string.Join(";", list.Select(Link).Append(AboutScreens.Route + "|" + AboutScreens.Title));   // every app has an About page, last
         var o = new StringBuilder();
         o.Append($$"""
 @@@FILE MenuTests.cs@@@
@@ -42,7 +42,7 @@ public class MenuTests : PageTestContext
     [TestMethod]
     public void The_menu_has_a_link_to_every_screen_in_menu_order()
     {
-        CollectionAssert.AreEqual(new[] { {{string.Join(", ", entries.Select(e => Literal(Link(e))))}} }, LinksOf(Render<NavMenu>()));
+        CollectionAssert.AreEqual(new[] { {{string.Join(", ", entries.Select(e => Literal(Link(e))).Append(Literal(AboutScreens.Route + "|" + AboutScreens.Title)))}} }, LinksOf(Render<NavMenu>()));
     }
 
     [TestMethod]

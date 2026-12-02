@@ -367,6 +367,9 @@
         bool packBox = !oneRow && !nameActive && CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project);   // PackingTables: the packing bar
         if (packBox)
             foreach (string line in CodeGenNew.Core.Packing.PackingScreens.BlazorBox(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!)) L(line);
+        var traceBox = !oneRow && !nameActive ? CodeGenNew.Core.Traceability.TraceScreens.Of(Model, Project) : null;   // LotTables, IdentifierTables: the lot and identifier bars
+        if (traceBox is not null)
+            foreach (string line in CodeGenNew.Core.Traceability.TraceScreens.BlazorBox(traceBox)) L(line);
         bool paymentBox = !oneRow && !nameActive && PaymentScreens.HasBox(Model, Project);   // InstallmentTables: what the installments of a document come to, over the REST route on the OData page too
         if (paymentBox)
             foreach (string line in PaymentScreens.BlazorBox()) L(line);
@@ -1727,6 +1730,8 @@
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.BlazorHandlers(odata ? "ShapeClient" : "Client")) L(line);
         if (packBox)
             foreach (string line in CodeGenNew.Core.Packing.PackingScreens.BlazorHandlers(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!, odata ? "ShapeClient" : "Client")) L(line);
+        if (traceBox is not null)
+            foreach (string line in CodeGenNew.Core.Traceability.TraceScreens.BlazorHandlers(traceBox, odata ? "ShapeClient" : "Client")) L(line);
         if (paymentBox)
             foreach (string line in PaymentScreens.BlazorHandlers("Client")) L(line);
         if (paidBox)

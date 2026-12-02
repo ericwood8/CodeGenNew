@@ -998,6 +998,12 @@
             foreach (string line in CodeGenNew.Core.Packing.PackingScreens.ReactHandlers(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!, apiVar)) T(line);
             T();
         }
+        var traceBox = CodeGenNew.Core.Traceability.TraceScreens.Of(Model, Project);   // LotTables, IdentifierTables: the lot and identifier bars
+        if (traceBox is not null)
+        {
+            foreach (string line in CodeGenNew.Core.Traceability.TraceScreens.ReactHandlers(traceBox, apiVar)) T(line);
+            T();
+        }
 
         // ================= render
         T("  return (");
@@ -1008,6 +1014,8 @@
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactBox()) T(line);
         if (packBox)
             foreach (string line in CodeGenNew.Core.Packing.PackingScreens.ReactBox(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!)) T(line);
+        if (traceBox is not null)
+            foreach (string line in CodeGenNew.Core.Traceability.TraceScreens.ReactBox(traceBox)) T(line);
         if (treeScreen is not null) T(CodeGenNew.Core.Trees.TreeScreens.ReactButton);
         if (softScreen) T("      <button type=\"button\" onClick={() => setShapeView('deleted')}>Show deleted</button>");
         if (validOnScreen) T("      <button type=\"button\" onClick={() => setShapeView('validOn')}>Valid on...</button>");

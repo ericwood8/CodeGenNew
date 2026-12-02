@@ -439,7 +439,7 @@ public class TemplateRenderingTests
         Expect.Contains(codeBehind, "private async void OnRefreshClick(object sender, RoutedEventArgs e) => await ViewModel.LoadAsync();");
 
         Expect.Contains(viewModel, "public class E_DonateLeaveListRow");
-        Expect.Contains(viewModel, "var employeeNames = await _context.Set<Employee>().ToDictionaryAsync(r => r.EmployeeId, r => r.Name?.ToString() ?? \"\");");
+        Expect.Contains(viewModel, "var employeeNames = await _context.Set<Employee>().AsNoTracking().ToDictionaryAsync(r => r.EmployeeId, r => r.Name?.ToString() ?? \"\");");
         Expect.Contains(viewModel, "employeeNames.TryGetValue(e.DonateFrom_EmployeeId, out var donateFrom_EmployeeIdName) ? donateFrom_EmployeeIdName : e.DonateFrom_EmployeeId.ToString(),");
         Expect.Contains(viewModel, "int result = await _repo.DeleteAsync(\"E_DonateLeave\", id);");
     }
@@ -597,7 +597,7 @@ public class TemplateRenderingTests
         string viewModel = files["OrderDetailMasterViewModel.cs"].Content;
 
         Expect.Contains(viewModel, "private static readonly string[] HideFromOrderLineGrid = [ \"OrderId\", \"OrderLineId\", \"WarehouseId\" ];");
-        Expect.Contains(viewModel, "var orderLineProductNames = await _context.Set<Product>().ToDictionaryAsync(r => r.ProductId, r => r.ProductName?.ToString() ?? \"\");");
+        Expect.Contains(viewModel, "var orderLineProductNames = await _context.Set<Product>().AsNoTracking().ToDictionaryAsync(r => r.ProductId, r => r.ProductName?.ToString() ?? \"\");");
         Expect.Contains(viewModel, ".Where(name => !HideFromOrderLineGrid.Contains(name, StringComparer.OrdinalIgnoreCase))");
         Expect.Contains(viewModel, "if (name == \"ProductId\" && raw is int rawIdProductId)");
         Expect.Contains(viewModel, "orderLineProductNames.TryGetValue(rawIdProductId, out string? resolvedProductId) ? resolvedProductId : rawIdProductId.ToString()");

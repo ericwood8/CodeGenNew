@@ -117,6 +117,13 @@
     var packContentNames = !tenantTable && !people && !sharedTenant && !log ? RustPackingWriter.NamesFor(CodeGenNew.Core.Packing.PackingPlan.ForContent(Model, Project), Project, DialectInfo.For(Model.Dialect)) : null;
     var packItemNames = !tenantTable && !people && !sharedTenant && !log ? RustPackingWriter.NamesFor(CodeGenNew.Core.Packing.PackingPlan.ForItem(Model, Project), Project, DialectInfo.For(Model.Dialect)) : null;
     var packNames = packUnitNames ?? packContentNames ?? packItemNames;
+    // LotTables and IdentifierTables: the lot table has the routes trace and pick, the serial table checks its lot and the identifier table checks its pair and has the route identify
+    var traceLotNames = !tenantTable && !people && !sharedTenant && !log ? RustTraceWriter.LotFor(CodeGenNew.Core.Traceability.TracePlan.ForLot(Model, Project), Project, DialectInfo.For(Model.Dialect)) : null;
+    var traceSerialNames = !tenantTable && !people && !sharedTenant && !log ? RustTraceWriter.SerialFor(CodeGenNew.Core.Traceability.TracePlan.ForSerial(Model, Project), Project, DialectInfo.For(Model.Dialect)) : null;
+    var traceIdNames = !tenantTable && !people && !sharedTenant && !log ? RustTraceWriter.IdentifierFor(CodeGenNew.Core.Traceability.TracePlan.ForIdentifier(Model, Project), Project, DialectInfo.For(Model.Dialect)) : null;
+    // RelationTables and ClassificationTables: the related items table checks its pair, the category table has the route classified
+    var relationNames = !tenantTable && !people && !sharedTenant && !log ? RustClassifyWriter.RelationFor(CodeGenNew.Core.Traceability.ClassifyPlan.ForRelation(Model, Project), Project, DialectInfo.For(Model.Dialect)) : null;
+    var categoryNames = !tenantTable && !people && !sharedTenant && !log ? RustClassifyWriter.CategoryFor(CodeGenNew.Core.Traceability.ClassifyPlan.ForCategory(Model, Project), Project, DialectInfo.For(Model.Dialect)) : null;
     // RateTables: a rate keeps its currencies trimmed and upper case, a rate above zero and one row per pair and day, and GET rate answers the latest rate on or before a day
     var ratePlan = !scoped && !tenanted && !log ? RatePlan.For(Model, Project) : null;
     var rateNames = ratePlan is null ? null : new RustRateWriter.Names(t.Struct, t.Table, DialectInfo.For(Model.Dialect).Quote(ratePlan.Key.DbName), keyType, t.FieldOf(ratePlan.From).Name, DialectInfo.For(Model.Dialect).Quote(ratePlan.From.DbName),
@@ -222,7 +229,7 @@
     else if (ledger || stockRoutes)
         Line("    response::{IntoResponse, Response},");
     bool usesPost = t.Clone is not null || treePlan is not null || softRoutes || contentPlan is not null || defNames is not null || shipRoutes;
-    bool usesDb = orderNames is not null || packNames is not null || treePlan is not null && !treeLimited || effNames is not null || contentPlan is not null || defNames is not null || makerNames is not null || idNames is not null || partyNames is not null || rateNames is not null || priceNames is not null || payNames?.HasRoute == true || catalogRoutes || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null;
+    bool usesDb = orderNames is not null || packNames is not null || traceLotNames is not null || traceSerialNames is not null || traceIdNames is not null || relationNames is not null || categoryNames is not null || treePlan is not null && !treeLimited || effNames is not null || contentPlan is not null || defNames is not null || makerNames is not null || idNames is not null || partyNames is not null || rateNames is not null || priceNames is not null || payNames?.HasRoute == true || catalogRoutes || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null;
     Line(log ? (ledger || stockRoutes ? "    routing::{get, post}," : "    routing::get,") : roles ? (usesPost ? "    routing::{MethodRouter, get, post}," : "    routing::{MethodRouter, get},") : (usesPost ? "    routing::{get, post}," : "    routing::get,"));
     if (roles || softAdmin)
         Line("    middleware,");
@@ -327,6 +334,12 @@
         sb.Append(RustOrderQuantityWriter.RouteLine(t.Route, readLayer));
     if (packUnitNames is not null)
         sb.Append(RustPackingWriter.RouteLines(packUnitNames, t.Route, readLayer));
+    if (traceLotNames is not null)
+        sb.Append(RustTraceWriter.LotRouteLines(t.Route, readLayer));
+    if (traceIdNames is not null)
+        sb.Append(RustTraceWriter.IdentifierRouteLine(t.Route, readLayer));
+    if (categoryNames is not null)
+        sb.Append(RustClassifyWriter.CategoryRouteLine(t.Route, readLayer));
     if (partyNames is not null)
         sb.Append(RustPartyWriter.RouteLine(t.Route, readLayer));
     if (rateNames is not null)
@@ -386,6 +399,16 @@
         Line(RustPackingWriter.ContentCode(packContentNames));
     else if (packItemNames is not null)
         Line(RustPackingWriter.ItemCode(packItemNames));
+    if (traceLotNames is not null)
+        Line(RustTraceWriter.LotCode(traceLotNames));
+    if (traceSerialNames is not null)
+        Line(RustTraceWriter.SerialCode(traceSerialNames));
+    if (traceIdNames is not null)
+        Line(RustTraceWriter.IdentifierCode(traceIdNames));
+    if (relationNames is not null)
+        Line(RustClassifyWriter.RelationCode(relationNames));
+    if (categoryNames is not null)
+        Line(RustClassifyWriter.CategoryCode(categoryNames));
     if (idNames is not null)
         Line(RustPartyWriter.CheckCode(idNames));
     if (partyNames is not null)
@@ -736,6 +759,12 @@
         Line(RustOrderQuantityWriter.CreateLine);
     if (packNames is not null && packItemNames is null)
         Line(RustPackingWriter.CreateLine(packUnitNames is not null));
+    if (traceSerialNames is not null)
+        Line(RustTraceWriter.SerialCreateLine);
+    if (traceIdNames is not null)
+        Line(RustTraceWriter.IdentifierCreateLine);
+    if (relationNames is not null)
+        Line(RustClassifyWriter.RelationCreateLine);
     if (foreignRows.Count > 0)
         Line("    refuse_foreign_rows(&pool, &user, &row, None).await?;");
     Line(makerNames is not null ? RustManufacturerWriter.InsertLines : idNames is not null ? RustPartyWriter.InsertLines : rateNames is not null ? RustRateWriter.InsertLines : priceNames is not null ? RustPriceWriter.InsertLines : defNames is not null ? RustDefaultWriter.CreateLines(t.Key.Name) : savesChildren ? RustExtensionWriter.Save(extensions, childLists, "    let row = repo::insert_in(&mut tx, &row).await?;\n", $"{(textKey ? "&" : "")}row.{t.Key.Name}") : $"    let row = {insertFn}(&pool, &row).await?;");
@@ -885,6 +914,12 @@
         Line(RustPackingWriter.ItemUpdateLine);
     else if (packNames is not null)
         Line(RustPackingWriter.UpdateLine(packUnitNames is not null));
+    if (traceSerialNames is not null)
+        Line(RustTraceWriter.SerialUpdateLine);
+    if (traceIdNames is not null)
+        Line(RustTraceWriter.IdentifierUpdateLine);
+    if (relationNames is not null)
+        Line(RustClassifyWriter.RelationUpdateLine);
     if (foreignRows.Count > 0)
     {
         Line($"    let before_save = repo::get_by_id(&pool, {idArg}).await?.ok_or(ApiError::NotFound)?;");

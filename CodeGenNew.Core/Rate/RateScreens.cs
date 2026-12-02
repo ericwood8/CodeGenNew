@@ -67,6 +67,7 @@ public static class RateScreens
         "    const from = rateFrom.trim();",
         "    const to = rateTo.trim();",
         $"    if (!from || !to) {{ setRateText('{NeedsText}'); return; }}",
+        $"    if (from.toUpperCase() === to.toUpperCase()) {{ setRateText('{RateWords.SameCurrency}'); return; }}",
         $"    {apiVar}.{Route}(from, to, rateDay || undefined)",
         $"      .then((row) => setRateText(`${{row.{names.From}}} to ${{row.{names.To}}}: ${{row.{names.Rate}}} (from ${{String(row.{names.Day}).slice(0, 10)}}{names.TsSuffix()})`))",
         $"      .catch(() => setRateText('{NoneText}'));",
@@ -151,6 +152,7 @@ public static class RateScreens
         "    const from = this.rateFrom.trim();",
         "    const to = this.rateTo.trim();",
         $"    if (!from || !to) {{ this.rateText = '{NeedsText}'; return; }}",
+        $"    if (from.toUpperCase() === to.toUpperCase()) {{ this.rateText = '{RateWords.SameCurrency}'; return; }}",
         $"    this.service.{Route}(from, to, this.rateDay || undefined).subscribe({{",
         $"      next: (row) => {{ this.rateText = `${{row.{names.From}}} to ${{row.{names.To}}}: ${{row.{names.Rate}}} (from ${{String(row.{names.Day}).slice(0, 10)}}{names.TsSuffix()})`; }},",
         $"      error: () => {{ this.rateText = '{NoneText}'; }}",
@@ -218,6 +220,7 @@ public static class RateScreens
         "    {",
         "        string from = (rateFrom ?? \"\").Trim(), to = (rateTo ?? \"\").Trim();",
         $"        if (from.Length == 0 || to.Length == 0) {{ rateText = \"{NeedsText}\"; return; }}",
+        $"        if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase)) {{ rateText = \"{RateWords.SameCurrency}\"; return; }}",
         "        try",
         "        {",
         $"            var row = await {client}.{CsMethod}(from, to, rateDay);",
@@ -252,6 +255,7 @@ public static class RateScreens
         + "    {\n"
         + "        string from = (RateFrom ?? \"\").Trim(), to = (RateTo ?? \"\").Trim();\n"
         + $"        if (from.Length == 0 || to.Length == 0) {{ RateText = \"{NeedsText}\"; return; }}\n"
+        + $"        if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase)) {{ RateText = \"{RateWords.SameCurrency}\"; return; }}\n"
         + "        DateTime day = DateTime.Today;\n"
         + $"        if (!string.IsNullOrWhiteSpace(RateDay) && !DateTime.TryParse(RateDay.Trim(), System.Globalization.CultureInfo.InvariantCulture, out day)) {{ RateText = \"{DayNeedsText}\"; return; }}\n"
         + read

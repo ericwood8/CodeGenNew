@@ -115,6 +115,9 @@ public sealed class DesktopTestPlan
                 .Select(p => ApiSampleValues.Json(JsonNames.Camel(p.Value)) + ": ").ToList();
             members = members.Select(m => zeroedTotals.Any(z => m.StartsWith(z)) ? m[..(m.IndexOf(": ") + 2)] + "0" : m).ToList();
         }
+        // RelationTables: an item is not related to itself, so the related item of the sample row is another one (the test database keeps no foreign keys)
+        if (Traceability.ClassifyPlan.ForRelation(table, project) is { } relationShape)
+            members = members.Select(m => m.StartsWith(ApiSampleValues.Json(JsonNames.Camel(relationShape.Related.Name)) + ": ") ? ApiSampleValues.Json(JsonNames.Camel(relationShape.Related.Name)) + ": 2" : m).ToList();
         // a row version is filled by the database, and SQLite is given the same starting value for it (TestDb), so an update finds the row it expects
         members = members.Concat(table.Columns.Where(c => c.IsRowVersionColumn).Select(c => ApiSampleValues.Json(JsonNames.Camel(c.Name)) + ": " + ApiSampleValues.Json(DesktopTestCode.RowVersionBase64)));
         string typeName = BlazorNames.TypeName(table.TableName);

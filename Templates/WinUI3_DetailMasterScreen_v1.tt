@@ -988,7 +988,7 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
             else
             {
 #>
-        var <#= r.LookupVar #> = await _context.Set<<#= r.ReferencedTable #>>().ToDictionaryAsync(r => r.<#= r.KeyProp #>, r => r.<#= r.DisplayProp #>?.ToString() ?? "");
+        var <#= r.LookupVar #> = await _context.Set<<#= r.ReferencedTable #>>().AsNoTracking().ToDictionaryAsync(r => r.<#= r.KeyProp #>, r => r.<#= r.DisplayProp #>?.ToString() ?? "");
 <#
             }
 #>

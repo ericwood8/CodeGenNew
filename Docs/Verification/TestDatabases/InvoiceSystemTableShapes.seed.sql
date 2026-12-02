@@ -787,3 +787,8 @@ BEGIN
     INSERT INTO dbo.SavedListItem (SavedListId, ItemId, Quantity) SELECT l.SavedListId, c.ItemId, c.Quantity FROM dbo.SavedList l CROSS JOIN (SELECT TOP (2) ItemId, 2 AS Quantity FROM dbo.Item ORDER BY ItemId) c WHERE l.Name = 'Weekly restock';
 END
 GO
+
+-- the receipts, sales and returns of the item-18 ledger name the first lot to expire of their item (item 42)
+UPDATE l SET LotId = (SELECT TOP 1 x.LotId FROM dbo.Lot x WHERE x.ItemId = l.ItemId ORDER BY x.BestBefore, x.LotId)
+FROM dbo.StockLedger l WHERE l.LotId IS NULL AND l.Kind IN ('receipt', 'sale', 'return');
+GO

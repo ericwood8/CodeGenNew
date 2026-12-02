@@ -179,6 +179,13 @@
     var packContentNames = log || tenantTable ? null : PythonPackingWriter.NamesFor(CodeGenNew.Core.Packing.PackingPlan.ForContent(Model, Project), Project);
     var packItemNames = log || tenantTable ? null : PythonPackingWriter.NamesFor(CodeGenNew.Core.Packing.PackingPlan.ForItem(Model, Project), Project);
     var packNames = packUnitNames ?? packContentNames;
+    // LotTables and IdentifierTables: the lot table has the routes trace and pick, the serial table checks its lot and the identifier table checks its pair and has the route identify
+    var traceLotNames = log || tenantTable ? null : PythonTraceWriter.LotFor(CodeGenNew.Core.Traceability.TracePlan.ForLot(Model, Project), Project);
+    var traceSerialNames = log || tenantTable ? null : PythonTraceWriter.SerialFor(CodeGenNew.Core.Traceability.TracePlan.ForSerial(Model, Project), Project);
+    var traceIdNames = log || tenantTable ? null : PythonTraceWriter.IdentifierFor(CodeGenNew.Core.Traceability.TracePlan.ForIdentifier(Model, Project), Project);
+    // RelationTables and ClassificationTables: the related items table checks its pair, the category table has the route classified
+    var relationNames = log || tenantTable ? null : PythonClassifyWriter.RelationFor(CodeGenNew.Core.Traceability.ClassifyPlan.ForRelation(Model, Project), Project);
+    var categoryNames = log || tenantTable ? null : PythonClassifyWriter.CategoryFor(CodeGenNew.Core.Traceability.ClassifyPlan.ForCategory(Model, Project), Project);
     var catalogNames = log || tenantTable ? null : PythonCatalogWriter.NamesFor(CatalogPlan.ForProduct(Model, Project), t, Project);   // FacetTables: the product table also has the facets and narrow routes
     string TenantRefusal(string row) => tenantTable ? $"    refuse_other_tenant_row({row}.{key}, user)"
         : people ? $"    refuse_non_member(session, {row}.{key}, user)"
@@ -396,6 +403,15 @@
             Line(import);
     if (packItemNames is not null && packNames is null)
         foreach (var import in PythonPackingWriter.ItemImports(packItemNames))
+            Line(import);
+    if (traceLotNames is not null)
+        foreach (var import in PythonTraceWriter.LotImports(traceLotNames))
+            Line(import);
+    if (traceSerialNames is not null)
+        foreach (var import in PythonTraceWriter.SerialImports(traceSerialNames))
+            Line(import);
+    if (categoryNames is not null)
+        foreach (var import in PythonClassifyWriter.Imports(categoryNames))
             Line(import);
     if (makerNames?.Numbers is { } makerNumbers)
         Line($"from app.models.{makerNumbers.Module} import {makerNumbers.Class}");
@@ -823,10 +839,52 @@
         Line();
         Line(PythonPackingWriter.ItemHelpers(packItemNames).TrimEnd('\n'));
     }
+    if (traceLotNames is not null)
+    {
+        Line();
+        Line();
+        Line(PythonTraceWriter.LotHelpers(traceLotNames).TrimEnd('\n'));
+    }
+    if (traceSerialNames is not null)
+    {
+        Line();
+        Line();
+        Line(PythonTraceWriter.SerialHelpers(traceSerialNames).TrimEnd('\n'));
+    }
+    if (traceIdNames is not null)
+    {
+        Line();
+        Line();
+        Line(PythonTraceWriter.IdentifierHelpers(traceIdNames).TrimEnd('\n'));
+    }
+    if (relationNames is not null)
+    {
+        Line();
+        Line();
+        Line(PythonClassifyWriter.RelationHelpers(relationNames).TrimEnd('\n'));
+    }
     if (packUnitNames is not null)
     {
         Line();
         Line(PythonPackingWriter.Routes(packUnitNames, readDepends, userParameter).TrimEnd('\n'));
+        Line();
+    }
+    if (traceLotNames is not null)
+    {
+        Line();
+        Line(PythonTraceWriter.LotRoutes(traceLotNames, readDepends, userParameter).TrimEnd('\n'));
+        Line();
+    }
+    if (traceIdNames is not null)
+    {
+        Line();
+        Line(PythonTraceWriter.IdentifierRoutes(traceIdNames, readDepends, userParameter).TrimEnd('\n'));
+        Line();
+    }
+    if (categoryNames is not null)
+    {
+        Line();
+        Line(PythonClassifyWriter.CategoryRoutes(categoryNames, readDepends, userParameter).TrimEnd('\n'));
         Line();
     }
     if (totalsNames is not null)
@@ -1100,6 +1158,12 @@
         Line(PythonOrderQuantityWriter.CreateLine);
     if (packNames is not null)
         Line(PythonPackingWriter.CreateLine(packNames, packUnitNames is not null));
+    if (traceSerialNames is not null)
+        Line(PythonTraceWriter.SerialLine);
+    if (traceIdNames is not null)
+        Line(PythonTraceWriter.IdentifierLine);
+    if (relationNames is not null)
+        Line(PythonClassifyWriter.RelationLine);
     if (foreignRows.Count > 0)
         Line("    refuse_foreign_rows(session, user, row)");
     Line("    session.add(row)");
@@ -1245,6 +1309,12 @@
         Line(PythonPackingWriter.UpdateLine(packNames, packUnitNames is not null));
     else if (packItemNames is not null)
         Line(PythonPackingWriter.ItemUpdateLine);
+    if (traceSerialNames is not null)
+        Line(PythonTraceWriter.SerialLine);
+    if (traceIdNames is not null)
+        Line(PythonTraceWriter.IdentifierLine);
+    if (relationNames is not null)
+        Line(PythonClassifyWriter.RelationLine);
     if (makerNames is not null)
     {
         Line("    check_manufacturer_number(session, row)");

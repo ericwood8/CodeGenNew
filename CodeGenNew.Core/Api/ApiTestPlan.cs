@@ -177,6 +177,9 @@ public sealed class ApiTestPlan
         if (IsFreeText(c))
             return $"ApiFixture.Unique({ApiSampleValues.Json(ApiSampleValues.Text(c, _project, _model.TableName))}, {c.CharacterLength})";
         string parentRoute = ParentRoute(c, out string parentKey);
+        // a related item is a second item, since an item is not related to itself
+        if (parentRoute.Length > 0 && !c.IsStringColumn && !c.IsGuidColumn && Traceability.ClassifyPlan.ForRelation(_model, _project) is { } relation && relation.Related.Name == c.Name)
+            return $"await ApiFixture.NewParentKeyAsync({ApiSampleValues.Json(parentRoute)}, {ApiSampleValues.Json(parentKey)}, {ApiSampleValues.Json(ParentTable(c))})";
         if (parentRoute.Length > 0)
             return $"await ApiFixture.{(c.IsStringColumn || c.IsGuidColumn ? "ExistingCodeAsync" : "ExistingKeyAsync")}({ApiSampleValues.Json(parentRoute)}, {ApiSampleValues.Json(parentKey)}, {sample}, {ApiSampleValues.Json(ParentTable(c))})";
         return sample;

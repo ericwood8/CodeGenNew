@@ -1,0 +1,12 @@
+# the lot, identifier and classification bars of the lot and identifier lists in every front end: python matrix_check.py Lot --settings-file Matrix/lot_screens.settings 
+@schema=lots
+@stack=api,blazor,uno,winui3
+LotTables=Lot:SerialNumber
+IdentifierTables=ItemIdentifier
+RelationTables=ItemRelation
+ClassificationTables=ItemClassification
+TreeTables=ClassificationCategory:ParentCategoryId
+AccessMode=Ef
+ApiTests=true
+BlazorTests=true
+DesktopTests=true

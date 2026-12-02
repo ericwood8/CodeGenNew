@@ -1126,6 +1126,11 @@ CREATE TABLE dbo.SerialNumber (
 );
 GO
 
+-- The lot a ledger line of the stock table moved (item 42): the lots of item 18 are kept on its ledger too
+IF COL_LENGTH('dbo.StockLedger', 'LotId') IS NULL
+    ALTER TABLE dbo.StockLedger ADD LotId INT NULL CONSTRAINT FK_StockLedger_Lot REFERENCES dbo.Lot (LotId);
+GO
+
 -- Stock per location and its ledger
 IF OBJECT_ID('dbo.StorageLocation', 'U') IS NULL
 CREATE TABLE dbo.StorageLocation (
@@ -1509,6 +1514,7 @@ INSERT INTO @ix (IndexName, TableName, Cols) VALUES
     ('IX_StockLedger_Item', 'StockLedger', 'ItemId, OccurredOn'),
     ('IX_StockReservation_Item', 'StockReservation', 'ItemId, Status'),
     ('IX_StockReservation_Expiry', 'StockReservation', 'Status, ExpiresOn'),
+    ('IX_StockLedger_Lot', 'StockLedger', 'LotId'),
     ('IX_LocationStockLedger_Item', 'LocationStockLedger', 'ItemId, StorageLocationId, OccurredOn'),
     ('IX_LocationStockLedger_Location', 'LocationStockLedger', 'StorageLocationId'),
     ('IX_LocationStockLedger_Lot', 'LocationStockLedger', 'LotId'),

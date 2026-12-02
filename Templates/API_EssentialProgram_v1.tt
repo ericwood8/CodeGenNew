@@ -507,6 +507,9 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, IHostEn
 <# if (Project.ShipmentTables.Length > 0) { #>
             ShipmentRuleException rule => ApiProblems.Problem(StatusCodes.Status409Conflict, "<#= CodeGenNew.Core.Shipping.ShipmentWords.RuleType #>", "<#= CodeGenNew.Core.Shipping.ShipmentWords.RuleTitle #>", rule.Message),
 <# } #>
+<# if (Project.LotTables.Length > 0 || Project.IdentifierTables.Length > 0 || Project.RelationTables.Length > 0) { #>
+            TraceRuleException trace => ApiProblems.Problem(trace.Status, trace.Type, trace.Title, trace.Message),
+<# } #>
 <# if (Project.PackingTables.Length > 0) { #>
             PackingRuleException packing => ApiProblems.Problem(StatusCodes.Status400BadRequest, packing.Type, packing.Title, packing.Message),
 <# } #>

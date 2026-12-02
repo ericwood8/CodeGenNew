@@ -8,6 +8,7 @@ using CodeGenNew.Core.Payment;
 using CodeGenNew.Core.Price;
 using CodeGenNew.Core.Rate;
 using CodeGenNew.Core.Packing;
+using CodeGenNew.Core.Traceability;
 using CodeGenNew.Core.Shipping;
 using CodeGenNew.Core.Stock;
 using CodeGenNew.Core.Tax;
@@ -34,7 +35,7 @@ public static class DatabaseShapeDetector
         {
             foreach (var s in TableShapeDetector.Of(table, project))
                 yield return new(table.TableName, s);
-            foreach (var s in new[] { Polymorphic(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Cart(table, database, project), SavedList(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Shipments(table, database, project), Packing(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
+            foreach (var s in new[] { Polymorphic(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Cart(table, database, project), SavedList(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Shipments(table, database, project), Packing(table, database, project), Lots(table, database, project), Identifiers(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
                 Approval(table, database, project), RateDocument(table, database, project), DocumentTotals(table, database, project) })
                 if (s is not null)
                     yield return new(table.TableName, s);
@@ -461,6 +462,34 @@ public static class DatabaseShapeDetector
         string? problem = PackingPlan.Problems(database, listed).FirstOrDefault(p => p.StartsWith($"PackingTables: {table.TableName}", StringComparison.OrdinalIgnoreCase)) ?? TreePlan.Problem(table, listed);
         string why = $"{table.TableName} holds units of its own kind and {content} says what each holds, which look like packing units (a pallet that holds cartons that hold items); {table.TableName} is also listed in TreeTables";
         return new ShapeSuggestion("Packing hierarchy", "PackingTables", table.TableName, problem is null, problem is null ? why : $"{why}, but {problem}");
+    }
+
+    private static readonly string[] LotNames = ["Lot", "Batch"];
+
+    /// <summary> A table named like a lot (or a batch) with a key to an item, a text lot number and a date; a table of serial numbers that names the lot and the item goes with it. </summary>
+    private static ShapeSuggestion? Lots(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (TracePlan.IsListed(table.TableName, project) || !LotNames.Any(table.TableName.ContainsIgnoreCase))
+            return null;
+        string? serial = database.Tables.FirstOrDefault(t => t.TableName.ContainsIgnoreCase("Serial") && t.ForeignKeys.Any(f => f.ReferencedTable.EqualsIgnoreCase(table.TableName)))?.TableName;
+        string entry = serial is null ? table.TableName : table.TableName + ":" + serial;
+        var listed = project.WithOverrides([new("LotTables", string.Join(",", project.LotTables.Append(entry)))]);
+        if (TracePlan.Resolve(new TracePlan.Entry(table.TableName, serial), listed, database, out string? problem) is null && problem is null)
+            return null;
+        string why = $"{table.TableName} holds lots of an item with a lot number and dates{(serial is null ? "" : $", and {serial} names the lot of each serial")}: a lot can be traced to every ledger line and serial that moved it, and the first to expire is picked first";
+        return new ShapeSuggestion("Lots and serial numbers", "LotTables", entry, problem is null, problem is null ? why : $"{why}, but {problem}");
+    }
+
+    /// <summary> A table of identifiers: a text scheme and a text value that name an item, together under a unique index. </summary>
+    private static ShapeSuggestion? Identifiers(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (TracePlan.IsListed(table.TableName, project) || !table.TableName.ContainsIgnoreCase("Identifier") || table.TableName.ContainsIgnoreCase("Party"))
+            return null;
+        TracePlan.ResolveIdentifier(table, project, out string? problem);
+        if (problem is not null && table.FindColumn(TracePlan.SchemeColumns.FirstOrDefault(c => table.FindColumn(c) is not null) ?? "") is null)
+            return null;
+        string why = $"{table.TableName} pairs a scheme and a value with an item: a scheme and value belong to one row, and a lookup finds the item by any identifier";
+        return new ShapeSuggestion("Item identifiers", "IdentifierTables", table.TableName, problem is null, problem is null ? why : $"{why}, but {problem}");
     }
 
     /// <summary> A document line with a key to a tax category table, a tax rate, a taxable amount and a tax amount. </summary>

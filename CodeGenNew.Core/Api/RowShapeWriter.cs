@@ -404,6 +404,24 @@ public static class RowShapeWriter
             maps.Append(Fill(Packing.PackingWriter.MapLines(packingUnit, contextType)));
         }
 
+        if (Traceability.TracePlan.ForLot(table, project, database) is { } traceLot)
+        {
+            o.Append(Traceability.TraceWriter.LotCode(traceLot, contextType));
+            maps.Append(Fill(Traceability.TraceWriter.LotMapLines(traceLot, contextType)));
+        }
+
+        if (Traceability.ClassifyPlan.ForCategory(table, project, database) is { } classified)
+        {
+            o.Append(Traceability.ClassifyWriter.Code(classified, contextType));
+            maps.Append(Fill(Traceability.ClassifyWriter.MapLines(classified, contextType)));
+        }
+
+        if (Traceability.TracePlan.ForIdentifier(table, project, database) is { } traceIdentifier)
+        {
+            o.Append(Traceability.TraceWriter.IdentifierCode(traceIdentifier, contextType));
+            maps.Append(Fill(Traceability.TraceWriter.IdentifierMapLines(contextType)));
+        }
+
         if (Packing.PackingPlan.ForItem(table, project, database) is { } packingItem)
         {
             o.Append(Packing.PackingWriter.ItemCode(packingItem, contextType));

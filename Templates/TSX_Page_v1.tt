@@ -311,6 +311,9 @@
         bool packBox = !oneRow && CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project);   // PackingTables: the packing bar
         if (packBox)
             foreach (string line in CodeGenNew.Core.Packing.PackingScreens.ReactHandlers(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!, apiVar)) T(line);
+        var traceBox = oneRow ? null : CodeGenNew.Core.Traceability.TraceScreens.Of(Model, Project);   // LotTables, IdentifierTables: the lot and identifier bars
+        if (traceBox is not null)
+            foreach (string line in CodeGenNew.Core.Traceability.TraceScreens.ReactHandlers(traceBox, apiVar)) T(line);
         bool paymentBox = !oneRow && PaymentScreens.HasBox(Model, Project);   // InstallmentTables: what the installments of a document come to, over the REST route on the OData page too
         if (paymentBox)
             foreach (string line in PaymentScreens.ReactHandlers(apiVar)) T(line);
@@ -901,6 +904,8 @@
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactBox()) T(line);
         if (packBox)
             foreach (string line in CodeGenNew.Core.Packing.PackingScreens.ReactBox(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!)) T(line);
+        if (traceBox is not null)
+            foreach (string line in CodeGenNew.Core.Traceability.TraceScreens.ReactBox(traceBox)) T(line);
         if (paymentBox)
             foreach (string line in PaymentScreens.ReactBox()) T(line);
         if (taxBox)

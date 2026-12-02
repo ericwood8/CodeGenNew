@@ -414,7 +414,7 @@ public class TypeAheadTests
         Expect.Contains(vm, "var salesInvoiceLineItemNames = new Dictionary<int, string>();");
         Expect.Contains(vm, "var wantedItemId = rows.Select(row => typeof(SalesInvoiceLine).GetProperty(\"ItemId\")!.GetValue(row)).OfType<int>().Distinct().ToList();");
         Expect.Contains(vm, "salesInvoiceLineItemNames = await _context.Set<Item>().Where(p => wantedItemId.Contains(p.ItemId))");
-        Expect.Contains(vm, "var salesInvoiceLineUnitNames = await _context.Set<Unit>().ToDictionaryAsync(");
+        Expect.Contains(vm, "var salesInvoiceLineUnitNames = await _context.Set<Unit>().AsNoTracking().ToDictionaryAsync(");
     }
 
     [TestMethod]

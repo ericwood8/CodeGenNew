@@ -309,13 +309,13 @@ public class GridTestRowTests
 
         string plain = await Menu(("BlazorTests", "true"));
         Expect.Contains(plain, "public class MenuTests : PageTestContext");
-        Expect.Contains(plain, "\"account|Account\"");
+        Expect.Contains(plain, "\"account|Account\", \"about|About\"");
         Expect.Contains(plain, "The_layout_shows_the_page_beside_the_menu_and_the_hamburger_hides_and_shows_the_menu");
         Expect.DoesNotContain(plain, "SignIn(");
 
         string signedIn = await Menu(("BlazorTests", "true"), ("Auth", "true"), ("ApiAuth", "true"), ("ReadRoles", "Administrator,Clerk"), ("TableReadRoles", "Account:Administrator"));
-        Expect.Contains(signedIn, "[DataRow(\"Administrator\", \"dashboard|Dashboard;account|Account\")]");
-        Expect.Contains(signedIn, "[DataRow(\"NoSuchRole\", \"dashboard|Dashboard\")]");
+        Expect.Contains(signedIn, "[DataRow(\"Administrator\", \"dashboard|Dashboard;account|Account;about|About\")]");
+        Expect.Contains(signedIn, "[DataRow(\"NoSuchRole\", \"dashboard|Dashboard;about|About\")]");
         Expect.Contains(signedIn, "A_person_who_is_not_signed_in_sees_no_menu_and_no_hamburger");
         Expect.Contains(signedIn, "SignIn(role);");
 

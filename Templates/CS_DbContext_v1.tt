@@ -70,13 +70,21 @@
     // PackingTables: a save is checked against the packing rules before anything is written
     var packingShapes = CodeGenNew.Core.Packing.PackingPlan.All(Database, Project).ToList();
     bool packing = packingShapes.Count > 0;
+    // LotTables and IdentifierTables: a serial must name a lot of its own item and an identifier is used by one row, checked before anything is written
+    var traceLots = CodeGenNew.Core.Traceability.TracePlan.All(Database, Project).ToList();
+    var traceIdentifiers = Database.Tables.Select(t => CodeGenNew.Core.Traceability.TracePlan.ForIdentifier(t, Project, Database)).OfType<CodeGenNew.Core.Traceability.IdentifierShape>().ToList();
+    var traceRelations = Database.Tables.Select(t => CodeGenNew.Core.Traceability.ClassifyPlan.ForRelation(t, Project, Database)).OfType<CodeGenNew.Core.Traceability.RelationShape>().ToList();
+    var traceClassifies = Database.Tables.Select(t => CodeGenNew.Core.Traceability.ClassifyPlan.ForCategory(t, Project, Database)).OfType<CodeGenNew.Core.Traceability.ClassifyShape>().ToList();
+    bool tracing = traceLots.Any(l => l.Serial is not null) || traceIdentifiers.Count > 0 || traceRelations.Count > 0;
     bool transacts = totals || shipments;
-    bool wraps = totals || shipments || packing;
+    bool wraps = totals || shipments || packing || tracing;
     void TotalsStart(bool asynchronous)
     {
         string wait = asynchronous ? "await " : "";
         if (packing)
             Line(asynchronous ? "        await Packing.CheckAsync(this, cancellationToken);" : "        Packing.Check(this);");
+        if (tracing)
+            Line(asynchronous ? "        await Tracing.CheckAsync(this, cancellationToken);" : "        Tracing.Check(this);");
         if (!transacts)
             return;
         if (totals)
@@ -530,6 +538,8 @@
         Line(ShipmentWriter.Context(shipmentShapes, contextType, Project).TrimEnd('\n'));
     if (packing)
         Line(CodeGenNew.Core.Packing.PackingWriter.Context(packingShapes, contextType).TrimEnd('\n'));
+    if (traceLots.Count > 0 || traceIdentifiers.Count > 0 || traceRelations.Count > 0 || traceClassifies.Count > 0)
+        Line(CodeGenNew.Core.Traceability.TraceWriter.Context(traceLots, traceIdentifiers, traceRelations, traceClassifies, contextType).TrimEnd('\n'));
     if (textColumns.Count > 0)
     {
         Line();

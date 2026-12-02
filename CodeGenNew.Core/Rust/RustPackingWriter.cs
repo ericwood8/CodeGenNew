@@ -37,7 +37,6 @@ public static class RustPackingWriter
     {
         var s = n.Shape;
         string Q(ColumnModel? c) => c is null ? "" : n.Dialect.Quote(c.DbName);
-        string Cast(ColumnModel? c) => c is null ? "" : $"CAST({Q(c)} AS {n.Real})";
         string UT(ColumnModel c) => n.Unit.FieldOf(c).BaseType;
         string CT(ColumnModel c) => n.Content.FieldOf(c).BaseType;
         string UF(ColumnModel? c) => c is null ? "None" : n.Unit.FieldOf(c).Name;
@@ -412,7 +411,6 @@ async fn packing_list(State(pool): State<Pool>, axum::extract::Query(query): axu
     public static string ContentCode(Names n)
     {
         var s = n.Shape;
-        string Q(ColumnModel? c) => c is null ? "" : n.Dialect.Quote(c.DbName);
         string hazard = HasHazard(n) ? """
     if row.§C_HAZF && pack_forbids(pool, Some(row.§C_UNITF)).await? {
         return Err(ApiError::Rejected(400, §HAZ_TYPE, §HAZ_TITLE, §HAZ_TEXT.to_string()));

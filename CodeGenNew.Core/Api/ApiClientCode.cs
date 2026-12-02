@@ -221,6 +221,8 @@ public static class ApiClientCode
             foreach (string line in Shipping.ShipmentScreens.CsClientLines("{Url}")) L(line);
         if (Packing.PackingScreens.HasBox(table, project))
             foreach (string line in Packing.PackingScreens.CsClientLines(Packing.PackingPlan.ForUnit(table, project)!, "{Url}")) L(line);
+        if (Traceability.TraceScreens.Of(table, project) is { } traceClient)
+            foreach (string line in Traceability.TraceScreens.CsClientLines(traceClient, "{Url}")) L(line);
         if (StockScreens.HasBox(table, project))
             foreach (string line in StockScreens.CsClientLines("{Url}", StockScreens.Placed(table, project))) L(line);
         if (Catalog.CatalogScreens.HasBox(table, project))

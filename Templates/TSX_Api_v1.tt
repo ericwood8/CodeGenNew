@@ -220,6 +220,8 @@
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactApiLines()) L(line);
         if (CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project))
             foreach (string line in CodeGenNew.Core.Packing.PackingScreens.ReactApiLines(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!)) L(line);
+        if (CodeGenNew.Core.Traceability.TraceScreens.Of(Model, Project) is { } traceApi)
+            foreach (string line in CodeGenNew.Core.Traceability.TraceScreens.ReactApiLines(traceApi)) L(line);
         if (StockScreens.HasBox(Model, Project))
         {
             L();

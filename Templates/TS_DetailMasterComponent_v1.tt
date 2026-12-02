@@ -187,6 +187,9 @@
         bool packBox = CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project);   // PackingTables: the packing bar
         if (packBox)
             foreach (string line in CodeGenNew.Core.Packing.PackingScreens.AngularBox(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!)) H(line);
+        var traceBox = CodeGenNew.Core.Traceability.TraceScreens.Of(Model, Project);   // LotTables, IdentifierTables: the lot and identifier bars
+        if (traceBox is not null)
+            foreach (string line in CodeGenNew.Core.Traceability.TraceScreens.AngularBox(traceBox)) H(line);
         if (treeScreen is not null)
         {
             H(CodeGenNew.Core.Trees.TreeScreens.AngularButton);
@@ -1133,6 +1136,11 @@
         if (packBox)
         {
             foreach (string line in CodeGenNew.Core.Packing.PackingScreens.AngularHandlers(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!, odata ? "shapeService" : "service")) T(line);
+            T();
+        }
+        if (traceBox is not null)
+        {
+            foreach (string line in CodeGenNew.Core.Traceability.TraceScreens.AngularHandlers(traceBox, odata ? "shapeService" : "service")) T(line);
             T();
         }
         var adds = form.NewRowTypeScript;

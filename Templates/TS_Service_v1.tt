@@ -248,6 +248,8 @@
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.AngularServiceLines("apiUrl")) L(line);
         if (CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project))
             foreach (string line in CodeGenNew.Core.Packing.PackingScreens.AngularServiceLines(CodeGenNew.Core.Packing.PackingPlan.ForUnit(Model, Project)!, "apiUrl")) L(line);
+        if (CodeGenNew.Core.Traceability.TraceScreens.Of(Model, Project) is { } traceService)
+            foreach (string line in CodeGenNew.Core.Traceability.TraceScreens.AngularServiceLines(traceService, "apiUrl")) L(line);
         if (StockScreens.HasBox(Model, Project))
             foreach (string line in StockScreens.AngularServiceLines("apiUrl", StockScreens.Placed(Model, Project))) L(line);
         if (CatalogScreens.HasBox(Model, Project))
