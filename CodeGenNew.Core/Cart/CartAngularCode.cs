@@ -270,7 +270,12 @@ export class ShoppingCartService {
 
   visitView(visit: Visit): Observable<VisitCart> { return this.http.get<VisitCart>(`${this.url}/${visit.id}/view`, this.keyed(visit)); }
 
+«NOUNITS
   visitSet(visit: Visit, product: number, quantity: number): Observable<VisitCart> { return this.http.put<VisitCart>(`${this.url}/${visit.id}/products/${product}`, { quantity }, this.keyed(visit)); }
+»NOUNITS
+«UNITS
+  visitSet(visit: Visit, product: number, quantity: number, unit?: string | null): Observable<VisitCart> { return this.http.put<VisitCart>(`${this.url}/${visit.id}/products/${product}`, unit ? { quantity, unit } : { quantity }, this.keyed(visit)); }
+»UNITS
 
   visitRemove(visit: Visit, product: number): Observable<VisitCart> { return this.http.delete<VisitCart>(`${this.url}/${visit.id}/products/${product}`, this.keyed(visit)); }
 

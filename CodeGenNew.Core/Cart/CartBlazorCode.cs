@@ -214,7 +214,12 @@ public class ShoppingCartClient(HttpClient http)
 
     public Task<ShoppingVisitCart> VisitViewAsync() => Visiting<ShoppingVisitCart>(HttpMethod.Get, $"{Url}/{Visit!.Id}/view");
 
+«NOUNITS
     public Task<ShoppingVisitCart> VisitSetAsync(int product, decimal quantity) => Visiting<ShoppingVisitCart>(HttpMethod.Put, $"{Url}/{Visit!.Id}/products/{product}", new { quantity });
+»NOUNITS
+«UNITS
+    public Task<ShoppingVisitCart> VisitSetAsync(int product, decimal quantity, string? unit = null) => Visiting<ShoppingVisitCart>(HttpMethod.Put, $"{Url}/{Visit!.Id}/products/{product}", unit is null ? (object)new { quantity } : new { quantity, unit });
+»UNITS
 
     public Task<ShoppingVisitCart> VisitRemoveAsync(int product) => Visiting<ShoppingVisitCart>(HttpMethod.Delete, $"{Url}/{Visit!.Id}/products/{product}");
 

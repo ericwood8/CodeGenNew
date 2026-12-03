@@ -3,9 +3,21 @@ namespace CodeGenNew.Core.Cart;
 /// <summary> The signed-out shop page of the web front ends (<c>CartAnonymous</c>): search the products, fill a cart kept by its session key and sign in to check out. The cart page then offers to take that cart. </summary>
 public static class CartVisitorCode
 {
+    // the text of a block only a cart with units (or without) has
+    private static string Block(string source, string name, bool keep)
+    {
+        string open = "«" + name + "\n", close = "»" + name + "\n";
+        while (source.IndexOf(open, StringComparison.Ordinal) is var from and >= 0)
+        {
+            int to = source.IndexOf(close, from, StringComparison.Ordinal);
+            source = source[..from] + (keep ? source[(from + open.Length)..to] : "") + source[(to + close.Length)..];
+        }
+        return source;
+    }
+
     private static string Fill(string text, CartScreenPlan plan, params (string Token, string Value)[] more) =>
-        TemplateText.FillAll(text.Replace("\r\n", "\n"), [
-            ("§ROUTE", plan.Route), ("§SHOPTITLE", CartScreens.ShopTitle), ("§SEARCH", CartScreens.ShopSearch), ("§NOPRODUCTS", CartScreens.ShopNone), ("§SIGNIN", CartScreens.ShopSignIn), ("§TITLE", CartScreens.Title),
+        TemplateText.FillAll(Block(Block(text.Replace("\r\n", "\n"), "NOUNITS", !plan.HasUnits), "UNITS", plan.HasUnits), [
+            ("§UNITWORD", CartScreens.Unit), ("§ROUTE", plan.Route), ("§SHOPTITLE", CartScreens.ShopTitle), ("§SEARCH", CartScreens.ShopSearch), ("§NOPRODUCTS", CartScreens.ShopNone), ("§SIGNIN", CartScreens.ShopSignIn), ("§TITLE", CartScreens.Title),
             ("§NUMBER", CartScreens.Number), ("§DESCRIPTION", CartScreens.Description), ("§QUANTITY", CartScreens.Quantity), ("§PRICE", CartScreens.UnitPrice), ("§LINETOTAL", CartScreens.LineTotal),
             ("§UPDATE", CartScreens.Update), ("§REMOVE", CartScreens.Remove), ("§TOTAL", CartScreens.Total), ("§EMPTY", CartScreens.Empty), ("§ADD", CartScreens.Add), .. more]);
 
@@ -73,9 +85,12 @@ export function ShopPage() {
   const [cart, setCart] = useState<VisitCart | null>(null);
   const [wanted, setWanted] = useState<Record<number, string>>({});
   const [quantities, setQuantities] = useState<Record<number, string>>({});
+«UNITS
+  const [units, setUnits] = useState<Record<number, string>>({});
+»UNITS
   const [message, setMessage] = useState('');
 
-  const show = (next: VisitCart) => { setCart(next); setQuantities({}); };
+  const show =(next: VisitCart) => { setCart(next); setQuantities({}); };
   const forget = () => { rememberVisit(null); setVisit(null); setCart(null); };
 
   // a cart that is gone, or was taken over, is forgotten
@@ -113,7 +128,12 @@ export function ShopPage() {
       rememberVisit(current);
       setVisit(current);
     }
+«NOUNITS
     show(await visitorApi.set(current, product, Number(wanted[product] ?? '1')));
+»NOUNITS
+«UNITS
+    show(await visitorApi.set(current, product, Number(wanted[product] ?? '1'), units[product]?.trim() || undefined));
+»UNITS
   });
 
   return (
@@ -133,7 +153,11 @@ export function ShopPage() {
                 <td>{p.number}</td>
                 <td>{p.description}</td>
                 <td>{p.price == null ? p.priceText ?? '' : money(p.price)}</td>
-                <td><input type="number" min="0" aria-label={`§QUANTITY ${p.number}`} value={wanted[p.product] ?? '1'} onChange={(e) => setWanted({ ...wanted, [p.product]: e.target.value })} /></td>
+                <td><input type="number" min="0" aria-label={`§QUANTITY ${p.number}`} value={wanted[p.product] ?? '1'} onChange={(e) => setWanted({ ...wanted, [p.product]: e.target.value })} />
+«UNITS
+                  {' '}<input size={6} aria-label={`§UNITWORD ${p.number}`} value={units[p.product] ?? ''} onChange={(e) => setUnits({ ...units, [p.product]: e.target.value })} />
+»UNITS
+                </td>
                 <td><button type="button" disabled={p.price == null} onClick={() => add(p.product)}>§ADD</button></td>
               </tr>
             ))}
@@ -152,13 +176,25 @@ export function ShopPage() {
                 <tr key={line.product}>
                   <td>{line.number}</td>
                   <td>
+«NOUNITS
                     <input type="number" min="0" aria-label={`Cart quantity ${line.number}`} value={quantities[line.product] ?? String(line.quantity)}
                       onChange={(e) => setQuantities({ ...quantities, [line.product]: e.target.value })} />
+»NOUNITS
+«UNITS
+                    <input type="number" min="0" aria-label={`Cart quantity ${line.number}`} value={quantities[line.product] ?? String(line.unit ? (line.unitQuantity ?? line.quantity) : line.quantity)}
+                      onChange={(e) => setQuantities({ ...quantities, [line.product]: e.target.value })} />
+                    {line.unit && <span title={String(line.quantity)}> {line.unit}</span>}
+»UNITS
                   </td>
                   <td>{money(line.unitPrice)}</td>
                   <td>{money(line.lineTotal)}</td>
                   <td>
+«NOUNITS
                     <button type="button" onClick={() => act(async () => show(await visitorApi.set(visit!, line.product, Number(quantities[line.product] ?? line.quantity))))}>§UPDATE</button>{' '}
+»NOUNITS
+«UNITS
+                    <button type="button" onClick={() => act(async () => show(await visitorApi.set(visit!, line.product, Number(quantities[line.product] ?? (line.unit ? (line.unitQuantity ?? line.quantity) : line.quantity)), line.unit ?? undefined)))}>§UPDATE</button>{' '}
+»UNITS
                     <button type="button" onClick={() => act(async () => show(await visitorApi.remove(visit!, line.product)))}>§REMOVE</button>
                   </td>
                 </tr>
@@ -193,7 +229,14 @@ describe('ShopPage', () => {
     render(<MemoryRouter><ShopPage /></MemoryRouter>);
     fireEvent.change(await screen.findByLabelText('§QUANTITY A-1'), { target: { value: '2' } });
     fireEvent.click(screen.getByText('§ADD'));
+«NOUNITS
     await waitFor(() => expect(set).toHaveBeenCalledWith({ id: 9, session: 'key' }, 3, 2));
+»NOUNITS
+«UNITS
+    fireEvent.change(screen.getByLabelText('§UNITWORD A-1'), { target: { value: 'cs' } });
+    fireEvent.click(screen.getByText('§ADD'));
+    await waitFor(() => expect(set).toHaveBeenCalledWith({ id: 9, session: 'key' }, 3, 2, 'cs'));
+»UNITS
     expect(open).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('§TOTAL: 4.00 USD')).toBeInTheDocument();
     expect(localStorage.getItem('cartVisit')).toContain('key');
@@ -237,7 +280,11 @@ import { Offered, ShoppingCartService, Visit, VisitCart, cartProblem, rememberVi
             <td>{{ p.number }}</td>
             <td>{{ p.description }}</td>
             <td>{{ p.price === null ? p.priceText ?? '' : (p.price | number: '1.2-2') }}</td>
-            <td><input type="number" min="0" [attr.aria-label]="'§QUANTITY ' + p.number" [ngModel]="wanted[p.product] ?? 1" (ngModelChange)="wanted[p.product] = $event" /></td>
+            <td><input type="number" min="0" [attr.aria-label]="'§QUANTITY ' + p.number" [ngModel]="wanted[p.product] ?? 1" (ngModelChange)="wanted[p.product] = $event" />
+«UNITS
+              <input size="6" [attr.aria-label]="'§UNITWORD ' + p.number" [ngModel]="units[p.product] ?? ''" (ngModelChange)="units[p.product] = $event" />
+»UNITS
+            </td>
             <td><button type="button" class="btn-action" [disabled]="p.price === null" (click)="add(p.product)">§ADD</button></td>
           </tr>
         </tbody>
@@ -250,11 +297,21 @@ import { Offered, ShoppingCartService, Visit, VisitCart, cartProblem, rememberVi
           <tbody>
             <tr *ngFor="let line of cart.lines">
               <td>{{ line.number }}</td>
+«NOUNITS
               <td><input type="number" min="0" [attr.aria-label]="'Cart quantity ' + line.number" [ngModel]="quantities[line.product] ?? line.quantity" (ngModelChange)="quantities[line.product] = $event" /></td>
+»NOUNITS
+«UNITS
+              <td><input type="number" min="0" [attr.aria-label]="'Cart quantity ' + line.number" [ngModel]="quantities[line.product] ?? (line.unit ? (line.unitQuantity ?? line.quantity) : line.quantity)" (ngModelChange)="quantities[line.product] = $event" /><span *ngIf="line.unit" [title]="line.quantity"> {{ line.unit }}</span></td>
+»UNITS
               <td>{{ line.unitPrice | number: '1.2-2' }}</td>
               <td>{{ line.lineTotal | number: '1.2-2' }}</td>
               <td>
+«NOUNITS
                 <button type="button" class="btn-action" (click)="set(line.product, quantities[line.product] ?? line.quantity)">§UPDATE</button>
+»NOUNITS
+«UNITS
+                <button type="button" class="btn-action" (click)="set(line.product, quantities[line.product] ?? (line.unit ? (line.unitQuantity ?? line.quantity) : line.quantity), line.unit)">§UPDATE</button>
+»UNITS
                 <button type="button" class="btn-action" (click)="remove(line.product)">§REMOVE</button>
               </td>
             </tr>
@@ -270,6 +327,9 @@ export class ShopComponent implements OnInit {
   cart: VisitCart | null = null;
   wanted: Record<number, number> = {};
   quantities: Record<number, number> = {};
+«UNITS
+  units: Record<number, string> = {};
+»UNITS
   message = '';
   private visit: Visit | null = rememberedVisit();
 
@@ -287,12 +347,22 @@ export class ShopComponent implements OnInit {
   }
 
   add(product: number): void {
+«NOUNITS
     this.act(this.opened().pipe(switchMap((visit) => this.service.visitSet(visit, product, this.wanted[product] ?? 1))));
   }
 
   set(product: number, quantity: number): void {
     this.act(this.service.visitSet(this.visit!, product, quantity));
   }
+»NOUNITS
+«UNITS
+    this.act(this.opened().pipe(switchMap((visit) => this.service.visitSet(visit, product, this.wanted[product] ?? 1, this.units[product]?.trim() || null))));
+  }
+
+  set(product: number, quantity: number, unit?: string | null): void {
+    this.act(this.service.visitSet(this.visit!, product, quantity, unit));
+  }
+»UNITS
 
   remove(product: number): void {
     this.act(this.service.visitRemove(this.visit!, product));
@@ -387,7 +457,11 @@ else if (offered is not null)
                     <td>@p.Number</td>
                     <td>@p.Description</td>
                     <td>@(p.Price?.ToString("0.00") ?? p.PriceText)</td>
-                    <td><input type="number" min="0" aria-label="@($"§QUANTITY {p.Number}")" value="@wanted.GetValueOrDefault(p.Product, 1)" @onchange="e => wanted[p.Product] = Number(e.Value)" /></td>
+                    <td><input type="number" min="0" aria-label="@($"§QUANTITY {p.Number}")" value="@wanted.GetValueOrDefault(p.Product, 1)" @onchange="e => wanted[p.Product] = Number(e.Value)" />
+«UNITS
+                        <input size="6" aria-label="@($"§UNITWORD {p.Number}")" value="@units.GetValueOrDefault(p.Product, string.Empty)" @onchange="e => units[p.Product] = e.Value?.ToString() ?? string.Empty" />
+»UNITS
+                    </td>
                     <td><button type="button" disabled="@(p.Price is null)" @onclick="() => AddAsync(p.Product)">§ADD</button></td>
                 </tr>
             }
@@ -408,11 +482,21 @@ else
             {
                 <tr @key="line.Product">
                     <td>@line.Number</td>
+«NOUNITS
                     <td><input type="number" min="0" aria-label="@($"Cart quantity {line.Number}")" value="@line.Quantity" @onchange="e => changed[line.Product] = Number(e.Value)" /></td>
+»NOUNITS
+«UNITS
+                    <td><input type="number" min="0" aria-label="@($"Cart quantity {line.Number}")" value="@(line.Unit is null ? line.Quantity : line.UnitQuantity ?? line.Quantity)" @onchange="e => changed[line.Product] = Number(e.Value)" />@if (line.Unit is not null){<span title="@line.Quantity"> @line.Unit</span>}</td>
+»UNITS
                     <td>@line.UnitPrice.ToString("0.00")</td>
                     <td>@line.LineTotal.ToString("0.00")</td>
                     <td>
+«NOUNITS
                         <button type="button" @onclick="() => SetAsync(line.Product, changed.GetValueOrDefault(line.Product, line.Quantity))">§UPDATE</button>
+»NOUNITS
+«UNITS
+                        <button type="button" @onclick="() => SetAsync(line.Product, changed.GetValueOrDefault(line.Product, line.Unit is null ? line.Quantity : line.UnitQuantity ?? line.Quantity), line.Unit)">§UPDATE</button>
+»UNITS
                         <button type="button" @onclick="() => RemoveAsync(line.Product)">§REMOVE</button>
                     </td>
                 </tr>
@@ -427,6 +511,9 @@ else
     private List<ShoppingOffered>? offered;
     private ShoppingVisitCart? cart;
     private readonly Dictionary<int, decimal> wanted = new(), changed = new();
+«UNITS
+    private readonly Dictionary<int, string> units = new();
+»UNITS
 
     private static decimal Number(object? value) => decimal.TryParse(value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0;
 
@@ -454,10 +541,18 @@ else
             await Client.VisitOpenAsync();
             await ShoppingVisitStore.WriteAsync(Js);
         }
+«NOUNITS
         Show(await Client.VisitSetAsync(product, wanted.GetValueOrDefault(product, 1)));
     });
 
     private Task SetAsync(int product, decimal quantity) => ActAsync(async () => Show(await Client.VisitSetAsync(product, quantity)));
+»NOUNITS
+«UNITS
+        Show(await Client.VisitSetAsync(product, wanted.GetValueOrDefault(product, 1), units.GetValueOrDefault(product, "").Trim() is { Length: > 0 } unit ? unit : null));
+    });
+
+    private Task SetAsync(int product, decimal quantity, string? unit = null) => ActAsync(async () => Show(await Client.VisitSetAsync(product, quantity, unit)));
+»UNITS
 
     private Task RemoveAsync(int product) => ActAsync(async () => Show(await Client.VisitRemoveAsync(product)));
 

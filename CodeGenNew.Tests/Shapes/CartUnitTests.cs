@@ -150,6 +150,27 @@ public class CartUnitTests
     }
 
     [TestMethod]
+    public void The_visitor_shop_puts_a_product_in_a_unit_only_for_a_cart_with_units()
+    {
+        foreach (bool units in new[] { true, false })
+        {
+            var plan = CartScreens.For(Shop(units), Project(units))!;
+            var pages = new Dictionary<string, (string Text, string Expected)>
+            {
+                ["react"] = (CartVisitorCode.ReactPage(plan, "api") + CartVisitorCode.ReactTest(plan, "api") + CartReactCode.Api(plan), "units[product]?.trim()"),
+                ["angular"] = (CartVisitorCode.AngularComponent(plan, "services") + CartAngularCode.Service(plan), "this.units[product]?.trim()"),
+                ["blazor"] = (CartVisitorCode.BlazorPage(plan, "Shop") + CartBlazorCode.Client(plan, "Shop"), "SetAsync(int product, decimal quantity, string? unit = null)"),
+            };
+            foreach (var (name, (text, expected)) in pages)
+            {
+                string flat = Flat(text);
+                Assert.IsFalse(flat.Contains('«') || flat.Contains('»'), name + " left a block marker");
+                Assert.AreEqual(units, flat.Contains(expected) || (name == "react" && flat.Contains("units[product]?.trim() || undefined")), name + (units ? " has no unit in the shop" : " has a unit in the shop"));
+            }
+        }
+    }
+
+    [TestMethod]
     public void The_screens_have_a_unit_box_only_for_a_cart_with_units()
     {
         foreach (bool units in new[] { true, false })

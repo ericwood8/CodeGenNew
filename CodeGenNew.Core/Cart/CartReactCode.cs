@@ -143,7 +143,12 @@ export const visitorApi = {
   catalog: (search: string) => request<Offered[]>(`${apiUrl}/catalog${search ? `?search=${encodeURIComponent(search)}` : ''}`),
   open: () => request<{ session: string; cart: VisitCart }>(`${apiUrl}/open-anonymous`, { method: 'POST' }),
   view: (visit: Visit) => request<VisitCart>(`${apiUrl}/${visit.id}/view`, { headers: keyed(visit) }),
+«NOUNITS
   set: (visit: Visit, product: number, quantity: number) => request<VisitCart>(`${apiUrl}/${visit.id}/products/${product}`, { method: 'PUT', body: JSON.stringify({ quantity }), headers: keyed(visit) }),
+»NOUNITS
+«UNITS
+  set: (visit: Visit, product: number, quantity: number, unit?: string | null) => request<VisitCart>(`${apiUrl}/${visit.id}/products/${product}`, { method: 'PUT', body: JSON.stringify({ quantity, unit }), headers: keyed(visit) }),
+»UNITS
   remove: (visit: Visit, product: number) => request<VisitCart>(`${apiUrl}/${visit.id}/products/${product}`, { method: 'DELETE', headers: keyed(visit) }),
   claim: (visit: Visit, customer: number) => request<CartResult>(`${apiUrl}/${visit.id}/claim?customer=${customer}`, { method: 'POST', headers: keyed(visit) }),
 };
