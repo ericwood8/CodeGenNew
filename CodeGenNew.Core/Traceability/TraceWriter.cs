@@ -8,6 +8,13 @@ namespace CodeGenNew.Core.Traceability;
 /// into problem details, and the map lines the routes. </summary>
 public static class TraceWriter
 {
+    /// <summary> Whether the DbContext of the database holds the rules that refuse a save with a <see cref="TraceRuleException"/> (a serial, an identifier, a relation, a unit pack level or a line in a unit). </summary>
+    public static bool Refuses(DatabaseModel database, ProjectSettings project) =>
+        TracePlan.All(database, project).Any(l => l.Serial is not null)
+        || database.Tables.Any(t => TracePlan.ForIdentifier(t, project, database) is not null || ClassifyPlan.ForRelation(t, project, database) is not null)
+        || Units.UnitPlan.All(database, project).Any()
+        || Units.UnitPlan.AllLines(database, project).Any();
+
     public static string LotClass(LotShape s) => s.Lot.TableName + "Trace";
 
     public static string IdentifierClass(IdentifierShape s) => s.Table.TableName + "Lookup";

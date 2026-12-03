@@ -8,6 +8,8 @@ public sealed record CartScreenPlan(CartShape Shape, string Route, string BuyerR
 {
     public bool HasOrders => Shape.Orders is not null;
     public bool HasLists => Shape.Lists is not null;
+    /// <summary> A product is put in the cart in one of its units (<c>UnitLineTables</c> names the cart item table): the cart lines state the unit and the quantity in it. </summary>
+    public bool HasUnits => Shape.Units is not null;
     /// <summary> Signed-in people can be buyers (CartUserBuyerColumn): their picker offers only themselves. </summary>
     public bool HasPerson => Shape.Person is not null;
     /// <summary> The web front ends have a signed-out shop page. </summary>
@@ -28,6 +30,7 @@ public static class CartScreens
     public const string Choose = "Choose a customer";
     public const string Number = "Item number";
     public const string Quantity = "Quantity";
+    public const string Unit = "Unit";
     public const string Add = "Add to cart";
     public const string Update = "Update";
     public const string Remove = "Remove";

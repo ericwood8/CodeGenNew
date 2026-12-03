@@ -14,6 +14,9 @@ public sealed record CartOrderShape(TableModel Table, ColumnModel Key, ColumnMod
     public ColumnModel? Tenant { get; init; }
     public ColumnModel? LineTenant { get; init; }
     public CartThrough? Through { get; init; }
+
+    /// <summary> The order line states a quantity in a unit (<c>UnitLineTables</c>): checkout writes the unit and the quantity in it. </summary>
+    public Units.UnitLineShape? Units { get; init; }
 }
 
 /// <summary> A table owned through a parent row (<c>OwnedChildren</c>): <c>Link</c> is the table's foreign key, <c>Owner</c> the parent's owner column. </summary>
@@ -25,6 +28,9 @@ public sealed record SavedListShape(TableModel List, ColumnModel Key, ColumnMode
     public ColumnModel? Tenant { get; init; }
     public ColumnModel? ItemTenant { get; init; }
     public CartThrough? Through { get; init; }
+
+    /// <summary> The saved list line states a quantity in a unit (<c>UnitLineTables</c>): adding the list puts the lines in the cart in their units. </summary>
+    public Units.UnitLineShape? Units { get; init; }
 }
 
 /// <summary> The signed-in people who are buyers (<c>CartUserBuyerColumn</c>): a person with a value there reaches only that buyer's carts, lists and orders. </summary>
@@ -54,6 +60,9 @@ public sealed record CartShape(TableModel Cart, ColumnModel Key, ColumnModel Buy
     public CartThrough? ProductThrough { get; init; }
     /// <summary> The cart belongs to its buyer's owner. </summary>
     public CartThrough? OwnerThrough { get; init; }
+
+    /// <summary> The cart line states a quantity in a unit of the product (<c>UnitLineTables</c> names the cart item table): a product is put in the cart in a unit, and the cart view answers the unit and the quantity in it. </summary>
+    public Units.UnitLineShape? Units { get; init; }
     public ColumnModel? ProductTenant { get; init; }
     public ColumnModel? BuyerTenant { get; init; }
 
@@ -96,6 +105,7 @@ public static class CartWords
     public const string QuantityPositive = "The quantity must be greater than zero.";
     public const string QuantityWhole = "The quantity must be a whole number.";
     public const string NoPrice = "There is no price for this product.";
+    public const string MixedUnits = "This product is in two different units; use one unit for it.";
     public const string PriceChanged = "Prices changed since the products were added. The cart now has today's prices; check out again to accept them.";
     public const string NeedsBuyer = "Give the customer (customer=).";
     public const string NeedsTenant = "Sign in to a tenant to use carts.";
@@ -319,8 +329,9 @@ public static class CartPlan
         var touched = Named(cart, TouchedNames, c => c.IsDateColumn);
 
         var itemCart = KeyTo(item, cart);
+        var unitTables = Units.UnitPlan.All(database, project).Select(u => u.UnitTable.TableName).ToList();
         var productFk = item.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && !f.ReferencedTable.EqualsIgnoreCase(cart.TableName)
-            && (project.TenantTable is null || !f.ReferencedTable.EqualsIgnoreCase(project.TenantTable))).ToList() is [var only] ? only : null;
+            && (project.TenantTable is null || !f.ReferencedTable.EqualsIgnoreCase(project.TenantTable)) && !unitTables.Any(t => t.EqualsIgnoreCase(f.ReferencedTable))).ToList() is [var only] ? only : null;
         var itemProduct = productFk is null ? null : item.FindColumn(productFk.ReferencingColumns[0]);
         var product = productFk is null ? null : Table(database, productFk.ReferencedTable);
         var quantity = Named(item, QuantityNames, IsAmount);
@@ -416,7 +427,7 @@ public static class CartPlan
             if (Unfilled(lineTable, [lineOrder, lineProduct, lineQuantity, linePrice, lineTenant, .. copies.Select(c => c.Target), .. snapshot?.Owned ?? []]) is { } lineMissing)
                 return Fail($"CartOrderLineTable: {lineMissing}.", out problem);
             orders = new CartOrderShape(orderTable, orderKey, orderBuyer, orderStatus, placed, orderCurrency, total, placedOn,
-                lineTable, lineKey, lineOrder, lineProduct, lineQuantity, linePrice, copies, orderOwner) { Tenant = orderTenant, LineTenant = lineTenant, Through = orderThrough };
+                lineTable, lineKey, lineOrder, lineProduct, lineQuantity, linePrice, copies, orderOwner) { Tenant = orderTenant, LineTenant = lineTenant, Through = orderThrough, Units = UnitsOf(lineTable, product, project, database) };
         }
 
         SavedListShape? lists = null;
@@ -437,7 +448,7 @@ public static class CartPlan
                 return Fail($"SavedListTables: {list.TableName} needs a key to {buyerTable.TableName} and a Name; {listItem.TableName} needs keys to {list.TableName} and {product.TableName} and a Quantity.", out problem);
             if (OwnerProblem(database, list, listBuyer, project, out var listOwner, out var listThrough) is { } listOwnerProblem)
                 return Fail($"SavedListTables: {listOwnerProblem}.", out problem);
-            lists = new SavedListShape(list, listKey, listBuyer, listTitle, listItem, listItemKey, itemList, listProduct, listQuantity, listOwner) { Tenant = TenantOf(list, project), ItemTenant = TenantOf(listItem, project), Through = listThrough };
+            lists = new SavedListShape(list, listKey, listBuyer, listTitle, listItem, listItemKey, itemList, listProduct, listQuantity, listOwner) { Tenant = TenantOf(list, project), ItemTenant = TenantOf(listItem, project), Through = listThrough, Units = UnitsOf(listItem, product, project, database) };
         }
 
         string? commit = project.CartCommitStatus.Length > 0 ? project.CartCommitStatus : null;
@@ -458,6 +469,7 @@ public static class CartPlan
             item, itemKey, itemCart, itemProduct, quantity, unitPrice, added, product, productKey, number, description, price, matches, orders, lists, prices, stock, makers, cartOwner)
         {
             Session = session,
+            Units = UnitsOf(item, product, project, database),
             Person = person,
             Archive = ArchiveOf(database, cart, key, item, itemCart),
             Tenant = cartTenant,
@@ -471,6 +483,10 @@ public static class CartPlan
             ReleaseStatus = release,
         };
     }
+
+    // a line table of UnitLineTables whose item is the cart's product, with the unit on the line itself
+    private static Units.UnitLineShape? UnitsOf(TableModel line, TableModel product, ProjectSettings project, DatabaseModel database) =>
+        Units.UnitPlan.ForLine(line, project, database) is { Via: null } shape && shape.Pack.ItemTable.TableName.EqualsIgnoreCase(product.TableName) ? shape : null;
 
     private static CartShape? Fail(string text, out string? problem)
     {

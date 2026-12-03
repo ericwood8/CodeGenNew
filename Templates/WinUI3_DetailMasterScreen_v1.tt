@@ -438,6 +438,13 @@ public sealed partial class <#= table #>DetailMasterDialog : ContentDialog
             args.Cancel = true;
         }
 <# } #>
+<# if (RatePlan.Remembered(Project) is { } traceDatabase && CodeGenNew.Core.Traceability.TraceWriter.Refuses(traceDatabase, Project)) { #>
+        catch (TraceRuleException refused)
+        {
+            ViewModel.ErrorMessage = refused.Message;   // a serial, an identifier, a relation or a unit the rules refused: nothing was written
+            args.Cancel = true;
+        }
+<# } #>
         finally
         {
             deferral.Complete();

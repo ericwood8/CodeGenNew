@@ -49,6 +49,11 @@ public static class RustCartWriter
         string real = database.Dialect switch { SqlDialect.PostgreSql => "DOUBLE PRECISION", SqlDialect.MySql => "DOUBLE", _ => "REAL" };
         string big = mySql ? "SIGNED" : "BIGINT";
 
+        // UnitLineTables names the cart item table: a product is put in the cart in one of its units
+        var units = s.Units;
+        var orderUnits = o?.Units;
+        string text = mySql ? "CHAR" : "TEXT";
+
         string Q(ColumnModel c) => di.Quote(c.DbName);
         string Int(ColumnModel c) => $"CAST({Q(c)} AS {big})";
         string Real(ColumnModel c) => $"CAST({Q(c)} AS {real})";
@@ -164,7 +169,7 @@ public static class RustCartWriter
             int refMax = new[] { l.Reference?.CharacterLength ?? 0, h.Reference?.CharacterLength ?? 0 }.Where(n => n > 0).DefaultIfEmpty(0).Min();
             L(refMax > 0 && refMax < 18 ? "    let reference = order.to_string();" : $"    let reference = format!(\"{CartWords.HoldReference}{{order}}\");");
             L("    let mut wanted = std::collections::BTreeMap::<i64, f64>::new();");
-            L("    for (_, product, quantity, _) in &lines {");
+            L("    for (_, product, quantity, ..) in &lines {");
             L("        *wanted.entry(*product).or_default() += quantity;");
             L("    }");
             L("    let mut short = Vec::new();");
@@ -319,15 +324,41 @@ public static class RustCartWriter
             L("        return Ok(Json(CartResult { cart: view(&pool, &visit).await?, unmatched: Vec::new() }));");
             L("    };");
             L("    let target = find_cart(&pool, open, true, &caller).await?;");
-            L($"    let mut builder = {Start($"SELECT {Int(s.ItemProduct)}, {Real(s.Quantity)} FROM {item.Table} WHERE {Q(s.ItemCart)} = ")};");
-            L($"    builder.push_bind(id){Push($" ORDER BY {Q(s.ItemKey)}")};");
-            L("    let lines = builder.build_query_as::<(i64, f64)>().fetch_all(&pool).await?;");
-            L("    let mut unmatched = Vec::new();");
-            L("    for (index, (product, quantity)) in lines.into_iter().enumerate() {");
-            L($"        let mut builder = {Start($"SELECT {Real(s.Quantity)} FROM {item.Table} WHERE {Q(s.ItemCart)} = ")};");
-            L($"        builder.push_bind(open){Push($" AND {Q(s.ItemProduct)} = ")}.push_bind(product);");
-            L("        let held = builder.build_query_scalar::<f64>().fetch_optional(&pool).await?.unwrap_or_default();");
-            L($"        if let Some(why) = put_product(&pool, &target, product, held + quantity{pass}).await? {{");
+            if (units is null)
+            {
+                L($"    let mut builder = {Start($"SELECT {Int(s.ItemProduct)}, {Real(s.Quantity)} FROM {item.Table} WHERE {Q(s.ItemCart)} = ")};");
+                L($"    builder.push_bind(id){Push($" ORDER BY {Q(s.ItemKey)}")};");
+                L("    let lines = builder.build_query_as::<(i64, f64)>().fetch_all(&pool).await?;");
+                L("    let mut unmatched = Vec::new();");
+                L("    for (index, (product, quantity)) in lines.into_iter().enumerate() {");
+                L($"        let mut builder = {Start($"SELECT {Real(s.Quantity)} FROM {item.Table} WHERE {Q(s.ItemCart)} = ")};");
+                L($"        builder.push_bind(open){Push($" AND {Q(s.ItemProduct)} = ")}.push_bind(product);");
+                L("        let held = builder.build_query_scalar::<f64>().fetch_optional(&pool).await?.unwrap_or_default();");
+                L($"        if let Some(why) = put_product(&pool, &target, product, held + quantity{pass}).await? {{");
+            }
+            else
+            {
+                // a visitor's line keeps its unit when the customer's cart has no line of the product, or one in the same unit: the quantities are added in that unit
+                L($"    let mut builder = {Start($"SELECT {Int(s.ItemProduct)}, {Real(s.Quantity)}, {Int(units.Unit)}, {Real(units.Entered)} FROM {item.Table} WHERE {Q(s.ItemCart)} = ")};");
+                L($"    builder.push_bind(id){Push($" ORDER BY {Q(s.ItemKey)}")};");
+                L("    let lines = builder.build_query_as::<(i64, f64, Option<i64>, Option<f64>)>().fetch_all(&pool).await?;");
+                L("    let mut unmatched = Vec::new();");
+                L("    for (index, (product, quantity, unit, entered)) in lines.into_iter().enumerate() {");
+                L($"        let mut builder = {Start($"SELECT {Real(s.Quantity)}, {Int(units.Unit)}, {Real(units.Entered)} FROM {item.Table} WHERE {Q(s.ItemCart)} = ")};");
+                L($"        builder.push_bind(open){Push($" AND {Q(s.ItemProduct)} = ")}.push_bind(product);");
+                L("        let held = builder.build_query_as::<(f64, Option<i64>, Option<f64>)>().fetch_optional(&pool).await?;");
+                L("        let mut total = held.map_or(0.0, |found| found.0) + quantity;");
+                L("        let mut code: Option<String> = None;");
+                L("        if let (Some(unit_key), Some(unit_entered)) = (unit, entered) {");
+                L("            if held.is_none_or(|found| found.1 == Some(unit_key) && found.2.is_some()) {");
+                L($"                let mut builder = {Start($"SELECT CAST({Q(units.Pack.UnitCode)} AS {text}) FROM {RustTable.Of(units.Pack.UnitTable, project).Table} WHERE {Q(units.Pack.UnitKey)} = ")};");
+                L("                builder.push_bind(unit_key);");
+                L("                code = builder.build_query_scalar::<String>().fetch_optional(&pool).await?;");
+                L("                total = held.and_then(|found| found.2).unwrap_or(0.0) + unit_entered;");
+                L("            }");
+                L("        }");
+                L($"        if let Some(why) = put_product(&pool, &target, product, total, code.as_deref(){pass}).await? {{");
+            }
             L("            unmatched.push(Unmatched { line: index + 1, text: String::new(), reason: why });");
             L("        }");
             L("    }");
@@ -488,7 +519,9 @@ public static class RustCartWriter
             Callers();
 
         L(TemplateText.FillAll(SharedText, ("§INVALIDTITLE", CartWords.InvalidTitle), ("§INVALIDTYPE", CartWords.InvalidType), ("§UNKNOWNTITLE", CartWords.UnknownTitle), ("§UNKNOWNTYPE", CartWords.UnknownType),
-            ("§CLOSEDTITLE", CartWords.ClosedTitle), ("§CLOSEDTYPE", CartWords.ClosedType), ("§CLOSED", CartWords.Closed)));
+            ("§CLOSEDTITLE", CartWords.ClosedTitle), ("§CLOSEDTYPE", CartWords.ClosedType), ("§CLOSED", CartWords.Closed),
+            ("§UNITFIELDS", units is null ? "" : "    unit: Option<String>,\n    #[serde(rename = \"unitQuantity\")]\n    unit_quantity: Option<f64>,\n    #[serde(rename = \"packPrice\")]\n    pack_price: Option<f64>,\n"),
+            ("§UNITBODY", units is null ? "" : "    unit: Option<String>,\n")));
         if (access is not null)
             b.Append(RustPriceAccess.Helpers(access, project, database.Dialect, false));
 
@@ -655,27 +688,76 @@ public static class RustCartWriter
 
         // ---- put ----
         L("/// Sets the quantity of a product in the cart at today's price, adding the line when the cart has none. Answers why not, or None.");
-        L($"async fn put_product(pool: &Pool, cart: &CartRow, product: i64, quantity: f64{inner}) -> ApiResult<Option<String>> {{");
+        L($"async fn put_product(pool: &Pool, cart: &CartRow, product: i64, quantity: f64{(units is null ? "" : ", unit: Option<&str>")}{inner}) -> ApiResult<Option<String>> {{");
         L($"    if quantity <= 0.0 {{\n        return Ok(Some(\"{CartWords.QuantityPositive}\".to_string()));\n    }}");
+        if (units is not null)
+            L("    let unit = unit.map(str::trim).filter(|code| !code.is_empty());");
         if (s.WholeQuantities)
-            L($"    if quantity.fract() != 0.0 || quantity > f64::from(i32::MAX) {{\n        return Ok(Some(\"{CartWords.QuantityWhole}\".to_string()));\n    }}");
+            L($"    if {(units is null ? "" : "unit.is_none() && (")}quantity.fract() != 0.0 || quantity > f64::from(i32::MAX){(units is null ? "" : ")")} {{\n        return Ok(Some(\"{CartWords.QuantityWhole}\".to_string()));\n    }}");
         L($"    let mut builder = {Start($"SELECT COUNT(*) FROM {product.Table} WHERE {Q(s.ProductKey)} = ")};");
         L("    builder.push_bind(product);");
         b.Append(Narrow(s.ProductOwner, s.ProductTenant, via: s.ProductThrough));
         L($"    if builder.build_query_scalar::<i64>().fetch_one(pool).await? == 0 {{\n        return Ok(Some(\"{CartWords.NoProduct}\".to_string()));\n    }}");
+        if (units is not null)
+        {
+            // a unit the product has gives the quantity of the base unit, which is what is priced; the order rule judges the quantity in the unit
+            var pack = units.Pack;
+            L("    let entered = quantity;");
+            L("    let mut quantity = quantity;");
+            L("    let mut unit_id: Option<i64> = None;");
+            L("    let mut pack_held = 1.0;");
+            L("    if let Some(code) = unit {");
+            L($"        let mut builder = {Start($"SELECT CAST(p.{Q(pack.Unit)} AS {big}), CAST(p.{Q(pack.Quantity)} AS {real}) FROM {RustTable.Of(pack.Table, project).Table} p INNER JOIN {RustTable.Of(pack.UnitTable, project).Table} u ON u.{Q(pack.UnitKey)} = p.{Q(pack.Unit)} WHERE p.{Q(pack.Item)} = ")};");
+            L($"        builder.push_bind(product){Push($" AND LOWER(CAST(u.{Q(pack.UnitCode)} AS {text})) = ")}.push_bind(code.to_lowercase());");
+            L("        let found = builder.build_query_as::<(i64, f64)>().fetch_optional(pool).await?.filter(|found| found.1 > 0.0);");
+            L($"        let Some((id, held)) = found else {{ return Ok(Some(\"{Units.UnitWords.Unknown}\".to_string())) }};");
+            L("        let stored = entered * held;");
+            L($"        let mut allowed = {(units.Quantity.IsFractionalColumn ? "true" : "false")};");
+            if (pack.Fractions is not null)
+            {
+                L($"        let mut builder = {Start($"SELECT {Q(pack.Fractions)} FROM {RustTable.Of(pack.ItemTable, project).Table} WHERE {Q(pack.ItemKey)} = ")};");
+                L("        builder.push_bind(product);");
+                L("        if builder.build_query_as::<(bool,)>().fetch_optional(pool).await?.is_some_and(|found| !found.0) {");
+                L("            allowed = false;");
+                L("        }");
+            }
+            L("        if (stored - stored.round()).abs() > 1e-9 && !allowed {");
+            L($"            return Ok(Some(\"{Units.UnitWords.Fraction}\".to_string()));");
+            L("        }");
+            L("        (unit_id, pack_held, quantity) = (Some(id), held, stored);");
+            L("    }");
+        }
         L($"    let Some(price) = price_of(pool, &cart.currency, {(access?.Group is null ? "" : "cart.buyer, ")}product, quantity{hand}).await? else {{ return Ok(Some(\"{CartWords.NoPrice}\".to_string())) }};");
-        L($"    let mut builder = {Start($"SELECT {Int(s.ItemKey)}, {Real(s.Quantity)} FROM {item.Table} WHERE {Q(s.ItemCart)} = ")};");
+        if (units is not null)
+        {
+            L($"    let pack_price = unit_id.map(|_| money(price * pack_held));");
+            L($"    let mut builder = {Start($"SELECT {Int(s.ItemKey)}, {Real(s.Quantity)}, {Int(units.Unit)}, {Real(units.Entered)} FROM {item.Table} WHERE {Q(s.ItemCart)} = ")};");
+        }
+        else
+            L($"    let mut builder = {Start($"SELECT {Int(s.ItemKey)}, {Real(s.Quantity)} FROM {item.Table} WHERE {Q(s.ItemCart)} = ")};");
         L($"    builder.push_bind(cart.id){Push($" AND {Q(s.ItemProduct)} = ")}.push_bind(product);");
-        L("    let line = builder.build_query_as::<(i64, f64)>().fetch_optional(pool).await?;");
-        L("    if line.is_none_or(|(_, held)| (held - quantity).abs() > 1e-9) {");
-        L($"        if let Some(why) = rule_refusal(pool, cart, product, quantity{(ruleByTenant ? hand : "")}).await? {{");
+        if (units is null)
+        {
+            L("    let line = builder.build_query_as::<(i64, f64)>().fetch_optional(pool).await?;");
+            L("    if line.is_none_or(|(_, held)| (held - quantity).abs() > 1e-9) {");
+            L($"        if let Some(why) = rule_refusal(pool, cart, product, quantity{(ruleByTenant ? hand : "")}).await? {{");
+        }
+        else
+        {
+            L("    let line = builder.build_query_as::<(i64, f64, Option<i64>, Option<f64>)>().fetch_optional(pool).await?;");
+            L("    let judged = if unit_id.is_some() { entered } else { quantity };");
+            L("    if line.is_none_or(|(_, held, held_unit, held_entered)| (held - quantity).abs() > 1e-9 || held_unit != unit_id || (held_entered.unwrap_or(-1.0) - unit_id.map_or(-1.0, |_| entered)).abs() > 1e-9) {");
+            L($"        if let Some(why) = rule_refusal(pool, cart, product, judged{(ruleByTenant ? hand : "")}).await? {{");
+        }
         L("            return Ok(Some(why));");
         L("        }");
         L("    }");
         L("    match line {");
-        L("        Some((key, _)) => {");
+        L(units is null ? "        Some((key, _)) => {" : "        Some((key, ..)) => {");
         L($"            let mut builder = {Start($"UPDATE {item.Table} SET {Q(s.Quantity)} = ")};");
-        L($"            builder.push_bind({Amount(s.Quantity, "quantity")}){Push($", {Q(s.UnitPrice)} = ")}.push_bind(price){Push($" WHERE {Q(s.ItemKey)} = ")}.push_bind(key);");
+        string unitUpdate = units is null ? "" : Push($", {Q(units.Unit)} = ") + ".push_bind(unit_id)" + Push($", {Q(units.Entered)} = ") + ".push_bind(unit_id.map(|_| entered))"
+            + (units.PerUnit is null ? "" : Push($", {Q(units.PerUnit)} = ") + ".push_bind(pack_price)");
+        L($"            builder.push_bind({Amount(s.Quantity, "quantity")}){Push($", {Q(s.UnitPrice)} = ")}.push_bind(price){unitUpdate}{Push($" WHERE {Q(s.ItemKey)} = ")}.push_bind(key);");
         L("            builder.build().execute(pool).await?;");
         L("        }");
         L("        None => {");
@@ -684,6 +766,13 @@ public static class RustCartWriter
             columns.Add(s.Added);
         if (s.ItemTenant is not null)
             columns.Add(s.ItemTenant);
+        if (units is not null)
+        {
+            columns.Add(units.Unit);
+            columns.Add(units.Entered);
+            if (units.PerUnit is not null)
+                columns.Add(units.PerUnit);
+        }
         L($"            let mut builder = {Start($"INSERT INTO {item.Table} ({string.Join(", ", columns.Select(Q))}) VALUES (")};");
         L("            let mut values = builder.separated(\", \");");
         L("            values.push_bind(cart.id);");
@@ -694,6 +783,13 @@ public static class RustCartWriter
             L($"            values.push_bind({Now(item, added)});");
         if (s.ItemTenant is not null)
             L("            values.push_bind(caller.user()?.tenant_id);");
+        if (units is not null)
+        {
+            L("            values.push_bind(unit_id);");
+            L("            values.push_bind(unit_id.map(|_| entered));");
+            if (units.PerUnit is not null)
+                L("            values.push_bind(pack_price);");
+        }
         L("            values.push_unseparated(\")\");");
         L("            builder.build().execute(pool).await?;");
         L("        }");
@@ -711,13 +807,25 @@ public static class RustCartWriter
             : stock.Place is null
                 ? $"(SELECT CAST(k.{Q(stock.OnHand)} - k.{Q(stock.Reserved)} AS {big}) FROM {RustTable.Of(stock.Level, project).Table} k WHERE k.{Q(stock.Item)} = l.{Q(s.ItemProduct)} LIMIT 1)"
                 : $"(SELECT CAST(SUM(k.{Q(stock.OnHand)} - k.{Q(stock.Reserved)}) AS {big}) FROM {RustTable.Of(stock.Level, project).Table} k WHERE k.{Q(stock.Item)} = l.{Q(s.ItemProduct)})";
-        string select = $"SELECT CAST(l.{Q(s.ItemProduct)} AS {big}), {number}, {description}, CAST(l.{Q(s.Quantity)} AS {real}), CAST(l.{Q(s.UnitPrice)} AS {real}), {available} FROM {item.Table} l INNER JOIN {product.Table} p ON p.{Q(s.ProductKey)} = l.{Q(s.ItemProduct)} WHERE l.{Q(s.ItemCart)} = ";
+        string unitSelect = units is null ? "" : $", CAST(un.{Q(units.Pack.UnitCode)} AS {text}), CAST(l.{Q(units.Entered)} AS {real}), {(units.PerUnit is null ? $"CAST(NULL AS {real})" : $"CAST(l.{Q(units.PerUnit)} AS {real})")}";
+        string unitJoin = units is null ? "" : $" LEFT JOIN {RustTable.Of(units.Pack.UnitTable, project).Table} un ON un.{Q(units.Pack.UnitKey)} = l.{Q(units.Unit)}";
+        string select = $"SELECT CAST(l.{Q(s.ItemProduct)} AS {big}), {number}, {description}, CAST(l.{Q(s.Quantity)} AS {real}), CAST(l.{Q(s.UnitPrice)} AS {real}), {available}{unitSelect} FROM {item.Table} l INNER JOIN {product.Table} p ON p.{Q(s.ProductKey)} = l.{Q(s.ItemProduct)}{unitJoin} WHERE l.{Q(s.ItemCart)} = ";
         L($"    let mut builder = {Start(select)};");
         L($"    builder.push_bind(cart.id){Push($" ORDER BY l.{Q(s.ItemKey)}")};");
-        L("    let rows = builder.build_query_as::<(i64, String, String, f64, f64, Option<i64>)>().fetch_all(pool).await?;");
-        L("    let lines: Vec<CartLine> = rows");
-        L("        .into_iter()");
-        L("        .map(|(product, number, description, quantity, unit_price, available)| CartLine { product, number, description, quantity, unit_price, line_total: money(quantity * unit_price), available })");
+        if (units is null)
+        {
+            L("    let rows = builder.build_query_as::<(i64, String, String, f64, f64, Option<i64>)>().fetch_all(pool).await?;");
+            L("    let lines: Vec<CartLine> = rows");
+            L("        .into_iter()");
+            L("        .map(|(product, number, description, quantity, unit_price, available)| CartLine { product, number, description, quantity, unit_price, line_total: money(quantity * unit_price), available })");
+        }
+        else
+        {
+            L("    let rows = builder.build_query_as::<(i64, String, String, f64, f64, Option<i64>, Option<String>, Option<f64>, Option<f64>)>().fetch_all(pool).await?;");
+            L("    let lines: Vec<CartLine> = rows");
+            L("        .into_iter()");
+            L("        .map(|(product, number, description, quantity, unit_price, available, unit, unit_quantity, pack_price)| CartLine { product, number, description, quantity, unit_price, line_total: money(quantity * unit_price), available, unit, unit_quantity, pack_price })");
+        }
         L("        .collect();");
         string currencyOut = s.Currency is null ? "None" : "Some(cart.currency.clone())";
         L($"    Ok(CartView {{ id: cart.id, customer: cart.buyer, status: cart.status.clone(), currency: {currencyOut}, total: money(lines.iter().map(|line| line.line_total).sum()), lines }})");
@@ -769,7 +877,7 @@ public static class RustCartWriter
         L("    Ok(found)");
         L("}");
         L();
-        L(TemplateText.FillAll(ListText, ("§W_NOQUANTITY", CartWords.NoQuantity), ("§W_NOMATCH", CartWords.NoMatch), ("§W_MANY", CartWords.ManyMatches), ("§W_TOOMANY", CartWords.TooMany), ("§IN", inner), ("§HAND", hand)));
+        L(TemplateText.FillAll(units is null ? ListText : ListWithUnits(ListText), ("§W_MIXED", CartWords.MixedUnits), ("§W_NOQUANTITY", CartWords.NoQuantity), ("§W_NOMATCH", CartWords.NoMatch), ("§W_MANY", CartWords.ManyMatches), ("§W_TOOMANY", CartWords.TooMany), ("§IN", inner), ("§HAND", hand)));
 
         // ---- routes ----
         // a person who is a buyer acts for that buyer only
@@ -902,7 +1010,7 @@ public static class RustCartWriter
         L();
         L($"async fn set_product(State(pool): State<Pool>, {param}Path((id, product)): Path<(i64, i64)>, ApiJson(body): ApiJson<CartQuantity>) -> ApiResult<Json<CartView>> {{");
         L($"    let cart = find_cart(&pool, id, true{pass}).await?;");
-        L($"    if let Some(why) = put_product(&pool, &cart, product, body.quantity{pass}).await? {{");
+        L($"    if let Some(why) = put_product(&pool, &cart, product, body.quantity{(units is null ? "" : ", body.unit.as_deref()")}{pass}).await? {{");
         L($"        return Err(if why == \"{CartWords.NoProduct}\" {{ unknown(&why) }} else {{ invalid(&why) }});");
         L("    }");
         L("    Ok(Json(view(&pool, &cart).await?))");
@@ -937,7 +1045,7 @@ public static class RustCartWriter
         L("}");
         L();
 
-        void CopyFrom(string function, string query, RustTable head, ColumnModel headKey, ColumnModel headBuyer, ColumnModel? headOwner, string missing, RustTable rows, ColumnModel link, ColumnModel productColumn, ColumnModel quantity, ColumnModel key, ColumnModel? headTenant, CartThrough? headVia)
+        void CopyFrom(string function, string query, RustTable head, ColumnModel headKey, ColumnModel headBuyer, ColumnModel? headOwner, string missing, RustTable rows, ColumnModel link, ColumnModel productColumn, ColumnModel quantity, ColumnModel key, ColumnModel? headTenant, CartThrough? headVia, Units.UnitLineShape? lineUnits = null)
         {
             string shown = s.Number is null ? "''" : $"COALESCE(p.{Q(s.Number)}, '')";
             L($"async fn {function}(State(pool): State<Pool>, {param}Path(id): Path<i64>, Query(query): Query<FromQuery>) -> ApiResult<Json<CartResult>> {{");
@@ -949,19 +1057,30 @@ public static class RustCartWriter
             L($"    builder.push_bind(from){Push($" AND {Q(headBuyer)} = ")}.push_bind(cart.buyer);");
             b.Append(Narrow(headOwner, headTenant, via: headVia));
             L($"    if builder.build_query_scalar::<i64>().fetch_one(&pool).await? == 0 {{\n        return Err(unknown(\"{missing}\"));\n    }}");
-            L($"    let mut builder = {Start($"SELECT {shown}, CAST(r.{Q(productColumn)} AS {big}), CAST(r.{Q(quantity)} AS {real}) FROM {rows.Table} r INNER JOIN {product.Table} p ON p.{Q(s.ProductKey)} = r.{Q(productColumn)} WHERE r.{Q(link)} = ")};");
+            bool withUnits = units is not null && lineUnits is not null;
+            string unitColumns = withUnits ? $", CAST(un.{Q(units!.Pack.UnitCode)} AS {text}), CAST(r.{Q(lineUnits!.Entered)} AS {real})" : "";
+            string unitJoin = withUnits ? $" LEFT JOIN {RustTable.Of(units!.Pack.UnitTable, project).Table} un ON un.{Q(units.Pack.UnitKey)} = r.{Q(lineUnits!.Unit)}" : "";
+            L($"    let mut builder = {Start($"SELECT {shown}, CAST(r.{Q(productColumn)} AS {big}), CAST(r.{Q(quantity)} AS {real}){unitColumns} FROM {rows.Table} r INNER JOIN {product.Table} p ON p.{Q(s.ProductKey)} = r.{Q(productColumn)}{unitJoin} WHERE r.{Q(link)} = ")};");
             L($"    builder.push_bind(from){Push($" ORDER BY r.{Q(key)}")};");
-            L("    let found = builder.build_query_as::<(String, i64, f64)>().fetch_all(&pool).await?;");
-            L("    let wanted = found.into_iter().enumerate().map(|(index, (text, product, quantity))| (index + 1, text, product, quantity)).collect();");
+            if (withUnits)
+            {
+                L("    let found = builder.build_query_as::<(String, i64, f64, Option<String>, Option<f64>)>().fetch_all(&pool).await?;");
+                L("    let wanted = found.into_iter().enumerate().map(|(index, (text, product, quantity, unit, entered))| (index + 1, text, product, entered.filter(|_| unit.is_some()).unwrap_or(quantity), unit)).collect();");
+            }
+            else
+            {
+                L("    let found = builder.build_query_as::<(String, i64, f64)>().fetch_all(&pool).await?;");
+                L(units is null ? "    let wanted = found.into_iter().enumerate().map(|(index, (text, product, quantity))| (index + 1, text, product, quantity)).collect();" : "    let wanted = found.into_iter().enumerate().map(|(index, (text, product, quantity))| (index + 1, text, product, quantity, None)).collect();");
+            }
             L($"    put_all(&pool, &cart, wanted, Vec::new(){pass}).await.map(Json)");
             L("}");
             L();
         }
 
         if (o is not null)
-            CopyFrom("reorder", "order", RustTable.Of(o.Table, project), o.Key, o.Buyer, o.Owner, CartWords.NoOrder, RustTable.Of(o.Line, project), o.LineOrder, o.LineProduct, o.LineQuantity, o.LineKey, o.Tenant, o.Through);
+            CopyFrom("reorder", "order", RustTable.Of(o.Table, project), o.Key, o.Buyer, o.Owner, CartWords.NoOrder, RustTable.Of(o.Line, project), o.LineOrder, o.LineProduct, o.LineQuantity, o.LineKey, o.Tenant, o.Through, o.Units);
         if (lists is not null)
-            CopyFrom("add_list", "list", RustTable.Of(lists.List, project), lists.Key, lists.Buyer, lists.Owner, CartWords.NoList, RustTable.Of(lists.Item, project), lists.ItemList, lists.ItemProduct, lists.Quantity, lists.ItemKey, lists.Tenant, lists.Through);
+            CopyFrom("add_list", "list", RustTable.Of(lists.List, project), lists.Key, lists.Buyer, lists.Owner, CartWords.NoList, RustTable.Of(lists.Item, project), lists.ItemList, lists.ItemProduct, lists.Quantity, lists.ItemKey, lists.Tenant, lists.Through, lists.Units);
 
         // ---- checkout ----
         if (o is not null)
@@ -975,12 +1094,13 @@ public static class RustCartWriter
                 L($"    if cart.buyer.is_none() {{\n        return Err(invalid(\"{CartWords.NeedsBuyer}\"));\n    }}");
             if (o.Tenant is not null || o.LineTenant is not null)
                 L($"    if caller.user()?.tenant_id.is_none() {{\n        return Err(invalid(\"{CartWords.NeedsTenant}\"));\n    }}");
-            L($"    let mut builder = {Start($"SELECT {Int(s.ItemKey)}, {Int(s.ItemProduct)}, {Real(s.Quantity)}, {Real(s.UnitPrice)} FROM {item.Table} WHERE {Q(s.ItemCart)} = ")};");
+            string lineUnitSelect = units is null ? "" : $", {Int(units.Unit)}, {Real(units.Entered)}";
+            L($"    let mut builder = {Start($"SELECT {Int(s.ItemKey)}, {Int(s.ItemProduct)}, {Real(s.Quantity)}, {Real(s.UnitPrice)}{lineUnitSelect} FROM {item.Table} WHERE {Q(s.ItemCart)} = ")};");
             L($"    builder.push_bind(cart.id){Push($" ORDER BY {Q(s.ItemKey)}")};");
-            L("    let lines = builder.build_query_as::<(i64, i64, f64, f64)>().fetch_all(&pool).await?;");
+            L(units is null ? "    let lines = builder.build_query_as::<(i64, i64, f64, f64)>().fetch_all(&pool).await?;" : "    let lines = builder.build_query_as::<(i64, i64, f64, f64, Option<i64>, Option<f64>)>().fetch_all(&pool).await?;");
             L($"    if lines.is_empty() {{\n        return Err(ApiError::Rejected(400, \"{CartWords.EmptyType}\", \"{CartWords.EmptyTitle}\", \"{CartWords.Empty}\".to_string()));\n    }}");
             L("    let mut changed = false;");
-            L("    for (key, product, quantity, held) in &lines {");
+            L(units is null ? "    for (key, product, quantity, held) in &lines {" : "    for (key, product, quantity, held, _, entered) in &lines {");
             if (productsLimited)
             {
                 L($"        let mut builder = {Start($"SELECT COUNT(*) FROM {product.Table} WHERE {Q(s.ProductKey)} = ")};");
@@ -990,18 +1110,26 @@ public static class RustCartWriter
             }
             L($"        let Some(price) = price_of(&pool, &cart.currency, {(access?.Group is null ? "" : "cart.buyer, ")}*product, *quantity{pass}).await? else {{ return Err(invalid(\"{CartWords.NoPrice}\")) }};");
             L("        if (price - held).abs() > 1e-9 {");
-            L($"            let mut builder = {Start($"UPDATE {item.Table} SET {Q(s.UnitPrice)} = ")};");
-            L($"            builder.push_bind(price){Push($" WHERE {Q(s.ItemKey)} = ")}.push_bind(*key);");
+            if (units is { PerUnit: not null })
+            {
+                L($"            let mut builder = {Start($"UPDATE {item.Table} SET {Q(s.UnitPrice)} = ")};");
+                L($"            builder.push_bind(price){Push($", {Q(units.PerUnit)} = ")}.push_bind(entered.filter(|held_entered| *held_entered > 0.0).map(|held_entered| money(price * quantity / held_entered))){Push($" WHERE {Q(s.ItemKey)} = ")}.push_bind(*key);");
+            }
+            else
+            {
+                L($"            let mut builder = {Start($"UPDATE {item.Table} SET {Q(s.UnitPrice)} = ")};");
+                L($"            builder.push_bind(price){Push($" WHERE {Q(s.ItemKey)} = ")}.push_bind(*key);");
+            }
             L("            builder.build().execute(&pool).await?;");
             L("            changed = true;");
             L("        }");
             L("    }");
             L($"    if changed {{\n        touch(&pool, cart.id).await?;\n        return Err(ApiError::Rejected(409, \"{CartWords.PriceChangedType}\", \"{CartWords.PriceChangedTitle}\", \"{CartWords.PriceChanged}\".to_string()));\n    }}");
-            L("    for (_, product, quantity, _) in &lines {");
-            L($"        if let Some(why) = rule_refusal(&pool, &cart, *product, *quantity{(ruleByTenant ? pass : "")}).await? {{\n            return Err(ApiError::Rejected(400, \"{OrderQuantityWords.RefusedType}\", \"{OrderQuantityWords.RefusedTitle}\", why));\n        }}");
+            L(units is null ? "    for (_, product, quantity, _) in &lines {" : "    for (_, product, quantity, _, unit, entered) in &lines {");
+            L($"        if let Some(why) = rule_refusal(&pool, &cart, *product, {(units is null ? "*quantity" : "if unit.is_some() { entered.unwrap_or(*quantity) } else { *quantity }")}{(ruleByTenant ? pass : "")}).await? {{\n            return Err(ApiError::Rejected(400, \"{OrderQuantityWords.RefusedType}\", \"{OrderQuantityWords.RefusedTitle}\", why));\n        }}");
             L("    }");
             if (holds is not null)
-                L($"    for (_, product, _, _) in &lines {{\n        crate::routes::{RustTable.Of(holds.Ledger.Table, project).Module}::expire_holds(&pool, Some(*product)).await?;\n    }}");
+                L($"    for (_, product, ..) in &lines {{\n        crate::routes::{RustTable.Of(holds.Ledger.Table, project).Module}::expire_holds(&pool, Some(*product)).await?;\n    }}");
             L("    let mut transaction = pool.begin().await?;");
             L("    // the guarded update comes first, so two checkouts of one cart make one order");
             L($"    let mut builder = {Start($"UPDATE {cart.Table} SET {Q(s.Status)} = '{CartWords.Converted}' WHERE {Q(s.Key)} = ")};");
@@ -1027,7 +1155,7 @@ public static class RustCartWriter
             if (o.Total is not null)
             {
                 headColumns.Add(o.Total);
-                headValues.Add("money(lines.iter().map(|(_, _, quantity, price)| quantity * price).sum())");
+                headValues.Add(units is null ? "money(lines.iter().map(|(_, _, quantity, price)| quantity * price).sum())" : "money(lines.iter().map(|(_, _, quantity, price, ..)| quantity * price).sum())");
             }
             if (o.Tenant is not null)
             {
@@ -1040,8 +1168,16 @@ public static class RustCartWriter
                 ownerCopy = $"    let mut builder = {Start($"UPDATE {order.Table} SET {Q(o.Owner)} = (SELECT {Q(s.Owner)} FROM {cart.Table} WHERE {Q(s.Key)} = ")};\n    builder.push_bind(cart.id){Push($") WHERE {Q(o.Key)} = ")}.push_bind(order);\n    builder.build().execute(&mut *transaction).await?;\n";
             b.Append(Insert(order.Table, headSelect, headValues, Q(o.Key), "&mut *transaction", "    ", mySql, big, "order"));
             b.Append(ownerCopy);
-            L("    for (_, product, quantity, price) in &lines {");
+            L(units is null ? "    for (_, product, quantity, price) in &lines {" : "    for (_, product, quantity, price, unit, entered) in &lines {");
             var targets = new List<string> { Q(o.LineOrder), Q(o.LineProduct), Q(o.LineQuantity), Q(o.LinePrice) };
+            bool carryUnits = units is not null && orderUnits is not null;
+            if (carryUnits)
+            {
+                targets.Add(Q(orderUnits!.Unit));
+                targets.Add(Q(orderUnits.Entered));
+                if (orderUnits.PerUnit is not null && orderUnits.Price is not null)
+                    targets.Add(Q(orderUnits.PerUnit));
+            }
             targets.AddRange(o.Copies.Select(c => Q(c.Target)));
             var snapshot = SnapshotPlan.For(o.Line, project, database);
             if (snapshot?.Total is { } lineTotal)
@@ -1050,6 +1186,12 @@ public static class RustCartWriter
                 targets.Add(Q(o.LineTenant));
             L($"        let mut builder = {Start($"INSERT INTO {line.Table} ({string.Join(", ", targets)}) SELECT ")};");
             L($"        builder.push_bind(order).push(\", \").push_bind(*product).push(\", \").push_bind({Amount(o.LineQuantity, "*quantity")}).push(\", \").push_bind(*price);");
+            if (carryUnits)
+            {
+                L("        builder.push(\", \").push_bind(*unit).push(\", \").push_bind(*entered);");
+                if (orderUnits!.PerUnit is not null && orderUnits.Price is not null)
+                    L("        builder.push(\", \").push_bind(entered.filter(|held_entered| *held_entered > 0.0).map(|held_entered| money(*price * *quantity / held_entered)));");
+            }
             foreach (var copy in o.Copies)
                 L($"        builder{Push($", {(copy.Source.IsNullable && !copy.Target.IsNullable && copy.Target.IsStringColumn ? $"COALESCE({Q(copy.Source)}, '')" : Q(copy.Source))}")};");
             if (snapshot?.Total is not null)
@@ -1278,7 +1420,7 @@ struct CartLine {
     #[serde(rename = "lineTotal")]
     line_total: f64,
     available: Option<i64>,
-}
+§UNITFIELDS}
 
 #[derive(Serialize)]
 struct CartView {
@@ -1332,7 +1474,7 @@ struct Abandoned {
 #[derive(Deserialize)]
 struct CartQuantity {
     quantity: f64,
-}
+§UNITBODY}
 
 #[derive(Deserialize)]
 struct CartPaste {
@@ -1375,6 +1517,66 @@ fn money(value: f64) -> f64 {
     (value * 10000.0).round() / 10000.0
 }
 
+""";
+
+    /// <summary> The pasted-line text for a cart whose lines state a unit: the quantity may be followed by the code of a unit, and lines of one product that name different units are not added together. </summary>
+    private static string ListWithUnits(string text)
+    {
+        static string Lf(string value) => value.Replace("\r\n", "\n");
+        text = Lf(text);
+        void Swap(string old, string with)
+        {
+            if (!text.Contains(Lf(old)))
+                throw new InvalidOperationException("The cart list text changed: " + old);
+            text = text.Replace(Lf(old), Lf(with));
+        }
+        Swap("/// One line each: a number, then a tab, a comma or an x, then a quantity.", "/// One line each: a number, then a tab, a comma or an x, then a quantity and, for a product with units, the code of the unit.");
+        Swap("fn parse(text: &str) -> Vec<(usize, String, String, Option<f64>)> {", "fn parse(text: &str) -> Vec<(usize, String, String, Option<f64>, Option<String>)> {");
+        Swap(QuantityOld, QuantityNew);
+        Swap("wanted: Vec<(usize, String, i64, f64)>, mut unmatched", "wanted: Vec<(usize, String, i64, f64, Option<String>)>, mut unmatched");
+        Swap("for (_, _, product, _) in &wanted {", "for (_, _, product, _, _) in &wanted {");
+        Swap(TotalOld, TotalNew);
+        Swap("for (line, text, number, quantity) in lines {", "for (line, text, number, quantity, unit) in lines {");
+        Swap("[product] => wanted.push((line, text, product, quantity)),", "[product] => wanted.push((line, text, product, quantity, unit)),");
+        return text;
+    }
+
+    private const string QuantityOld = """
+        let quantity = at
+            .map(|x| line[x + 1..].trim())
+            .filter(|amount| !number.is_empty() && !amount.is_empty() && amount.chars().all(|c| c.is_ascii_digit() || c == '.'))
+            .and_then(|amount| amount.parse::<f64>().ok());
+        lines.push((index + 1, line.to_string(), number, quantity));
+""";
+
+    private const string QuantityNew = """
+        let amount = at.map_or("", |x| line[x + 1..].trim());
+        let cut = amount.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(amount.len());
+        let (digits, unit) = if cut > 0 && cut < amount.len() { (&amount[..cut], Some(amount[cut..].trim().to_string())) } else { (amount, None) };
+        let quantity = Some(digits)
+            .filter(|amount| !number.is_empty() && !amount.is_empty() && amount.chars().all(|c| c.is_ascii_digit() || c == '.'))
+            .and_then(|amount| amount.parse::<f64>().ok());
+        lines.push((index + 1, line.to_string(), number, quantity, if quantity.is_some() { unit } else { None }));
+""";
+
+    private const string TotalOld = """
+        let total = wanted.iter().filter(|w| w.2 == product).map(|w| w.3).sum();
+        if let Some(why) = put_product(pool, cart, product, total§HAND).await? {
+            unmatched.extend(wanted.iter().filter(|w| w.2 == product).map(|w| Unmatched { line: w.0, text: w.1.clone(), reason: why.clone() }));
+        }
+""";
+
+    private const string TotalNew = """
+        let rows: Vec<_> = wanted.iter().filter(|w| w.2 == product).collect();
+        let named = |unit: &Option<String>| unit.as_deref().map(|code| code.trim().to_lowercase());
+        if rows.iter().any(|w| named(&w.4) != named(&rows[0].4)) {
+            unmatched.extend(rows.iter().map(|w| Unmatched { line: w.0, text: w.1.clone(), reason: "§W_MIXED".to_string() }));
+            continue;
+        }
+        let total = rows.iter().map(|w| w.3).sum();
+        if let Some(why) = put_product(pool, cart, product, total, rows[0].4.as_deref()§HAND).await? {
+            unmatched.extend(rows.iter().map(|w| Unmatched { line: w.0, text: w.1.clone(), reason: why.clone() }));
+        }
 """;
 
     private const string ListText = """

@@ -160,7 +160,7 @@ def convert_units(item: int | None = Query(None), from_unit: str | None = Query(
             {
                 string next = i == via.Count - 1 ? F(n.Hops[i], s.Item) : F(n.Hops[i], via[i + 1].Fk);
                 itemDecl += $"        item_key = session.scalars(select(UnitHopRow{i}.{next}).where(UnitHopRow{i}.{F(n.Hops[i], via[i].TargetKey)} == item_key)).first()\n"
-                    + "        if item_key is None:\n            session.rollback()\n            raise ApiError(404, " + Text(UnitWords.UnknownTitle) + ", problem_type=" + Text(UnitWords.UnknownType) + ", detail=" + Text(UnitWords.Unknown) + ")\n";
+                    + "        if item_key is None:\n            session.rollback()\n            raise ApiError(400, " + Text(UnitWords.UnknownTitle) + ", problem_type=" + Text(UnitWords.UnknownType) + ", detail=" + Text(UnitWords.Unknown) + ")\n";
             }
             itemExpr = "item_key";
         }
@@ -184,7 +184,7 @@ def apply_unit_line(session: Session, row) -> None:
         held = session.scalars(select(UnitPackRow.§PQ).where(UnitPackRow.§PITEM == §ITEMEXPR, UnitPackRow.§PUNIT == row.§UNIT)).first()
         if held is None or UnitDecimal(str(held)) <= 0:
             session.rollback()
-            raise ApiError(404, §UNK_TITLE, problem_type=§UNK_TYPE, detail=§UNK_TEXT)
+            raise ApiError(400, §UNK_TITLE, problem_type=§UNK_TYPE, detail=§UNK_TEXT)
         stored = UnitDecimal(str(row.§ENTERED)) * UnitDecimal(str(held))
         allowed = §FRACTIONAL
 §ITEMFRACTIONS    if stored != stored.to_integral_value() and not allowed:

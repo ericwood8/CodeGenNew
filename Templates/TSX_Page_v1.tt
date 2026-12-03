@@ -68,7 +68,7 @@
         string Gate(string jsx) => gated ? "{canWrite && " + jsx + "}" : jsx;
         bool nameActive = form.IsNameActive;   // a Name and an IsActive column: the whole list is read, narrowed by a name box and an Active only check box on the page, with no paging or sort
         string problemCall = odata ? "problemText" : "problemDetail";   // reads the API's own words from a problem answer
-        bool partyTaken = !odata && (PartyScreens.SaysTaken(Model, Project) || ManufacturerNumberScreens.HasBox(Model, Project) || OrderQuantityScreens.HasBox(Model, Project) || TableShapes.For(Model, Project).DefaultRow is not null || CodeGenNew.Core.Shipping.ShipmentPlan.IsItem(Model.TableName, Project) || CodeGenNew.Core.Shipping.ShipmentPlan.IsShipment(Model.TableName, Project));   // an identifier pair or a manufacturer number another row holds, and a default row that cannot move, are refused (409) in the API's own words
+        bool partyTaken = !odata && (PartyScreens.SaysTaken(Model, Project) || ManufacturerNumberScreens.HasBox(Model, Project) || OrderQuantityScreens.HasBox(Model, Project) || TableShapes.For(Model, Project).DefaultRow is not null || CodeGenNew.Core.Shipping.ShipmentPlan.IsItem(Model.TableName, Project) || CodeGenNew.Core.Shipping.ShipmentPlan.IsShipment(Model.TableName, Project) || CodeGenNew.Core.Units.UnitPlan.IsLine(Model.TableName, Project));   // an identifier pair or a manufacturer number another row holds, and a default row that cannot move, are refused (409) in the API's own words
         string pageName = odata ? baseName + "ODataPage" : baseName + "Page";
         string apiVar = odata ? ReactNames.ODataApiVar(Model.TableName) : ReactNames.ApiVar(Model.TableName);
         string apiFile = odata ? ReactNames.ODataApiFile(Model.TableName) : ReactNames.ApiFile(Model.TableName);
@@ -816,7 +816,9 @@
         string badValues = hasName ? "'Name is bad or has special characters!'" : "'Some of the values are not acceptable!'";
         T(OrderQuantityScreens.HasBox(Model, Project)
             ? $"    if (err instanceof ApiError && err.status === {HttpStatus.BadRequest}) {OrderQuantityScreens.ShowRefusal(problemCall, badValues)}"
-            : $"    if (err instanceof ApiError && err.status === {HttpStatus.BadRequest}) {{ setError({badValues}); }}");
+            : CodeGenNew.Core.Units.UnitPlan.IsLine(Model.TableName, Project)
+                ? $"    if (err instanceof ApiError && err.status === {HttpStatus.BadRequest}) {{ setError({problemCall}(err) ?? {badValues}); }}"   // a unit the item does not have, a fraction: the API's own sentence
+                : $"    if (err instanceof ApiError && err.status === {HttpStatus.BadRequest}) {{ setError({badValues}); }}");
         T($"    else if (err instanceof ApiError && err.status === {HttpStatus.NotFound}) {{ setError('This {form.Words} no longer exists!'); load(page); }}");
         if (planned) T($"    else if (err instanceof ApiError && err.status === {HttpStatus.PaymentRequired}) {{ setError(planDetail(err)); }}");
         // a typed key can already be taken: the API answers 409

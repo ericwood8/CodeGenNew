@@ -55,7 +55,7 @@ public static class ApiSupport
         if ((int)response.StatusCode == <#= HttpStatus.PaymentRequired #>)
             message = await ProblemDetailAsync(response) ?? "<#= SubscriptionFeature.PausedFallback #>";
 <# } #>
-<# if (Project.RateTables.Length > 0 || Project.OrderQuantityTables.Length > 0) { #>
+<# if (Project.RateTables.Length > 0 || Project.OrderQuantityTables.Length > 0 || Project.UnitTables.Length > 0 || Project.UnitLineTables.Length > 0) { #>
         if ((int)response.StatusCode is <#= HttpStatus.BadRequest #> or <#= HttpStatus.Conflict #> && await RateRefusalAsync(response) is { } sentence)
             throw new ApiException((int)response.StatusCode, sentence, true);
 <# } #>
@@ -78,15 +78,15 @@ public static class ApiSupport
         }
     }
 
-<# if (Project.RateTables.Length > 0 || Project.OrderQuantityTables.Length > 0) { #>
-    /// <summary> The API's own sentence of a rule's refusal (a rate problem, whose type starts with <#= ProblemTypes.Prefix #>rate-<#= Project.OrderQuantityTables.Length > 0 ? ", or an order quantity problem" : "" #>), or null. </summary>
+<# if (Project.RateTables.Length > 0 || Project.OrderQuantityTables.Length > 0 || Project.UnitTables.Length > 0 || Project.UnitLineTables.Length > 0) { #>
+    /// <summary> The API's own sentence of a rule's refusal (a rate problem, whose type starts with <#= ProblemTypes.Prefix #>rate-<#= Project.OrderQuantityTables.Length > 0 ? ", or an order quantity problem" : "" #><#= Project.UnitTables.Length > 0 || Project.UnitLineTables.Length > 0 ? ", or a unit problem" : "" #>), or null. </summary>
     public static async Task<string?> RateRefusalAsync(HttpResponseMessage response)
     {
         try
         {
             using var document = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var root = document.RootElement;
-            return root.TryGetProperty("type", out var type) && <#= Project.OrderQuantityTables.Length > 0 ? "(" : "" #>type.GetString()?.StartsWith("<#= ProblemTypes.Prefix #>rate-") == true<#= Project.OrderQuantityTables.Length > 0 ? $" || type.GetString() == \"{OrderQuantityWords.RefusedType}\")" : "" #> && root.TryGetProperty("detail", out var detail) ? detail.GetString() : null;
+            return root.TryGetProperty("type", out var type) && (type.GetString()?.StartsWith("<#= ProblemTypes.Prefix #>rate-") == true<#= Project.OrderQuantityTables.Length > 0 ? $" || type.GetString() == \"{OrderQuantityWords.RefusedType}\"" : "" #><#= Project.UnitTables.Length > 0 || Project.UnitLineTables.Length > 0 ? $" || type.GetString()?.StartsWith(\"{ProblemTypes.Prefix}unit-\") == true" : "" #>) && root.TryGetProperty("detail", out var detail) ? detail.GetString() : null;
         }
         catch (System.Text.Json.JsonException)
         {

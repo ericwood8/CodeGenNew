@@ -108,7 +108,7 @@ public static class §NAME
         {
             string next = i == via.Count - 1 ? s.Item.CSharpName() : via[i + 1].Fk.CSharpName();
             code += $"        long? key{i + 1} = await context.Set<{via[i].Target.TableName}>().AsNoTracking().Where(x => x.{via[i].TargetKey.CSharpName()} == key{i}).Select(x => (long?)x.{next}).FirstOrDefaultAsync();\n"
-                + $"        if (key{i + 1} is null)\n            return new TraceRefusal(404, \"{UnitWords.UnknownType}\", \"{UnitWords.UnknownTitle}\", \"{UnitWords.Unknown}\");\n";
+                + $"        if (key{i + 1} is null)\n            return new TraceRefusal(400, \"{UnitWords.UnknownType}\", \"{UnitWords.UnknownTitle}\", \"{UnitWords.Unknown}\");\n";
         }
         return (code, $"key{via.Count}.Value");
     }
@@ -137,7 +137,7 @@ public static class §NAME
 §ITEMDECL
         decimal? held = await context.Set<§P>().AsNoTracking().Where(x => x.§PITEM == §ITEMEXPR && x.§PUNIT == row.§UNIT.Value).Select(x => (decimal?)x.§PQ).FirstOrDefaultAsync();
         if (held is null || held <= 0)
-            return new TraceRefusal(404, "§W_UTYPE", "§W_UTITLE", "§W_U");
+            return new TraceRefusal(400, "§W_UTYPE", "§W_UTITLE", "§W_U");
         decimal stored = entered * held.Value;
 §FRACTIONS        if (stored != decimal.Truncate(stored) && !(§FRACTIONAL && fractions != false))
             return new TraceRefusal(400, "§W_FTYPE", "§W_FTITLE", "§W_F");

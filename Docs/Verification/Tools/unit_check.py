@@ -116,7 +116,7 @@ def main():
     status, answer = order_line(2, 5, 500)
     check("half a kilogram does not fit a whole number column", status == 400 and "unit-fraction" in problem_type(answer), (status, answer))
     status, answer = order_line(3, 5, 4)
-    check("a unit the item does not have is refused", status == 404 and "unit-unknown" in problem_type(answer), (status, answer))
+    check("a unit the item does not have is refused", status == 400 and "unit-unknown" in problem_type(answer), (status, answer))
     status, answer = call("POST", "/api/orderlines", {"unitPrice": 0, "itemId": 1, "unitOfMeasureId": 2, "quantity": 5})
     check("a unit without the quantity in it is refused", status == 400 and "unit-line-quantity" in problem_type(answer), (status, answer))
     status, answer = call("POST", "/api/orderlines", {"unitPrice": 0, "itemId": 1, "quantity": 7})
@@ -131,7 +131,7 @@ def main():
         status, answer = call("POST", "/api/shippacks", {"shipLineId": ship, "unitOfMeasureId": 2, "unitQuantity": 1, "quantity": 0})
         check("a pack content reaches its item through two lines: a case is 12 each", status == 201 and answer.get("quantity") == 12, (status, answer))
         status, answer = call("POST", "/api/shippacks", {"shipLineId": ship, "unitOfMeasureId": 4, "unitQuantity": 1, "quantity": 0})
-        check("a unit the item does not have is refused through the chain", status == 404 and "unit-unknown" in problem_type(answer), (status, answer))
+        check("a unit the item does not have is refused through the chain", status == 400 and "unit-unknown" in problem_type(answer), (status, answer))
         status, answer = call("POST", "/api/shiplines", {"orderLineId": order, "unitOfMeasureId": 2, "unitQuantity": 0.01, "quantity": 0})
         check("a part of an each of the milk is refused through the chain", status == 400 and "unit-fraction" in problem_type(answer), (status, answer))
     if RULES:

@@ -5,7 +5,7 @@ public static class CartReactCode
 {
     private static string Fill(string text, CartScreenPlan plan, string apiFolder = "api") => TemplateText.FillAll(text,
         ("§ROUTE", plan.Route), ("§BUYERS", plan.BuyerRoute), ("§API", apiFolder), ("§TITLE", CartScreens.Title), ("§CUSTOMERWORD", plan.BuyerWord), ("§FIND", CartScreens.FindCustomer), ("§CHOOSE", CartScreens.Choose),
-        ("§NUMBER", CartScreens.Number), ("§QUANTITY", CartScreens.Quantity), ("§ADDALL", CartScreens.AddAll), ("§ADD", CartScreens.Add), ("§UPDATE", CartScreens.Update), ("§REMOVE", CartScreens.Remove),
+        ("§NUMBER", CartScreens.Number), ("§UNITWORD", CartScreens.Unit), ("§QUANTITY", CartScreens.Quantity), ("§ADDALL", CartScreens.AddAll), ("§ADD", CartScreens.Add), ("§UPDATE", CartScreens.Update), ("§REMOVE", CartScreens.Remove),
         ("§PASTEHINT", CartScreens.PasteHint), ("§PASTEBUTTON", CartScreens.PasteButton), ("§PASTE", CartScreens.Paste), ("§NOTADDED", CartScreens.NotAdded), ("§ORDER", CartScreens.Order), ("§REORDER", CartScreens.Reorder),
         ("§LIST", CartScreens.SavedList), ("§CHECKOUT", CartScreens.Checkout), ("§TOTAL", CartScreens.Total), ("§EMPTY", CartScreens.Empty), ("§AVAILABLE", CartScreens.Available), ("§PRICE", CartScreens.UnitPrice),
         ("§LINETOTAL", CartScreens.LineTotal), ("§DESCRIPTION", CartScreens.Description), ("§ADDED", CartScreens.Added), ("§NOTALL", CartScreens.NotAll), ("§NOCUSTOMER", CartScreens.NoCustomer), ("§NOMATCH", CartWords.NoMatch),
@@ -26,7 +26,7 @@ public static class CartReactCode
             return source;
         }
         text = text.Replace("\r\n", "\n");
-        return Block(Block(Block(Block(Block(Block(text, "NOVISITORS", !plan.HasVisitors), "ORDERS", plan.HasOrders), "LISTS", plan.HasLists), "PERSON", plan.HasPerson), "STAFF", !plan.HasPerson), "VISITORS", plan.HasVisitors);
+        return Block(Block(Block(Block(Block(Block(Block(Block(text, "NOUNITS", !plan.HasUnits), "UNITS", plan.HasUnits), "NOVISITORS", !plan.HasVisitors), "ORDERS", plan.HasOrders), "LISTS", plan.HasLists), "PERSON", plan.HasPerson), "STAFF", !plan.HasPerson), "VISITORS", plan.HasVisitors);
     }
 
     public static string Api(CartScreenPlan plan) => Fill(Parts(ApiText, plan), plan);
@@ -51,6 +51,11 @@ export interface CartLine {
   unitPrice: number;
   lineTotal: number;
   available: number | null;
+«UNITS
+  unit?: string | null;
+  unitQuantity?: number | null;
+  packPrice?: number | null;
+»UNITS
 }
 
 export interface Cart {
@@ -85,7 +90,13 @@ export const shoppingCartApi = {
 »PERSON
   open: (customer: number) => request<Cart>(`${apiUrl}/open?customer=${customer}`, { method: 'POST' }),
   view: (cart: number) => request<Cart>(`${apiUrl}/${cart}/view`),
+«NOUNITS
   set: (cart: number, product: number, quantity: number) => request<Cart>(`${apiUrl}/${cart}/products/${product}`, { method: 'PUT', body: JSON.stringify({ quantity }) }),
+»NOUNITS
+«UNITS
+  // a unit the product has (its code) says the quantity is in that unit
+  set: (cart: number, product: number, quantity: number, unit?: string | null) => request<Cart>(`${apiUrl}/${cart}/products/${product}`, { method: 'PUT', body: JSON.stringify({ quantity, unit }) }),
+»UNITS
   remove: (cart: number, product: number) => request<Cart>(`${apiUrl}/${cart}/products/${product}`, { method: 'DELETE' }),
   quickOrder: (cart: number, text: string) => request<CartResult>(`${apiUrl}/${cart}/quick-order`, { method: 'POST', body: JSON.stringify({ text }) }),
   choices: (customer: number) => request<CartChoices>(`${apiUrl}/choices?customer=${customer}`),
@@ -157,6 +168,18 @@ export function rememberedQuantity(): number {
 export function rememberQuantity(quantity: string) {
   try { localStorage.setItem('cartQuantity', quantity); } catch { /* storage unavailable: one is added */ }
 }
+«UNITS
+
+// the unit the bar was last given, which the button of a product row adds in
+export function rememberedUnit(): string | undefined {
+  try { return localStorage.getItem('cartUnit') || undefined; } catch { return undefined; }
+}
+
+export function rememberUnit(unit: string) {
+  try { localStorage.setItem('cartUnit', unit.trim()); } catch { /* storage unavailable: the base unit is added */ }
+}
+»UNITS
+
 """;
 
     private const string PageText = """
@@ -180,6 +203,9 @@ export function ShoppingCartPage() {
   const [quantities, setQuantities] = useState<Record<number, string>>({});
   const [number, setNumber] = useState('');
   const [quantity, setQuantity] = useState('1');
+«UNITS
+  const [unit, setUnit] = useState('');
+»UNITS
   const [text, setText] = useState('');
   const [unmatched, setUnmatched] = useState<CartUnmatched[]>([]);
   const [message, setMessage] = useState('');
@@ -252,7 +278,12 @@ export function ShoppingCartPage() {
 
 »VISITORS
   const addNumber = () => act(async () => {
+«NOUNITS
     const result = await shoppingCartApi.quickOrder(cart!.id, `${number}\t${quantity}`);
+»NOUNITS
+«UNITS
+    const result = await shoppingCartApi.quickOrder(cart!.id, `${number}\t${quantity}${unit.trim() ? ` ${unit.trim()}` : ''}`);
+»UNITS
     filled(result);
     if (result.unmatched.length === 0) setNumber('');
   });
@@ -286,14 +317,26 @@ export function ShoppingCartPage() {
                     <td>{line.number}</td>
                     <td>{line.description}</td>
                     <td>
+«NOUNITS
                       <input type="number" min="0" aria-label={`§QUANTITY ${line.number}`} value={quantities[line.product] ?? String(line.quantity)}
                         onChange={(e) => setQuantities({ ...quantities, [line.product]: e.target.value })} />
+»NOUNITS
+«UNITS
+                      <input type="number" min="0" aria-label={`§QUANTITY ${line.number}`} value={quantities[line.product] ?? String(line.unit ? (line.unitQuantity ?? line.quantity) : line.quantity)}
+                        onChange={(e) => setQuantities({ ...quantities, [line.product]: e.target.value })} />
+                      {line.unit && <span title={`${line.quantity}`}> {line.unit}</span>}
+»UNITS
                     </td>
                     <td>{money(line.unitPrice)}</td>
                     <td>{money(line.lineTotal)}</td>
                     <td>{line.available ?? ''}</td>
                     <td>
+«NOUNITS
                       <button type="button" onClick={() => act(async () => show(await shoppingCartApi.set(cart.id, line.product, Number(quantities[line.product] ?? line.quantity))))}>§UPDATE</button>{' '}
+»NOUNITS
+«UNITS
+                      <button type="button" onClick={() => act(async () => show(await shoppingCartApi.set(cart.id, line.product, Number(quantities[line.product] ?? (line.unit ? (line.unitQuantity ?? line.quantity) : line.quantity)), line.unit ?? undefined)))}>§UPDATE</button>{' '}
+»UNITS
                       <button type="button" onClick={() => act(async () => show(await shoppingCartApi.remove(cart.id, line.product)))}>§REMOVE</button>
                     </td>
                   </tr>
@@ -305,6 +348,9 @@ export function ShoppingCartPage() {
           <p>
             <label>§NUMBER <input value={number} onChange={(e) => setNumber(e.target.value)} /></label>{' '}
             <label>§QUANTITY <input type="number" min="0" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></label>{' '}
+«UNITS
+            <label>§UNITWORD <input value={unit} size={6} onChange={(e) => setUnit(e.target.value)} /></label>{' '}
+»UNITS
             <button type="button" disabled={!number.trim()} onClick={addNumber}>§ADD</button>
           </p>
           <fieldset>
@@ -362,6 +408,9 @@ export function ShoppingCartPage() {
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { cartProblem, rememberCustomer, rememberQuantity, rememberedCustomer, rememberedQuantity, shoppingCartApi } from '../§API/shoppingCartApi';
+«UNITS
+import { rememberUnit, rememberedUnit } from '../§API/shoppingCartApi';
+»UNITS
 
 /** On a product row: puts the product, in the quantity the bar was last given, in the chosen customer's open cart. */
 export function AddToCartButton({ product }: { product: number }) {
@@ -372,7 +421,12 @@ export function AddToCartButton({ product }: { product: number }) {
     if (!customer) { setMessage('§NOCUSTOMER'); return; }
     try {
       const cart = await shoppingCartApi.open(customer);
+«NOUNITS
       await shoppingCartApi.set(cart.id, product, rememberedQuantity());
+»NOUNITS
+«UNITS
+      await shoppingCartApi.set(cart.id, product, rememberedQuantity(), rememberedUnit());
+»UNITS
       setMessage('§ADDED');
     } catch (error) {
       setMessage(cartProblem(error));
@@ -408,6 +462,9 @@ export function AddToCartBar() {
   const [customer, setCustomer] = useState<number | null>(rememberedCustomer);
   const [number, setNumber] = useState('');
   const [quantity, setQuantity] = useState(() => String(rememberedQuantity()));
+«UNITS
+  const [unit, setUnit] = useState(() => rememberedUnit() ?? '');
+»UNITS
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -423,7 +480,12 @@ export function AddToCartBar() {
     setMessage('');
     try {
       const cart = await shoppingCartApi.open(customer!);
+«NOUNITS
       const result = await shoppingCartApi.quickOrder(cart.id, `${number}\t${quantity}`);
+»NOUNITS
+«UNITS
+      const result = await shoppingCartApi.quickOrder(cart.id, `${number}\t${quantity}${unit.trim() ? ` ${unit.trim()}` : ''}`);
+»UNITS
       setMessage(result.unmatched.length > 0 ? result.unmatched[0].reason : '§ADDED');
       if (result.unmatched.length === 0) setNumber('');
     } catch (error) {
@@ -441,6 +503,9 @@ export function AddToCartBar() {
       </label>{' '}
       <label>§NUMBER <input value={number} onChange={(e) => setNumber(e.target.value)} /></label>{' '}
       <label>§QUANTITY <input type="number" min="0" value={quantity} onChange={(e) => { setQuantity(e.target.value); rememberQuantity(e.target.value); }} /></label>{' '}
+«UNITS
+      <label>§UNITWORD <input value={unit} size={6} onChange={(e) => { setUnit(e.target.value); rememberUnit(e.target.value); }} /></label>{' '}
+»UNITS
       <button type="button" disabled={!customer || !number.trim()} onClick={add}>§ADD</button>{' '}
       <Link to="/shopping-cart">§TITLE</Link>
       {message && <span role="status"> {message}</span>}
@@ -476,7 +541,12 @@ describe('ShoppingCartPage', () => {
     await open();
     fireEvent.change(screen.getByLabelText('§QUANTITY A-1'), { target: { value: '8' } });
     fireEvent.click(screen.getByText('§UPDATE'));
+«NOUNITS
     await waitFor(() => expect(set).toHaveBeenCalledWith(7, 3, 8));
+»NOUNITS
+«UNITS
+    await waitFor(() => expect(set).toHaveBeenCalledWith(7, 3, 8, undefined));
+»UNITS
     expect(await screen.findByText('§TOTAL: 16.00 USD')).toBeInTheDocument();
   });
 

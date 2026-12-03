@@ -47,7 +47,7 @@ public static class RustUnitWriter
                 itemDecl += $"    let mut builder = sqlx::QueryBuilder::<Db>::new(r#\"SELECT CAST({next} AS {bigint}) FROM {n.Hops[i].Table} WHERE {Q(d, via[i].TargetKey)} = \"#);\n"
                     + "    builder.push_bind(item_key);\n"
                     + "    let Some(found) = builder.build_query_as::<(i64,)>().fetch_optional(pool).await? else {\n"
-                    + "        return Err(ApiError::Rejected(404, " + Text(UnitWords.UnknownType) + ", " + Text(UnitWords.UnknownTitle) + ", " + Text(UnitWords.Unknown) + ".to_string()));\n    };\n"
+                    + "        return Err(ApiError::Rejected(400, " + Text(UnitWords.UnknownType) + ", " + Text(UnitWords.UnknownTitle) + ", " + Text(UnitWords.Unknown) + ".to_string()));\n    };\n"
                     + "    item_key = found.0;\n";
             }
             itemBind = "item_key";
@@ -85,7 +85,7 @@ async fn apply_unit_line(pool: &Pool, row: &mut §STRUCT) -> ApiResult<()> {
     builder.push_bind(unit);
     let held = builder.build_query_as::<(f64,)>().fetch_optional(pool).await?.map(|found| found.0).filter(|held| *held > 0.0);
     let Some(held) = held else {
-        return Err(ApiError::Rejected(404, §UNK_TYPE, §UNK_TITLE, §UNK_TEXT.to_string()));
+        return Err(ApiError::Rejected(400, §UNK_TYPE, §UNK_TITLE, §UNK_TEXT.to_string()));
     };
     let stored = entered * held;
     let mut allowed = §FRACTIONAL;

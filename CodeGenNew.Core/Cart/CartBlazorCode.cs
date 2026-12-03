@@ -16,10 +16,10 @@ public static class CartBlazorCode
             }
             return source;
         }
-        text = Block(Block(Block(Block(Block(text.Replace("\r\n", "\n"), "ORDERS", plan.HasOrders), "LISTS", plan.HasLists), "PERSON", plan.HasPerson), "STAFF", !plan.HasPerson), "VISITORS", plan.HasVisitors);
+        text = Block(Block(Block(Block(Block(Block(Block(text.Replace("\r\n", "\n"), "NOUNITS", !plan.HasUnits), "UNITS", plan.HasUnits), "ORDERS", plan.HasOrders), "LISTS", plan.HasLists), "PERSON", plan.HasPerson), "STAFF", !plan.HasPerson), "VISITORS", plan.HasVisitors);
         return TemplateText.FillAll(text, [
             ("§NS", ns), ("§ROUTE", plan.Route), ("§BUYERS", plan.BuyerRoute), ("§TITLE", CartScreens.Title), ("§CUSTOMERWORD", plan.BuyerWord), ("§FIND", CartScreens.FindCustomer), ("§CHOOSE", CartScreens.Choose),
-            ("§NUMBER", CartScreens.Number), ("§QUANTITY", CartScreens.Quantity), ("§ADDALL", CartScreens.AddAll), ("§ADDED", CartScreens.Added), ("§ADD", CartScreens.Add), ("§UPDATE", CartScreens.Update), ("§REMOVE", CartScreens.Remove),
+            ("§NUMBER", CartScreens.Number), ("§UNITWORD", CartScreens.Unit), ("§QUANTITY", CartScreens.Quantity), ("§ADDALL", CartScreens.AddAll), ("§ADDED", CartScreens.Added), ("§ADD", CartScreens.Add), ("§UPDATE", CartScreens.Update), ("§REMOVE", CartScreens.Remove),
             ("§PASTEHINT", CartScreens.PasteHint), ("§PASTEBUTTON", CartScreens.PasteButton), ("§PASTE", CartScreens.Paste), ("§NOTADDED", CartScreens.NotAdded), ("§ORDER", CartScreens.Order), ("§REORDER", CartScreens.Reorder),
             ("§LIST", CartScreens.SavedList), ("§CHECKOUT", CartScreens.Checkout), ("§TOTAL", CartScreens.Total), ("§EMPTY", CartScreens.Empty), ("§AVAILABLE", CartScreens.Available), ("§PRICE", CartScreens.UnitPrice),
             ("§LINETOTAL", CartScreens.LineTotal), ("§DESCRIPTION", CartScreens.Description), ("§NOMATCH", CartWords.NoMatch),
@@ -58,7 +58,12 @@ public static class CartBlazorCode
         try
         {
             var cart = await Client.OpenAsync(customer);
+«NOUNITS
             await Client.SetAsync(cart.Id, Product, ShoppingCartClient.Quantity);
+»NOUNITS
+«UNITS
+            await Client.SetAsync(cart.Id, Product, ShoppingCartClient.Quantity, ShoppingCartClient.Unit.Trim().Length > 0 ? ShoppingCartClient.Unit.Trim() : null);
+»UNITS
             message = "§ADDED";
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException)
@@ -106,7 +111,12 @@ using System.Net.Http.Json;
 
 namespace §NS.Services;
 
+«NOUNITS
 public record ShoppingLine(int Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available);
+»NOUNITS
+«UNITS
+public record ShoppingLine(int Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available, string? Unit = null, decimal? UnitQuantity = null, decimal? PackPrice = null);
+»UNITS
 
 public record ShoppingCart(int Id, int Customer, string Status, string? Currency, decimal Total, List<ShoppingLine> Lines);
 
@@ -174,6 +184,11 @@ public class ShoppingCartClient(HttpClient http)
 
     /// <summary> The quantity the bar was last given, which the button of a product row adds. </summary>
     public static decimal Quantity { get; set; } = 1;
+«UNITS
+
+    /// <summary> The unit the bar was last given, which the button of a product row adds in; empty is the base unit. </summary>
+    public static string Unit { get; set; } = "";
+»UNITS
 «VISITORS
 
     /// <summary> The cart filled before signing in; null when there is none. </summary>
@@ -235,7 +250,13 @@ public class ShoppingCartClient(HttpClient http)
 
     public async Task<ShoppingCart> ViewAsync(int cart) => await Read<ShoppingCart>(await http.GetAsync($"{Url}/{cart}/view"));
 
+«NOUNITS
     public async Task<ShoppingCart> SetAsync(int cart, int product, decimal quantity) => await Read<ShoppingCart>(await http.PutAsJsonAsync($"{Url}/{cart}/products/{product}", new { quantity }));
+»NOUNITS
+«UNITS
+    /// <summary> A unit the product has (its code) says the quantity is in that unit. </summary>
+    public async Task<ShoppingCart> SetAsync(int cart, int product, decimal quantity, string? unit = null) => await Read<ShoppingCart>(await http.PutAsJsonAsync($"{Url}/{cart}/products/{product}", unit is null ? (object)new { quantity } : new { quantity, unit }));
+»UNITS
 
     public async Task<ShoppingCart> RemoveAsync(int cart, int product) => await Read<ShoppingCart>(await http.DeleteAsync($"{Url}/{cart}/products/{product}"));
 
@@ -306,12 +327,22 @@ public class ShoppingCartClient(HttpClient http)
                     <tr @key="line.Product">
                         <td>@line.Number</td>
                         <td>@line.Description</td>
+«NOUNITS
                         <td><input type="number" min="0" aria-label="§QUANTITY @line.Number" value="@quantities[line.Product]" @onchange="e => Typed(line.Product, e)" /></td>
+»NOUNITS
+«UNITS
+                        <td><input type="number" min="0" aria-label="§QUANTITY @line.Number" value="@quantities[line.Product]" @onchange="e => Typed(line.Product, e)" />@if (line.Unit is not null){<span title="@line.Quantity"> @line.Unit</span>}</td>
+»UNITS
                         <td>@line.UnitPrice.ToString("N2")</td>
                         <td>@line.LineTotal.ToString("N2")</td>
                         <td>@line.Available</td>
                         <td>
+«NOUNITS
                             <button type="button" class="update" @onclick="() => ActAsync(async () => Show(await Client.SetAsync(cart.Id, line.Product, quantities[line.Product])))">§UPDATE</button>
+»NOUNITS
+«UNITS
+                            <button type="button" class="update" @onclick="() => ActAsync(async () => Show(await Client.SetAsync(cart.Id, line.Product, quantities[line.Product], line.Unit)))">§UPDATE</button>
+»UNITS
                             <button type="button" @onclick="() => ActAsync(async () => Show(await Client.RemoveAsync(cart.Id, line.Product)))">§REMOVE</button>
                         </td>
                     </tr>
@@ -323,6 +354,9 @@ public class ShoppingCartClient(HttpClient http)
     <p>
         <label>§NUMBER <input aria-label="§NUMBER" @bind="number" @bind:event="oninput" /></label>
         <label>§QUANTITY <input type="number" min="0" aria-label="§QUANTITY" @bind="quantity" /></label>
+«UNITS
+        <label>§UNITWORD <input size="6" aria-label="§UNITWORD" @bind="unit" @bind:event="oninput" /></label>
+»UNITS
         <button type="button" disabled="@string.IsNullOrWhiteSpace(number)" @onclick="AddNumberAsync">§ADD</button>
     </p>
     <fieldset>
@@ -379,6 +413,9 @@ public class ShoppingCartClient(HttpClient http)
 @code {
     private string search = "", number = "", text = "", message = "";
     private decimal quantity = 1;
+«UNITS
+    private string unit = "";
+»UNITS
     private List<ShoppingCustomer> customers = [];
     private ShoppingCart? cart;
     private ShoppingChoices choices = new([], []);
@@ -448,7 +485,12 @@ public class ShoppingCartClient(HttpClient http)
         cart = next;
         quantities.Clear();
         foreach (var line in next.Lines)
+«NOUNITS
             quantities[line.Product] = line.Quantity;
+»NOUNITS
+«UNITS
+            quantities[line.Product] = line.Unit is null ? line.Quantity : line.UnitQuantity ?? line.Quantity;
+»UNITS
     }
 
     private void Typed(int product, ChangeEventArgs e)
@@ -484,7 +526,12 @@ public class ShoppingCartClient(HttpClient http)
 
     private Task AddNumberAsync() => ActAsync(async () =>
     {
+«NOUNITS
         var result = await Client.QuickOrderAsync(cart!.Id, $"{number}\t{quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+»NOUNITS
+«UNITS
+        var result = await Client.QuickOrderAsync(cart!.Id, $"{number}\t{quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)}{(unit.Trim().Length > 0 ? " " + unit.Trim() : "")}");
+»UNITS
         Filled(result);
         if (result.Unmatched.Count == 0)
             number = "";
@@ -518,6 +565,9 @@ public class ShoppingCartClient(HttpClient http)
     </label>
     <label>§NUMBER <input aria-label="§NUMBER to add" @bind="number" @bind:event="oninput" /></label>
     <label>§QUANTITY <input type="number" min="0" aria-label="§QUANTITY to add" @bind="ShoppingCartClient.Quantity" /></label>
+«UNITS
+    <label>§UNITWORD <input size="6" aria-label="§UNITWORD to add" @bind="ShoppingCartClient.Unit" @bind:event="oninput" /></label>
+»UNITS
     <button type="button" class="add-to-cart-button" disabled="@(ShoppingCartClient.Chosen is null || string.IsNullOrWhiteSpace(number))" @onclick="AddAsync">§ADD</button>
     <a href="shopping-cart">§TITLE</a>
     <span role="status">@message</span>
@@ -541,7 +591,12 @@ public class ShoppingCartClient(HttpClient http)
         try
         {
             var cart = await Client.OpenAsync(ShoppingCartClient.Chosen!.Value);
+«NOUNITS
             var result = await Client.QuickOrderAsync(cart.Id, $"{number}\t{ShoppingCartClient.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+»NOUNITS
+«UNITS
+            var result = await Client.QuickOrderAsync(cart.Id, $"{number}\t{ShoppingCartClient.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)}{(ShoppingCartClient.Unit.Trim().Length > 0 ? " " + ShoppingCartClient.Unit.Trim() : "")}");
+»UNITS
             message = result.Unmatched.Count > 0 ? result.Unmatched[0].Reason : "§ADDED";
             if (result.Unmatched.Count == 0)
                 number = "";

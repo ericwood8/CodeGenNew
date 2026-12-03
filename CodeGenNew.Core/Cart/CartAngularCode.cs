@@ -16,10 +16,10 @@ public static class CartAngularCode
             }
             return source;
         }
-        text = Block(Block(Block(Block(Block(Block(text.Replace("\r\n", "\n"), "NOVISITORS", !plan.HasVisitors), "ORDERS", plan.HasOrders), "LISTS", plan.HasLists), "PERSON", plan.HasPerson), "STAFF", !plan.HasPerson), "VISITORS", plan.HasVisitors);
+        text = Block(Block(Block(Block(Block(Block(Block(Block(text.Replace("\r\n", "\n"), "NOUNITS", !plan.HasUnits), "UNITS", plan.HasUnits), "NOVISITORS", !plan.HasVisitors), "ORDERS", plan.HasOrders), "LISTS", plan.HasLists), "PERSON", plan.HasPerson), "STAFF", !plan.HasPerson), "VISITORS", plan.HasVisitors);
         return TemplateText.FillAll(text, [
             ("§ROUTE", plan.Route.TrimStart('/')), ("§BUYERS", plan.BuyerRoute.TrimStart('/')), ("§TITLE", CartScreens.Title), ("§CUSTOMERWORD", plan.BuyerWord), ("§FIND", CartScreens.FindCustomer), ("§CHOOSE", CartScreens.Choose),
-            ("§NUMBER", CartScreens.Number), ("§QUANTITY", CartScreens.Quantity), ("§ADDALL", CartScreens.AddAll), ("§ADDED", CartScreens.Added), ("§ADD", CartScreens.Add), ("§UPDATE", CartScreens.Update), ("§REMOVE", CartScreens.Remove),
+            ("§NUMBER", CartScreens.Number), ("§UNITWORD", CartScreens.Unit), ("§QUANTITY", CartScreens.Quantity), ("§ADDALL", CartScreens.AddAll), ("§ADDED", CartScreens.Added), ("§ADD", CartScreens.Add), ("§UPDATE", CartScreens.Update), ("§REMOVE", CartScreens.Remove),
             ("§PASTEHINT", CartScreens.PasteHint), ("§PASTEBUTTON", CartScreens.PasteButton), ("§PASTE", CartScreens.Paste), ("§NOTADDED", CartScreens.NotAdded), ("§ORDER", CartScreens.Order), ("§REORDER", CartScreens.Reorder),
             ("§LIST", CartScreens.SavedList), ("§CHECKOUT", CartScreens.Checkout), ("§TOTAL", CartScreens.Total), ("§EMPTY", CartScreens.Empty), ("§AVAILABLE", CartScreens.Available), ("§PRICE", CartScreens.UnitPrice),
             ("§LINETOTAL", CartScreens.LineTotal), ("§DESCRIPTION", CartScreens.Description), ("§NOMATCH", CartWords.NoMatch),
@@ -43,6 +43,9 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { switchMap } from 'rxjs';
 import { ShoppingCartService, cartProblem, rememberCustomer, rememberedCustomer, rememberedQuantity } from '§SERVICES/shopping-cart.service';
+«UNITS
+import { rememberedUnit } from '§SERVICES/shopping-cart.service';
+»UNITS
 
 /** On a product row: puts the product, in the quantity the bar was last given, in the chosen customer's open cart. */
 @Component({
@@ -61,7 +64,12 @@ export class AddToCartButtonComponent {
   add(): void {
     const customer = rememberedCustomer();
     if (!customer) { this.message = '§NOCUSTOMER'; return; }
+«NOUNITS
     this.service.open(customer).pipe(switchMap((cart) => this.service.set(cart.id, this.product, rememberedQuantity()))).subscribe({
+»NOUNITS
+«UNITS
+    this.service.open(customer).pipe(switchMap((cart) => this.service.set(cart.id, this.product, rememberedQuantity(), rememberedUnit()))).subscribe({
+»UNITS
       next: () => (this.message = '§ADDED'),
       error: (error) => (this.message = cartProblem(error))
     });
@@ -121,6 +129,11 @@ export interface CartLine {
   unitPrice: number;
   lineTotal: number;
   available: number | null;
+«UNITS
+  unit?: string | null;
+  unitQuantity?: number | null;
+  packPrice?: number | null;
+»UNITS
 }
 
 export interface Cart {
@@ -155,6 +168,17 @@ export function rememberedQuantity(): number {
 export function rememberQuantity(quantity: string) {
   try { localStorage.setItem('cartQuantity', quantity); } catch { /* storage unavailable: one is added */ }
 }
+«UNITS
+
+// the unit the bar was last given, which the button of a product row adds in
+export function rememberedUnit(): string | undefined {
+  try { return localStorage.getItem('cartUnit') || undefined; } catch { return undefined; }
+}
+
+export function rememberUnit(unit: string): void {
+  try { localStorage.setItem('cartUnit', unit.trim()); } catch { /* storage unavailable: the base unit is added */ }
+}
+»UNITS
 
 export function rememberedCustomer(): number | null {
   try { return Number(localStorage.getItem('cartCustomer')) || null; } catch { return null; }
@@ -210,7 +234,13 @@ export class ShoppingCartService {
 
   view(cart: number): Observable<Cart> { return this.http.get<Cart>(`${this.url}/${cart}/view`); }
 
+«NOUNITS
   set(cart: number, product: number, quantity: number): Observable<Cart> { return this.http.put<Cart>(`${this.url}/${cart}/products/${product}`, { quantity }); }
+»NOUNITS
+«UNITS
+  // a unit the product has (its code) says the quantity is in that unit
+  set(cart: number, product: number, quantity: number, unit?: string | null): Observable<Cart> { return this.http.put<Cart>(`${this.url}/${cart}/products/${product}`, unit ? { quantity, unit } : { quantity }); }
+»UNITS
 
   remove(cart: number, product: number): Observable<Cart> { return this.http.delete<Cart>(`${this.url}/${cart}/products/${product}`); }
 
@@ -278,6 +308,9 @@ export class ShoppingCartComponent implements OnInit {
   quantities: Record<number, number> = {};
   number = '';
   quantity = 1;
+«UNITS
+  unit = '';
+»UNITS
   text = '';
   unmatched: CartUnmatched[] = [];
   message = '';
@@ -332,7 +365,12 @@ export class ShoppingCartComponent implements OnInit {
 
   private show(cart: Cart): void {
     this.cart = cart;
+«NOUNITS
     this.quantities = Object.fromEntries(cart.lines.map((line) => [line.product, line.quantity]));
+»NOUNITS
+«UNITS
+    this.quantities = Object.fromEntries(cart.lines.map((line) => [line.product, line.unit ? (line.unitQuantity ?? line.quantity) : line.quantity]));
+»UNITS
   }
 
   // every action says what went wrong, and a refused one reads the cart again (its prices may have changed)
@@ -353,7 +391,12 @@ export class ShoppingCartComponent implements OnInit {
   };
 
   update(product: number): void {
+«NOUNITS
     this.act(this.service.set(this.cart!.id, product, Number(this.quantities[product])), (cart) => this.show(cart));
+»NOUNITS
+«UNITS
+    this.act(this.service.set(this.cart!.id, product, Number(this.quantities[product]), this.cart!.lines.find((line) => line.product === product)?.unit), (cart) => this.show(cart));
+»UNITS
   }
 
   removeLine(product: number): void {
@@ -361,7 +404,12 @@ export class ShoppingCartComponent implements OnInit {
   }
 
   addNumber(): void {
+«NOUNITS
     this.act(this.service.quickOrder(this.cart!.id, `${this.number}\t${this.quantity}`), (result) => {
+»NOUNITS
+«UNITS
+    this.act(this.service.quickOrder(this.cart!.id, `${this.number}\t${this.quantity}${this.unit.trim() ? ' ' + this.unit.trim() : ''}`), (result) => {
+»UNITS
       this.filled(result);
       if (result.unmatched.length === 0) this.number = '';
     });
@@ -434,7 +482,12 @@ export class ShoppingCartComponent implements OnInit {
       <tr *ngFor="let line of cart.lines">
         <td>{{ line.number }}</td>
         <td>{{ line.description }}</td>
+«NOUNITS
         <td><input type="number" min="0" [attr.aria-label]="'§QUANTITY ' + line.number" [(ngModel)]="quantities[line.product]" /></td>
+»NOUNITS
+«UNITS
+        <td><input type="number" min="0" [attr.aria-label]="'§QUANTITY ' + line.number" [(ngModel)]="quantities[line.product]" /><span *ngIf="line.unit" [title]="line.quantity"> {{ line.unit }}</span></td>
+»UNITS
         <td>{{ line.unitPrice | number: '1.2-2' }}</td>
         <td>{{ line.lineTotal | number: '1.2-2' }}</td>
         <td>{{ line.available }}</td>
@@ -449,6 +502,9 @@ export class ShoppingCartComponent implements OnInit {
   <p>
     <label>§NUMBER <input [(ngModel)]="number" /></label>
     <label>§QUANTITY <input type="number" min="0" [(ngModel)]="quantity" /></label>
+«UNITS
+    <label>§UNITWORD <input size="6" [(ngModel)]="unit" /></label>
+»UNITS
     <button type="button" [disabled]="!number.trim()" (click)="addNumber()">§ADD</button>
   </p>
   <fieldset>
@@ -496,6 +552,9 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs';
 import { ShoppingCartService, cartProblem, rememberCustomer, rememberQuantity, rememberedCustomer, rememberedQuantity } from '§SERVICES/shopping-cart.service';
+«UNITS
+import { rememberUnit, rememberedUnit } from '§SERVICES/shopping-cart.service';
+»UNITS
 
 /** Above the product list: puts an item, by its number, in a customer's open cart. */
 @Component({
@@ -514,6 +573,9 @@ import { ShoppingCartService, cartProblem, rememberCustomer, rememberQuantity, r
       </label>
       <label>§NUMBER <input [(ngModel)]="number" /></label>
       <label>§QUANTITY <input type="number" min="0" [(ngModel)]="quantity" (ngModelChange)="typed()" /></label>
+«UNITS
+      <label>§UNITWORD <input size="6" [(ngModel)]="unit" (ngModelChange)="typedUnit()" /></label>
+»UNITS
       <button type="button" [disabled]="!customer || !number.trim()" (click)="add()">§ADD</button>
       <a routerLink="/shopping-cart">§TITLE</a>
       <span *ngIf="message" role="status">{{ message }}</span>
@@ -524,6 +586,9 @@ export class AddToCartBarComponent implements OnInit {
   customer: number | null = rememberedCustomer();
   number = '';
   quantity = rememberedQuantity();
+«UNITS
+  unit = rememberedUnit() ?? '';
+»UNITS
   message = '';
 
   constructor(private service: ShoppingCartService) { }
@@ -545,10 +610,21 @@ export class AddToCartBarComponent implements OnInit {
   typed(): void {
     rememberQuantity(String(this.quantity));
   }
+«UNITS
+
+  typedUnit(): void {
+    rememberUnit(this.unit);
+  }
+»UNITS
 
   add(): void {
     this.message = '';
+«NOUNITS
     this.service.open(this.customer!).pipe(switchMap((cart) => this.service.quickOrder(cart.id, `${this.number}\t${this.quantity}`))).subscribe({
+»NOUNITS
+«UNITS
+    this.service.open(this.customer!).pipe(switchMap((cart) => this.service.quickOrder(cart.id, `${this.number}\t${this.quantity}${this.unit.trim() ? ' ' + this.unit.trim() : ''}`))).subscribe({
+»UNITS
       next: (result) => {
         this.message = result.unmatched.length > 0 ? result.unmatched[0].reason : '§ADDED';
         if (result.unmatched.length === 0) this.number = '';
