@@ -60,9 +60,8 @@ CREATE TABLE ShopShipmentItem (
     Quantity INTEGER NOT NULL CHECK (Quantity > 0),
     UNIQUE (ShopShipmentId, ShopOrderLineId)
 );
-INSERT INTO ShopBuyer (Name, Email) VALUES ('Ann Electric', 'Ann@Example.test'), ('Bob Wiring', 'bob@example.test'), ('No Mail Co', NULL);
+INSERT INTO ShopBuyer (Name, Email) VALUES ('Bob Wiring', 'bob@example.test'), ('Ann Electric', 'Ann@Example.test'), ('No Mail Co', NULL);
 INSERT INTO ShopProduct (ItemNumber, Description, ListPrice) VALUES ('WIRE-1', 'Wire 12 AWG', 1.50), ('BOLT-1', 'Bolt', 0.25);
-INSERT INTO ShopOrder (ShopBuyerId, Status, CurrencyCode, PlacedOn, Total) VALUES (1, 'placed', 'USD', '2026-11-20 09:30:00', 40.00), (2, 'shipped', 'USD', '2026-11-18 14:00:00', 15.00);
-INSERT INTO ShopOrderLine (ShopOrderId, ShopProductId, ItemNumber, Description, Quantity, UnitPrice) VALUES (1, 1, 'WIRE-1', 'Wire 12 AWG', 20, 1.50), (1, 2, 'BOLT-1', 'Bolt', 40, 0.25), (2, 1, 'WIRE-1', 'Wire 12 AWG', 10, 1.50);
-INSERT INTO ShopShipment (ShopOrderId, Carrier, TrackingNumber, ShippedOn, Status) VALUES (2, 'UPS', '1Z999', '2026-11-19 10:00:00', 'shipped');
-INSERT INTO ShopShipmentItem (ShopShipmentId, ShopOrderLineId, Quantity) VALUES (1, 3, 10);
+INSERT INTO ShopOrder (ShopBuyerId, Status, CurrencyCode, PlacedOn, Total) VALUES (1, 'shipped', 'USD', '2026-11-18 14:00:00', 15.00), (2, 'placed', 'USD', '2026-11-20 09:30:00', 40.00);
+INSERT INTO ShopOrderLine (ShopOrderId, ShopProductId, ItemNumber, Description, Quantity, UnitPrice) VALUES (1, 1, 'WIRE-1', 'Wire 12 AWG', 10, 1.50), (2, 1, 'WIRE-1', 'Wire 12 AWG', 20, 1.50), (2, 2, 'BOLT-1', 'Bolt', 40, 0.25);
+INSERT INTO ShopShipment (ShopOrderId, Carrier, TrackingNumber, ShippedOn, Status) VALUES (1, 'UPS', '1Z999', '2026-11-19 10:00:00', 'shipped');

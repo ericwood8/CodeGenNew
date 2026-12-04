@@ -36,7 +36,7 @@ public static class DatabaseShapeDetector
         {
             foreach (var s in TableShapeDetector.Of(table, project))
                 yield return new(table.TableName, s);
-            foreach (var s in new[] { Polymorphic(table, database, project), Quotes(table, database, project), Requests(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Cart(table, database, project), SavedList(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Shipments(table, database, project), Packing(table, database, project), Lots(table, database, project), Identifiers(table, database, project), PackLevels(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
+            foreach (var s in new[] { Polymorphic(table, database, project), Quotes(table, database, project), OrderTrack(table, database, project), Requests(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Cart(table, database, project), SavedList(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Shipments(table, database, project), Packing(table, database, project), Lots(table, database, project), Identifiers(table, database, project), PackLevels(table, database, project), Relations(table, database, project), Classifications(table, database, project), Facets(table, database, project), ProductDocuments(table, database, project), PopularLines(table, database, project), FeaturedFlag(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
                 Approval(table, database, project), RateDocument(table, database, project), DocumentTotals(table, database, project) })
                 if (s is not null)
                     yield return new(table.TableName, s);
@@ -196,6 +196,21 @@ public static class DatabaseShapeDetector
         var problems = Core.Cart.CartPlan.Problems(database, listed).Where(p => !p.EndsWith("AccessMode=Ef.", StringComparison.Ordinal)).ToList();
         string why = $"{table.TableName} and {table.TableName}Item look like a cart (name the order tables too as CartOrderTable and CartOrderLineTable for checkout and reorder)";
         return new ShapeSuggestion("Shopping cart", "CartTable", table.TableName, problems.Count == 0, problems.Count == 0 ? why : $"{why}, but {problems[0]}");
+    }
+
+    private static readonly string[] OrderTrackEmailNames = ["Email", "EmailAddress", "BillingEmailAddress", "ContactEmail", "PrimaryEmail"];
+
+    /// <summary> The customer table of a cart with order tables that has an email column: a guest can track an order by its number and that email. </summary>
+    private static ShapeSuggestion? OrderTrack(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (Core.Cart.OrderTrackPlan.IsListed(project) || Core.Cart.CartPlan.For(database, project) is not { Orders: not null } cart || !cart.BuyerTable.TableName.EqualsIgnoreCase(table.TableName))
+            return null;
+        var email = OrderTrackEmailNames.Select(n => table.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(n) && c.IsStringColumn)).FirstOrDefault(c => c is not null);
+        if (email is null)
+            return null;
+        var problems = Core.Cart.OrderTrackPlan.Problems(database, project.WithOverrides([new("OrderTrackEmail", email.Name)]));
+        string why = $"{table.TableName}.{email.Name} holds the email of the customer of an order, so a guest can track an order with its number and that email (GET order-track and a Track Order page)";
+        return new ShapeSuggestion("Guest order tracking", "OrderTrackEmail", email.Name, problems.Count == 0, problems.Count == 0 ? why : $"{why}, but {problems[0]}");
     }
 
     /// <summary> A buyer's saved lists, in a database that has a cart: a table named *List with an *ListItem table of products and quantities. </summary>
@@ -400,6 +415,48 @@ public static class DatabaseShapeDetector
         return Payment("FacetTables", "Catalog search with facets", table.TableName, $"{name.Name} and {value.Name} per product look like the attributes of a catalog (voltage, size, material) that can be counted as facets", p => CatalogPlan.Problems(database, p), table.TableName, project, project.FacetTables);
     }
 
+    private static IEnumerable<CatalogShape> Catalogs(DatabaseModel database, ProjectSettings project) =>
+        CatalogPlan.Entries(project).Select(e => CatalogPlan.Resolve(e, project, database, out _)).OfType<CatalogShape>();
+
+    private static bool PointsAt(TableModel table, TableModel product) =>
+        table.ForeignKeys.Count(f => f.ReferencingColumns.Count == 1 && f.ReferencedTable.EqualsIgnoreCase(product.TableName)) == 1;
+
+    /// <summary> A document table of a catalog: one foreign key to the product table, a text name and a text link. Listed on the product page. </summary>
+    private static ShapeSuggestion? ProductDocuments(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (CatalogDocumentPlan.IsDocumentTable(table.TableName, project) || CatalogPlan.IsAttributeTable(table.TableName, project) || table.PrimaryKeyColumns is not [{ IsIntegerColumn: true }])
+            return null;
+        if (Catalogs(database, project).FirstOrDefault(c => PointsAt(table, c.Product)) is not { } catalog)
+            return null;
+        var name = FindColumn(table.Columns, CatalogDocumentPlan.NameColumns, c => c.IsStringColumn && !c.IsNullable);
+        var url = FindColumn(table.Columns, CatalogDocumentPlan.UrlColumns, c => c.IsStringColumn);
+        if (name is null || url is null)
+            return null;
+        return Payment("ProductDocuments", "Product documents", table.TableName, $"{name.Name} and {url.Name} per product of {catalog.Product.TableName} look like spec sheets and guides, listed on the product page", p => CatalogDocumentPlan.Problems(database, p), table.TableName, project, project.ProductDocuments);
+    }
+
+    /// <summary> Lines of a product table of a catalog with a quantity: the quantity sold makes a product popular on the storefront home. </summary>
+    private static ShapeSuggestion? PopularLines(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (project.PopularFrom.Length > 0 || CatalogPlan.IsAttributeTable(table.TableName, project) || CatalogDocumentPlan.IsDocumentTable(table.TableName, project) || table.PrimaryKeyColumns is not [{ IsIntegerColumn: true }])
+            return null;
+        if (Catalogs(database, project).FirstOrDefault(c => PointsAt(table, c.Product)) is not { } catalog || FindColumn(table.Columns, ["Quantity", "Qty"], c => !c.IsNullable && (c.IsNumericColumn || c.IsIntegerColumn) && !c.IsBooleanColumn) is not { } quantity)
+            return null;
+        var listed = project.WithOverrides([new("StorefrontHome", "true"), new("PopularFrom", table.TableName)]);
+        string? problem = CatalogHomePlan.Problems(database, listed).FirstOrDefault(p => p.StartsWith("PopularFrom", StringComparison.Ordinal));
+        string why = $"{table.TableName}.{quantity.Name} per product of {catalog.Product.TableName} says which products sell most, for the popular strip of the storefront home (StorefrontHome=true)";
+        return new ShapeSuggestion("Popular products", "PopularFrom", table.TableName, problem is null, problem is null ? why : $"{why}, but {problem}");
+    }
+
+    /// <summary> A yes or no column named IsFeatured on the product table of a catalog: the featured strip of the storefront home. </summary>
+    private static ShapeSuggestion? FeaturedFlag(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (project.FeaturedColumn.Length > 0 || Catalogs(database, project).FirstOrDefault(c => c.Product.TableName.EqualsIgnoreCase(table.TableName)) is not { } catalog
+            || FindColumn(table.Columns, ["IsFeatured", "Featured"], c => c.IsBooleanColumn) is not { } flag)
+            return null;
+        return new ShapeSuggestion("Featured products", "FeaturedColumn", flag.Name, true, $"{table.TableName}.{flag.Name} marks the featured products of the catalog for the storefront home (StorefrontHome=true; a category table with the same column marks the featured categories)");
+    }
+
     /// <summary> A stock level table: a key to an item, a quantity on hand and a quantity reserved, with a ledger table (Kind, Quantity) and a table of holds (Quantity, Status, ExpiresOn) beside it. </summary>
     private static ShapeSuggestion? Stock(TableModel table, DatabaseModel database, ProjectSettings project)
     {
@@ -547,6 +604,30 @@ public static class DatabaseShapeDetector
             return null;
         string why = $"{table.TableName} records how many of the base unit each unit of an item holds: a unit holds more than zero, an item has a unit once and one base unit, and a convert route turns a quantity in one unit into another";
         return new ShapeSuggestion("Units of measure", "UnitTables", table.TableName, problem is null, problem is null ? why : $"{why}, but {problem}");
+    }
+
+    /// <summary> A table named like a relation between items (<c>ItemRelation</c>, <c>RelatedItem</c>) with two keys to one item table that cannot be NULL. </summary>
+    private static ShapeSuggestion? Relations(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (ClassifyPlan.IsRelation(table.TableName, project) || !(table.TableName.ContainsIgnoreCase("Relation") || table.TableName.ContainsIgnoreCase("Related")))
+            return null;
+        ClassifyPlan.ResolveRelation(table, project, out string? problem);
+        if (problem is not null && table.ForeignKeys.Count(f => f.ReferencingColumns.Count == 1) < 2)
+            return null;
+        string why = $"{table.TableName} pairs an item with a related item: an item is never related to itself and a pair and kind is recorded once";
+        return new ShapeSuggestion("Related items", "RelationTables", table.TableName, problem is null, problem is null ? why : $"{why}, but {problem}");
+    }
+
+    /// <summary> A table named like the classification of items (<c>ItemClassification</c>) with a key to an item and a key to a category table that has a text code. </summary>
+    private static ShapeSuggestion? Classifications(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (ClassifyPlan.IsLink(table.TableName, project) || !table.TableName.ContainsIgnoreCase("Classification"))
+            return null;
+        ClassifyPlan.ResolveLink(table, project, database, out string? problem);
+        if (problem is not null && table.ForeignKeys.Count(f => f.ReferencingColumns.Count == 1) < 2)
+            return null;
+        string why = $"{table.TableName} puts an item in a category: the category table answers the items in a category with that code and in every category under it";
+        return new ShapeSuggestion("Classification of items", "ClassificationTables", table.TableName, problem is null, problem is null ? why : $"{why}, but {problem}");
     }
 
     /// <summary> A document line with a key to a tax category table, a tax rate, a taxable amount and a tax amount. </summary>

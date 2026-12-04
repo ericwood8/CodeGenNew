@@ -175,6 +175,27 @@ public sealed class TableShapes
     /// <summary> The table as a saved list table or its item table (<c>SavedListTables</c>). </summary>
     public SavedListTableShape? SavedList => Shape<SavedListTableShape>();
 
+    /// <summary> The table as the product table of a catalog (<c>FacetTables</c>): the routes and screens of its facets, category chips, compare, suggest, product page and storefront home. </summary>
+    public CatalogProductShape? CatalogProduct => Shape<CatalogProductShape>();
+
+    /// <summary> The table as the attribute table of a catalog (<c>FacetTables</c>): the name and value rows read back as facets. </summary>
+    public CatalogAttributeShape? CatalogAttribute => Shape<CatalogAttributeShape>();
+
+    /// <summary> The table as the category tree of a catalog's product table (<c>FacetListControls</c>): the chips, the menu and the path of a product page. </summary>
+    public CatalogCategoryShape? CatalogCategory => Shape<CatalogCategoryShape>();
+
+    /// <summary> The table as the documents of the products of a catalog (<c>ProductDocuments</c>): spec sheets and guides listed on the product page. </summary>
+    public CatalogDocumentShape? CatalogDocument => Shape<CatalogDocumentShape>();
+
+    /// <summary> The table as the lines whose quantity makes a product popular on the storefront home (<c>PopularFrom</c>). </summary>
+    public CatalogPopularShape? CatalogPopular => Shape<CatalogPopularShape>();
+
+    /// <summary> The table as the order table a guest tracks (<c>OrderTrackEmail</c>). </summary>
+    public OrderTrackedShape? OrderTracked => Shape<OrderTrackedShape>();
+
+    /// <summary> The table as the customer table whose email a guest gives to track an order (<c>OrderTrackEmail</c>). </summary>
+    public OrderTrackCustomerShape? OrderTrackCustomer => Shape<OrderTrackCustomerShape>();
+
     /// <summary> The table as a polymorphic link table: a type and an id that name a row of any of several tables (<c>PolymorphicLinks</c>). </summary>
     public LinkShape? Link => Shape<LinkShape>();
 
@@ -221,8 +242,9 @@ public sealed class TableShapes
     }
 
     private static readonly Type[] Known = [typeof(SoftDeleteShape), typeof(QueueShape), typeof(InboundShape), typeof(TokenShape), typeof(UsageShape), typeof(LogShape), typeof(TreeShape), typeof(ContentShape), typeof(AssetShape), typeof(EffectiveShape), typeof(DefaultRowShape), typeof(ExtensionShape), typeof(TaxLineShape), typeof(NameActiveShape), typeof(TenantOwnedShape), typeof(JunctionShape), typeof(UserTableShape), typeof(OwnerLinkShape), typeof(OwnerColumnShape), typeof(TenantTableShape),
-        typeof(RateShape), typeof(ShipmentShape), typeof(PackingShape), typeof(PackingContentOf), typeof(LotShape), typeof(LotSerialOf), typeof(IdentifierShape), typeof(RelationShape), typeof(ClassifyShape), typeof(UnitShape), typeof(QuoteShape), typeof(QuoteLineOf), typeof(RfqShape), typeof(PriceListShape), typeof(PriceListHeadShape), typeof(SingleRowShape), typeof(TemporalShape), typeof(KeySequenceShape)];
-    private static readonly Type[] NeedDatabase = [typeof(TenantMembershipShape), typeof(ApprovalTableShape), typeof(ApprovalSide), typeof(SnapshotShape), typeof(RateDocumentShape), typeof(PartyRootShape), typeof(PartyIdentifierShape), typeof(ManufacturerNumberShape), typeof(ManufacturerNumberListShape), typeof(OrderQuantityShape), typeof(OrderRuleProductShape), typeof(CartTableShape), typeof(SavedListTableShape),
+        typeof(RateShape), typeof(ShipmentShape), typeof(PackingShape), typeof(PackingContentOf), typeof(LotShape), typeof(LotSerialOf), typeof(IdentifierShape), typeof(RelationShape), typeof(ClassifyShape), typeof(UnitShape), typeof(QuoteShape), typeof(QuoteLineOf), typeof(RfqShape), typeof(PriceListShape), typeof(PriceListHeadShape), typeof(SingleRowShape), typeof(TemporalShape), typeof(KeySequenceShape),
+        typeof(BankAccountShape), typeof(InstallmentShape), typeof(DueDateShape), typeof(LedgerShape), typeof(StockShape), typeof(StockLedgerOf)];
+    private static readonly Type[] NeedDatabase = [typeof(TenantMembershipShape), typeof(ApprovalTableShape), typeof(ApprovalSide), typeof(SnapshotShape), typeof(RateDocumentShape), typeof(PartyRootShape), typeof(PartyIdentifierShape), typeof(ManufacturerNumberShape), typeof(ManufacturerNumberListShape), typeof(OrderQuantityShape), typeof(OrderRuleProductShape), typeof(CartTableShape), typeof(SavedListTableShape), typeof(CatalogProductShape), typeof(CatalogAttributeShape), typeof(CatalogCategoryShape), typeof(CatalogDocumentShape), typeof(CatalogPopularShape), typeof(OrderTrackedShape), typeof(OrderTrackCustomerShape),
         typeof(LinkShape), typeof(LinkedShape), typeof(ArchiveJob), typeof(PartitionJob), typeof(TaxCategoryShape), typeof(PermissionTableShape), typeof(FeatureTableShape), typeof(SubscriptionModel), typeof(SubscriptionPlanShape),
         typeof(PlanLimitModel)];
 
@@ -318,6 +340,20 @@ public sealed class TableShapes
             return OrderQuantityPlan.All(database, _project).Where(s => IsThis(s.Product)).ToList() is { Count: > 0 } lines ? new OrderRuleProductShape(lines) : null;
         if (shape == typeof(CartTableShape))
             return Cart.CartPlan.For(database, _project) is { } cart && (IsThis(cart.Cart) || IsThis(cart.Item)) ? new CartTableShape(cart, IsThis(cart.Item)) : null;
+        if (shape == typeof(CatalogProductShape))
+            return Catalog.CatalogPlan.ForProduct(_table, _project, database) is { } catalog ? new CatalogProductShape(catalog) : null;
+        if (shape == typeof(CatalogAttributeShape))
+            return Catalog.CatalogPlan.Entries(_project).Select(e => Catalog.CatalogPlan.Resolve(e, _project, database, out _)).FirstOrDefault(c => c is not null && IsThis(c.Attributes)) is { } attributes ? new CatalogAttributeShape(attributes) : null;
+        if (shape == typeof(CatalogCategoryShape))
+            return Catalog.CatalogPlan.Entries(_project).Select(e => Catalog.CatalogPlan.Resolve(e, _project, database, out _)).FirstOrDefault(c => c?.Category is { } tree && IsThis(tree.Table)) is { } chipped ? new CatalogCategoryShape(chipped) : null;
+        if (shape == typeof(CatalogDocumentShape))
+            return Catalog.CatalogPlan.Entries(_project).Select(e => Catalog.CatalogPlan.Resolve(e, _project, database, out _)).FirstOrDefault(c => c?.Page?.Documents is { } docs && IsThis(docs.Table)) is { } documented ? new CatalogDocumentShape(documented) : null;
+        if (shape == typeof(CatalogPopularShape))
+            return Catalog.CatalogPlan.Entries(_project).Select(e => Catalog.CatalogPlan.Resolve(e, _project, database, out _)).FirstOrDefault(c => c?.Home?.Popular is { } popular && IsThis(popular.Table)) is { } popularFor ? new CatalogPopularShape(popularFor) : null;
+        if (shape == typeof(OrderTrackCustomerShape))
+            return Cart.OrderTrackPlan.For(database, _project) is { } trackCustomer && IsThis(trackCustomer.BuyerTable) ? new OrderTrackCustomerShape(trackCustomer) : null;
+        if (shape == typeof(OrderTrackedShape))
+            return Cart.OrderTrackPlan.For(database, _project) is { } track && IsThis(track.Orders.Table) ? new OrderTrackedShape(track) : null;
         if (shape == typeof(SavedListTableShape))
             return Cart.CartPlan.For(database, _project)?.Lists is { } lists && (IsThis(lists.List) || IsThis(lists.Item)) ? new SavedListTableShape(lists, IsThis(lists.Item)) : null;
         if (shape == typeof(LinkShape)) return PolymorphicPlan.LinkOf(_table, _project, database);
@@ -373,6 +409,27 @@ public sealed record OrderRuleProductShape(IReadOnlyList<OrderQuantityShape> Lin
 
 /// <summary> The table is the cart of <see cref="Cart"/>, or (<see cref="IsLine"/>) its line table. </summary>
 public sealed record CartTableShape(Cart.CartShape Cart, bool IsLine);
+
+/// <summary> The table is the product table of the catalog in <see cref="Catalog"/>. </summary>
+public sealed record CatalogProductShape(Catalog.CatalogShape Catalog);
+
+/// <summary> The table is the attribute table of the catalog in <see cref="Catalog"/>. </summary>
+public sealed record CatalogAttributeShape(Catalog.CatalogShape Catalog);
+
+/// <summary> The table is the category tree of the catalog in <see cref="Catalog"/>. </summary>
+public sealed record CatalogCategoryShape(Catalog.CatalogShape Catalog);
+
+/// <summary> The table holds the documents of the products of the catalog in <see cref="Catalog"/>. </summary>
+public sealed record CatalogDocumentShape(Catalog.CatalogShape Catalog);
+
+/// <summary> The table holds the lines that make the products of the catalog in <see cref="Catalog"/> popular. </summary>
+public sealed record CatalogPopularShape(Catalog.CatalogShape Catalog);
+
+/// <summary> The table is the customer table whose email <see cref="Track"/> checks. </summary>
+public sealed record OrderTrackCustomerShape(Cart.OrderTrackShape Track);
+
+/// <summary> The table is the order table that <see cref="Track"/> finds by number and customer email. </summary>
+public sealed record OrderTrackedShape(Cart.OrderTrackShape Track);
 
 /// <summary> The table is a saved list table, or (<see cref="IsItem"/>) its item table. </summary>
 public sealed record SavedListTableShape(Cart.SavedListShape Lists, bool IsItem);

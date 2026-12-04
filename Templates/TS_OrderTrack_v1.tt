@@ -1,0 +1,21 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Cart" #>
+<#
+    // ==========================================================================================
+    // Generates: the guest Track Order component and its spec   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with OrderTrackEmail.
+    // ==========================================================================================
+    if (OrderTrackPlan.For(Database, Project) is not null)
+    {
+#>
+@@@FILE src/app/<#= Project.ComponentsFolder #>/<#= OrderTrackScreens.AngularStem #>/<#= OrderTrackScreens.AngularStem #>.component.ts@@@
+<#= OrderTrackScreens.AngularComponent() #>
+@@@FILE src/app/<#= Project.ComponentsFolder #>/<#= OrderTrackScreens.AngularStem #>/<#= OrderTrackScreens.AngularStem #>.component.spec.ts@@@
+<#= OrderTrackScreens.AngularSpec() #>
+<#
+    }
+#>

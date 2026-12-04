@@ -1,0 +1,23 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Cart" #>
+<#
+    // ==========================================================================================
+    // Generates: the guest Track Order page, its api module and its test   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with OrderTrackEmail.
+    // ==========================================================================================
+    if (OrderTrackPlan.For(Database, Project) is not null)
+    {
+#>
+@@@FILE src/<#= Project.ApiFolder #>/<#= OrderTrackScreens.ReactApiName #>.ts@@@
+<#= OrderTrackScreens.ReactApi() #>
+@@@FILE src/<#= Project.PagesFolder #>/<#= OrderTrackScreens.ReactPageName #>.tsx@@@
+<#= OrderTrackScreens.ReactPage(Project.ApiFolder) #>
+@@@FILE src/<#= Project.PagesFolder #>/__tests__/<#= OrderTrackScreens.ReactPageName #>.test.tsx@@@
+<#= OrderTrackScreens.ReactTest(Project.ApiFolder) #>
+<#
+    }
+#>

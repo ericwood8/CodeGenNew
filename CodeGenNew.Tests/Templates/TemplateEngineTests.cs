@@ -411,14 +411,14 @@ public class TemplateCatalogTests
         Assert.AreEqual(23, groups["SP"]);
         Assert.AreEqual(39, groups["API"]);
         Assert.AreEqual(27, groups["CS"]);
-        Assert.AreEqual(31, groups["TS"]);
+        Assert.AreEqual(32, groups["TS"]);
         Assert.AreEqual(28, groups["WinUI3"]);
         Assert.AreEqual(2, groups["FS"]);
         Assert.AreEqual(5, groups["MD"]);
-        Assert.AreEqual(30, groups["TSX"]);
+        Assert.AreEqual(31, groups["TSX"]);
         Assert.AreEqual(1, groups["PROTO"]);
         Assert.AreEqual(53, groups["RS"]);
-        Assert.AreEqual(35, groups["BLZ"]);
+        Assert.AreEqual(37, groups["BLZ"]);
         Assert.AreEqual(45, groups["PY"]);
         Assert.IsTrue(offered.All(t => !t.IsSuperseded));
     }

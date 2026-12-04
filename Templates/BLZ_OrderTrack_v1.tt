@@ -1,0 +1,21 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Cart" #>
+<#
+    // ==========================================================================================
+    // Generates: Pages/TrackOrder.razor and Services/OrderTrackClient.cs   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with OrderTrackEmail.
+    // ==========================================================================================
+    if (OrderTrackPlan.For(Database, Project) is not null)
+    {
+#>
+@@@FILE Pages/<#= OrderTrackScreens.BlazorPage #>.razor@@@
+<#= OrderTrackScreens.BlazorPageText(BlazorNames.Namespace(Project)) #>
+@@@FILE Services/<#= OrderTrackScreens.BlazorClient #>.cs@@@
+<#= OrderTrackScreens.BlazorClientText(BlazorNames.Namespace(Project)) #>
+<#
+    }
+#>

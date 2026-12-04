@@ -1,0 +1,19 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Cart" #>
+<#
+    // ==========================================================================================
+    // Generates: TrackOrderTests.cs   (the output folder is the Blazor page test project)   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with OrderTrackEmail and BlazorTests.
+    // ==========================================================================================
+    if (OrderTrackPlan.For(Database, Project) is not null)
+    {
+#>
+@@@FILE <#= OrderTrackScreens.BlazorPage #>Tests.cs@@@
+<#= OrderTrackScreens.BlazorTestText(BlazorNames.Namespace(Project)) #>
+<#
+    }
+#>

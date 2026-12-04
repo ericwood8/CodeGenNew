@@ -90,6 +90,9 @@
         Line($"import {{ {CatalogHomeAngular.HomeClass} }} from './{componentsFolder}/{CatalogHomeAngular.HomeStem}/{CatalogHomeAngular.HomeStem}.component';");
     if (home is { Manufacturers: true })
         Line($"import {{ {CatalogHomeAngular.ManufacturersClass} }} from './{componentsFolder}/{CatalogHomeAngular.ManufacturersStem}/{CatalogHomeAngular.ManufacturersStem}.component';");
+    bool tracking = OrderTrackPlan.For(Database, Project) is not null;   // OrderTrackEmail: the guest Track Order page
+    if (tracking)
+        Line($"import {{ {OrderTrackScreens.AngularClass} }} from './{componentsFolder}/{OrderTrackScreens.AngularStem}/{OrderTrackScreens.AngularStem}.component';");
     foreach (var t in junctions)
         Line($"import {{ {JunctionPlan.AngularClass(t.TableName)} }} from './{componentsFolder}/{JunctionPlan.AngularStem(t.TableName)}/{JunctionPlan.AngularStem(t.TableName)}.component';");
     if (membersScreen)
@@ -133,6 +136,8 @@
         Line($"  {{ path: '{CartScreens.Path}', label: '{CartScreens.Title}', component: ShoppingCartComponent }},");
     if (cart is { HasQuickPage: true })
         Line($"  {{ path: '{CartScreens.QuickPath}', label: '{CartScreens.QuickTitle}', component: QuickOrderComponent }},");
+    if (tracking)
+        Line($"  {{ path: '{OrderTrackScreens.Path}', label: '{OrderTrackScreens.Title}', component: {OrderTrackScreens.AngularClass} }},");
     foreach (var t in screens)
         if (Replaced(t))
             Line($"  {{ path: '{ScreenNames.Route(t.TableName)}', label: '{ScreenNames.Label(t.TableName)}', {ODataLoad(t)}{RolesOf(t)}{FeatureOf(t)} }},");
@@ -188,6 +193,8 @@
     Line("export const routes: Routes = [");
     if (auth)
         Line("  { path: 'login', component: LoginComponent },");
+    if (tracking)
+        Line($"  {{ path: '{OrderTrackScreens.Path}', component: {OrderTrackScreens.AngularClass} }},   // no sign-in: a guest tracks an order (OrderTrackEmail)");
     if (cart is { HasVisitors: true })
         Line($"  {{ path: '{CartScreens.ShopPath}', component: ShopComponent }},   // no sign-in: the visitor's cart (CartAnonymous)");
     Line("  { path: '', pathMatch: 'full', redirectTo: screens[0].path },");

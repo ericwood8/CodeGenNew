@@ -1761,3 +1761,31 @@ GO
 IF COL_LENGTH('dbo.Quotation', 'PurchaseOrderId') IS NULL
     ALTER TABLE dbo.Quotation ADD PurchaseOrderId INT NULL CONSTRAINT FK_Quotation_Order REFERENCES dbo.PurchaseOrder (PurchaseOrderId);
 GO
+
+-- 51. The storefront of the catalog: the product's category, the featured flags of the products and the categories, the documents of a product and the lines that say which products sell (StorefrontHome with FeaturedColumn=IsFeatured and PopularFrom=ProductOrderLine, ProductDocuments=ProductDocument)
+IF COL_LENGTH('dbo.Product', 'CategoryId') IS NULL
+    ALTER TABLE dbo.Product ADD CategoryId INT NULL CONSTRAINT FK_Product_Category REFERENCES dbo.Category (CategoryId);
+GO
+IF COL_LENGTH('dbo.Product', 'IsFeatured') IS NULL
+    ALTER TABLE dbo.Product ADD IsFeatured BIT NOT NULL CONSTRAINT DF_Product_IsFeatured DEFAULT 0;
+GO
+IF COL_LENGTH('dbo.Category', 'IsFeatured') IS NULL
+    ALTER TABLE dbo.Category ADD IsFeatured BIT NOT NULL CONSTRAINT DF_Category_IsFeatured DEFAULT 0;
+GO
+IF OBJECT_ID('dbo.ProductDocument', 'U') IS NULL
+CREATE TABLE dbo.ProductDocument (
+    ProductDocumentId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ProductDocument PRIMARY KEY,
+    ProductId INT NOT NULL CONSTRAINT FK_ProductDocument_Product REFERENCES dbo.Product (ProductId),
+    Name VARCHAR(120) NOT NULL,
+    Url VARCHAR(500) NOT NULL,
+    Kind VARCHAR(30) NULL
+);
+GO
+IF OBJECT_ID('dbo.ProductOrderLine', 'U') IS NULL
+CREATE TABLE dbo.ProductOrderLine (
+    ProductOrderLineId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ProductOrderLine PRIMARY KEY,
+    ProductId INT NOT NULL CONSTRAINT FK_ProductOrderLine_Product REFERENCES dbo.Product (ProductId),
+    Quantity INT NOT NULL CONSTRAINT CK_ProductOrderLine_Quantity CHECK (Quantity > 0),
+    SoldOn DATE NOT NULL CONSTRAINT DF_ProductOrderLine_SoldOn DEFAULT CAST(GETDATE() AS DATE)
+);
+GO

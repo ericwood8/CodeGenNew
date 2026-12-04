@@ -1,0 +1,15 @@
+# the guest Track Order page in every web front end: python matrix_check.py TrackShop --settings-file Matrix/order_track.settings --frontend
+@schema=order_track
+@stack=api,python,rust,blazor,react
+CartTable=ShopCart
+CartOrderTable=ShopOrder
+CartOrderLineTable=ShopOrderLine
+ShipmentTables=ShopShipment:ShopShipmentItem
+CarrierTrackingUrls=UPS=https://track.example.test/?n={number}
+OrderTrackEmail=Email
+AccessMode=Ef
+ApiTests=true
+BlazorTests=true
+PythonTests=true
+RustTests=true
+ReactTests=true

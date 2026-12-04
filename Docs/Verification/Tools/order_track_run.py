@@ -32,31 +32,31 @@ def checks(stack, base):
 
     client = httpx.Client(base_url=base, timeout=120)
 
-    reply = client.get(ROUTE, params={"number": "1", "email": "ann@example.test"})
+    reply = client.get(ROUTE, params={"number": "2", "email": "ann@example.test"})
     body = reply.json() if reply.status_code == 200 else {}
-    check("the number and the email (in either case) answer the order", reply.status_code == 200 and body.get("number") == "1" and body.get("status") == "placed" and body.get("currency") == "USD" and float(body.get("total", 0)) == 40, reply.text)
+    check("the number and the email (in either case) answer the order", reply.status_code == 200 and body.get("number") == "2" and body.get("status") == "placed" and body.get("currency") == "USD" and float(body.get("total", 0)) == 40, reply.text)
     check("the answer has the lines in order with their description, quantity and price", [(l["description"], float(l["quantity"]), float(l["unitPrice"])) for l in body.get("lines", [])] == [("Wire 12 AWG", 20.0, 1.5), ("Bolt", 40.0, 0.25)], body.get("lines"))
     check("an order with no shipment has none listed", body.get("shipments") == [], body.get("shipments"))
     check("the answer has the day the order was placed", str(body.get("placedOn", "")).startswith("2026-11-20"), body.get("placedOn"))
 
-    reply = client.get(ROUTE, params={"number": "2", "email": " BOB@example.test "})
+    reply = client.get(ROUTE, params={"number": "1", "email": " BOB@example.test "})
     body = reply.json() if reply.status_code == 200 else {}
     sent = body.get("shipments") or [{}]
     check("a shipment has its status, carrier, tracking number and the carrier's page", reply.status_code == 200 and sent[0].get("status") == "shipped" and sent[0].get("carrier") == "UPS" and sent[0].get("tracking") == "1Z999" and sent[0].get("trackingUrl") == "https://track.example.test/?n=1Z999", reply.text)
     check("a shipment has the day it was sent", str(sent[0].get("shippedOn", "")).startswith("2026-11-19"), sent[0])
 
-    wrong = [client.get(ROUTE, params={"number": "1", "email": "bob@example.test"}), client.get(ROUTE, params={"number": "99", "email": "ann@example.test"}),
+    wrong = [client.get(ROUTE, params={"number": "2", "email": "bob@example.test"}), client.get(ROUTE, params={"number": "99", "email": "ann@example.test"}),
              client.get(ROUTE, params={"number": "abc", "email": "ann@example.test"})]
     check("a wrong email, a missing number and a number that is no number answer the same 404", all(r.status_code == 404 for r in wrong) and len({r.json()["detail"] for r in wrong}) == 1 and "No order matches" in wrong[0].text, [r.text for r in wrong])
     check("the 404 has the problem type", wrong[0].json().get("type", "").endswith("order-track-unknown"), wrong[0].text)
-    reply = client.get(ROUTE, params={"number": "1"})
+    reply = client.get(ROUTE, params={"number": "2"})
     check("a missing email is refused", reply.status_code == 400, reply.text)
-    reply = client.get(ROUTE, params={"number": "1", "email": ""})
+    reply = client.get(ROUTE, params={"number": "2", "email": ""})
     check("an empty email is refused", reply.status_code == 400, reply.text)
 
     limited = 0
     for _ in range(20):
-        if client.get(ROUTE, params={"number": "1", "email": "ann@example.test"}).status_code == 429:
+        if client.get(ROUTE, params={"number": "2", "email": "ann@example.test"}).status_code == 429:
             limited += 1
     check("one address is stopped after CartVisitorPerMinute lookups", limited > 0, limited)
     return failures

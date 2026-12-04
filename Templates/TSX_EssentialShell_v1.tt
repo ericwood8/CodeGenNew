@@ -52,6 +52,9 @@ import { LoginPage } from './<#= Project.PagesFolder #>/LoginPage';
 <# if (Project.WantsVisitorShop) { #>
 import { ShopPage } from './<#= Project.PagesFolder #>/ShopPage';
 <# } #>
+<# if (Project.OrderTrackEmail.Length > 0 && Project.CartTable.Length > 0) { #>
+import { TrackOrderPage } from './<#= Project.PagesFolder #>/TrackOrderPage';
+<# } #>
 import { RequireAuth } from './<#= Project.ComponentsFolder #>/RequireAuth';
 <# if (menu) { #>
 import { StorefrontMenu } from './<#= Project.ComponentsFolder #>/StorefrontMenu';
@@ -134,6 +137,9 @@ export function App() {
           <Route path="/login" element={<LoginPage />} />
 <# if (Project.WantsVisitorShop) { #>
           <Route path="/shop" element={auth.isLoggedIn ? <Navigate to="/shopping-cart" replace /> : <ShopPage />} />
+<# } #>
+<# if (Project.OrderTrackEmail.Length > 0 && Project.CartTable.Length > 0) { #>
+          <Route path="/track-order" element={<TrackOrderPage />} />
 <# } #>
           <Route path="/" element={<RequireAuth>{open.length > 0 ? <Navigate to={`/${open[0].path}`} replace /> : <p>No screen is open to your role.</p>}</RequireAuth>} />
           {screens.map((s) => (

@@ -102,6 +102,9 @@
         if (screens.Any(HasBar))
             Line($"import {{ AddToCartBar }} from './{pagesFolder}/AddToCartBar';");
     }
+    bool tracking = OrderTrackPlan.For(Database, Project) is not null;   // OrderTrackEmail: the guest Track Order page
+    if (tracking)
+        Line($"import {{ {OrderTrackScreens.ReactPageName} }} from './{pagesFolder}/{OrderTrackScreens.ReactPageName}';");
     Line();
     // the OData pages are loaded when their route is first opened (a separate chunk each), so they do not add to the first download
     foreach (var t in odataScreens)
@@ -125,6 +128,8 @@
         Line($"  {{ path: '{CartScreens.Path}', label: '{CartScreens.Title}', element: <ShoppingCartPage /> }},");
     if (cart is { HasQuickPage: true })
         Line($"  {{ path: '{CartScreens.QuickPath}', label: '{CartScreens.QuickTitle}', element: <QuickOrderPage /> }},");
+    if (tracking)
+        Line($"  {{ path: '{OrderTrackScreens.Path}', label: '{OrderTrackScreens.Title}', element: <{OrderTrackScreens.ReactPageName} /> }},");
     foreach (var t in screens)
         Line($"  {{ path: '{ScreenNames.Route(t.TableName)}', label: '{ScreenNames.Label(t.TableName)}', element: {(Replaced(t) ? ODataElement(t) : Element(t))}{RolesOf(t)}{FeatureOf(t)} }},");
     foreach (var t in odataScreens.Where(t => !Replaced(t)))

@@ -826,3 +826,28 @@ BEGIN
     INSERT INTO dbo.SalesQuoteLine (SalesQuoteId, ItemId, Quantity, UnitPrice) VALUES (SCOPE_IDENTITY(), @quoteItem1, 100, 4.20), (SCOPE_IDENTITY(), @quoteItem2, 20, 12.00);
 END
 GO
+
+-- 51. The storefront of the catalog: electrical categories, the category and the featured flag of each product, documents and sales lines (added once; the categories are found by name)
+IF NOT EXISTS (SELECT 1 FROM dbo.Category WHERE Name = 'Wire and Cable' AND ParentCategoryId IS NULL)
+BEGIN
+    INSERT INTO dbo.Category (Name, ParentCategoryId, SortOrder, IsFeatured) VALUES ('Wire and Cable', NULL, 10, 1), ('Conduit', NULL, 11, 1), ('Lighting', NULL, 12, 0), ('Boxes and Fittings', NULL, 13, 0);
+    DECLARE @wire INT = (SELECT CategoryId FROM dbo.Category WHERE Name = 'Wire and Cable' AND ParentCategoryId IS NULL);
+    DECLARE @conduit INT = (SELECT CategoryId FROM dbo.Category WHERE Name = 'Conduit' AND ParentCategoryId IS NULL);
+    INSERT INTO dbo.Category (Name, ParentCategoryId, SortOrder) VALUES ('Building Wire', @wire, 1), ('Armored Cable', @wire, 2), ('Steel Conduit', @conduit, 1);
+END
+GO
+UPDATE p SET p.CategoryId = c.CategoryId
+FROM dbo.Product p JOIN (VALUES ('NM-B-14/2', 'Building Wire'), ('NM-B-12/2', 'Building Wire'), ('NM-B-14/3', 'Building Wire'), ('MC12/2', 'Armored Cable'), ('EMT-3/4', 'Steel Conduit'), ('EMT-1', 'Steel Conduit'),
+    ('232', 'Boxes and Fittings'), ('560-DC2', 'Boxes and Fittings'), ('PS-210', 'Boxes and Fittings'), ('46-1700', 'Boxes and Fittings'), ('LED-A19-9', 'Lighting'), ('SW-1221', 'Lighting')) v (Number, Category) ON v.Number = p.CatalogNumber
+JOIN dbo.Category c ON c.Name = v.Category
+WHERE p.CategoryId IS NULL;
+UPDATE dbo.Product SET IsFeatured = 1 WHERE CatalogNumber IN ('NM-B-12/2', 'EMT-3/4', 'LED-A19-9') AND IsFeatured = 0;
+IF NOT EXISTS (SELECT 1 FROM dbo.ProductDocument)
+    INSERT INTO dbo.ProductDocument (ProductId, Name, Url, Kind)
+    SELECT p.ProductId, v.Name, v.Url, v.Kind FROM (VALUES ('NM-B-12/2', 'Specification sheet', 'https://example.test/docs/nm-b-12-2.pdf', 'Spec sheet'), ('NM-B-12/2', 'Installation guide', 'https://example.test/docs/nm-b-install.pdf', 'Guide'),
+        ('EMT-3/4', 'Specification sheet', 'https://example.test/docs/emt-3-4.pdf', 'Spec sheet')) v (Number, Name, Url, Kind) JOIN dbo.Product p ON p.CatalogNumber = v.Number;
+IF NOT EXISTS (SELECT 1 FROM dbo.ProductOrderLine)
+    INSERT INTO dbo.ProductOrderLine (ProductId, Quantity, SoldOn)
+    SELECT p.ProductId, v.Quantity, v.SoldOn FROM (VALUES ('EMT-3/4', 40, '2026-11-02'), ('EMT-3/4', 25, '2026-11-09'), ('NM-B-14/2', 30, '2026-11-03'), ('MC12/2', 12, '2026-11-05'), ('LED-A19-9', 60, '2026-11-10'), ('232', 8, '2026-11-11')) v (Number, Quantity, SoldOn)
+    JOIN dbo.Product p ON p.CatalogNumber = v.Number;
+GO

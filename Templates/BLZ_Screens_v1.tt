@@ -172,6 +172,8 @@
         L("        services.AddScoped<ApprovalsClient>();");
     if (cart is not null)
         L("        services.AddScoped<ShoppingCartClient>();");
+    if (OrderTrackPlan.For(Database, Project) is not null)
+        L("        services.AddScoped<OrderTrackClient>();");
     L("        return services;");
     L("    }");
     L("}");

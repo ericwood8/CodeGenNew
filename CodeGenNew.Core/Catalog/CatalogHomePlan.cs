@@ -81,6 +81,6 @@ public static class CatalogHomePlan
         if (fk is null || lines.FindColumn(fk.ReferencingColumns[0]) is not { } column || column.CSharpBase() != productKey.CSharpBase())
             return null;
         var quantity = entry.Quantity is not null ? lines.FindColumn(entry.Quantity) : QuantityColumns.Select(n => lines.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(n))).FirstOrDefault(c => c is not null);
-        return quantity is { IsNumericColumn: true } && !quantity.IsBooleanColumn ? new CatalogPopular(lines, column, quantity) : null;
+        return quantity is not null && (quantity.IsNumericColumn || quantity.IsIntegerColumn) && !quantity.IsBooleanColumn ? new CatalogPopular(lines, column, quantity) : null;
     }
 }

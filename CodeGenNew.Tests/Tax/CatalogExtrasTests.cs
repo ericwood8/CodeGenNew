@@ -43,6 +43,8 @@ public class CatalogExtrasTests
         Assert.AreEqual("CategoryId", shape.Category?.ProductColumn.Name);
         Assert.IsTrue(CatalogListScreens.For(shape)!.Categories);
         Assert.IsNull(CatalogPlan.ForProduct(database.Tables[1], Project(false), database)!.Category);
+        Assert.AreEqual(shape.Product.TableName, TableShapes.For(database.Tables[1], Project(), database).CatalogProduct!.Catalog.Product.TableName);
+        Assert.IsNull(TableShapes.For(database.Tables[0], Project(), database).CatalogProduct, "only the product table has the catalog shape");
         Assert.IsNotNull(shape.Suggest);
     }
 
