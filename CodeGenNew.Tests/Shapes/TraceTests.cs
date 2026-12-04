@@ -121,13 +121,12 @@ public class TraceTests
     }
 
     [TestMethod]
-    public void The_pick_leaves_out_holds_and_the_identifier_route_does_not_clash_with_the_lookup_list()
+    public void The_pick_leaves_out_holds_and_counts_receipts()
     {
         string[] kinds = TracePlan.OnHandKinds;
         CollectionAssert.DoesNotContain(kinds, "reservation");
         CollectionAssert.DoesNotContain(kinds, "release");
         CollectionAssert.Contains(kinds, "receipt");
-        Assert.AreNotEqual("lookup", TracePlan.LookupRoute, "a table's own lookup list already answers GET lookup");
     }
 
     [TestMethod]

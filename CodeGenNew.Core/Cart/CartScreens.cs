@@ -41,6 +41,10 @@ public static class CartScreens
 {
     public const string Title = "Shopping Cart";
     public const string Path = "shopping-cart";
+    /// <summary> The browser storage key and window event that carry the cart count to the header. </summary>
+    public const string CountKey = "cartCount";
+    /// <summary> The text of the cart link in the app header, before its count. </summary>
+    public const string HeaderCart = "Cart";
     public const string Customer = "Customer";
     public const string FindCustomer = "Find customer";
     public const string Choose = "Choose a customer";
@@ -105,6 +109,10 @@ public static class CartScreens
         CartPlan.For(database, project) is { } shape
             ? new CartScreenPlan(shape, ApiRequests.Route(shape.Cart), ApiRequests.Route(shape.BuyerTable), CustomerWord(shape)) { HasVisitors = project.WantsVisitorShop && shape.Session is not null, HasQuickPage = project.QuickOrderPage, HasActions = project.CartLineActions, HasSave = project.CartSaveForLater && shape.Lists is not null, HasExcel = project.QuickOrderExcel, UploadBytes = project.QuickOrderUploadBytes, HasChoiceTypes = project.QuickOrderChoices || project.QuickOrderPage }
             : null;
+
+    /// <summary> Whether the app header shows the cart link with its count: a cart with <c>CartLineActions</c>. Needs the database of the run (<see cref="Remember"/>). </summary>
+    public static bool HasHeader(ProjectSettings project) =>
+        Known.TryGetValue(project, out var database) && For(database, project) is { HasActions: true };
 
     private static string CustomerWord(CartShape shape) => ScreenNames.Label(shape.BuyerTable.TableName);
 

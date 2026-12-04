@@ -2,6 +2,7 @@
 <#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
 <#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Approval" #>
 <#
     // ==========================================================================================
     // Generates: tests/conftest.py and tests/test_approvals.py   (whole-database; the output folder is the Python API's folder)

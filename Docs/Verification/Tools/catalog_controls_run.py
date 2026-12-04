@@ -2,7 +2,7 @@
 
   python catalog_controls_run.py [--stack api,python,rust] [--port 5195] [--python <python with the generated requirements>] [--no-generate]
 
-GET narrow takes sort= (relevance or nothing: the key order; name; code; maker): the page of products that match comes in the order of that text column and then the key, and a page of a smaller size
+GET narrow takes sort= (relevance or nothing: the key order; name; code; maker, each with a minus sign in front for the reverse order): the page of products that match comes in the order of that text column and then the key, and a page of a smaller size
 continues where the one before stopped. Any other sort is 400 facet-sort-invalid."""
 import argparse
 import os
@@ -46,6 +46,19 @@ def checks(stack, base):
         reply, found = narrow(pageSize=200, sort=sort)
         expected = [field(r, "ProductId") for r in sorted(everything, key=lambda r: (field(r, column) or "", field(r, "ProductId")))]
         check(f"sort={sort} orders by {label}, then the key", reply.status_code == 200 and [i["id"] for i in found["items"]] == expected, reply.text)
+        reply, found = narrow(pageSize=200, sort="-" + sort)
+        backwards = sorted(sorted(everything, key=lambda r: field(r, "ProductId")), key=lambda r: field(r, column) or "", reverse=True)
+        check(f"sort=-{sort} reverses {label}, then the key", reply.status_code == 200 and [i["id"] for i in found["items"]] == [field(r, "ProductId") for r in backwards], reply.text)
+    makers = sorted({field(r, "Manufacturer") for r in everything})
+    maker = makers[0]
+    reply, only = narrow(pageSize=200, filter=f"Manufacturer:{maker}")
+    expected = sorted(field(r, "ProductId") for r in everything if field(r, "Manufacturer") == maker)
+    check("filter=Manufacturer keeps the products of exactly that manufacturer", reply.status_code == 200 and sorted(i["id"] for i in only["items"]) == expected and only["total"] == len(expected), reply.text)
+    group = next((g for g in client.get(f"{ROUTE}/facets").json()["facets"] if g["name"] == "Manufacturer"), None)
+    counts = {v["value"]: v["count"] for v in group["values"]} if group else {}
+    check("the facets list the manufacturers with their counts", counts == {m: sum(1 for r in everything if field(r, "Manufacturer") == m) for m in makers}, counts)
+    chosen = next((g for g in client.get(f"{ROUTE}/facets", params={"filter": f"Manufacturer:{maker}"}).json()["facets"] if g["name"] == "Manufacturer"), None)
+    check("a chosen manufacturer is marked selected and the others stay listed", chosen is not None and [v["value"] for v in chosen["values"] if v["selected"]] == [maker] and len(chosen["values"]) == len(makers), chosen)
     _, relevance = narrow(pageSize=200, sort="relevance")
     check("sort=relevance is the key order", [i["id"] for i in relevance["items"]] == [i["id"] for i in plain["items"]])
     _, first = narrow(pageSize=5, page=1, sort="name")

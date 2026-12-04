@@ -1,4 +1,4 @@
-namespace CodeGenNew.Core;
+namespace CodeGenNew.Core.Queue;
 
 /// <summary> The sentences of the queue routes, the same in every stack. </summary>
 public static class QueueWords

@@ -104,10 +104,15 @@ public static class CatalogViewBlazor
         {
             o.Add("    private int ProductKey;");
             o.Add("");
-            o.Add("    private static void ChangeQuantity(ChangeEventArgs e)");
+            o.Add(plan.Price is null ? "    private static void ChangeQuantity(ChangeEventArgs e)" : "    private async Task ChangeQuantity(ChangeEventArgs e)");
             o.Add("    {");
             o.Add("        if (decimal.TryParse(e.Value?.ToString(), out var typed) && typed > 0)");
             o.Add("            ShoppingCartClient.Quantity = typed;");
+            if (plan.Price is not null)
+            {
+                o.Add("        if (Shown)");
+                o.Add("            await LoadPriceAsync();");
+            }
             o.Add("    }");
         }
         o.Add("");
@@ -167,15 +172,8 @@ public static class CatalogViewBlazor
             o.Add("            ProductKey = product.GetProperty(\"id\").GetInt32();");
         o.Add("            Shown = true;");
         o.Add("            Message = null;");
-        if (plan.Price is { } cost)
-        {
-            o.Add("            try");
-            o.Add("            {");
-            o.Add($"                var row = await Prices.{Price.PriceScreens.CsMethod}(product.GetProperty(\"id\").ToString(), \"{cost.Currency}\", {(plan.Cart ? "ShoppingCartClient.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)" : "\"1\"")});");
-            o.Add($"                Price = row.{cost.PriceCs} + \" {cost.Currency}\";");
-            o.Add("            }");
-            o.Add($"            catch (Exception ex) when (ex is ApiException or HttpRequestException or JsonException) {{ Price = \"{cost.Text}\"; }}");
-        }
+        if (plan.Price is not null)
+            o.Add(plan.Cart ? "            await LoadPriceAsync();" : "            await LoadPriceAsync(product.GetProperty(\"id\").ToString());");
         o.Add("            string label = string.Join(\" - \", new[] { Code, Title }.Where(p => !string.IsNullOrEmpty(p)));");
         o.Add("            Viewed.RemoveAll(v => v.Key == key);");
         o.Add("            Viewed.Insert(0, (key, label));");
@@ -184,6 +182,20 @@ public static class CatalogViewBlazor
         o.Add("        }");
         o.Add($"        catch (Exception ex) when (ex is ApiException or HttpRequestException) {{ Message = \"{CatalogPageScreens.FailedText}\"; }}");
         o.Add("    }");
+        if (plan.Price is { } cost)
+        {
+            o.Add("");
+            o.Add("    /// <summary> The price in force for the quantity in the box; it is read again when the quantity changes. </summary>");
+            o.Add(plan.Cart ? "    private async Task LoadPriceAsync()" : "    private async Task LoadPriceAsync(string key)");
+            o.Add("    {");
+            o.Add("        try");
+            o.Add("        {");
+            o.Add($"            var row = await Prices.{Price.PriceScreens.CsMethod}({(plan.Cart ? "ProductKey.ToString()" : "key")}, \"{cost.Currency}\", {(plan.Cart ? "ShoppingCartClient.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)" : "\"1\"")});");
+            o.Add($"            Price = row.{cost.PriceCs} + \" {cost.Currency}\";");
+            o.Add("        }");
+            o.Add($"        catch (Exception ex) when (ex is ApiException or HttpRequestException or JsonException) {{ Price = \"{cost.Text}\"; }}");
+            o.Add("    }");
+        }
         o.Add("}");
         return string.Join("\n", o) + "\n";
     }

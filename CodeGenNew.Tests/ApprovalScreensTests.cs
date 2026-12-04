@@ -1,4 +1,5 @@
 using CodeGenNew.Core;
+using CodeGenNew.Core.Approval;
 
 namespace CodeGenNew.Tests;
 

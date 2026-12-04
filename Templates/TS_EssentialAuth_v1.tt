@@ -581,6 +581,15 @@ describe('LoginComponent', () => {
     expect(component.busy).toBe(false);
     expect(navigated).toEqual([['/']]);
   });
+<# if (Project.WantsVisitorShop) { #>
+
+  it('goes back to the shopping cart when a cart was filled before signing in', () => {
+    localStorage.setItem('cartVisit', JSON.stringify({ id: 1, session: 'abc' }));
+    submit(<#= HttpStatus.Ok #>);
+    localStorage.clear();
+    expect(navigated).toEqual([['/shopping-cart']]);
+  });
+<# } #>
 
   it('says the name or password is wrong on a 401 and clears the password', () => {
     submit(<#= HttpStatus.Unauthorized #>);

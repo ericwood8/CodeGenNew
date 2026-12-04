@@ -1,4 +1,4 @@
-namespace CodeGenNew.Core;
+namespace CodeGenNew.Core.Junction;
 
 /// <summary> How generated C# calls a junction table's List / Link / Unlink routines (SP_Junction), which differs by database: SQL Server
 /// runs <c>EXEC [schema].[Table_List] @Anchor...</c>, PostgreSQL calls its functions (<c>SELECT * FROM "schema"."Table_List"(...)</c>,

@@ -224,7 +224,7 @@ type Makers = {{{CatalogHomeView.MakersAnswer}}};
   <p role="alert" *ngIf="message">{{ message }}</p>
   <p *ngIf="!message && answer.items.length === 0">{{{CatalogHomeView.NoneText}}}</p>
   <ul>
-    <li *ngFor="let maker of answer.items"><a [href]="'{{{v.ListAddress}}}?find=' + encode(maker.name)">{{ maker.name }}</a> ({{ maker.count }})</li>
+    <li *ngFor="let maker of answer.items"><a [href]="'{{{v.MakerAddress}}}' + encode(maker.name)">{{ maker.name }}</a> ({{ maker.count }})</li>
   </ul>
 </section>
 `,
@@ -272,7 +272,7 @@ describe('{{ManufacturersClass}}', () => {
     http.expectOne((r) => r.url.endsWith('/{{CatalogHomeWords.ManufacturersRoute}}')).flush({{CatalogHomeView.TestMakers}});
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('a[href="{{v.ListAddress}}?find=Southwire"]')).not.toBeNull();
+    expect(root.querySelector('a[href="{{v.MakerAddress}}Southwire"]')).not.toBeNull();
     fixture.componentInstance.choose('A');
     http.expectOne((r) => r.url.endsWith('/{{CatalogHomeWords.ManufacturersRoute}}') && r.params.get('{{CatalogHomeWords.LetterParameter}}') === 'A').flush({{CatalogHomeView.TestMakers}});
   });

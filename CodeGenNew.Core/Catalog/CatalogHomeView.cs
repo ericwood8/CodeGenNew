@@ -3,7 +3,7 @@ using CodeGenNew.Core.Naming;
 namespace CodeGenNew.Core.Catalog;
 
 /// <summary> The home of the shop in a web front end (<c>StorefrontHome</c>): the screen of the product table the routes belong to, what the home reads (<see cref="CatalogHome"/>) and the product page the tiles open. </summary>
-public sealed record CatalogHomeView(TableModel Table, string Route, CatalogHome Home, CatalogViewPlan? View)
+public sealed record CatalogHomeView(TableModel Table, string Route, CatalogHome Home, CatalogViewPlan? View, bool MakerFacet = false)
 {
     public const string HomePath = "storefront";
     public const string ManufacturersPath = "storefront-manufacturers";
@@ -41,6 +41,9 @@ public sealed record CatalogHomeView(TableModel Table, string Route, CatalogHome
 
     public string ListAddress => $"/{Route}";
 
+    /// <summary> The start of the address of the product list for one manufacturer: the Manufacturer facet when the list has it, else a keyword search; the name is added after it, escaped. </summary>
+    public string MakerAddress => MakerFacet ? $"{ListAddress}?facet={Uri.EscapeDataString(CatalogMakerWriter.Name + ":")}" : $"{ListAddress}?find=";
+
     /// <summary> The home of a stack for the templates that do not see the tables (the shell): the database the generator remembered, read for the screens of the stack. </summary>
     public static CatalogHomeView? For(ProjectSettings project, string stack) =>
         project.StorefrontHome && Rate.RatePlan.Remembered(project) is { } database ? For(database.ScreenTables(project, stack), project) : null;
@@ -49,8 +52,8 @@ public sealed record CatalogHomeView(TableModel Table, string Route, CatalogHome
     public static CatalogHomeView? For(IEnumerable<TableModel> screens, ProjectSettings project)
     {
         foreach (var table in screens)
-            if (CatalogPlan.ForProduct(table, project) is { Home: { } home })
-                return new CatalogHomeView(table, ScreenNames.Route(table.TableName), home, CatalogViewPlan.For(table, project));
+            if (CatalogPlan.ForProduct(table, project) is { Home: { } home } shape)
+                return new CatalogHomeView(table, ScreenNames.Route(table.TableName), home, CatalogViewPlan.For(table, project), shape.Controls && shape.Maker is not null);
         return null;
     }
 }

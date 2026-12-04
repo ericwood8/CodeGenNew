@@ -25,13 +25,6 @@ public static class LinkWords
 /// <summary> One table a link may name: <c>Table</c> is the name stored in the type column and <c>Key</c> the whole-number key the id column holds. </summary>
 public sealed record LinkTarget(TableModel Table, ColumnModel Key);
 
-/// <summary> A table the project lists in <c>PolymorphicLinks</c>: <c>TypeColumn</c> holds the name of a table in <c>Targets</c> and <c>IdColumn</c> the key of a row of it. <c>RemoveWithTarget</c> is true when deleting a
-/// target row removes its links; false (the default) refuses the delete while a link exists. </summary>
-public sealed record LinkShape(TableModel Table, ColumnModel Key, ColumnModel TypeColumn, ColumnModel IdColumn, IReadOnlyList<LinkTarget> Targets, bool RemoveWithTarget);
-
-/// <summary> A table that some link table may name: one entry for each link table that lists it. </summary>
-public sealed record LinkedShape(TableModel Table, ColumnModel Key, IReadOnlyList<LinkShape> Links);
-
 /// <summary> <c>PolymorphicLinks=Attachment:OwnerType:OwnerId:Product|Opportunity|Customer</c> (the link table, its type column, its id column, then the tables the type may name, with <c>:remove</c> added to remove the
 /// links of a deleted row instead of refusing the delete): a brochure, a comment or a note that attaches to a row of any of several tables. A foreign key cannot hold that, so the checks are here: a save whose type names no listed
 /// table, or whose id is not a row of the table it names, is refused (400); the type is written in the table's own spelling; a delete of a listed table's row is refused while links name it (409), or removes them. </summary>

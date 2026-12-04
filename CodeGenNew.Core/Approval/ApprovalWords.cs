@@ -5,7 +5,7 @@ using CodeGenNew.Core.Naming;
 
 
 
-namespace CodeGenNew.Core;
+namespace CodeGenNew.Core.Approval;
 
 /// <summary> The sentences of the row approvals, said once for the API, the desktop service and every approvals screen. </summary>
 public static class ApprovalWords

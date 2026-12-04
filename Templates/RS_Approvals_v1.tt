@@ -3,6 +3,7 @@
 <#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
 <#@ import namespace="System.Linq" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Approval" #>
 <#
     // ==========================================================================================
     // Generates: src/routes/approvals.rs   (whole-database; the path is written by the template)

@@ -1,6 +1,7 @@
 using CodeGenNew.Core;
 using CodeGenNew.TemplateEngine;
 using CodeGenNew.Core.Web;
+using CodeGenNew.Core.Junction;
 
 namespace CodeGenNew.Tests;
 

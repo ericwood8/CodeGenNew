@@ -6,6 +6,7 @@ using CodeGenNew.SchemaIntrospection;
 using Microsoft.Data.Sqlite;
 using CodeGenNew.Core.Settings;
 using CodeGenNew.Core.Sql;
+using CodeGenNew.Core.Queue;
 
 namespace CodeGenNew.Tests.Shapes;
 

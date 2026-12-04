@@ -102,6 +102,36 @@ public class CartControlsTests
     }
 
     [TestMethod]
+    public void The_header_has_the_cart_link_with_its_count_only_with_the_line_actions()
+    {
+        var on = CartScreens.For(Shop(), Project(true))!;
+        var off = CartScreens.For(Shop(), Project(false))!;
+        foreach (string text in new[] { CartReactCode.Badge(on, "api"), CartAngularCode.Badge(on, "../../services"), CartBlazorCode.Badge(on, "Shop") })
+        {
+            StringAssert.Contains(text, CartScreens.Path);
+            StringAssert.Contains(text, CartScreens.HeaderCart);
+            StringAssert.Contains(text, CartScreens.CountKey);
+            Assert.IsFalse(text.Contains('§'), "every token is filled");
+        }
+        StringAssert.Contains(CartReactCode.Api(on), "rememberCartCount(");
+        StringAssert.Contains(CartReactCode.Api(on), "request as send");
+        string service = CartAngularCode.Service(on);
+        StringAssert.Contains(service, "this.seen(");
+        StringAssert.Contains(service, ", tap } from 'rxjs'");
+        Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(service, @"Observable<Cart(Result)?> \{ return this\.http"), "every answer with a cart tells the header");
+        StringAssert.Contains(CartBlazorCode.Client(on, "Shop"), "Counted(answer);");
+        foreach (string text in new[] { CartReactCode.Api(off), CartAngularCode.Service(off), CartBlazorCode.Client(off, "Shop") })
+            Assert.IsFalse(text.Contains(CartScreens.CountKey) || text.Contains("seen(") || text.Contains("Counted("), "off, no count for the header");
+
+        var withCart = Project(true);
+        CartScreens.Remember(Shop(), withCart);
+        Assert.IsTrue(CartScreens.HasHeader(withCart));
+        var withoutActions = Project(false);
+        CartScreens.Remember(Shop(), withoutActions);
+        Assert.IsFalse(CartScreens.HasHeader(withoutActions));
+    }
+
+    [TestMethod]
     public void A_visitor_is_asked_to_log_in_to_proceed_with_the_actions()
     {
         var plan = CartScreens.For(Shop(), Project(true))! with { HasVisitors = true };

@@ -31,7 +31,7 @@ public static class CartBlazorCode
             ("§LINETOTAL", CartScreens.LineTotal), ("§DESCRIPTION", CartScreens.Description), ("§NOMATCH", CartWords.NoMatch),
             ("§CLAIMHINT", CartScreens.ClaimHint), ("§CLAIMBUTTON", CartScreens.ClaimButton), ("§SESSION", CartWords.SessionHeader), ("§NOTEWORD", CartScreens.NoteWord), ("§NOTESAVE", CartScreens.NoteSave),
             ("§REMOVEALL", CartScreens.RemoveAll), ("§SAVELATER", CartScreens.SaveLater), ("§SORTBY", CartScreens.SortBy), ("§SORTADDED", CartScreens.SortAdded), ("§SORTPRODUCT", CartScreens.SortProduct),
-            ("§COUNTLINES", CartScreens.CountLines), ("§COUNTQUANTITY", CartScreens.CountQuantity)]);
+            ("§COUNTLINES", CartScreens.CountLines), ("§COUNTQUANTITY", CartScreens.CountQuantity), ("§CARTPATH", CartScreens.Path), ("§COUNTKEY", CartScreens.CountKey), ("§HEADERCART", CartScreens.HeaderCart)]);
     }
 
     public static string Client(CartScreenPlan plan, string ns) => Fill(ClientText.Replace("§CHOICERECORD", plan.HasChoiceTypes ? "public record ShoppingChoice(int Product, string Number, string Description, string? Manufacturer);\n\n" : "").Replace("§CHOICEFIELD", plan.HasChoiceTypes ? ", List<ShoppingChoice>? Choices = null" : "").Replace("§NOTEFIELD", plan.HasNote ? ", string? Note = null" : ""), plan, ns);
@@ -39,6 +39,87 @@ public static class CartBlazorCode
     public static string Page(CartScreenPlan plan, string ns) => Fill(PageText.Replace("line.Product", plan.HasCustom ? "line.Product!.Value" : "line.Product").Replace("line.Product!.Value ?? -(", "line.Product ?? -(").Replace("§LINES", (plan.HasActions ? "Sorted(" : "") + (plan.HasCustom ? "cart.Lines.Where(l => l.Product is not null)" : "cart.Lines") + (plan.HasActions ? ")" : "")).Replace("§NOTELINES", plan.HasCustom ? "next.Lines.Where(l => l.Product is not null)" : "next.Lines").Replace("§NOTEKEY", plan.HasCustom ? "held.Product!.Value" : "held.Product"), plan, ns);
 
     public static string Bar(CartScreenPlan plan, string ns) => Fill(BarText, plan, ns);
+
+    /// <summary> The link to the cart in the top bar, with the count the last read cart left (<c>CartLineActions</c>). </summary>
+    public static string Badge(CartScreenPlan plan, string ns) => Fill(BadgeText, plan, ns);
+
+    public static string BadgeTest(CartScreenPlan plan, string ns) => Fill(BadgeTestText, plan, ns);
+
+    private const string BadgeText = """"
+@using System.Text.Json
+@using §NS.Services
+@implements IDisposable
+@inject IJSRuntime Js
+
+@* In the top bar: the link to the cart, with how many lines the cart last read holds. The count is kept in the browser's storage so a new page load still has it. *@
+<NavLink href="§CARTPATH" class="cart-badge" aria-label="cart in header">§HEADERCART@(ShoppingCartClient.Count is { } count ? $" ({count.Lines})" : "")</NavLink>
+
+@code {
+    private const string Key = "§COUNTKEY";
+
+    protected override void OnInitialized() => ShoppingCartClient.CountChanged += Changed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || ShoppingCartClient.Count is not null)
+            return;
+        try
+        {
+            string? saved = await Js.InvokeAsync<string?>("localStorage.getItem", Key);
+            if (saved is not null && JsonSerializer.Deserialize<ShoppingCount>(saved) is { } count)
+                ShoppingCartClient.SetCount(count);
+        }
+        catch (Exception) { }
+    }
+
+    private void Changed() => _ = InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        try
+        {
+            if (ShoppingCartClient.Count is { } count)
+                await Js.InvokeVoidAsync("localStorage.setItem", Key, JsonSerializer.Serialize(count));
+        }
+        catch (Exception) { }
+    });
+
+    /// <summary> The count of one person's cart is not shown to the next person: leaving the top bar (signing out) clears it. </summary>
+    public void Dispose()
+    {
+        ShoppingCartClient.CountChanged -= Changed;
+        ShoppingCartClient.SetCount(null);
+        try { _ = Js.InvokeVoidAsync("localStorage.removeItem", Key); }
+        catch (Exception) { }
+    }
+}
+"""";
+
+    private const string BadgeTestText = """"
+using Bunit;
+using Bunit.JSInterop;
+using §NS.Components;
+using §NS.Services;
+
+namespace §NS.Tests;
+
+[TestClass]
+public class CartBadgeTests : PageTestContext
+{
+    [TestMethod]
+    public void Links_to_the_cart_and_shows_the_lines_of_the_last_cart_read()
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        ShoppingCartClient.SetCount(null);
+        var badge = Render<CartBadge>();
+        Assert.AreEqual("§HEADERCART", badge.Find("a.cart-badge").TextContent);
+        StringAssert.EndsWith(badge.Find("a.cart-badge").GetAttribute("href"), "§CARTPATH");
+        badge.InvokeAsync(() => ShoppingCartClient.SetCount(new ShoppingCount(3, 8)));
+        badge.WaitForAssertion(() => Assert.AreEqual("§HEADERCART (3)", badge.Find("a.cart-badge").TextContent));
+        badge.InvokeAsync(() => ShoppingCartClient.SetCount(null));
+        badge.WaitForAssertion(() => Assert.AreEqual("§HEADERCART", badge.Find("a.cart-badge").TextContent));
+    }
+}
+"""";
 
     public static string RowButton(CartScreenPlan plan, string ns) => Fill(RowButtonText.Replace("§NOCUSTOMER", CartScreens.NoCustomer), plan, ns);
 
@@ -204,6 +285,28 @@ public class ShoppingCartClient(HttpClient http)
 
     /// <summary> The quantity the bar was last given, which the button of a product row adds. </summary>
     public static decimal Quantity { get; set; } = 1;
+«ACTIONS
+
+    /// <summary> What the app header shows: the lines and the quantity of the customer's cart as last read; null before a cart was read. </summary>
+    public static ShoppingCount? Count { get; private set; }
+
+    /// <summary> Raised when <see cref="Count"/> changes. </summary>
+    public static event Action? CountChanged;
+
+    /// <summary> Sets the count: the header restores the one a page load left in the browser, and clears it when the person signs out. </summary>
+    public static void SetCount(ShoppingCount? count)
+    {
+        Count = count;
+        CountChanged?.Invoke();
+    }
+
+    private static void Counted(object answer)
+    {
+        var cart = answer as ShoppingCart ?? (answer as ShoppingResult)?.Cart;
+        if (cart is not null)
+            SetCount(new ShoppingCount(cart.Lines.Count, cart.Lines.Sum(l => l.Quantity)));
+    }
+»ACTIONS
 «UNITS
 
     /// <summary> The unit the bar was last given, which the button of a product row adds in; empty is the base unit. </summary>
@@ -250,7 +353,11 @@ public class ShoppingCartClient(HttpClient http)
     {
         if (!response.IsSuccessStatusCode)
             throw new ApiException((int)response.StatusCode, await ApiSupport.ProblemDetailAsync(response) ?? "The request failed.");
-        return (await response.Content.ReadFromJsonAsync<T>())!;
+        var answer = (await response.Content.ReadFromJsonAsync<T>())!;
+«ACTIONS
+        Counted(answer);
+»ACTIONS
+        return answer;
     }
 
 «STAFF

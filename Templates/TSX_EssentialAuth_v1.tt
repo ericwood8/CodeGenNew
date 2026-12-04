@@ -398,6 +398,9 @@ const submit = async (status: number<# if (tenants) { #>, tenant = ''<# } #>) =>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/" element={<p>home</p>} />
+<# if (Project.WantsVisitorShop) { #>
+        <Route path="/shopping-cart" element={<p>cart</p>} />
+<# } #>
       </Routes>
     </MemoryRouter>,
   );
@@ -425,6 +428,15 @@ describe('LoginPage', () => {
     await submit(<#= HttpStatus.Ok #>);
     expect(await screen.findByText('home')).toBeInTheDocument();
   });
+<# if (Project.WantsVisitorShop) { #>
+
+  it('goes back to the shopping cart when a cart was filled before signing in', async () => {
+    localStorage.setItem('cartVisit', JSON.stringify({ id: 1, session: 'abc' }));
+    await submit(<#= HttpStatus.Ok #>);
+    expect(await screen.findByText('cart')).toBeInTheDocument();
+    localStorage.clear();
+  });
+<# } #>
 
   it('says the name or password is wrong on a <#= HttpStatus.Unauthorized #> and clears the password', async () => {
     await submit(<#= HttpStatus.Unauthorized #>);

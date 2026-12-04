@@ -1,5 +1,6 @@
 using CodeGenNew.Core.Naming;
 using CodeGenNew.Core.Sql;
+using CodeGenNew.Core.Queue;
 
 namespace CodeGenNew.Core.Rust;
 

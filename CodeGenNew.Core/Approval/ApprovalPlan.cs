@@ -1,7 +1,7 @@
 using CodeGenNew.Core.Sql;
 
 
-namespace CodeGenNew.Core;
+namespace CodeGenNew.Core.Approval;
 
 /// <summary> The values of the approval status column of a <c>&lt;Table&gt;Approval</c> row. </summary>
 public static class ApprovalStatus
@@ -11,10 +11,6 @@ public static class ApprovalStatus
     public const int Rejected = 3;
     public const int Withdrawn = 4;
 }
-
-/// <summary> A table whose rows each need their own decision, and the side table that holds one row per request cycle. </summary>
-public sealed record ApprovalTableShape(TableModel Table, ColumnModel Key, TableModel Side, ColumnModel SideKey, ColumnModel Link, ColumnModel Status, ColumnModel Reason, ColumnModel RequestedBy, ColumnModel RequestedOn,
-    ColumnModel DecidedBy, ColumnModel DecidedOn, ColumnModel DecisionNote, ColumnModel Revision);
 
 /// <summary> <c>ApproverTable=Approver:EmployeeId,TableName</c>: the rows that say who may decide. <c>Person</c> holds the user table's key; <c>ForTable</c>, when named, holds the <c>RowApprovals</c> table the person may decide (blank: every table). </summary>
 public sealed record ApproverPlan(TableModel Table, ColumnModel Person, ColumnModel? ForTable, ColumnModel UserKey);

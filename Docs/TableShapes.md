@@ -192,6 +192,7 @@ Some shapes are a choice the table cannot show, so only the setting names them (
 - Partition script (`PartitionTables`): any large table with a date could be split; the months to keep are the person's choice.
 - Archive days (`ArchiveTables`): a table with an archive twin is suggested, but the days to keep are the person's choice, so the suggestion only looks like.
 - Key sequence (`KeySequenceTables`): the table's key looks like any other whole-number key.
+- Lines in a unit (`UnitLineTables`): the line tables follow from the unit tables and are named by the person.
 - Party table and the tables of a party (`PartyTables` children `names`, `contacts`, `taxes`, `roles`): the identifier table is suggested and the children follow from it.
 - Plan limits and the usage roll-up: they follow from the subscription and usage tables.
 

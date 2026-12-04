@@ -16,7 +16,7 @@ public static class CatalogWords
     public const string StockOut = "Out of stock";
     public const string BadSortType = ProblemTypes.Prefix + "facet-sort-invalid";
     public const string BadSortTitle = "Not a valid sort";
-    public const string BadSort = "The sort is relevance, name or code, or maker when the product has a manufacturer.";
+    public const string BadSort = "The sort is relevance, name or code, or maker when the product has a manufacturer, with a minus sign in front for the reverse order (-name).";
     public const string BadCompareType = ProblemTypes.Prefix + "compare-invalid";
     public const string BadCompareTitle = "Not a valid comparison";
     public const string BadCompare = "Name two to six products to compare (ids=1,2,3), each by a valid key.";

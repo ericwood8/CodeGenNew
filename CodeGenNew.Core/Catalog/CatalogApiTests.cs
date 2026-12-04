@@ -218,6 +218,7 @@ public class CatalogApiTests
         var titles = Titles(await c.AskAsync("narrow", "&sort=name"));
         Assert.HasCount(3, titles);
         CollectionAssert.AreEqual(titles.OrderBy(t => t, StringComparer.Ordinal).ToArray(), titles);
+        CollectionAssert.AreEqual(titles.OrderByDescending(t => t, StringComparer.Ordinal).ToArray(), Titles(await c.AskAsync("narrow", "&sort=-name")));
         Assert.AreEqual((await c.AskAsync("narrow")).GetProperty("items").GetRawText(), (await c.AskAsync("narrow", "&sort=relevance")).GetProperty("items").GetRawText());
         var bad = await c.GetAsync("narrow", "&sort=price");
         string body = await bad.Content.ReadAsStringAsync();

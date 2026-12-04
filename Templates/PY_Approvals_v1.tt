@@ -3,6 +3,7 @@
 <#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
 <#@ import namespace="System.Linq" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Approval" #>
 <#
     // ==========================================================================================
     // Generates: app/routes/approvals.py and the model of each side table, app/models/<table>Approval.py   (whole-database; the paths are written by the template)

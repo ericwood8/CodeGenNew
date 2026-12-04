@@ -252,6 +252,10 @@ async fn narrow_sorts_by_the_title_and_refuses_another_sort() {
     sorted.sort();
     assert_eq!(titles.len(), 3);
     assert_eq!(titles, sorted);
+    let backwards: Vec<String> = ask(&api, "narrow", &format!("q={token}&sort=-name")).await.json()["items"].as_array().unwrap().iter().map(|item| item["title"].as_str().unwrap().to_string()).collect();
+    let mut reversed = sorted.clone();
+    reversed.reverse();
+    assert_eq!(backwards, reversed);
     let plain_ids = ask(&api, "narrow", &format!("q={token}")).await.json()["items"].clone();
     assert_eq!(ask(&api, "narrow", &format!("q={token}&sort=relevance")).await.json()["items"], plain_ids);
     let bad = ask(&api, "narrow", &format!("q={token}&sort=price")).await;

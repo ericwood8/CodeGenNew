@@ -35,11 +35,6 @@ public static class UnitWords
     public const string Fraction ="That is not a whole number of the unit, and the item is not sold in fractions.";
 }
 
-/// <summary> <c>UnitTables=ItemUnit</c> resolved: the table of the pack levels of an item (the item, the unit, how many of the base unit one holds and, optionally, which one is the base unit), the unit table with its text code,
-/// and the item column that says whether the item can be sold in fractions. </summary>
-public sealed record UnitShape(TableModel Table, ColumnModel Key, ColumnModel Item, ColumnModel Unit, TableModel ItemTable, ColumnModel ItemKey, ColumnModel? Fractions, TableModel UnitTable, ColumnModel UnitKey,
-    ColumnModel UnitCode, ColumnModel? UnitName, ColumnModel Quantity, ColumnModel? Base, ColumnModel? Gtin = null, ColumnModel? Price = null, Traceability.IdentifierShape? Identifier = null);
-
 /// <summary> <c>UnitLineTables=SalesOrderLine</c> resolved: a line table with a key to the item, an optional key to the unit, the quantity in that unit (<see cref="Entered"/>) and the quantity of the base unit the line stores. </summary>
 public sealed record UnitLineShape(TableModel Table, ColumnModel Key, ColumnModel Item, ColumnModel Unit, ColumnModel Quantity, ColumnModel Entered, UnitShape Pack, ColumnModel? Price = null, ColumnModel? PerUnit = null, IReadOnlyList<UnitHop>? Via = null);
 

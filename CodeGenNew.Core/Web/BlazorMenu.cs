@@ -3,6 +3,8 @@ using CodeGenNew.Core.Desktop;
 using CodeGenNew.Core.Naming;
 using CodeGenNew.Core.Tenant;
 using CodeGenNew.Core.Usage;
+using CodeGenNew.Core.Junction;
+using CodeGenNew.Core.Approval;
 
 
 

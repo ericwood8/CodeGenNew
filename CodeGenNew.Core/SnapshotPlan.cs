@@ -13,13 +13,6 @@ public sealed record SnapshotCopy(ColumnModel Target, ColumnModel Link, TableMod
 /// <summary> The line total of a snapshot table: <c>Target = FactorA * FactorB</c>, computed by the server. </summary>
 public sealed record SnapshotTotal(ColumnModel Target, ColumnModel FactorA, ColumnModel FactorB);
 
-/// <summary> A child table that keeps what its parents looked like when the row was written. </summary>
-public sealed record SnapshotShape(TableModel Table, ColumnModel Key, IReadOnlyList<SnapshotCopy> Copies, SnapshotTotal? Total)
-{
-    /// <summary> The columns of the row that the server owns (the copies and the total). </summary>
-    public IEnumerable<ColumnModel> Owned => Copies.Select(c => c.Target).Concat(Total is null ? [] : [Total.Target]);
-}
-
 /// <summary> <c>SnapshotColumns=OrderItem:ProductName&lt;-Product.Name+UnitPrice&lt;-Product.Price:LineTotal=Quantity*UnitPrice</c>: on create the server copies the named columns of the parent row into the child row, on update it puts the
 /// stored copies back (a change is ignored), and the line total is worked out from the factors on every save. </summary>
 public static class SnapshotPlan

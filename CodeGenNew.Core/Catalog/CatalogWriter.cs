@@ -205,6 +205,8 @@ var numbers = context.Set<{{attr}}>().AsNoTracking().Where(a => a.{{aName}} == a
 """;
         if (s.Stock is not null)
             engine = CatalogStockWriter.Engine(engine, s, contextType);
+        if (s.Controls && s.Maker is not null)
+            engine = CatalogMakerWriter.Engine(engine, s);
         return s.Category is null ? engine : CatalogCategoryWriter.Engine(engine, s);
     }
 
@@ -275,14 +277,16 @@ var numbers = context.Set<{{attr}}>().AsNoTracking().Where(a => a.{{aName}} == a
 
     private static string SortCheck(CatalogShape s)
     {
-        string allowed = string.Join(", ", new[] { "null", "\"relevance\"", s.Title is null ? null : "\"name\"", s.Code is null ? null : "\"code\"", s.Maker is null ? null : "\"maker\"" }.Where(a => a is not null));
+        string allowed = string.Join(", ", new[] { "null", "\"relevance\"" }.Concat(SortNames(s).SelectMany(n => new[] { $"\"{n}\"", $"\"-{n}\"" })));
         return $"        if (!new string?[] {{ {allowed} }}.Contains(sort))\n            return RowShapeProblems.Problem(400, \"{CatalogWords.BadSortType}\", \"{CatalogWords.BadSortTitle}\", \"{CatalogWords.BadSort}\");\n";
     }
 
+    private static IEnumerable<string> SortNames(CatalogShape s) => new[] { s.Title is null ? null : "name", s.Code is null ? null : "code", s.Maker is null ? null : "maker" }.OfType<string>();
+
     private static string Ordering(CatalogShape s, string key)
     {
-        string By(ColumnModel? c) => c is null ? $"matching.OrderBy(x => x.{key})" : $"matching.OrderBy(x => x.{c.CSharpName()}).ThenBy(x => x.{key})";
-        return $"(sort switch {{ \"name\" => {By(s.Title)}, \"code\" => {By(s.Code)}, \"maker\" => {By(s.Maker)}, _ => matching.OrderBy(x => x.{key}) }})";
+        string By(ColumnModel? c, bool reverse) => c is null ? $"matching.OrderBy(x => x.{key})" : $"matching.OrderBy{(reverse ? "Descending" : "")}(x => x.{c.CSharpName()}).ThenBy(x => x.{key})";
+        return $"(sort switch {{ \"name\" => {By(s.Title, false)}, \"-name\" => {By(s.Title, true)}, \"code\" => {By(s.Code, false)}, \"-code\" => {By(s.Code, true)}, \"maker\" => {By(s.Maker, false)}, \"-maker\" => {By(s.Maker, true)}, _ => matching.OrderBy(x => x.{key}) }})";
     }
 
     private static string FacetSearchRead() =>

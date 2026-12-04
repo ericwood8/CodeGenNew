@@ -49,9 +49,6 @@ public static class RowShapeWords
     public static string TooDeep(int maxDepth) => $"The tree can be {maxDepth} levels deep at most.";
 }
 
-/// <summary> A self-referencing table the project lists in <c>TreeTables</c>: <c>Parent</c> is the nullable column that points at the table's own key; <c>MaxDepth</c> is 0 for no limit (a root is depth 1). </summary>
-public sealed record TreeShape(TableModel Table, ColumnModel Key, ColumnModel Parent, int MaxDepth, ColumnModel? Text);
-
 /// <summary> <c>TreeTables=Category:ParentCategoryId:4</c> (a table, optionally its parent column, optionally the deepest level allowed): a comment with a parent, a category, an organization chart. The write routes refuse a parent that is
 /// the row itself or one of its descendants (a cycle) and a level past the depth limit, the delete is refused while the row has children (<c>POST {id}/promote-children</c> hands them to the row's own parent first),
 /// and <c>GET tree</c> answers the rows depth first for an indented list. </summary>
@@ -111,9 +108,6 @@ public static class TreePlan
     }
 }
 
-/// <summary> A table whose rows are flagged instead of removed (<c>SoftDeleteTables=Customer</c> or <c>Customer:IsRemoved</c>). <c>DeletedOn</c> and <c>DeletedBy</c> are optional and filled when the table has them. </summary>
-public sealed record SoftDeleteShape(TableModel Table, ColumnModel Key, ColumnModel Flag, ColumnModel? DeletedOn, ColumnModel? DeletedBy);
-
 /// <summary> <c>SoftDeleteTables=Customer</c>: the delete route sets the flag (<c>IsDeleted</c>, else the column named after the colon) and the stamps instead of removing the row, the context filters flagged rows out of every list, look-up and
 /// read, <c>GET deleted</c> lists them and <c>POST {id}/restore</c> brings one back. </summary>
 public static class SoftDeletePlan
@@ -161,10 +155,6 @@ public static class SoftDeletePlan
         return new SoftDeleteShape(table, key, flag, on, by);
     }
 }
-
-/// <summary> A table whose rows are valid for a period (<c>EffectiveDatedTables=Price:ValidFrom:ValidTo:ItemId</c>: the first and the last day, then the columns that say what the row is a price of). <c>To</c> allows NULL for an open end.
-/// <c>Groups</c> are those columns (default: the table's single-column foreign keys); rows of one group may not overlap. </summary>
-public sealed record EffectiveShape(TableModel Table, ColumnModel Key, ColumnModel From, ColumnModel To, IReadOnlyList<ColumnModel> Groups);
 
 /// <summary> <c>EffectiveDatedTables=Price:ValidFrom:ValidTo[:ItemId+CurrencyId]</c>: a save is refused when the period runs backwards or overlaps another row of the same group, and <c>GET current?on=</c> answers the rows in effect on a
 /// date. The end is inclusive; an empty end is open. </summary>
@@ -241,9 +231,6 @@ public static class EffectiveDatePlan
         return new EffectiveShape(table, key, from, to, groups);
     }
 }
-
-/// <summary> A table with one default row per group (<c>DefaultRowTables=CustomerAddress:IsDefault:CustomerId+AddressType</c>): <c>Flag</c> is the yes/no column that marks the default, <c>Groups</c> the columns that make a group. </summary>
-public sealed record DefaultRowShape(TableModel Table, ColumnModel Key, ColumnModel Flag, IReadOnlyList<ColumnModel> Groups);
 
 /// <summary> <c>DefaultRowTables=CustomerAddress:IsDefault:CustomerId+AddressType</c>: exactly one row of each group is the default. A save that marks a row clears the mark of the others of its group in the same transaction; a save that
 /// leaves a group without a default marks the row instead (the first row of a group is the default); <c>POST {id}/make-default</c> moves the mark; deleting the default row hands the mark to the next row of its group. </summary>

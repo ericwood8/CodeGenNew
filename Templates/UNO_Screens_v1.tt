@@ -5,6 +5,8 @@
 <#@ import namespace="System.Text" #>
 <#@ import namespace="System.Collections.Generic" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Approval" #>
+<#@ import namespace="CodeGenNew.Core.Junction" #>
 <#
     // ==========================================================================================
     // Generates: MainPage.Screens.cs and Services/ApiClients.cs   (the paths are written by the template; point the output folder at the Uno app's folder)

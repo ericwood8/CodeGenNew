@@ -1,0 +1,17 @@
+# the cart link with its count in the top bar and the return to the cart after a visitor signs in: python matrix_check.py CartHeader --settings-file Matrix/cart_header.settings --frontend  (React and Angular share a folder: one at a time, with @stack=api,react or api,angular)
+@schema=cart_auth
+@stack=api,blazor,react
+Auth=true
+ApiAuth=true
+UserTable=Employee
+UserNameColumn=Login
+UserAdminColumn=IsAdministrator
+CartTable=ShopCart
+CartOrderTable=ShopOrder
+CartOrderLineTable=ShopOrderLine
+AccessMode=Ef
+CartAnonymous=true
+CartLineActions=true
+ApiTests=true
+BlazorTests=true
+ReactTests=true

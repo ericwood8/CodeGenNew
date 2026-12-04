@@ -31,23 +31,6 @@ public sealed record QuoteRequestShape(TableModel Table, ColumnModel Key, Column
     TableModel Line, ColumnModel LineKey, ColumnModel LineRequest, ColumnModel LineItem, ColumnModel LineQuantity,
     TableModel ItemTable, ColumnModel ItemKey, ColumnModel? ItemDescription, ColumnModel Link);
 
-/// <summary> A quote (seller side, <c>QuoteTables</c>) or a quotation of a request for quotation (buyer side, <c>RfqTables</c>): a party, a revision number, a status, a validity date, lines with a price, and the order it becomes when it is accepted.
-/// <see cref="Buyer"/> says which side. A seller's lines name an item and a quantity; a buyer's lines name the request line they price. </summary>
-public sealed record QuoteShape(bool Buyer, TableModel Table, ColumnModel Key, ColumnModel Party, TableModel PartyTable, ColumnModel PartyKey, ColumnModel? PartyName, ColumnModel Revision, ColumnModel Status,
-    ColumnModel? ValidUntil, ColumnModel? AcceptedOn, ColumnModel? Currency, ColumnModel? Previous, ColumnModel? OrderLink,
-    TableModel Line, ColumnModel LineKey, ColumnModel LineQuote, ColumnModel LinePrice, ColumnModel? LineItem, ColumnModel? LineQuantity, ColumnModel? LineRequest,
-    TableModel ItemTable, ColumnModel ItemKey, QuoteOrderShape Order, QuoteRequestShape? Request)
-{
-    /// <summary> Which side of the trade the entry is. </summary>
-    public string Side => Buyer ? "buyer" : "seller";
-}
-
-/// <summary> The table is the request for quotation of a buyer side entry (<c>RfqTables</c>): it carries the compare route. </summary>
-public sealed record RfqShape(QuoteShape Quote);
-
-/// <summary> The table is the line table of a quote: a write to it is refused once its quote is accepted or superseded. </summary>
-public sealed record QuoteLineOf(QuoteShape Quote);
-
 /// <summary> Quotes, requests for quotation and quotations (item 41).
 /// Seller side (<c>QuoteTables=Quote:QuoteLine:Order:OrderLine</c>): a customer asks us for a price. The quote has a revision number and a validity date; accept turns it into a sales order in one transaction, revise copies it into the next revision and retires it.
 /// Buyer side (<c>RfqTables=Request:RequestLine:Quotation:QuotationLine:Order:OrderLine</c>): we ask several suppliers. Each supplier's quotation prices the lines of one request; compare puts them side by side, accept turns the chosen one into a purchase order, rejects the others and closes the request. </summary>
@@ -99,10 +82,10 @@ public static class QuotePlan
 
     public static QuoteShape? ForQuote(TableModel table, ProjectSettings project) => RatePlan.Remembered(project) is { } d ? ForQuote(table, project, d) : null;
 
-    public static QuoteLineOf? ForLine(TableModel table, ProjectSettings project, DatabaseModel database) =>
-        Entries(project).FirstOrDefault(e => e.Line.EqualsIgnoreCase(table.TableName)) is { } entry && Resolve(entry, project, database, out _) is { } shape ? new QuoteLineOf(shape) : null;
+    public static QuoteLineShape? ForLine(TableModel table, ProjectSettings project, DatabaseModel database) =>
+        Entries(project).FirstOrDefault(e => e.Line.EqualsIgnoreCase(table.TableName)) is { } entry && Resolve(entry, project, database, out _) is { } shape ? new QuoteLineShape(shape) : null;
 
-    public static QuoteLineOf? ForLine(TableModel table, ProjectSettings project) => RatePlan.Remembered(project) is { } d ? ForLine(table, project, d) : null;
+    public static QuoteLineShape? ForLine(TableModel table, ProjectSettings project) => RatePlan.Remembered(project) is { } d ? ForLine(table, project, d) : null;
 
     public static RfqShape? ForRequest(TableModel table, ProjectSettings project, DatabaseModel database) =>
         Entries(project).FirstOrDefault(e => e.Buyer && e.Request!.EqualsIgnoreCase(table.TableName)) is { } entry && Resolve(entry, project, database, out _) is { } shape ? new RfqShape(shape) : null;

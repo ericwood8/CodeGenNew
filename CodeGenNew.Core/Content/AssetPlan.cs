@@ -34,10 +34,6 @@ public static class AssetWords
     public static string TypeNotAllowed(string[] allowed) => "Only these file types are accepted: " + string.Join(", ", allowed) + ".";
 }
 
-/// <summary> A table the project lists in <c>AssetTables</c>: the row describes a stored file (its key in the store, the name it had, its type and size) and never holds the bytes. <c>Url</c> (optional) holds the address
-/// of the download route. </summary>
-public sealed record AssetShape(TableModel Table, ColumnModel Key, ColumnModel StorageKey, ColumnModel FileName, ColumnModel MimeType, ColumnModel Size, ColumnModel? Url);
-
 /// <summary> <c>AssetTables=Asset</c> or <c>Asset:StorageKey:FileName:MimeType:Size:Url</c> (the table, then the columns of the storage key, file name, type, size in bytes and the optional download address; each defaults to the column
 /// of that name): the row points at a file in a store and never holds the bytes. <c>POST upload</c> takes a multipart form with a field named <c>file</c>, checks its size (<c>AssetMaxBytes</c>) and type (<c>AssetAllowedTypes</c>),
 /// writes it to the store under a key the server makes, and answers the new row. <c>GET {id}/download</c> streams the file. A delete removes the file and then the row. A save through the ordinary create and update routes cannot name a

@@ -2,6 +2,7 @@ using static CodeGenNew.Core.TemplateText;
 using System.Text;
 using CodeGenNew.Core.Content;
 using CodeGenNew.Core.Tenant;
+using CodeGenNew.Core.Approval;
 
 namespace CodeGenNew.Core.Api;
 

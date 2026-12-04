@@ -1,4 +1,5 @@
 using System.Text;
+using CodeGenNew.Core.Queue;
 
 namespace CodeGenNew.Core.Sql;
 
@@ -7,11 +8,11 @@ namespace CodeGenNew.Core.Sql;
 /// The scheduling part is commented out. Written for the project to review and run; the application never runs it. </summary>
 public static class ArchiveScript
 {
-    public static string ProcedureName(ArchiveJob job) => "Archive" + job.Table.TableName;
+    public static string ProcedureName(ArchiveShape job) => "Archive" + job.Table.TableName;
 
     /// <summary> A row that another table's foreign key refers to stays where it is: the delete would be refused and roll the whole batch back. It moves in a later run, once the rows that refer to it are gone.
     /// A table that refers to itself is not covered. </summary>
-    private static string NotReferenced(DialectInfo di, ArchiveJob job)
+    private static string NotReferenced(DialectInfo di, ArchiveShape job)
     {
         var o = new StringBuilder();
         string source = di.Quote(job.Table.DbTableName);
@@ -36,7 +37,7 @@ public static class ArchiveScript
         return o.ToString();
     }
 
-    public static string For(DatabaseModel database, ArchiveJob job, ProjectSettings project)
+    public static string For(DatabaseModel database, ArchiveShape job, ProjectSettings project)
     {
         int batchSize = project.ArchiveBatchSize;
         var runAt = project.ArchiveRunTime ?? TimeOnly.MinValue;

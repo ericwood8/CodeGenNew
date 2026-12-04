@@ -17,6 +17,7 @@ public static class CatalogListScreens
     public const string NameCaption = "Name";
     public const string CodeCaption = "Catalog number";
     public const string MakerCaption = "Manufacturer";
+    public const string ReverseCaption = " (Z to A)";
     public static readonly string[] Sizes = ["25", "50"];
 
     public static CatalogListControls? For(CatalogShape? shape) =>
@@ -24,9 +25,9 @@ public static class CatalogListScreens
 
     private static string Options(CatalogListControls list, string open, string close) =>
         open + RelevanceCaption + close
-        + (list.Name ? $"{open.Replace("\"\"", "\"name\"")}{NameCaption}{close}" : "")
-        + (list.Code ? $"{open.Replace("\"\"", "\"code\"")}{CodeCaption}{close}" : "")
-        + (list.Maker ? $"{open.Replace("\"\"", "\"maker\"")}{MakerCaption}{close}" : "");
+        + (list.Name ? $"{open.Replace("\"\"", "\"name\"")}{NameCaption}{close}{open.Replace("\"\"", "\"-name\"")}{NameCaption}{ReverseCaption}{close}" : "")
+        + (list.Code ? $"{open.Replace("\"\"", "\"code\"")}{CodeCaption}{close}{open.Replace("\"\"", "\"-code\"")}{CodeCaption}{ReverseCaption}{close}" : "")
+        + (list.Maker ? $"{open.Replace("\"\"", "\"maker\"")}{MakerCaption}{close}{open.Replace("\"\"", "\"-maker\"")}{MakerCaption}{ReverseCaption}{close}" : "");
 
     private static List<string> Swap(IReadOnlyList<string> lines, params (string From, string To)[] changes)
     {

@@ -1,8 +1,5 @@
 namespace CodeGenNew.Core;
 
-/// <summary> A table whose rows belong to the owner of one parent row: <c>E_TimeSheetDetail</c> through its <c>TimeSheetId</c> to <c>E_TimeSheet.EmployeeId</c>. </summary>
-public sealed record OwnerLinkShape(string ParentTable, string ParentKey, string ForeignKey, string ParentOwner);
-
 /// <summary> Which tables the API scopes to the signed-in person, and how. A table named in <c>OwnedTables</c> is scoped by its own owner column (<c>Table</c> uses the project's <c>OwnerColumn</c>,
 /// <c>Table:Column</c> names another one); a table with a NOT NULL foreign key to an owned table is scoped through that parent unless <c>OwnedChildren=false</c>. Every template that writes an endpoint
 /// for a table asks this one rule. </summary>

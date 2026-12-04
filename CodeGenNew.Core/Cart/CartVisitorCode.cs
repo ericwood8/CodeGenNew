@@ -29,7 +29,9 @@ public static class CartVisitorCode
 
     public static string AngularSpec(CartScreenPlan plan, string servicesPath) => Fill(AngularSpecText, plan, ("§SERVICES", servicesPath), ("§URL", plan.Route.TrimStart('/')));
 
-    public static string BlazorPage(CartScreenPlan plan, string ns) => Fill(BlazorText, plan, ("§NS", ns));
+    /// <summary> With custom lines a cart line's product is nullable (a visitor's cart has none without a product, so the key reads as 0 then). </summary>
+    public static string BlazorPage(CartScreenPlan plan, string ns) =>
+        Fill(plan.HasCustom ? BlazorText.Replace("line.Product", "line.Product.GetValueOrDefault()") : BlazorText, plan, ("§NS", ns));
 
     public static string BlazorTest(CartScreenPlan plan, string ns) => Fill(BlazorTestText, plan, ("§NS", ns));
 

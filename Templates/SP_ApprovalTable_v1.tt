@@ -3,6 +3,7 @@
 <#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
 <#@ import namespace="System.Linq" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Approval" #>
 <#
     // ==========================================================================================
     // Generates: ApprovalTables.sql   (see OutputName in SP_ApprovalTable_v1.tt.config)

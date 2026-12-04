@@ -1,3 +1,4 @@
+using CodeGenNew.Core.Queue;
 namespace CodeGenNew.Core.Python;
 
 /// <summary> The Python (FastAPI) counterpart of <see cref="QueueWriter"/>: <c>app/routes/queue.py</c>, the <c>stats</c>, <c>failed</c>, <c>claim</c>, <c>{id}/renew</c>, <c>{id}/complete</c>, <c>{id}/fail</c> and <c>{id}/retry</c> routes of every table

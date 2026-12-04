@@ -5,6 +5,7 @@
 <#@ import namespace="System.Text" #>
 <#@ import namespace="System.Collections.Generic" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Approval" #>
 <#
     // ==========================================================================================
     // Generates: app/models/__init__.py, app/schemas/__init__.py, app/routes/__init__.py and, with ApiValidation=true, app/validation/__init__.py   (whole-database; the paths are written by the template)

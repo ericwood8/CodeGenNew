@@ -77,15 +77,8 @@ public static class SubscriptionScreenWords
     public const string Active = "Changes are allowed.";
 }
 
-/// <summary> The subscription table: one row per tenant (the newest row counts) with the plan it is on and its status. <c>PeriodStart</c> is stamped when the row is made; <c>PeriodEnd</c> ends a trial. </summary>
-public sealed record SubscriptionModel(TableModel Table, ColumnModel Key, ColumnModel Tenant, ColumnModel Plan, ColumnModel Status, ColumnModel? PeriodStart, ColumnModel? PeriodEnd, ColumnModel? Gateway,
-    TableModel PlanTable, ColumnModel PlanKey, ColumnModel? PlanName, ColumnModel? PlanPrice, ColumnModel? PlanPeriod, StatusLookup? Lookup = null);
-
 /// <summary> A status held in a look-up table: the subscription's status column is a whole-number foreign key to <c>Table</c>, whose <c>Name</c> column holds the words (trialing, active, past_due, cancelled). </summary>
 public sealed record StatusLookup(TableModel Table, ColumnModel Key, ColumnModel Name);
-
-/// <summary> The plan limit table: a row per plan and limit name, with the most the plan allows (NULL or no row means unlimited). </summary>
-public sealed record PlanLimitModel(TableModel Table, ColumnModel Plan, ColumnModel Key, ColumnModel Value);
 
 /// <summary> A table whose new rows are counted against a limit. <c>Tenant</c> is the column that says whose row it is, <c>Deleted</c> the soft-delete flag (a flagged row is not counted), <c>Routes</c> the create path
 /// (and its clone and import) that the check guards. </summary>
@@ -152,9 +145,9 @@ public static class SubscriptionFeature
         SubscriptionOf(database, project)?.Lookup is { } lookup ? $"{stack}: the subscription status is held in the look-up table {lookup.Table.TableName}, which only the ASP.NET API reads and writes. Hold the status as text, or leave {stack} out." : null;
 
     /// <summary> The subscription table, or null when it is not named or cannot be used (see <see cref="Problems"/>). </summary>
-    public static SubscriptionModel? SubscriptionOf(DatabaseModel database, ProjectSettings project) => Resolve(database, project, out _);
+    public static SubscriptionShape? SubscriptionOf(DatabaseModel database, ProjectSettings project) => Resolve(database, project, out _);
 
-    private static SubscriptionModel? Resolve(DatabaseModel database, ProjectSettings project, out string? problem)
+    private static SubscriptionShape? Resolve(DatabaseModel database, ProjectSettings project, out string? problem)
     {
         problem = null;
         if (project.SubscriptionTable is not { } setting)
@@ -240,13 +233,13 @@ public static class SubscriptionFeature
         var name = planTable.Columns.FirstOrDefault(c => c.IsStringColumn && !c.IsPrimaryKey && (c.Name.EqualsIgnoreCase("Name") || c.Name.EqualsIgnoreCase("Title")));
         var price = planTable.Columns.FirstOrDefault(c => (c.IsNumericColumn || c.IsIntegerColumn) && !c.IsPrimaryKey && PriceNames.Contains(c.Name, StringComparer.OrdinalIgnoreCase));
         var billing = planTable.Columns.FirstOrDefault(c => c.IsStringColumn && !c.IsLongTextColumn && PeriodNames.Contains(c.Name, StringComparer.OrdinalIgnoreCase));
-        return new SubscriptionModel(table, key, owned.Column, plan, status!, start, end, gateway, planTable, planKey, name, price, billing, lookup);
+        return new SubscriptionShape(table, key, owned.Column, plan, status!, start, end, gateway, planTable, planKey, name, price, billing, lookup);
     }
 
     /// <summary> The plan limit table, or null when it is not named or cannot be used. </summary>
-    public static PlanLimitModel? LimitTableOf(DatabaseModel database, ProjectSettings project) => ResolveLimitTable(database, project, out _);
+    public static PlanLimitShape? LimitTableOf(DatabaseModel database, ProjectSettings project) => ResolveLimitTable(database, project, out _);
 
-    private static PlanLimitModel? ResolveLimitTable(DatabaseModel database, ProjectSettings project, out string? problem)
+    private static PlanLimitShape? ResolveLimitTable(DatabaseModel database, ProjectSettings project, out string? problem)
     {
         problem = null;
         if (project.PlanLimitTable is not { } setting || Resolve(database, project, out _) is not { } subscription)
@@ -277,7 +270,7 @@ public static class SubscriptionFeature
             problem = $"{prefix} needs a whole-number column that holds what the plan allows ({(Named(parts, 3) ? parts[3] : "LimitValue")}); NULL means unlimited.";
             return null;
         }
-        return new PlanLimitModel(table, plan, key, value);
+        return new PlanLimitShape(table, plan, key, value);
     }
 
     /// <summary> The entries of <c>PlanLimits</c> (<c>Project:projects,Employee:seats</c>: a table and the limit's name), in the order written. </summary>

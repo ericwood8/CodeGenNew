@@ -1,17 +1,11 @@
 using CodeGenNew.Core.Settings;
 using CodeGenNew.Core.Sql;
+using CodeGenNew.Core.Queue;
 
 namespace CodeGenNew.Core;
 
-/// <summary> One table a script keeps small: the rows older than <c>Days</c> (by <c>Age</c>) move to the archive table, or are deleted. A work queue only gives up its finished rows. <c>Archive</c> is the table the database
-/// already has (null: the script creates it). <c>Copied</c> are the source columns the archive has, in the source's order. </summary>
-public sealed record ArchiveJob(TableModel Table, int Days, bool Delete, ColumnModel Age, QueueShape? Queue, TableModel? Archive, IReadOnlyList<ColumnModel> Copied, ColumnModel? ArchivedOn)
-{
-    public string ArchiveName => ArchivePlan.ArchiveName(Table.TableName);
-}
-
 /// <summary> The result of <see cref="ArchivePlan.Resolve"/>: the jobs the script covers and the reasons for the tables it cannot. </summary>
-public sealed record ArchiveResolution(IReadOnlyList<ArchiveJob> Jobs, IReadOnlyList<string> Problems);
+public sealed record ArchiveResolution(IReadOnlyList<ArchiveShape> Jobs, IReadOnlyList<string> Problems);
 
 /// <summary> <c>ArchiveTables=ErrorLog:90,JobQueue:30:delete</c>: the tables a scheduled script keeps small, the days of rows to keep and, after <c>delete</c>, that the old rows are removed instead of moved to
 /// <c>&lt;Table&gt;Archive</c>. The script is written for the project to review and schedule; the application never runs it. An archive table the database has is shown as a read-only list (<see cref="LogTablePlan"/>). </summary>
@@ -31,7 +25,7 @@ public static class ArchivePlan
 
     public static ArchiveResolution Resolve(DatabaseModel database, ProjectSettings project)
     {
-        var jobs = new List<ArchiveJob>();
+        var jobs = new List<ArchiveShape>();
         var problems = new List<string>();
         if (project.ArchiveTables.Length > 0 && project.ArchiveRunTime is null)
             problems.Add("ArchiveRunAt is not a time of day (use HH:mm in 24 hours, for example 02:00).");
@@ -79,7 +73,7 @@ public static class ArchivePlan
                 copied = copied.Where(c => archive.Columns.Any(a => a.Name.EqualsIgnoreCase(c.Name))).ToList();
                 archivedOn = archive.Columns.FirstOrDefault(a => a.Name.EqualsIgnoreCase(ArchivedOnName) && LogTablePlan.HasTimeOfDay(a));
             }
-            jobs.Add(new ArchiveJob(table, days, delete, age, queue, archive, copied, archivedOn));
+            jobs.Add(new ArchiveShape(table, days, delete, age, queue, archive, copied, archivedOn));
         }
         return new ArchiveResolution(jobs, problems);
     }

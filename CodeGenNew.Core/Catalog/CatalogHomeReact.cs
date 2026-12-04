@@ -211,7 +211,7 @@ export function {{ManufacturersName}}() {
       {message && <p role="alert">{message}</p>}
       {!message && answer.items.length === 0 && <p>{{CatalogHomeView.NoneText}}</p>}
       <ul>
-        {answer.items.map((maker) => <li key={maker.name}><a href={`{{v.ListAddress}}?find=${encodeURIComponent(maker.name)}`}>{maker.name}</a> ({maker.count})</li>)}
+        {answer.items.map((maker) => <li key={maker.name}><a href={`{{v.MakerAddress}}${encodeURIComponent(maker.name)}`}>{maker.name}</a> ({maker.count})</li>)}
       </ul>
     </section>
   );
@@ -231,7 +231,7 @@ describe('{{ManufacturersName}}', () => {
   it('lists the manufacturers, links each to its products and asks for a letter', async () => {
     const read = vi.spyOn({{apiVar}}, 'catalogManufacturers').mockResolvedValue({{CatalogHomeView.TestMakers}} as never);
     render(<{{ManufacturersName}} />);
-    expect(await screen.findByText('Southwire')).toHaveAttribute('href', '{{v.ListAddress}}?find=Southwire');
+    expect(await screen.findByText('Southwire')).toHaveAttribute('href', '{{v.MakerAddress}}Southwire');
     fireEvent.click(screen.getByRole('button', { name: 'A' }));
     expect(read).toHaveBeenLastCalledWith('', 'A');
   });

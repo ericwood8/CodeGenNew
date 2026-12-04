@@ -2,6 +2,7 @@ using System.Data;
 using CodeGenNew.Core.Desktop;
 using CodeGenNew.Core.Naming;
 using CodeGenNew.Core.Usage;
+using CodeGenNew.Core.Junction;
 
 namespace CodeGenNew.Core;
 

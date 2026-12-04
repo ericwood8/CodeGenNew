@@ -2,6 +2,7 @@ using CodeGenNew.Core.Rust;
 using CodeGenNew.Core.Shipping;
 using CodeGenNew.Core.Tenant;
 using CodeGenNew.Core.Totals;
+using CodeGenNew.Core.Tax;
 
 namespace CodeGenNew.Core.References;
 
@@ -34,7 +35,7 @@ public sealed record ChildListSave(TableModel Table, string JsonName, ColumnMode
     // the list is written past the child's own routes, so a rule those routes keep would be skipped
     private static string? ProblemOf(TableModel parent, TableModel child, ColumnModel link, ProjectSettings project, DatabaseModel database)
     {
-        bool Plain(object shape) => shape is ExtensionShape or TenantOwnedShape or TemporalShape or KeySequenceShape or TaxCategoryShape or ArchiveJob or PartitionJob
+        bool Plain(object shape) => shape is ExtensionShape or TenantOwnedShape or TemporalShape or KeySequenceShape or TaxCategoryShape or ArchiveShape or PartitionShape
             || shape is OwnerLinkShape owned && owned.ForeignKey.EqualsIgnoreCase(link.Name);
         var rule = TableShapes.For(child, project, database).All.FirstOrDefault(shape => !Plain(shape));
         string? what = rule is not null ? "the shape " + rule.GetType().Name

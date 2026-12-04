@@ -15,6 +15,7 @@ using CodeGenNew.Core.Stock;
 using CodeGenNew.Core.Tax;
 using CodeGenNew.Core.Totals;
 using CodeGenNew.Core.Tenant;
+using CodeGenNew.Core.Approval;
 
 namespace CodeGenNew.Core;
 

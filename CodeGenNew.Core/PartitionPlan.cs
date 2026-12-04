@@ -2,14 +2,7 @@ using CodeGenNew.Core.Settings;
 
 namespace CodeGenNew.Core;
 
-/// <summary> One table a script splits into a partition for each month of <c>Date</c>. <c>Key</c> is the primary key the script extends with the date, <c>Indexes</c> the other indexes it recreates on the partition scheme and
-/// <c>LooseUnique</c> the names of the unique indexes that lack the date (a database cannot enforce them across partitions, so the script makes them plain indexes). </summary>
-public sealed record PartitionJob(TableModel Table, ColumnModel Date, IReadOnlyList<ColumnModel> Key, IReadOnlyList<IndexModel> Indexes, IReadOnlyList<string> LooseUnique)
-{
-    public string ProcedureName => PartitionPlan.ProcedureName(Table);
-}
-
-public sealed record PartitionResolution(IReadOnlyList<PartitionJob> Jobs, IReadOnlyList<string> Problems);
+public sealed record PartitionResolution(IReadOnlyList<PartitionShape> Jobs, IReadOnlyList<string> Problems);
 
 /// <summary> <c>PartitionTables=WebhookEvent,PageView:ViewedOn</c>: the tables a script converts to one partition for each month of a date column (found as for <c>ArchiveTables</c> when left out) and a procedure that creates the
 /// coming months and drops the months older than <c>PartitionKeepMonths</c>. The date joins the primary key, since a partitioned table cannot enforce a key that lacks the partition column, so the generator reads the table
@@ -41,7 +34,7 @@ public static class PartitionPlan
 
     public static PartitionResolution Resolve(DatabaseModel database, ProjectSettings project)
     {
-        var jobs = new List<PartitionJob>();
+        var jobs = new List<PartitionShape>();
         var problems = new List<string>();
         foreach (var (name, dateName) in Entries(project))
         {
@@ -92,7 +85,7 @@ public static class PartitionPlan
             bool IsKey(IndexModel i) => i.IsUnique && i.Columns.Count == key.Count && i.Columns.All(c => key.Any(k => k.DbName.EqualsIgnoreCase(c)));
             var others = table.Indexes.Where(i => !IsKey(i)).ToList();
             var loose = others.Where(i => i.IsUnique && !i.Columns.Any(c => c.EqualsIgnoreCase(date.DbName))).Select(i => i.Name).ToList();
-            jobs.Add(new PartitionJob(table, date, key, others, loose));
+            jobs.Add(new PartitionShape(table, date, key, others, loose));
         }
         return new PartitionResolution(jobs, problems);
     }

@@ -191,4 +191,19 @@ public class CatalogPageTests
         var off = CatalogDesktopScreens.DesktopOptions(CatalogPlan.ForProduct(database.Tables[1], Project(false), database)!);
         Assert.IsFalse(off.Page);
     }
+
+    [TestMethod]
+    public void The_details_flyout_has_a_quantity_box_and_add_to_cart_only_where_the_screen_has_a_cart()
+    {
+        var shape = CatalogPlan.ForProduct(ShopWithDocuments().Tables[1], Project(), ShopWithDocuments())!;
+        var plain = CatalogDesktopScreens.DesktopOptions(shape);
+        string without = CatalogScreens.DesktopHandlers(plain with { Cart = true });
+        Assert.IsFalse(without.Contains("AddProductAsync"), "no cart service, no controls");
+        var winui3 = CatalogScreens.DesktopHandlers(plain with { Cart = true, CartService = "new ShoppingCartService(_context)" });
+        StringAssert.Contains(winui3, "ShoppingRows.AddProductAsync(XamlRoot, new ShoppingCartService(_context), System.Convert.ToInt32(picked))");
+        StringAssert.Contains(winui3, CodeGenNew.Core.Cart.CartScreens.Add);
+        StringAssert.Contains(winui3, CatalogDesktopScreens.PickFirst);
+        StringAssert.Contains(CatalogScreens.DesktopHandlers(plain with { Cart = true, CartService = "_api.ShoppingCart" }), "AddProductAsync(XamlRoot, _api.ShoppingCart,");
+        Assert.IsFalse(CatalogScreens.DesktopHandlers(plain with { CartService = "_api.ShoppingCart" }).Contains("AddProductAsync"), "a product table with no add to cart button gets none");
+    }
 }

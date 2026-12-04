@@ -11,7 +11,7 @@ public static class CartReactCode
         ("§LINETOTAL", CartScreens.LineTotal), ("§DESCRIPTION", CartScreens.Description), ("§ADDED", CartScreens.Added), ("§NOTALL", CartScreens.NotAll), ("§NOCUSTOMER", CartScreens.NoCustomer), ("§NOMATCH", CartWords.NoMatch),
         ("§CLAIMHINT", CartScreens.ClaimHint), ("§CLAIMBUTTON", CartScreens.ClaimButton), ("§SESSION", CartWords.SessionHeader), ("§NOTEWORD", CartScreens.NoteWord), ("§NOTESAVE", CartScreens.NoteSave),
         ("§REMOVEALL", CartScreens.RemoveAll), ("§SAVELATER", CartScreens.SaveLater), ("§SORTBY", CartScreens.SortBy), ("§SORTADDED", CartScreens.SortAdded), ("§SORTPRODUCT", CartScreens.SortProduct),
-        ("§COUNTLINES", CartScreens.CountLines), ("§COUNTQUANTITY", CartScreens.CountQuantity), ("§VIEWCART", CartScreens.QuickViewCart), ("§CARTPATH", CartScreens.Path));
+        ("§COUNTLINES", CartScreens.CountLines), ("§COUNTQUANTITY", CartScreens.CountQuantity), ("§VIEWCART", CartScreens.QuickViewCart), ("§CARTPATH", CartScreens.Path), ("§COUNTKEY", CartScreens.CountKey), ("§HEADERCART", CartScreens.HeaderCart));
 
     // the text of a block only a project with orders (or saved lists) has
     internal static string Parts(string text, CartScreenPlan plan)
@@ -37,13 +37,64 @@ public static class CartReactCode
         return text;
     }
 
-    public static string Api(CartScreenPlan plan) => Fill(Parts(ApiText.Replace("§CHOICETYPES", plan.HasChoiceTypes ? "export interface CartChoice { product: number; number: string; description: string; manufacturer: string | null }\n\n" : "").Replace("§CHOICEFIELD", plan.HasChoiceTypes ? "; choices?: CartChoice[]" : ""), plan), plan);
+    public static string Api(CartScreenPlan plan)
+    {
+        string text = Fill(Parts(ApiText.Replace("§CHOICETYPES", plan.HasChoiceTypes ? "export interface CartChoice { product: number; number: string; description: string; manufacturer: string | null }\n\n" : "").Replace("§CHOICEFIELD", plan.HasChoiceTypes ? "; choices?: CartChoice[]" : ""), plan), plan);
+        return plan.HasActions ? text.Replace("{ downloadFile, lookupQuery, request, uploadFile }", "{ downloadFile, lookupQuery, request as send, uploadFile }").Replace("{ lookupQuery, request }", "{ lookupQuery, request as send }") : text;
+    }
 
     public static string Page(CartScreenPlan plan, string apiFolder) => Fill(Parts(PageText.Replace("§LINES", plan.HasActions ? "sortedLines" : "cart.lines"), plan), plan, apiFolder);
 
     public static string Bar(CartScreenPlan plan, string apiFolder) => Fill(Parts(BarText, plan), plan, apiFolder);
 
     public static string Test(CartScreenPlan plan, string apiFolder) => Fill(Parts(TestText, plan), plan, apiFolder);
+
+    /// <summary> The link to the cart in the top bar, with the count the last read cart left in the browser (<c>CartLineActions</c>). </summary>
+    public static string Badge(CartScreenPlan plan, string apiFolder) => Fill(BadgeText, plan, apiFolder);
+
+    public static string BadgeTest(CartScreenPlan plan, string apiFolder) => Fill(BadgeTestText, plan, apiFolder);
+
+    private const string BadgeText = """
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { rememberedCartCount } from '../§API/shoppingCartApi';
+
+/** In the top bar: the link to the cart, with how many lines the cart last read holds. */
+export function CartBadge() {
+  const [count, setCount] = useState(rememberedCartCount);
+
+  useEffect(() => {
+    const read = () => setCount(rememberedCartCount());
+    window.addEventListener('§COUNTKEY', read);
+    window.addEventListener('storage', read);
+    return () => { window.removeEventListener('§COUNTKEY', read); window.removeEventListener('storage', read); };
+  }, []);
+
+  return <Link to="/§CARTPATH" className="cart-badge" aria-label="cart in header">§HEADERCART{count ? ` (${count.lines})` : ''}</Link>;
+}
+""";
+
+    private const string BadgeTestText = """
+import { act, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it } from 'vitest';
+import { rememberCartCount } from '../../§API/shoppingCartApi';
+import { CartBadge } from '../CartBadge';
+
+describe('CartBadge', () => {
+  afterEach(() => { localStorage.clear(); });
+
+  it('links to the cart and shows the lines of the last cart read', () => {
+    render(<MemoryRouter><CartBadge /></MemoryRouter>);
+    expect(screen.getByLabelText('cart in header')).toHaveAttribute('href', '/§CARTPATH');
+    expect(screen.getByLabelText('cart in header')).toHaveTextContent(/^§HEADERCART$/);
+    act(() => rememberCartCount({ lines: 3, quantity: 8 }));
+    expect(screen.getByLabelText('cart in header')).toHaveTextContent('§HEADERCART (3)');
+    act(() => rememberCartCount(null));
+    expect(screen.getByLabelText('cart in header')).toHaveTextContent(/^§HEADERCART$/);
+  });
+});
+""";
 
     private const string ApiText = """
 «EXCEL
@@ -173,6 +224,29 @@ export function rememberedCustomer(): number | null {
 export function rememberCustomer(customer: number | null) {
   try { localStorage.setItem('cartCustomer', String(customer ?? '')); } catch { /* storage unavailable: the choice is not remembered */ }
 }
+«ACTIONS
+
+// ---- the count the header shows: every answer that holds a customer's cart sets it, in the browser's storage so a new page load still has it ----
+export interface CartCount { lines: number; quantity: number }
+
+const countKey = '§COUNTKEY';
+
+export function rememberedCartCount(): CartCount | null {
+  try { return JSON.parse(localStorage.getItem(countKey) ?? 'null') as CartCount | null; } catch { return null; }
+}
+
+export function rememberCartCount(count: CartCount | null) {
+  try { if (count) localStorage.setItem(countKey, JSON.stringify(count)); else localStorage.removeItem(countKey); } catch { /* storage unavailable: the header shows no count */ }
+  window.dispatchEvent(new Event(countKey));
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const answer = await send<T>(path, init);
+  const cart = (answer as { cart?: Cart } | null)?.cart ?? (answer as Cart | null);
+  if (cart && Array.isArray(cart.lines) && 'customer' in cart) rememberCartCount({ lines: cart.lines.length, quantity: cart.lines.reduce((sum, line) => sum + line.quantity, 0) });
+  return answer;
+}
+»ACTIONS
 
 «VISITORS
 // ---- the cart of a visitor who has not signed in, kept by its session key ----

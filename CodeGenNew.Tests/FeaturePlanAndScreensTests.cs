@@ -10,6 +10,7 @@ using CodeGenNew.Core.Rust;
 using CodeGenNew.Core.Web;
 
 using CodeGenNew.Tests.Tenant;
+using CodeGenNew.Core.Junction;
 
 namespace CodeGenNew.Tests;
 

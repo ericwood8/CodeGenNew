@@ -66,7 +66,10 @@ public static class RustCatalogWriter
             codeText = codeText.Replace("    for (name, values) in &query.filters {", "§WITHIN    for (name, values) in &query.filters {").Replace("    let query = read_catalog(pairs)?;", "    let query = catalog_within(&pool, read_catalog(pairs)?).await?;");
         if (s.Stock is not null)
             codeText = RustCatalogStock.Apply(codeText, s, product, project, di);
-        string OrderBy(ColumnModel? c) => RustTable.Raw($" ORDER BY {(c is null ? "" : $"{product.Table}.{Q(c)}, ")}{key} LIMIT ");
+        if (s.Controls && s.Maker is not null)
+            codeText = RustCatalogMaker.Apply(codeText, s, product, di);
+        string OrderBy(ColumnModel? c, bool reverse = false) => RustTable.Raw($" ORDER BY {(c is null ? "" : $"{product.Table}.{Q(c)}{(reverse ? " DESC" : "")}, ")}{key} LIMIT ");
+        string SortArms(string word, ColumnModel? c) => c is null ? "" : $"\n        Some(\"{word}\") => Ok(" + OrderBy(c) + $"),\n        Some(\"-{word}\") => Ok(" + OrderBy(c, true) + "),";
         string pageText = (s.Page is null ? "" : PageText(s, product, attributes, project, di)) + (s.Home is null ? "" : RustCatalogHome.Code(s, product, project, di));
         return TemplateText.FillAll(codeText + compareText + sortText + (category?.Functions ?? ""), [
             ("§WITHIN", category?.Where ?? ""),
@@ -76,7 +79,7 @@ public static class RustCatalogWriter
                 ? "builder.push(\")\");\n        if let Some((search_name, text)) = &query.search {\n            if !text.is_empty() && *search_name == name.to_lowercase() {\n                let like = format!(\"%{}%\", text.replace('!', \"!!\").replace('%', \"!%\").replace('_', \"!_\"));\n                builder.push(" + RustTable.Raw($" AND LOWER({aValue}) LIKE ") + ").push_bind(like).push(\" ESCAPE '!'\");\n            }\n        }\n        let limit = if query.all.contains(&name.to_lowercase()) { 100 } else { value_limit };\n        builder.push(" + RustTable.Raw($" GROUP BY {aValue} ORDER BY {distinct} DESC, {aValue} LIMIT ") + ").push_bind(limit);"
                 : "builder.push(" + RustTable.Raw($") GROUP BY {aValue} ORDER BY {distinct} DESC, {aValue} LIMIT ") + ").push_bind(value_limit);"),
             ("§ORDERPUSH", s.Controls ? "catalog_order(query.sort.as_deref())?" : OrderBy(null)),
-            ("§SORTNAME", s.Title is null ? "" : "\n        Some(\"name\") => Ok(" + OrderBy(s.Title) + "),"), ("§SORTCODE", s.Code is null ? "" : "\n        Some(\"code\") => Ok(" + OrderBy(s.Code) + "),"), ("§SORTMAKER", s.Maker is null ? "" : "\n        Some(\"maker\") => Ok(" + OrderBy(s.Maker) + "),"),
+            ("§SORTNAME", SortArms("name", s.Title)), ("§SORTCODE", SortArms("code", s.Code)), ("§SORTMAKER", SortArms("maker", s.Maker)),
             ("§SQL_ORDER_KEY", OrderBy(null)),
             ("§BADSORTTITLE", CatalogWords.BadSortTitle), ("§BADSORTTYPE", CatalogWords.BadSortType), ("§W_BADSORT", CatalogWords.BadSort),
             ("§SQL_COMPARE_PRODUCTS", RustTable.Raw($"SELECT {key}, {pick(s.Title)}, {pick(s.Code)} FROM {product.Table} WHERE {key} IN (")),

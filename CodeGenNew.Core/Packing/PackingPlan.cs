@@ -29,23 +29,8 @@ public static class PackingWords
     public const string Untitled = "Packing list";
 }
 
-/// <summary> <c>PackingTables=Unit[:Content]</c> resolved: the unit table (a tree of <c>TreeTables</c>), its measures, its seal and its hazardous-goods flag, and the table of what each unit holds. <c>Forbids</c> is true when the
-/// flag column reads "not for hazardous goods" (<c>NotForHazardous</c>) and false when it reads "allows hazardous goods" (<c>AllowsHazardous</c>). Each of the length, width and height is in the unit of <c>DimensionDivisor</c>
-/// per cubic metre of the product of the three (1000000 for centimetres). <c>Shipped</c> is set when the contents point at a shipment item. </summary>
-public sealed record PackingShape(
-    TableModel Unit, ColumnModel Key, ColumnModel Parent, ColumnModel? Code, ColumnModel? UnitType, ColumnModel? Seal, ColumnModel? Weight, ColumnModel? Length, ColumnModel? Width, ColumnModel? Height, decimal DimensionDivisor,
-    ColumnModel? Shipment, ColumnModel? Flag, bool Forbids,
-    TableModel Content, ColumnModel ContentKey, ColumnModel ContentUnit, ColumnModel Quantity, ColumnModel? ShipmentItem, ColumnModel? Hazardous, ColumnModel? TempMin, ColumnModel? TempMax,
-    PackingShipped? Shipped)
-{
-    public bool HasVolume => Length is not null && Width is not null && Height is not null;
-}
-
 /// <summary> The shipment item table a unit's contents point at (the item of a <c>ShipmentTables</c> entry): what each item ships, and the shipment and order line each belongs to. </summary>
 public sealed record PackingShipped(ShipmentShape Shape);
-
-/// <summary> A table seen as the content table of <c>PackingTables</c>. </summary>
-public sealed record PackingContentOf(PackingShape Shape);
 
 /// <summary> <c>PackingTables=HandlingUnit[:HandlingUnitItem]</c>: a unit (a pallet, a carton, a box, a container) that holds other units and goods, with a weight, a size, a seal number and a hazardous-goods flag; the unit table is
 /// also a <c>TreeTables</c> table, which keeps a unit from holding itself or a unit already inside it. The content table says how much of which shipment item sits in a unit, and whether it is hazardous. A hazardous item is refused

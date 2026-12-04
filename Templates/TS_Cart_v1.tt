@@ -5,7 +5,7 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // Generates: the shopping cart screen, its service, the "add to cart" bar, the product screen that hosts the bar and the spec   (the template writes its own paths with @@@FILE markers)
+    // Generates: the shopping cart screen, its service, the "add to cart" bar, the product screen that hosts the bar and the spec; with CartLineActions also the cart link with its count for the top bar   (the template writes its own paths with @@@FILE markers)
     // Written only for a project with CartTable.
     // Full notes: Docs/TemplateNotes/API_Cart_v1.md
     // ==========================================================================================
@@ -40,6 +40,17 @@
 <#= CartVisitorCode.AngularComponent(plan, fromComponent) #>
 @@@FILE src/app/<#= components #>/shop/shop.component.spec.ts@@@
 <#= CartVisitorCode.AngularSpec(plan, fromComponent) #>
+<#
+        }
+#>
+<#
+        if (plan.HasActions)
+        {
+#>
+@@@FILE src/app/<#= components #>/<#= CartAngularCode.BadgeStem #>/<#= CartAngularCode.BadgeStem #>.component.ts@@@
+<#= CartAngularCode.Badge(plan, fromComponent) #>
+@@@FILE src/app/<#= components #>/<#= CartAngularCode.BadgeStem #>/<#= CartAngularCode.BadgeStem #>.component.spec.ts@@@
+<#= CartAngularCode.BadgeSpec(plan, fromComponent) #>
 <#
         }
 #>

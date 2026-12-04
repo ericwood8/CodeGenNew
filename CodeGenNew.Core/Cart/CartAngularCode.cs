@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace CodeGenNew.Core.Cart;
 
 /// <summary> The Angular files of the cart (TS_Cart): the service, the shopping cart screen, the "add to cart" bar, the product screen that hosts the bar and the screen's spec. </summary>
@@ -31,12 +33,80 @@ public static class CartAngularCode
             ("§LINETOTAL", CartScreens.LineTotal), ("§DESCRIPTION", CartScreens.Description), ("§NOMATCH", CartWords.NoMatch),
             ("§CLAIMHINT", CartScreens.ClaimHint), ("§CLAIMBUTTON", CartScreens.ClaimButton), ("§SESSION", CartWords.SessionHeader), ("§NOTEWORD", CartScreens.NoteWord), ("§NOTESAVE", CartScreens.NoteSave),
             ("§REMOVEALL", CartScreens.RemoveAll), ("§SAVELATER", CartScreens.SaveLater), ("§SORTBY", CartScreens.SortBy), ("§SORTADDED", CartScreens.SortAdded), ("§SORTPRODUCT", CartScreens.SortProduct),
-            ("§COUNTLINES", CartScreens.CountLines), ("§COUNTQUANTITY", CartScreens.CountQuantity), ("§VIEWCART", CartScreens.QuickViewCart), ("§CARTPATH", CartScreens.Path), .. more]);
+            ("§COUNTLINES", CartScreens.CountLines), ("§COUNTQUANTITY", CartScreens.CountQuantity), ("§VIEWCART", CartScreens.QuickViewCart), ("§CARTPATH", CartScreens.Path), ("§COUNTKEY", CartScreens.CountKey), ("§HEADERCART", CartScreens.HeaderCart), .. more]);
     }
 
-    public static string Service(CartScreenPlan plan) => Fill(ServiceText.Replace("§CHOICETYPES", plan.HasChoiceTypes ? "export interface CartChoice { product: number; number: string; description: string; manufacturer: string | null }\n\n" : "").Replace("§CHOICEFIELD", plan.HasChoiceTypes ? "; choices?: CartChoice[]" : ""), plan);
+    public static string Service(CartScreenPlan plan)
+    {
+        string text = Fill(ServiceText.Replace("§CHOICETYPES", plan.HasChoiceTypes ? "export interface CartChoice { product: number; number: string; description: string; manufacturer: string | null }\n\n" : "").Replace("§CHOICEFIELD", plan.HasChoiceTypes ? "; choices?: CartChoice[]" : ""), plan);
+        if (!plan.HasActions)
+            return text;
+        text = Regex.Replace(text, @"(Observable<(Cart|CartResult)> \{ return )(this\.http\.[a-z]+<\2>\(.*\))(; \})", "$1this.seen($3)$4");
+        return text.Replace("return this.http.post<CartResult>(`${this.url}/${cart}/quick-order/upload`, form);", "return this.seen(this.http.post<CartResult>(`${this.url}/${cart}/quick-order/upload`, form));")
+            .Replace("import { Observable } from 'rxjs';", "import { Observable, tap } from 'rxjs';").Replace("import { Observable, switchMap } from 'rxjs';", "import { Observable, switchMap, tap } from 'rxjs';");
+    }
 
-    public static string Component(CartScreenPlan plan, string servicesPath) => Fill(ComponentText.Replace("§SHOWNLINES", plan.HasActions ? "this.shownLines" : "this.cart!.lines"), plan, ("§SERVICES", servicesPath));
+    /// <summary> The link to the cart in the top bar, with the count the last read cart left in the browser (<c>CartLineActions</c>). </summary>
+    public static string Badge(CartScreenPlan plan, string servicesPath) => Fill(BadgeText, plan, ("§SERVICES", servicesPath));
+
+    public static string BadgeSpec(CartScreenPlan plan, string servicesPath) => Fill(BadgeSpecText, plan, ("§SERVICES", servicesPath));
+
+    public const string BadgeStem = "cart-badge";
+    public const string BadgeClass = "CartBadgeComponent";
+
+    private const string BadgeText = """
+import { ChangeDetectionStrategy, Component, HostListener } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { rememberedCartCount } from '§SERVICES/shopping-cart.service';
+
+@Component({
+  selector: 'app-cart-badge',
+  changeDetection: ChangeDetectionStrategy.Default,   // the count changes in an event handler
+  standalone: true,
+  imports: [RouterLink],
+  template: `<a routerLink="/§CARTPATH" class="cart-badge" aria-label="cart in header">§HEADERCART{{ text }}</a>`,
+})
+export class CartBadgeComponent {
+  text = this.read();
+
+  @HostListener('window:§COUNTKEY')
+  @HostListener('window:storage')
+  refresh(): void { this.text = this.read(); }
+
+  private read(): string {
+    const count = rememberedCartCount();
+    return count ? ` (${count.lines})` : '';
+  }
+}
+""";
+
+    private const string BadgeSpecText = """
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { CartBadgeComponent } from './cart-badge.component';
+import { rememberCartCount } from '§SERVICES/shopping-cart.service';
+
+describe('CartBadgeComponent', () => {
+  afterEach(() => localStorage.clear());
+
+  it('links to the cart and shows the lines of the last cart read', () => {
+    TestBed.configureTestingModule({ imports: [CartBadgeComponent], providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(CartBadgeComponent);
+    fixture.detectChanges();
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a')!;
+    expect(link.getAttribute('href')).toBe('/§CARTPATH');
+    expect(link.textContent).toBe('§HEADERCART');
+    rememberCartCount({ lines: 3, quantity: 8 });
+    fixture.detectChanges();
+    expect(link.textContent).toBe('§HEADERCART (3)');
+    rememberCartCount(null);
+    fixture.detectChanges();
+    expect(link.textContent).toBe('§HEADERCART');
+  });
+});
+""";
+
+    public static string Component(CartScreenPlan plan, string servicesPath) => Fill(ComponentText.Replace("§CARTLINEIMPORT", plan.HasCustom || plan.HasActions ? "import { CartLine } from '§SERVICES/shopping-cart.service';\n" : "").Replace("§SHOWNLINES", plan.HasActions ? "this.shownLines" : "this.cart!.lines"), plan, ("§SERVICES", servicesPath));
 
     public static string Html(CartScreenPlan plan) => Fill(HtmlText.Replace("§SHOWN", plan.HasActions ? "shownLines" : "cart.lines"), plan);
 
@@ -217,6 +287,23 @@ export function rememberedCustomer(): number | null {
 export function rememberCustomer(customer: number | null): void {
   try { localStorage.setItem('cartCustomer', String(customer ?? '')); } catch { /* storage unavailable: the choice is not remembered */ }
 }
+«ACTIONS
+
+// ---- the count the header shows: every cart read sets it, in the browser's storage so a new page load still has it ----
+export interface CartCount { lines: number; quantity: number }
+
+export function rememberedCartCount(): CartCount | null {
+  try { return JSON.parse(localStorage.getItem('§COUNTKEY') ?? 'null') as CartCount | null; } catch { return null; }
+}
+
+export function rememberCartCount(count: CartCount | null): void {
+  try {
+    if (count) localStorage.setItem('§COUNTKEY', JSON.stringify(count));
+    else localStorage.removeItem('§COUNTKEY');
+  } catch { /* storage unavailable: the header shows no count */ }
+  window.dispatchEvent(new Event('§COUNTKEY'));
+}
+»ACTIONS
 
 «VISITORS
 // ---- the cart of a visitor who has not signed in, kept by its session key ----
@@ -279,6 +366,14 @@ export class ShoppingCartService {
   removeAll(cart: number): Observable<Cart> { return this.http.delete<Cart>(`${this.url}/${cart}/products`); }
 
   count(cart: number): Observable<{ lines: number; quantity: number }> { return this.http.get<{ lines: number; quantity: number }>(`${this.url}/${cart}/count`); }
+
+  // every cart read tells the header its count
+  private seen<T extends Cart | CartResult>(answer: Observable<T>): Observable<T> {
+    return answer.pipe(tap((result) => {
+      const cart: Cart = 'cart' in result ? (result as CartResult).cart : (result as Cart);
+      rememberCartCount({ lines: cart.lines.length, quantity: cart.lines.reduce((sum, line) => sum + line.quantity, 0) });
+    }));
+  }
 »ACTIONS
 «SAVE
 
@@ -354,10 +449,7 @@ import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
-«CUSTOM
-import { CartLine } from '§SERVICES/shopping-cart.service';
-»CUSTOM
-«NOVISITORS
+§CARTLINEIMPORT«NOVISITORS
 import { Cart, CartChoices, CartResult, CartUnmatched, ShoppingCartService, cartProblem, rememberCustomer, rememberedCustomer } from '§SERVICES/shopping-cart.service';
 »NOVISITORS
 «VISITORS

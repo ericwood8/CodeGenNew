@@ -1,6 +1,7 @@
 <#@ template language="C#" #>
 <#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Cart" #>
 <#@ import namespace="CodeGenNew.Core.Catalog" #>
 <#
     // ==========================================================================================
@@ -12,7 +13,8 @@
     bool features = FeatureScreens.Reads(Project);   // the flags are read once after sign-in (FeatureService); a screen with a feature: in app.routes.ts shows only while its flag is on
     bool tenants = TenantPlan.HasSwitcher(Project);   // the top bar also shows the TenantSwitcherComponent of the Auth group
     bool menu = CatalogHomeView.For(Project, "Angular") is { Menu: true };   // StorefrontHome: the Products menu of the categories at the top of the navigation
-    string imports = "RouterOutlet, RouterLink, RouterLinkActive" + (controlFlow ? "" : ", NgFor, NgIf") + (tenants ? ", TenantSwitcherComponent" : "") + (menu ? ", " + CatalogHomeAngular.MenuClass : "");
+    bool cartBadge = auth && CartScreens.HasHeader(Project);   // CartLineActions: the top bar also has the link to the cart with its count
+    string imports = "RouterOutlet, RouterLink, RouterLinkActive" + (controlFlow ? "" : ", NgFor, NgIf") + (tenants ? ", TenantSwitcherComponent" : "") + (cartBadge ? ", " + CartAngularCode.BadgeClass : "") + (menu ? ", " + CatalogHomeAngular.MenuClass : "");
     string html = @"<div class=""app"" [class.menu-closed]=""!menuOpen"">
   <nav class=""rail"" *ngIf=""menuOpen"">
     <a *ngFor=""let screen of screens"" [routerLink]=""'/' + screen.path"" routerLinkActive=""active"">{{ screen.label }}</a>
@@ -34,7 +36,8 @@
     <div class=""topbar"" *ngIf=""auth.isLoggedIn()"">
       <button type=""button"" class=""hamburger"" aria-label=""Toggle the menu"" [attr.aria-expanded]=""menuOpen"" (click)=""toggleMenu()"">&#9776;</button>
       <span class=""spacer""></span>
-      " + (tenants ? @"<app-tenant-switcher></app-tenant-switcher>
+      " + (cartBadge ? @"<app-cart-badge></app-cart-badge>
+      " : "") + (tenants ? @"<app-tenant-switcher></app-tenant-switcher>
       " : "") + @"<span class=""user"">{{ auth.user()?.name }}</span>
       <button type=""button"" class=""signout"" (click)=""auth.logout()"">Sign out</button>
     </div>
@@ -76,6 +79,9 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { screens } from './app.routes';
 <# if (menu) { #>
 import { <#= CatalogHomeAngular.MenuClass #> } from './<#= Project.ComponentsFolder #>/<#= CatalogHomeAngular.MenuStem #>/<#= CatalogHomeAngular.MenuStem #>.component';
+<# } #>
+<# if (cartBadge) { #>
+import { <#= CartAngularCode.BadgeClass #> } from './<#= Project.ComponentsFolder #>/<#= CartAngularCode.BadgeStem #>/<#= CartAngularCode.BadgeStem #>.component';
 <# } #>
 <# if (auth) { #>
 import { AuthService } from './<#= Project.ServicesFolder #>/auth.service';

@@ -1,4 +1,6 @@
 using CodeGenNew.Core.Naming;
+using CodeGenNew.Core.Junction;
+using CodeGenNew.Core.Approval;
 
 namespace CodeGenNew.Core.Web;
 

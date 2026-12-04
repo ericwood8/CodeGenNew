@@ -15,7 +15,7 @@ public static class PartitionScript
         return o.ToString();
     }
 
-    public static string For(DatabaseModel database, PartitionJob job, ProjectSettings project)
+    public static string For(DatabaseModel database, PartitionShape job, ProjectSettings project)
     {
         var di = DialectInfo.For(database.Dialect);
         string Q(string name) => di.Quote(name);
@@ -41,7 +41,7 @@ public static class PartitionScript
         return header + TemplateText.FillAll(body, values) + "\n";
     }
 
-    private static string SqlServer(PartitionJob job, DialectInfo di)
+    private static string SqlServer(PartitionShape job, DialectInfo di)
     {
         var drop = new StringBuilder();
         var create = new StringBuilder();
@@ -55,7 +55,7 @@ public static class PartitionScript
         return SqlServerText.Replace("§DROPINDEXES", drop.ToString()).Replace("§CREATEINDEXES", create.ToString().TrimEnd('\n'));
     }
 
-    private static string PostgreSql(PartitionJob job, DialectInfo di)
+    private static string PostgreSql(PartitionShape job, DialectInfo di)
     {
         var indexes = new StringBuilder();
         foreach (var index in job.Indexes)
@@ -67,7 +67,7 @@ public static class PartitionScript
         return PostgreSqlText.Replace("§INDEXES", indexes.ToString()).Replace("§OVERRIDING", overriding);
     }
 
-    private static string MySql(PartitionJob job, DialectInfo di)
+    private static string MySql(PartitionShape job, DialectInfo di)
     {
         var changes = new StringBuilder();
         foreach (string name in job.LooseUnique)

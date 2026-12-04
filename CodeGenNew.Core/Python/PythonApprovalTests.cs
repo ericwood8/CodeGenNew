@@ -1,6 +1,7 @@
 using static CodeGenNew.Core.TemplateText;
 using System.Text;
 using CodeGenNew.Core.Api;
+using CodeGenNew.Core.Approval;
 
 namespace CodeGenNew.Core.Python;
 

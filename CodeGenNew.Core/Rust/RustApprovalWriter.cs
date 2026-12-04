@@ -3,6 +3,7 @@ using System.Text;
 using CodeGenNew.Core.Api;
 using CodeGenNew.Core.Sql;
 using CodeGenNew.Core.Tenant;
+using CodeGenNew.Core.Approval;
 
 namespace CodeGenNew.Core.Rust;
 

@@ -1,5 +1,6 @@
 using System.Data;
 using CodeGenNew.Core.Naming;
+using CodeGenNew.Core.Junction;
 
 namespace CodeGenNew.Core.Web;
 

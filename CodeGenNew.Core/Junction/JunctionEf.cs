@@ -1,10 +1,6 @@
 using CodeGenNew.Core.Tenant;
 
-
-
-
-
-namespace CodeGenNew.Core;
+namespace CodeGenNew.Core.Junction;
 
 /// <summary> The C# statements of a junction table's List, Link and Unlink when the project reaches the database through EF Core (<see cref="AccessMode.Ef"/>): what SP_Junction's three routines do, written as LINQ over the
 /// context so no routine has to exist. Used by API_Junction and WinUI3_JunctionEditor, which differ only in the context expression and the argument expressions they pass. Each method returns lines for a method body,

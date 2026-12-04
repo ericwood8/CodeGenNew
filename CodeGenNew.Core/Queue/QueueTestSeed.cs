@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using CodeGenNew.Core.Sql;
 
-namespace CodeGenNew.Core;
+namespace CodeGenNew.Core.Queue;
 
 /// <summary> The rows the generated queue tests of the Python and Rust APIs (PY_TestQueue, RS_TestQueue) put in a scratch copy of the database and the statements that take them out again: three pending rows with fixed
 /// keys far above the usual ones, created in the year 2000 so they are the oldest pending rows of the table whatever else it holds, and the statement that makes a claim stale. </summary>

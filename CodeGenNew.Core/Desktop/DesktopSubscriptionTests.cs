@@ -145,7 +145,7 @@ public class SubscriptionGuardTests
 """;
     }
 
-    private static string LimitRow(PlanLimitModel? limit, LimitedTable? limited, ProjectSettings project)
+    private static string LimitRow(PlanLimitShape? limit, LimitedTable? limited, ProjectSettings project)
     {
         if (limit is null || limited is null)
             return "";
@@ -161,7 +161,7 @@ public class SubscriptionGuardTests
         return $"        if (allowed is not null)\n            db.Context.Add(Make<{limit.Table.TableName}>(\"\"\"{before}\"\"\" + allowed + \"\"\"{after}\"\"\"));\n";
     }
 
-    private static string TrialTest(SubscriptionModel subscription, bool trialing) => subscription.PeriodEnd is null || !trialing ? "" : """
+    private static string TrialTest(SubscriptionShape subscription, bool trialing) => subscription.PeriodEnd is null || !trialing ? "" : """
 
     [TestMethod]
     public void A_trial_ends_at_its_period_end()
@@ -174,7 +174,7 @@ public class SubscriptionGuardTests
 
 """;
 
-    private static string LimitTests(PlanLimitModel? limit, LimitedTable? limited, ProjectSettings project)
+    private static string LimitTests(PlanLimitShape? limit, LimitedTable? limited, ProjectSettings project)
     {
         if (limit is null || limited is null)
             return "";

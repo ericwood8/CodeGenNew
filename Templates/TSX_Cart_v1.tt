@@ -5,7 +5,7 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // Generates: the shopping cart page, its api module, the "add to cart" bar of the product list and the page's test   (the template writes its own paths with @@@FILE markers)
+    // Generates: the shopping cart page, its api module, the "add to cart" bar of the product list and the page's test; with CartLineActions also the cart link with its count for the top bar   (the template writes its own paths with @@@FILE markers)
     // Written only for a project with CartTable.
     // Full notes: Docs/TemplateNotes/API_Cart_v1.md
     // ==========================================================================================
@@ -20,6 +20,17 @@
 <#= CartReactCode.Bar(plan, Project.ApiFolder) #>
 @@@FILE src/<#= Project.PagesFolder #>/__tests__/ShoppingCartPage.test.tsx@@@
 <#= CartReactCode.Test(plan, Project.ApiFolder) #>
+<#
+        if (plan.HasActions)
+        {
+#>
+@@@FILE src/<#= Project.ComponentsFolder #>/CartBadge.tsx@@@
+<#= CartReactCode.Badge(plan, Project.ApiFolder) #>
+@@@FILE src/<#= Project.ComponentsFolder #>/__tests__/CartBadge.test.tsx@@@
+<#= CartReactCode.BadgeTest(plan, Project.ApiFolder) #>
+<#
+        }
+#>
 <#
         if (plan.HasQuickPage)
         {

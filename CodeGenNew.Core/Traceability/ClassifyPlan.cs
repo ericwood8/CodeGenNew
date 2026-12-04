@@ -19,13 +19,6 @@ public static class ClassifyWords
     public const string NoCode = "No category has that code.";
 }
 
-/// <summary> <c>RelationTables=ItemRelation</c> resolved: a table of related items (two keys to the same item table and, optionally, the kind of relation). </summary>
-public sealed record RelationShape(TableModel Table, ColumnModel Key, ColumnModel Item, ColumnModel Related, ColumnModel? Type);
-
-/// <summary> <c>ClassificationTables=ItemClassification</c> resolved: the table that puts an item in a category, the category table (its code, its name, its parent when the categories are a tree and its scheme) and the item key. </summary>
-public sealed record ClassifyShape(TableModel Link, ColumnModel LinkItem, ColumnModel LinkCategory, TableModel Category, ColumnModel Key, ColumnModel Code, ColumnModel? Name, ColumnModel? Parent,
-    ColumnModel? SchemeKey, TableModel? SchemeTable, ColumnModel? SchemeId, ColumnModel? SchemeCode);
-
 /// <summary> Related items and the classification of items by a commodity code (item 42). <c>RelationTables=ItemRelation</c> refuses an item related to itself (400) and a pair and kind that is already recorded (409);
 /// <c>ClassificationTables=ItemClassification</c> gives the category table <c>GET classified?code=&amp;scheme=</c>: the items in the category with that code and in every category under it. </summary>
 public static class ClassifyPlan

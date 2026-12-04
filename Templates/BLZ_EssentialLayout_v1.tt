@@ -1,11 +1,13 @@
 <#@ template language="C#" #>
 <#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Cart" #>
 <#
     // ==========================================================================================
     // Generates: Layout/MainLayout.razor and wwwroot/css/app.css   (no table, no database: an essentials group; the output folder is the Blazor app's own folder)
     // The page frame and stylesheet: the menu beside the page with a hamburger button. The generated pages use plain elements and these few class names, so restyle here.
     // ==========================================================================================
+    bool cartBadge = Project.Auth && CartScreens.HasHeader(Project);   // CartLineActions: the top bar also has the CartBadge component, the link to the cart with its count
     bool tenants = TenantPlan.HasSwitcher(Project);   // the top bar also has the TenantSwitcher component of the Auth group
 #>
 @@@FILE Layout/MainLayout.razor@@@
@@ -25,6 +27,9 @@
             @if (Session.IsSignedIn)
             {
                 <button type="button" class="hamburger" aria-label="Toggle the menu" aria-expanded="@menuOpen" @onclick="() => menuOpen = !menuOpen">&#9776;</button>
+<# if (cartBadge) { #>
+                <CartBadge />
+<# } #>
 <# if (tenants) { #>
                 <TenantSwitcher />
 <# } #>

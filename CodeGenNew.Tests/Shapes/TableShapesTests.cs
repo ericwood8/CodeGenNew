@@ -2,6 +2,8 @@ using System.Data;
 using CodeGenNew.Core;
 using CodeGenNew.Core.Api;
 using CodeGenNew.Core.Tenant;
+using CodeGenNew.Core.Queue;
+using CodeGenNew.Core.Approval;
 
 namespace CodeGenNew.Tests.Shapes;
 
@@ -218,13 +220,13 @@ public class TableShapesTests
         var project = ApprovalProject();
         var table = TableShapes.For(database.Tables[1], project, database);
         Assert.IsTrue(table.Has<ApprovalTableShape>());
-        Assert.IsFalse(table.Has<ApprovalSide>());
+        Assert.IsFalse(table.Has<ApprovalSideShape>());
         Assert.AreEqual("ProjectApproval", table.Shape<ApprovalTableShape>()!.Side.TableName);
 
         var side = TableShapes.For(database.Tables[2], project, database);
-        Assert.IsTrue(side.Has<ApprovalSide>());
+        Assert.IsTrue(side.Has<ApprovalSideShape>());
         Assert.IsFalse(side.Has<ApprovalTableShape>());
-        Assert.AreEqual("Project", side.Shape<ApprovalSide>()!.Approval.Table.TableName);
+        Assert.AreEqual("Project", side.Shape<ApprovalSideShape>()!.Approval.Table.TableName);
     }
 
     [TestMethod]

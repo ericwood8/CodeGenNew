@@ -202,6 +202,8 @@ def test_narrow_sorts_by_the_title_and_refuses_another_sort(catalog):
     by_name = catalog.ask("narrow", sort="name").json()
     titles = [item["title"] for item in by_name["items"]]
     assert len(titles) == 3 and titles == sorted(titles), by_name
+    backwards = [item["title"] for item in catalog.ask("narrow", sort="-name").json()["items"]]
+    assert backwards == sorted(titles, reverse=True), backwards
     plain = [item["id"] for item in catalog.ask("narrow").json()["items"]]
     assert [item["id"] for item in catalog.ask("narrow", sort="relevance").json()["items"]] == plain
     bad = catalog.ask("narrow", sort="price")

@@ -53,15 +53,6 @@ public sealed record StockLedgerShape(TableModel Table, ColumnModel Key, ColumnM
 /// <summary> The holds of a stock table: a quantity held for a buyer until it is committed, released or expires. </summary>
 public sealed record StockReservationShape(TableModel Table, ColumnModel Key, ColumnModel Item, ColumnModel Quantity, ColumnModel Status, ColumnModel Created, ColumnModel Expires, ColumnModel? Resolved, ColumnModel? Reference);
 
-/// <summary> <c>StockTables=Table[:ItemColumn[:OnHandColumn[:ReservedColumn[:LedgerTable[:ReservationTable[:ReorderColumn]]]]]]</c>: a stock level table (a row for each item with what is on hand and what is reserved), the append-only ledger that explains it
-/// and the table of holds. The quantities change only through the routes of the ledger table (receive, reserve, commit, release, expire, adjust); each of them moves the level with one guarded update, so two buyers never take the last item. </summary>
-public sealed record StockShape(TableModel Level, ColumnModel Key, ColumnModel Item, ColumnModel OnHand, ColumnModel Reserved, ColumnModel? Reorder, TableModel ItemTable, ColumnModel ItemKey, StockLedgerShape Ledger, StockReservationShape Reservation,
-    StockPlaceShape? Place = null)
-{
-    /// <summary> The C# type of the quantities (<c>int</c> or <c>long</c>). </summary>
-    public string QuantityType => OnHand.CSharpBase();
-}
-
 /// <summary> Where the stock is (<c>StockLocationTables</c>): the location column of the level, the ledger and the holds, the table of locations, and the optional columns of the level (the maximum, the quantity to order and the lead time in days)
 /// and of the ledger (the value the two rows of a transfer share, and the lot). The minimum is <see cref="StockShape.Reorder"/>. </summary>
 public sealed record StockPlaceShape(ColumnModel Level, ColumnModel Ledger, ColumnModel Hold, TableModel Table, ColumnModel Key, ColumnModel? Maximum, ColumnModel? OrderQuantity, ColumnModel? LeadTime, ColumnModel? TransferGroup,
@@ -69,9 +60,6 @@ public sealed record StockPlaceShape(ColumnModel Level, ColumnModel Ledger, Colu
 
 /// <summary> The lot a ledger row may name: the ledger's column, the table of lots, its key and its item column (null when the lots are not kept by item). </summary>
 public sealed record StockLotShape(ColumnModel Ledger, TableModel Table, ColumnModel Key, ColumnModel? Item);
-
-/// <summary> The shape of a ledger table of <c>StockTables</c>: the whole stock it belongs to. </summary>
-public sealed record StockLedgerOf(StockShape Stock);
 
 public static class StockPlan
 {

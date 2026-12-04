@@ -3,6 +3,7 @@ using System.Text;
 using CodeGenNew.Core.Naming;
 using CodeGenNew.Core.Python;
 using CodeGenNew.Core.Rust;
+using CodeGenNew.Core.Approval;
 
 namespace CodeGenNew.Core;
 

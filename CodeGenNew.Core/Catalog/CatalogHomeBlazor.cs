@@ -242,7 +242,7 @@ public class {{HomeClass}}Tests : PageTestContext
     <ul>
         @foreach (var maker in Items)
         {
-            <li><a href="{{v.ListAddress}}?find=@Uri.EscapeDataString(maker.Name)">@maker.Name</a> (@maker.Count)</li>
+            <li><a href="@("{{v.MakerAddress}}" + Uri.EscapeDataString(maker.Name))">@maker.Name</a> (@maker.Count)</li>
         }
     </ul>
 </section>
@@ -300,7 +300,7 @@ public class {{ManufacturersClass}}Tests : PageTestContext
         Api.Answer("/{{CatalogHomeWords.ManufacturersRoute}}", "{{Cs(MakersJson)}}");
         var page = Render<{{ManufacturersClass}}>();
         page.WaitForAssertion(() => StringAssert.Contains(page.Markup, "Southwire"));
-        StringAssert.Contains(page.Markup, "href=\"{{v.ListAddress}}?find=Southwire\"");
+        StringAssert.Contains(page.Markup, "href=\"{{v.MakerAddress}}Southwire\"");
         Assert.IsTrue(page.FindAll("button").Any(b => b.TextContent.Trim() == "A"));
     }
 }

@@ -2,6 +2,7 @@ using System.Text;
 using CodeGenNew.Core.Api;
 using CodeGenNew.Core.Content;
 using CodeGenNew.Core.Naming;
+using CodeGenNew.Core.Approval;
 
 namespace CodeGenNew.Core.Desktop;
 

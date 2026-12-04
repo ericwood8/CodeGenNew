@@ -1,6 +1,7 @@
 using System.Data;
 using CodeGenNew.Core;
 using CodeGenNew.Generation;
+using CodeGenNew.Core.Approval;
 
 namespace CodeGenNew.Tests.Shapes;
 
@@ -150,7 +151,7 @@ public class MoreTableShapeTests
 
     private static TableModel Approvable() => Sample.Table("Expense", [Key("ExpenseId"), Sample.Column("Name", SqlDbType.NVarChar, characters: 50, ordinal: 2)]);
 
-    private static TableModel ApprovalSide() => Sample.Table("ExpenseApproval",
+    private static TableModel ApprovalSideShape() => Sample.Table("ExpenseApproval",
     [
         Key("ExpenseApprovalId"), Sample.Column("ExpenseId", SqlDbType.Int, ordinal: 2), Sample.Column("ApprovalStatusId", SqlDbType.Int, ordinal: 3), Sample.Column("Reason", SqlDbType.NVarChar, nullable: true, characters: 500, ordinal: 4),
         Sample.Column("RequestedBy", SqlDbType.NVarChar, characters: 50, ordinal: 5), Sample.Column("RequestedOn", SqlDbType.DateTime, ordinal: 6), Sample.Column("DecidedBy", SqlDbType.NVarChar, nullable: true, characters: 50, ordinal: 7),
@@ -160,7 +161,7 @@ public class MoreTableShapeTests
     [TestMethod]
     public void A_table_with_an_approval_side_table_is_suggested_for_RowApprovals()
     {
-        var database = Database(Employee(), Approvable(), ApprovalSide());
+        var database = Database(Employee(), Approvable(), ApprovalSideShape());
         var project = Project(("ApiAuth", "true"), ("UserTable", "Employee"), ("UserRoleColumn", "IsManager"));
         var found = DatabaseShapeDetector.Of(database, project).Single(d => d.Suggestion.Shape == "Row approvals");
         Assert.AreEqual("Expense", found.Table);
@@ -173,7 +174,7 @@ public class MoreTableShapeTests
     [TestMethod]
     public void Row_approvals_without_a_user_table_only_look_like_it()
     {
-        var found = DatabaseShapeDetector.Of(Database(Approvable(), ApprovalSide()), Project(("ApiAuth", "true"))).Single(d => d.Suggestion.Shape == "Row approvals");
+        var found = DatabaseShapeDetector.Of(Database(Approvable(), ApprovalSideShape()), Project(("ApiAuth", "true"))).Single(d => d.Suggestion.Shape == "Row approvals");
         Assert.IsFalse(found.Suggestion.Fits);
         StringAssert.Contains(found.Suggestion.Note, "UserTable");
     }

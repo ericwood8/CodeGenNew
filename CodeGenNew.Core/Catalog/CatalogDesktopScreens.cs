@@ -2,7 +2,9 @@ namespace CodeGenNew.Core.Catalog;
 
 /// <summary> What the WinUI3 and Uno list of a product table gets of <c>SuggestTables</c>, <c>FacetCompare</c> and <c>FacetListControls</c> on top of the "Narrow by" menu: a suggest box, a Sort by menu, a Categories menu (the chips),
 /// a Compare button, and in the "Narrow by" menu a Show all and a search for each facet. The Stock Indicator is a facet like the others and needs nothing. The page size is the grid's own, and the address is not shared (a desktop list has none). </summary>
-public sealed record CatalogDesktopOptions(bool Compare, CatalogListControls? List, bool Suggest, bool Page = false)
+/// <param name="Cart"> The product table has the add to cart button: the Details flyout then has a quantity box and Add to cart. </param>
+/// <param name="CartService"> The code that makes the cart service of the screen, set by the template that knows its stack. </param>
+public sealed record CatalogDesktopOptions(bool Compare, CatalogListControls? List, bool Suggest, bool Page = false, bool Cart = false, string? CartService = null)
 {
     public bool Any => Compare || List is not null || Suggest || Page;
 
@@ -21,9 +23,32 @@ public static class CatalogDesktopScreens
     public const string ManufacturerWord = "manufacturer";
 
     public static CatalogDesktopOptions DesktopOptions(TableModel table, ProjectSettings project) =>
-        CatalogPlan.ForProduct(table, project) is { } shape ? DesktopOptions(shape) : new CatalogDesktopOptions(false, null, false);
+        CatalogPlan.ForProduct(table, project) is { } shape
+            ? DesktopOptions(shape) with { Cart = shape.Page is not null && Cart.CartScreens.RowButton(project, table.TableName) is { IsList: false } }
+            : new CatalogDesktopOptions(false, null, false);
 
     public static CatalogDesktopOptions DesktopOptions(CatalogShape shape) => new(shape.Compare, CatalogListScreens.For(shape), shape.Suggest is not null, shape.Page is not null);
+
+    public const string PickFirst = "Choose a product first.";
+
+    /// <summary> The quantity box and the Add to cart button under the page of a product (eight spaces in); the product is the one whose page was opened last. </summary>
+    private static string CartControls(CatalogDesktopOptions o) => o is not { Cart: true, CartService: { } service } ? "" : $$"""
+        var quantity = ShoppingControls.Number("{{Cart.CartScreens.Quantity}}", "{{Cart.CartScreens.Quantity}} to add", (double)ShoppingChoice.Quantity);
+        var addToCart = new Button { Content = "{{Cart.CartScreens.Add}}" };
+        addToCart.Click += async (_, _) =>
+        {
+            if (picked is null)
+            {
+                result.Text = "{{PickFirst}}";
+                return;
+            }
+            ShoppingChoice.Quantity = ShoppingControls.Amount(quantity) is > 0 and var typed ? typed : 1;
+            await ShoppingRows.AddProductAsync(XamlRoot, {{service}}, System.Convert.ToInt32(picked));
+        };
+        panel.Children.Add(quantity);
+        panel.Children.Add(addToCart);
+
+""";
 
     private static string Flat(string text) => text.Replace("\r\n", "\n");
 
@@ -97,9 +122,9 @@ public static class CatalogDesktopScreens
         if (o.List is { } list)
         {
             var entries = new List<string> { $"(\"{CatalogListScreens.RelevanceCaption}\", \"\")" };
-            if (list.Name) entries.Add($"(\"{CatalogListScreens.NameCaption}\", \"name\")");
-            if (list.Code) entries.Add($"(\"{CatalogListScreens.CodeCaption}\", \"code\")");
-            if (list.Maker) entries.Add($"(\"{CatalogListScreens.MakerCaption}\", \"maker\")");
+            if (list.Name) entries.AddRange([$"(\"{CatalogListScreens.NameCaption}\", \"name\")", $"(\"{CatalogListScreens.NameCaption}{CatalogListScreens.ReverseCaption}\", \"-name\")"]);
+            if (list.Code) entries.AddRange([$"(\"{CatalogListScreens.CodeCaption}\", \"code\")", $"(\"{CatalogListScreens.CodeCaption}{CatalogListScreens.ReverseCaption}\", \"-code\")"]);
+            if (list.Maker) entries.AddRange([$"(\"{CatalogListScreens.MakerCaption}\", \"maker\")", $"(\"{CatalogListScreens.MakerCaption}{CatalogListScreens.ReverseCaption}\", \"-maker\")"]);
             text.Append($$"""
 
     private void OnSortClick(object sender, RoutedEventArgs e)
@@ -186,6 +211,7 @@ public static class CatalogDesktopScreens
         var panel = new StackPanel { Spacing = 6, MinWidth = 320 };
         var flyout = new Flyout { Content = new ScrollViewer { Content = panel, MaxHeight = 420 } };
         var result = new TextBlock { IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap };
+        string? picked = null;
         if (ViewModel.CatalogMatches.Count == 0)
             panel.Children.Add(new TextBlock { Text = "{{CatalogScreens.FindFirstText}}" });
         foreach (var (key, label) in ViewModel.CatalogMatches)
@@ -193,11 +219,15 @@ public static class CatalogDesktopScreens
             string chosenKey = key;
             var open = new Button { Content = label };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, "{{CatalogPageScreens.DetailsCaption}} " + label);
-            open.Click += async (_, _) => result.Text = await ViewModel.PageTextAsync(chosenKey);
+            open.Click += async (_, _) =>
+            {
+                picked = chosenKey;
+                result.Text = await ViewModel.PageTextAsync(chosenKey);
+            };
             panel.Children.Add(open);
         }
         panel.Children.Add(result);
-        flyout.ShowAt((FrameworkElement)sender);
+{{CartControls(o)}}        flyout.ShowAt((FrameworkElement)sender);
     }
 
 """);

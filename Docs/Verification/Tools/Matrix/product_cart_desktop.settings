@@ -1,0 +1,14 @@
+# the Details flyout of the WinUI3 and Uno lists with a quantity box and Add to cart: python matrix_check.py CatalogCartDesktop --settings-file Matrix/product_cart_desktop.settings
+@schema=product_cart
+@stack=api,winui3,uno
+AccessMode=Ef
+FacetTables=ProductAttribute
+TreeTables=Category:ParentId
+ProductPage=true
+ProductDocuments=ProductDocument
+FacetListControls=true
+FacetCompare=true
+BaseCurrency=USD
+PriceListTables=PriceListItem:PriceListId:ProductId:MinQuantity:Price:PriceList:CurrencyCode:ValidFrom:ValidTo
+CartTable=Cart
+DesktopTests=true

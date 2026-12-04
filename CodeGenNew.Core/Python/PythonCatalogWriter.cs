@@ -39,6 +39,8 @@ public static class PythonCatalogWriter
         string text = n.FullText ? FullTextText + HelperText : HelperText;
         if (n.Stock is not null)
             text = PythonCatalogStock.Helper(text, n.Stock);
+        if (n.Controls && n.Maker is not null)
+            text = PythonCatalogMaker.Helper(text, n.Maker);
         return Fill(n.Category is null ? text : PythonCatalogCategory.Helper(text, "§PRODUCT", n.Category), n);
     }
 
@@ -96,7 +98,11 @@ def catalog_page(id: §KEYCAST, session: Session = Depends(get_session)§USER):
 """";
     }
 
-    private static string StockRoutes(Names n, string routes) => n.Stock is null ? routes : PythonCatalogStock.Routes(routes, "§PRODUCT", n.Category is not null);
+    private static string StockRoutes(Names n, string routes)
+    {
+        routes = n.Stock is null ? routes : PythonCatalogStock.Routes(routes, "§PRODUCT", n.Category is not null);
+        return n.Controls && n.Maker is not null ? PythonCatalogMaker.Routes(routes, "§PRODUCT", n.Maker, n.Category is not null) : routes;
+    }
 
     private static string FacetPre(Names n)
     {
@@ -124,12 +130,12 @@ def catalog_page(id: §KEYCAST, session: Session = Depends(get_session)§USER):
             return "";
         string p = n.Product.Class;
         var orders = new List<string>();
-        if (n.Title is not null)
-            orders.Add($"\"name\": [{p}.{n.Title}, {p}.{n.Key}]");
-        if (n.Code is not null)
-            orders.Add($"\"code\": [{p}.{n.Code}, {p}.{n.Key}]");
-        if (n.Maker is not null)
-            orders.Add($"\"maker\": [{p}.{n.Maker}, {p}.{n.Key}]");
+        foreach (var (word, column) in new[] { ("name", n.Title), ("code", n.Code), ("maker", n.Maker) })
+            if (column is not null)
+            {
+                orders.Add($"\"{word}\": [{p}.{column}, {p}.{n.Key}]");
+                orders.Add($"\"-{word}\": [{p}.{column}.desc(), {p}.{n.Key}]");
+            }
         return $"    orders = {{{string.Join(", ", orders)}}}\n"
             + "    if sort is not None and sort != \"relevance\" and sort not in orders:\n"
             + $"        raise ApiError(400, \"{CatalogWords.BadSortTitle}\", problem_type=\"{CatalogWords.BadSortType}\", detail=\"{CatalogWords.BadSort}\")\n"

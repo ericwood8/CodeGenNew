@@ -5,7 +5,7 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // Generates: Services/ShoppingCartClient.cs, Pages/ShoppingCartPage.razor and Components/AddToCartBar.razor   (the paths are written by the template; point the output folder at the Blazor app's folder)
+    // Generates: Services/ShoppingCartClient.cs, Pages/ShoppingCartPage.razor and Components/AddToCartBar.razor (and with CartLineActions Components/CartBadge.razor)   (the paths are written by the template; point the output folder at the Blazor app's folder)
     // Written only for a project with CartTable.
     // Full notes: Docs/TemplateNotes/API_Cart_v1.md
     // ==========================================================================================
@@ -41,6 +41,15 @@
 #>
 @@@FILE Pages/ShopPage.razor@@@
 <#= CartVisitorCode.BlazorPage(plan, ns) #>
+<#
+        }
+#>
+<#
+        if (plan.HasActions)
+        {
+#>
+@@@FILE Components/CartBadge.razor@@@
+<#= CartBlazorCode.Badge(plan, ns) #>
 <#
         }
 #>

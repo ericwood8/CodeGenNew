@@ -1,7 +1,7 @@
 using System.Data;
 using CodeGenNew.Core.Naming;
 
-namespace CodeGenNew.Core;
+namespace CodeGenNew.Core.Junction;
 
 /// <summary> The two sides of a many-to-many junction table (<see cref="TableModel.IsJunctionTable"/>) as the junction routines and every junction screen read them: the anchor, whose row is being edited,
 /// and the target, whose rows are linked to it. The key types are written once here, so the API, the desktop editors and the web components agree. </summary>

@@ -132,7 +132,7 @@ public static class ProjectSettingsHints
         ["CartAnonymous"] = "true: a visitor who has not signed in has a cart, known by a session key (the cart table needs SessionKey and a buyer that allows NULL)",
         ["CartUserBuyerColumn"] = "the column of the user table that says which buyer a person is (CustomerId); such a person reaches only that buyer's carts",
         ["CartItemNoteColumn"] = "the text column of the cart item table (it must allow NULL) that holds a buyer's note on a line, such as Notes; a checkout copies it to the order line column of the same name",
-        ["CartLineActions"] = "true: Remove All for an open cart (DELETE {id}/products) and the cart count (GET {id}/count: lines and quantity, also for a visitor's cart)",
+        ["CartLineActions"] = "true: Remove All for an open cart (DELETE {id}/products) and the cart count (GET {id}/count: lines and quantity, also for a visitor's cart); with Auth the top bar of the web front ends has a Cart link with the count",
         ["CartSaveForLater"] = "true: a cart line can be moved into the buyer's saved list 'Saved for later' (needs SavedListTables; the list tables must have no owner or tenant)",
         ["CartHoldDays"] = "with StockTables: how many days the stock a checkout holds for its order is kept (7 when blank)",
         ["CartCommitStatus"] = "the order status that commits the stock held for the order (shipped): applied after a change under the orders route and by the expiry",

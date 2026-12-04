@@ -16,6 +16,11 @@ using CodeGenNew.Core.Tax;
 using CodeGenNew.Core.Tenant;
 using CodeGenNew.Core.Units;
 using CodeGenNew.Core.Usage;
+using CodeGenNew.Core.Junction;
+using CodeGenNew.Core.Queue;
+using CodeGenNew.Core.Cart;
+using CodeGenNew.Core.Catalog;
+using CodeGenNew.Core.Approval;
 
 namespace CodeGenNew.Core;
 
@@ -87,7 +92,7 @@ public sealed class TableShapes
     public StockShape? StockLevel => Shape<StockShape>();
 
     /// <summary> The table as the ledger of a stock table (<c>StockTables</c> or <c>StockLocationTables</c>): the table that carries the stock routes; null when it is not. </summary>
-    public StockLedgerOf? StockLedger => Shape<StockLedgerOf>();
+    public StockLedgerTableShape? StockLedger => Shape<StockLedgerTableShape>();
 
     /// <summary> The table as the shipment table of <c>ShipmentTables</c> (it carries the shipping routes); null when it is not. </summary>
     public ShipmentShape? Shipment => Shape<ShipmentShape>();
@@ -96,13 +101,13 @@ public sealed class TableShapes
     public PackingShape? PackingUnit => Shape<PackingShape>();
 
     /// <summary> The table as the content table of <c>PackingTables</c> (what a unit holds); null when it is not. </summary>
-    public PackingContentOf? PackingContent => Shape<PackingContentOf>();
+    public PackingContentShape? PackingContent => Shape<PackingContentShape>();
 
     /// <summary> The table as the lot table of <c>LotTables</c> (it carries the trace and pick routes); null when it is not. </summary>
     public LotShape? Lot => Shape<LotShape>();
 
     /// <summary> The table as the serial number table of <c>LotTables</c> (a serial must name a lot of its own item); null when it is not. </summary>
-    public LotSerialOf? LotSerial => Shape<LotSerialOf>();
+    public LotSerialShape? LotSerial => Shape<LotSerialShape>();
 
     /// <summary> The table as the related items table of <c>RelationTables</c>; null when it is not. </summary>
     public RelationShape? Relation => Shape<RelationShape>();
@@ -117,7 +122,7 @@ public sealed class TableShapes
     public QuoteShape? Quote => Shape<QuoteShape>();
 
     /// <summary> The table as the line table of a quote: a write is refused once its quote is accepted or superseded. </summary>
-    public QuoteLineOf? QuoteLine => Shape<QuoteLineOf>();
+    public QuoteLineShape? QuoteLine => Shape<QuoteLineShape>();
 
     /// <summary> The table as the request for quotation of <c>RfqTables</c> (buyer side): it carries the compare route. </summary>
     public RfqShape? Rfq => Shape<RfqShape>();
@@ -203,10 +208,10 @@ public sealed class TableShapes
     public LinkedShape? Linked => Shape<LinkedShape>();
 
     /// <summary> The table as one a script keeps small by moving or deleting old rows (<c>ArchiveTables</c>). </summary>
-    public ArchiveJob? Archive => Shape<ArchiveJob>();
+    public ArchiveShape? Archive => Shape<ArchiveShape>();
 
     /// <summary> The table as one a script splits into a partition for each month (<c>PartitionTables</c>). </summary>
-    public PartitionJob? Partition => Shape<PartitionJob>();
+    public PartitionShape? Partition => Shape<PartitionShape>();
 
     /// <summary> The table as the category table of a tax line table (<c>TaxLines</c>). </summary>
     public TaxCategoryShape? TaxCategory => Shape<TaxCategoryShape>();
@@ -218,13 +223,13 @@ public sealed class TableShapes
     public FeatureTableShape? Feature => Shape<FeatureTableShape>();
 
     /// <summary> The table as the subscription table of a tenant (<c>SubscriptionTable</c>). </summary>
-    public SubscriptionModel? Subscription => Shape<SubscriptionModel>();
+    public SubscriptionShape? Subscription => Shape<SubscriptionShape>();
 
     /// <summary> The table as the plan table of the subscriptions (<c>PlanTable</c>). </summary>
     public SubscriptionPlanShape? SubscriptionPlan => Shape<SubscriptionPlanShape>();
 
     /// <summary> The table as the table of what each plan allows (<c>PlanLimitTable</c>). </summary>
-    public PlanLimitModel? PlanLimit => Shape<PlanLimitModel>();
+    public PlanLimitShape? PlanLimit => Shape<PlanLimitShape>();
 
     /// <summary> The plan of the table when it is the user table and the settings fit it. </summary>
     public UserTableShape? User => Shape<UserTableShape>();
@@ -242,11 +247,11 @@ public sealed class TableShapes
     }
 
     private static readonly Type[] Known = [typeof(SoftDeleteShape), typeof(QueueShape), typeof(InboundShape), typeof(TokenShape), typeof(UsageShape), typeof(LogShape), typeof(TreeShape), typeof(ContentShape), typeof(AssetShape), typeof(EffectiveShape), typeof(DefaultRowShape), typeof(ExtensionShape), typeof(TaxLineShape), typeof(NameActiveShape), typeof(TenantOwnedShape), typeof(JunctionShape), typeof(UserTableShape), typeof(OwnerLinkShape), typeof(OwnerColumnShape), typeof(TenantTableShape),
-        typeof(RateShape), typeof(ShipmentShape), typeof(PackingShape), typeof(PackingContentOf), typeof(LotShape), typeof(LotSerialOf), typeof(IdentifierShape), typeof(RelationShape), typeof(ClassifyShape), typeof(UnitShape), typeof(QuoteShape), typeof(QuoteLineOf), typeof(RfqShape), typeof(PriceListShape), typeof(PriceListHeadShape), typeof(SingleRowShape), typeof(TemporalShape), typeof(KeySequenceShape),
-        typeof(BankAccountShape), typeof(InstallmentShape), typeof(DueDateShape), typeof(LedgerShape), typeof(StockShape), typeof(StockLedgerOf)];
-    private static readonly Type[] NeedDatabase = [typeof(TenantMembershipShape), typeof(ApprovalTableShape), typeof(ApprovalSide), typeof(SnapshotShape), typeof(RateDocumentShape), typeof(PartyRootShape), typeof(PartyIdentifierShape), typeof(ManufacturerNumberShape), typeof(ManufacturerNumberListShape), typeof(OrderQuantityShape), typeof(OrderRuleProductShape), typeof(CartTableShape), typeof(SavedListTableShape), typeof(CatalogProductShape), typeof(CatalogAttributeShape), typeof(CatalogCategoryShape), typeof(CatalogDocumentShape), typeof(CatalogPopularShape), typeof(OrderTrackedShape), typeof(OrderTrackCustomerShape),
-        typeof(LinkShape), typeof(LinkedShape), typeof(ArchiveJob), typeof(PartitionJob), typeof(TaxCategoryShape), typeof(PermissionTableShape), typeof(FeatureTableShape), typeof(SubscriptionModel), typeof(SubscriptionPlanShape),
-        typeof(PlanLimitModel)];
+        typeof(RateShape), typeof(ShipmentShape), typeof(PackingShape), typeof(PackingContentShape), typeof(LotShape), typeof(LotSerialShape), typeof(IdentifierShape), typeof(RelationShape), typeof(ClassifyShape), typeof(UnitShape), typeof(QuoteShape), typeof(QuoteLineShape), typeof(RfqShape), typeof(PriceListShape), typeof(PriceListHeadShape), typeof(SingleRowShape), typeof(TemporalShape), typeof(KeySequenceShape),
+        typeof(BankAccountShape), typeof(InstallmentShape), typeof(DueDateShape), typeof(LedgerShape), typeof(StockShape), typeof(StockLedgerTableShape)];
+    private static readonly Type[] NeedDatabase = [typeof(TenantMembershipShape), typeof(ApprovalTableShape), typeof(ApprovalSideShape), typeof(SnapshotShape), typeof(RateDocumentShape), typeof(PartyRootShape), typeof(PartyIdentifierShape), typeof(ManufacturerNumberShape), typeof(ManufacturerNumberListShape), typeof(OrderQuantityShape), typeof(OrderRuleProductShape), typeof(CartTableShape), typeof(SavedListTableShape), typeof(CatalogProductShape), typeof(CatalogAttributeShape), typeof(CatalogCategoryShape), typeof(CatalogDocumentShape), typeof(CatalogPopularShape), typeof(OrderTrackedShape), typeof(OrderTrackCustomerShape),
+        typeof(LinkShape), typeof(LinkedShape), typeof(ArchiveShape), typeof(PartitionShape), typeof(TaxCategoryShape), typeof(PermissionTableShape), typeof(FeatureTableShape), typeof(SubscriptionShape), typeof(SubscriptionPlanShape),
+        typeof(PlanLimitShape)];
 
     /// <summary> Every shape the table has, in a fixed order; a table with none gives an empty list. </summary>
     public IReadOnlyList<object> All => (_database is null ? Known : [.. Known, .. NeedDatabase]).Select(t => ShapeOf(t)).OfType<object>().ToList();
@@ -282,16 +287,16 @@ public sealed class TableShapes
         if (shape == typeof(BankAccountShape)) return _database is null ? PaymentPlan.BankFor(_table, _project) : PaymentPlan.BankFor(_table, _project, _database);
         if (shape == typeof(InstallmentShape)) return _database is null ? PaymentPlan.InstallmentFor(_table, _project) : PaymentPlan.InstallmentFor(_table, _project, _database);
         if (shape == typeof(StockShape)) return _database is null ? StockPlan.ForLevel(_table, _project) : StockPlan.ForLevel(_table, _project, _database);
-        if (shape == typeof(StockLedgerOf)) return (_database is null ? StockPlan.ForLedger(_table, _project) : StockPlan.ForLedger(_table, _project, _database)) is { } stock ? new StockLedgerOf(stock) : null;
+        if (shape == typeof(StockLedgerTableShape)) return (_database is null ? StockPlan.ForLedger(_table, _project) : StockPlan.ForLedger(_table, _project, _database)) is { } stock ? new StockLedgerTableShape(stock) : null;
         if (shape == typeof(PackingShape)) return _database is null ? PackingPlan.ForUnit(_table, _project) : PackingPlan.ForUnit(_table, _project, _database);
-        if (shape == typeof(PackingContentOf)) return (_database is null ? PackingPlan.ForContent(_table, _project) : PackingPlan.ForContent(_table, _project, _database)) is { } packed ? new PackingContentOf(packed) : null;
+        if (shape == typeof(PackingContentShape)) return (_database is null ? PackingPlan.ForContent(_table, _project) : PackingPlan.ForContent(_table, _project, _database)) is { } packed ? new PackingContentShape(packed) : null;
         if (shape == typeof(LotShape)) return _database is null ? TracePlan.ForLot(_table, _project) : TracePlan.ForLot(_table, _project, _database);
-        if (shape == typeof(LotSerialOf)) return (_database is null ? TracePlan.ForSerial(_table, _project) : TracePlan.ForSerial(_table, _project, _database)) is { } lots ? new LotSerialOf(lots) : null;
+        if (shape == typeof(LotSerialShape)) return (_database is null ? TracePlan.ForSerial(_table, _project) : TracePlan.ForSerial(_table, _project, _database)) is { } lots ? new LotSerialShape(lots) : null;
         if (shape == typeof(RelationShape)) return _database is null ? ClassifyPlan.ForRelation(_table, _project) : ClassifyPlan.ForRelation(_table, _project, _database);
         if (shape == typeof(ClassifyShape)) return _database is null ? ClassifyPlan.ForCategory(_table, _project) : ClassifyPlan.ForCategory(_table, _project, _database);
         if (shape == typeof(UnitShape)) return _database is null ? UnitPlan.For(_table, _project) : UnitPlan.For(_table, _project, _database);
         if (shape == typeof(QuoteShape)) return _database is null ? QuotePlan.ForQuote(_table, _project) : QuotePlan.ForQuote(_table, _project, _database);
-        if (shape == typeof(QuoteLineOf)) return _database is null ? QuotePlan.ForLine(_table, _project) : QuotePlan.ForLine(_table, _project, _database);
+        if (shape == typeof(QuoteLineShape)) return _database is null ? QuotePlan.ForLine(_table, _project) : QuotePlan.ForLine(_table, _project, _database);
         if (shape == typeof(RfqShape)) return _database is null ? QuotePlan.ForRequest(_table, _project) : QuotePlan.ForRequest(_table, _project, _database);
         if (shape == typeof(IdentifierShape)) return _database is null ? TracePlan.ForIdentifier(_table, _project) : TracePlan.ForIdentifier(_table, _project, _database);
         if (shape == typeof(ShipmentShape)) return _database is null ? ShipmentPlan.ForShipment(_table, _project) : ShipmentPlan.ForShipment(_table, _project, _database);
@@ -327,7 +332,7 @@ public sealed class TableShapes
     {
         if (shape == typeof(TenantMembershipShape)) return TenantPlan.MembershipOf(database, _project) is { } membership && IsThis(membership.Table) ? membership : null;
         if (shape == typeof(ApprovalTableShape)) return _project.RowApprovals.Length == 0 ? null : ApprovalPlan.Resolve(database, _project).Tables.FirstOrDefault(a => IsThis(a.Table));
-        if (shape == typeof(ApprovalSide)) return _project.RowApprovals.Length > 0 && ApprovalPlan.Resolve(database, _project).Tables.FirstOrDefault(a => IsThis(a.Side)) is { } approval ? new ApprovalSide(approval) : null;
+        if (shape == typeof(ApprovalSideShape)) return _project.RowApprovals.Length > 0 && ApprovalPlan.Resolve(database, _project).Tables.FirstOrDefault(a => IsThis(a.Side)) is { } approval ? new ApprovalSideShape(approval) : null;
         if (shape == typeof(SnapshotShape)) return SnapshotPlan.For(_table, _project, database);
         if (shape == typeof(RateDocumentShape)) return RateDocumentPlan.For(_table, _project, database);
         if (shape == typeof(PartyRootShape)) return PartyPlan.PartyOf(_table, _project, database) is { } party ? new PartyRootShape(party) : null;
@@ -358,8 +363,8 @@ public sealed class TableShapes
             return Cart.CartPlan.For(database, _project)?.Lists is { } lists && (IsThis(lists.List) || IsThis(lists.Item)) ? new SavedListTableShape(lists, IsThis(lists.Item)) : null;
         if (shape == typeof(LinkShape)) return PolymorphicPlan.LinkOf(_table, _project, database);
         if (shape == typeof(LinkedShape)) return PolymorphicPlan.TargetOf(_table, _project, database);
-        if (shape == typeof(ArchiveJob)) return ArchivePlan.Entries(_project).Any(e => IsThis(e.Table)) ? ArchivePlan.Resolve(database, _project).Jobs.FirstOrDefault(j => IsThis(j.Table)) : null;
-        if (shape == typeof(PartitionJob)) return PartitionPlan.Entries(_project).Any(e => IsThis(e.Table)) ? PartitionPlan.Resolve(database, _project).Jobs.FirstOrDefault(j => IsThis(j.Table)) : null;
+        if (shape == typeof(ArchiveShape)) return ArchivePlan.Entries(_project).Any(e => IsThis(e.Table)) ? ArchivePlan.Resolve(database, _project).Jobs.FirstOrDefault(j => IsThis(j.Table)) : null;
+        if (shape == typeof(PartitionShape)) return PartitionPlan.Entries(_project).Any(e => IsThis(e.Table)) ? PartitionPlan.Resolve(database, _project).Jobs.FirstOrDefault(j => IsThis(j.Table)) : null;
         if (shape == typeof(TaxCategoryShape))
             return TaxLinePlan.Entries(_project).Where(e => e.CategoryTable is not null && IsThis(e.CategoryTable))
                 .Select(e => database.Tables.FirstOrDefault(t => t.TableName.EqualsIgnoreCase(e.Table))).OfType<TableModel>()
@@ -380,80 +385,9 @@ public sealed class TableShapes
         }
         if (_project.SubscriptionTable is null)
             return null;
-        if (shape == typeof(SubscriptionModel)) return SubscriptionFeature.SubscriptionOf(database, _project) is { } model && IsThis(model.Table) ? model : null;
+        if (shape == typeof(SubscriptionShape)) return SubscriptionFeature.SubscriptionOf(database, _project) is { } model && IsThis(model.Table) ? model : null;
         if (shape == typeof(SubscriptionPlanShape)) return SubscriptionFeature.SubscriptionOf(database, _project) is { } owner && IsThis(owner.PlanTable) ? new SubscriptionPlanShape(owner) : null;
         return SubscriptionFeature.LimitTableOf(database, _project) is { } limits && IsThis(limits.Table) ? limits : null;
     }
 }
 
-/// <summary> The table is one the project keeps a single row of (<c>SingleRowTables</c>). </summary>
-public sealed record SingleRowShape(TableModel Table);
-
-/// <summary> The table is one the database versions itself (<c>TemporalTables</c>). </summary>
-public sealed record TemporalShape(TableModel Table);
-
-/// <summary> The table takes its key from the key-sequence table (<c>KeySequenceTables</c>). </summary>
-public sealed record KeySequenceShape(TableModel Table);
-
-/// <summary> The table is the party table of <see cref="Party"/>, the one that has identifiers. </summary>
-public sealed record PartyRootShape(PartyShape Party);
-
-/// <summary> The table is the identifier table of <see cref="Party"/>. </summary>
-public sealed record PartyIdentifierShape(PartyShape Party);
-
-/// <summary> The table holds the old and alternate numbers of the product table of <see cref="Product"/>. </summary>
-public sealed record ManufacturerNumberListShape(ManufacturerNumberShape Product);
-
-/// <summary> The table holds the order rule that the line tables of <see cref="Lines"/> follow. </summary>
-public sealed record OrderRuleProductShape(IReadOnlyList<OrderQuantityShape> Lines);
-
-/// <summary> The table is the cart of <see cref="Cart"/>, or (<see cref="IsLine"/>) its line table. </summary>
-public sealed record CartTableShape(Cart.CartShape Cart, bool IsLine);
-
-/// <summary> The table is the product table of the catalog in <see cref="Catalog"/>. </summary>
-public sealed record CatalogProductShape(Catalog.CatalogShape Catalog);
-
-/// <summary> The table is the attribute table of the catalog in <see cref="Catalog"/>. </summary>
-public sealed record CatalogAttributeShape(Catalog.CatalogShape Catalog);
-
-/// <summary> The table is the category tree of the catalog in <see cref="Catalog"/>. </summary>
-public sealed record CatalogCategoryShape(Catalog.CatalogShape Catalog);
-
-/// <summary> The table holds the documents of the products of the catalog in <see cref="Catalog"/>. </summary>
-public sealed record CatalogDocumentShape(Catalog.CatalogShape Catalog);
-
-/// <summary> The table holds the lines that make the products of the catalog in <see cref="Catalog"/> popular. </summary>
-public sealed record CatalogPopularShape(Catalog.CatalogShape Catalog);
-
-/// <summary> The table is the customer table whose email <see cref="Track"/> checks. </summary>
-public sealed record OrderTrackCustomerShape(Cart.OrderTrackShape Track);
-
-/// <summary> The table is the order table that <see cref="Track"/> finds by number and customer email. </summary>
-public sealed record OrderTrackedShape(Cart.OrderTrackShape Track);
-
-/// <summary> The table is a saved list table, or (<see cref="IsItem"/>) its item table. </summary>
-public sealed record SavedListTableShape(Cart.SavedListShape Lists, bool IsItem);
-
-/// <summary> The table is the category table of the tax lines in <see cref="Line"/>. </summary>
-public sealed record TaxCategoryShape(TaxLineShape Line);
-
-/// <summary> The table of price lists that a price table points at. </summary>
-public sealed record PriceListHeadShape(PriceListShape Prices);
-
-/// <summary> The table is one of the four tables of roles and permissions; <see cref="Role"/> says which (Role, Permission, RolePermission or UserRole). </summary>
-public sealed record PermissionTableShape(PermissionTablesPlan Plan, string Role);
-
-/// <summary> The table is one of the tables of feature flags; <see cref="Role"/> says which (Flag, Override or PlanLink). </summary>
-public sealed record FeatureTableShape(FeatureFlagPlan Plan, string Role);
-
-/// <summary> The table is the plan table of <see cref="Subscription"/>. </summary>
-public sealed record SubscriptionPlanShape(SubscriptionModel Subscription);
-
-/// <summary> The table is the project's tenant table (<c>TenantTable</c>). </summary>
-public sealed record TenantTableShape(TableModel Table);
-
-/// <summary> The table is the side table that holds the request cycles of an approval table. </summary>
-public sealed record ApprovalSide(ApprovalTableShape Approval);
-
-/// <summary> The table is owned through a column of its own (<c>OwnedTables</c>). </summary>
-public sealed record OwnerColumnShape(ColumnModel Column);

@@ -3,7 +3,7 @@ using System.Text.Json;
 using CodeGenNew.Core.Sql;
 using CodeGenNew.Core.Tenant;
 
-namespace CodeGenNew.Core;
+namespace CodeGenNew.Core.Approval;
 
 /// <summary> The rows the generated approval tests of the Python and Rust APIs (PY_TestApprovals, RS_TestApprovals) put in a scratch copy of the database, and the statements that take them out again: the people of the
 /// user table (a requester and two approvers, with <c>ApproverTable</c> also a person approved for another table only), the approver rows, and one row of the first table of <c>RowApprovals</c>. The keys are fixed

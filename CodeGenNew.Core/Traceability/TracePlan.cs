@@ -30,16 +30,6 @@ public sealed record LotLedger(TableModel Table, ColumnModel Key, ColumnModel Lo
 /// <summary> The table of serial numbers: each names its item, may name a lot, has a status and may name the document line that sold it. </summary>
 public sealed record LotSerial(TableModel Table, ColumnModel Key, ColumnModel Lot, ColumnModel Item, ColumnModel Serial, ColumnModel? Status, ColumnModel? SaleLine);
 
-/// <summary> <c>LotTables=Lot[:SerialNumber]</c> resolved: the lot table (item, number, manufacture and best-before dates), every ledger table that names a lot, and the optional serial table. </summary>
-public sealed record LotShape(TableModel Lot, ColumnModel Key, ColumnModel Item, ColumnModel Number, ColumnModel? Made, ColumnModel? BestBefore, TableModel ItemTable, ColumnModel ItemKey,
-    IReadOnlyList<LotLedger> Ledgers, LotSerial? Serial);
-
-/// <summary> A table seen as the serial table of <c>LotTables</c>. </summary>
-public sealed record LotSerialOf(LotShape Shape);
-
-/// <summary> <c>IdentifierTables=ItemIdentifier</c> resolved: the table of identifiers (a scheme and a value) each of which names an item. </summary>
-public sealed record IdentifierShape(TableModel Table, ColumnModel Key, ColumnModel Item, ColumnModel Scheme, ColumnModel Value);
-
 /// <summary> Lots, serial numbers and item identifiers (item 42). <c>LotTables=Lot[:SerialNumber]</c> gives the lot table <c>GET {id}/trace</c> (every ledger line that moved the lot and every serial of it, for a recall) and
 /// <c>GET pick?item=&amp;quantity=</c> (the lots to take from, the first to expire first); a serial row must name a lot of its own item (400). <c>IdentifierTables=ItemIdentifier</c> gives the table
 /// <c>GET identify?value=&amp;scheme=</c> and refuses a scheme and value that another row holds (409). </summary>

@@ -31,23 +31,6 @@ public static class ContentWords
     public const int UnlimitedSlugLength = 200;
 }
 
-/// <summary> A table the project lists in <c>ContentTables</c>: <c>Title</c> is the text the slug is made from, <c>Slug</c> the column that holds it, <c>Status</c> the text column that holds draft, published or archived,
-/// and <c>PublishedOn</c> (optional) the stamp set the first time the row is published. </summary>
-public sealed record ContentShape(TableModel Table, ColumnModel Key, ColumnModel Title, ColumnModel Slug, ColumnModel Status, ColumnModel? PublishedOn)
-{
-    /// <summary> The columns the public routes answer (<c>ContentPublicColumns</c>), or null for every column. </summary>
-    public IReadOnlyList<ColumnModel>? PublicColumns { get; init; }
-
-    /// <summary> Whether the table is also in <c>RowApprovals</c>: publishing then asks for a second person's approval, and the row waits in the state <c>pending</c>. </summary>
-    public bool NeedsApproval { get; init; }
-
-    /// <summary> The tenant column of a tenant-owned table: the public routes read the rows of the tenant the request host names, and a slug is unique within one tenant. </summary>
-    public ColumnModel? TenantColumn { get; init; }
-
-    /// <summary> How many characters the slug column holds. </summary>
-    public int SlugLength => Slug.CharacterLength > 0 ? Slug.CharacterLength : ContentWords.UnlimitedSlugLength;
-}
-
 /// <summary> <c>ContentTables=Post</c> or <c>Post:Title:Slug:Status:PublishedOn</c> (the table, then the title, slug, status and published-on columns; each defaults to the column of that name): posts, pages and articles with a state
 /// and a URL slug. The server makes the slug from the title on create (lower case, ASCII, hyphens, a number added when it is taken), keeps it when the title changes, and owns the state: a create is a draft and a save never
 /// changes the status. <c>POST {id}/publish</c>, <c>unpublish</c> and <c>archive</c> change it, <c>GET public</c> and <c>GET public/{slug}</c> answer the published rows without a sign-in. A tenant-owned table needs

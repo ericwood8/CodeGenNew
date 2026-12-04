@@ -1,14 +1,7 @@
 using System.Data;
+using CodeGenNew.Core.Queue;
 
 namespace CodeGenNew.Core;
-
-/// <summary> A table the application only reads: an insert-only ledger (errors, sessions, data changes) shown newest first with a date range, no Add, Edit, Clone or Delete and no write routes. </summary>
-public sealed record LogShape(TableModel Table, ColumnModel Timestamp)
-{
-    /// <summary> The query parameters of the date range: the first and the last day (inclusive) of the rows to list. </summary>
-    public const string FromParameter = "from";
-    public const string ToParameter = "to";
-}
 
 /// <summary> Which tables are log tables and which column is their timestamp. The project lists them (<c>LogTables=ErrorLog,UserSession:StartedOn</c>, a table and optionally its timestamp column);
 /// a table that looks like one but is not listed is only mentioned in the run notes, since making a table read-only is not something to do on a guess. </summary>
