@@ -17,7 +17,7 @@ public static class CartVisitorCode
 
     private static string Fill(string text, CartScreenPlan plan, params (string Token, string Value)[] more) =>
         TemplateText.FillAll(Block(Block(text.Replace("\r\n", "\n"), "NOUNITS", !plan.HasUnits), "UNITS", plan.HasUnits), [
-            ("§UNITWORD", CartScreens.Unit), ("§ROUTE", plan.Route), ("§SHOPTITLE", CartScreens.ShopTitle), ("§SEARCH", CartScreens.ShopSearch), ("§NOPRODUCTS", CartScreens.ShopNone), ("§SIGNIN", CartScreens.ShopSignIn), ("§TITLE", CartScreens.Title),
+            ("§UNITWORD", CartScreens.Unit), ("§ROUTE", plan.Route), ("§SHOPTITLE", CartScreens.ShopTitle), ("§SEARCH", CartScreens.ShopSearch), ("§NOPRODUCTS", CartScreens.ShopNone), ("§SIGNIN", plan.HasActions ? CartScreens.LogInToProceed : CartScreens.ShopSignIn), ("§TITLE", CartScreens.Title),
             ("§NUMBER", CartScreens.Number), ("§DESCRIPTION", CartScreens.Description), ("§QUANTITY", CartScreens.Quantity), ("§PRICE", CartScreens.UnitPrice), ("§LINETOTAL", CartScreens.LineTotal),
             ("§UPDATE", CartScreens.Update), ("§REMOVE", CartScreens.Remove), ("§TOTAL", CartScreens.Total), ("§EMPTY", CartScreens.Empty), ("§ADD", CartScreens.Add), .. more]);
 

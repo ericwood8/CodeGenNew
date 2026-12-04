@@ -1699,3 +1699,65 @@ GO
 IF COL_LENGTH('dbo.HandlingUnitItem', 'UnitQuantity') IS NULL
     ALTER TABLE dbo.HandlingUnitItem ADD UnitQuantity DECIMAL(18,4) NULL;
 GO
+
+-- Quotes (spec item 143, entry 41): QuoteTables is the SELLER side (a customer asks us for a price: a quote with revisions, a validity date, accept turning it into a sales order) and RfqTables is the BUYER side
+-- (we ask several suppliers: a request for quotation, a quotation per supplier, a side-by-side comparison, accept turning the chosen quotation into a purchase order and closing the request).
+-- The request for quotation tables (RequestForQuotation, RequestForQuotationLine, Quotation, QuotationLine) are above; this adds the seller's quote and the buyer's purchase order.
+
+-- Seller side: a quote to a customer, and its lines
+IF OBJECT_ID('dbo.SalesQuote', 'U') IS NULL
+CREATE TABLE dbo.SalesQuote (
+    SalesQuoteId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SalesQuote PRIMARY KEY,
+    CustomerId INT NOT NULL CONSTRAINT FK_SalesQuote_Customer REFERENCES dbo.Customer (CustomerId),
+    PreviousSalesQuoteId INT NULL CONSTRAINT FK_SalesQuote_Previous REFERENCES dbo.SalesQuote (SalesQuoteId),
+    RevisionNo INT NOT NULL CONSTRAINT DF_SalesQuote_Revision DEFAULT 1 CONSTRAINT CK_SalesQuote_Revision CHECK (RevisionNo > 0),
+    Status VARCHAR(12) NOT NULL CONSTRAINT DF_SalesQuote_Status DEFAULT 'draft' CONSTRAINT CK_SalesQuote_Status CHECK (Status IN ('draft', 'submitted', 'accepted', 'rejected', 'expired', 'superseded')),
+    CurrencyCode CHAR(3) NOT NULL CONSTRAINT DF_SalesQuote_Currency DEFAULT 'USD',
+    QuotedOn DATE NOT NULL CONSTRAINT DF_SalesQuote_QuotedOn DEFAULT GETDATE(),
+    ValidUntil DATE NULL,
+    AcceptedOn DATE NULL,
+    SalesOrderId INT NULL CONSTRAINT FK_SalesQuote_Order REFERENCES dbo.SalesOrder (SalesOrderId),
+    Notes VARCHAR(500) NULL,
+    CONSTRAINT CK_SalesQuote_Accepted CHECK ((Status = 'accepted' AND AcceptedOn IS NOT NULL) OR (Status <> 'accepted' AND AcceptedOn IS NULL))
+);
+GO
+
+IF OBJECT_ID('dbo.SalesQuoteLine', 'U') IS NULL
+CREATE TABLE dbo.SalesQuoteLine (
+    SalesQuoteLineId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SalesQuoteLine PRIMARY KEY,
+    SalesQuoteId INT NOT NULL CONSTRAINT FK_SalesQuoteLine_Quote REFERENCES dbo.SalesQuote (SalesQuoteId),
+    ItemId INT NOT NULL CONSTRAINT FK_SalesQuoteLine_Item REFERENCES dbo.Item (ItemId),
+    Quantity INT NOT NULL CONSTRAINT CK_SalesQuoteLine_Quantity CHECK (Quantity > 0),
+    UnitPrice DECIMAL(12,2) NOT NULL CONSTRAINT CK_SalesQuoteLine_Price CHECK (UnitPrice >= 0),
+    CONSTRAINT UQ_SalesQuoteLine UNIQUE (SalesQuoteId, ItemId)
+);
+GO
+
+-- Buyer side: the purchase order a chosen quotation turns into
+IF OBJECT_ID('dbo.PurchaseOrder', 'U') IS NULL
+CREATE TABLE dbo.PurchaseOrder (
+    PurchaseOrderId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PurchaseOrder PRIMARY KEY,
+    SupplierPartyId INT NOT NULL CONSTRAINT FK_PurchaseOrder_Supplier REFERENCES dbo.Party (PartyId),
+    Status VARCHAR(12) NOT NULL CONSTRAINT DF_PurchaseOrder_Status DEFAULT 'draft' CONSTRAINT CK_PurchaseOrder_Status CHECK (Status IN ('draft', 'placed', 'received', 'cancelled')),
+    CurrencyCode CHAR(3) NOT NULL CONSTRAINT DF_PurchaseOrder_Currency DEFAULT 'USD',
+    PlacedOn DATETIME NULL,
+    Total DECIMAL(12,2) NOT NULL CONSTRAINT DF_PurchaseOrder_Total DEFAULT 0,
+    Notes VARCHAR(500) NULL
+);
+GO
+
+IF OBJECT_ID('dbo.PurchaseOrderLine', 'U') IS NULL
+CREATE TABLE dbo.PurchaseOrderLine (
+    PurchaseOrderLineId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PurchaseOrderLine PRIMARY KEY,
+    PurchaseOrderId INT NOT NULL CONSTRAINT FK_PurchaseOrderLine_Order REFERENCES dbo.PurchaseOrder (PurchaseOrderId),
+    ItemId INT NOT NULL CONSTRAINT FK_PurchaseOrderLine_Item REFERENCES dbo.Item (ItemId),
+    Quantity INT NOT NULL CONSTRAINT CK_PurchaseOrderLine_Quantity CHECK (Quantity > 0),
+    UnitPrice DECIMAL(12,2) NOT NULL CONSTRAINT CK_PurchaseOrderLine_Price CHECK (UnitPrice >= 0),
+    LineTotal DECIMAL(12,2) NULL
+);
+GO
+
+-- the quotation says which purchase order it became
+IF COL_LENGTH('dbo.Quotation', 'PurchaseOrderId') IS NULL
+    ALTER TABLE dbo.Quotation ADD PurchaseOrderId INT NULL CONSTRAINT FK_Quotation_Order REFERENCES dbo.PurchaseOrder (PurchaseOrderId);
+GO

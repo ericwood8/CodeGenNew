@@ -1,0 +1,44 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Catalog" #>
+<#
+    // ==========================================================================================
+    // Generates: the Products menu, the home page and the manufacturers page of StorefrontHome   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with StorefrontHome; TSX_Screens routes the pages and the shell draws the menu.
+    // ==========================================================================================
+    var v = CatalogHomeView.For(Database.ScreenTables(Project, "React"), Project);
+    if (v is not null)
+    {
+        string apiVar = ReactNames.ApiVar(v.Table.TableName), apiFile = ReactNames.ApiFile(v.Table.TableName);
+        if (v.Menu)
+        {
+#>
+@@@FILE src/<#= Project.ComponentsFolder #>/<#= CatalogHomeReact.MenuName #>.tsx@@@
+<#= CatalogHomeReact.Menu(v, apiVar, apiFile, Project.ApiFolder) #>
+@@@FILE src/<#= Project.ComponentsFolder #>/__tests__/<#= CatalogHomeReact.MenuName #>.test.tsx@@@
+<#= CatalogHomeReact.MenuTest(v, apiVar, apiFile, Project.ApiFolder) #>
+<#
+        }
+        if (v.HasHome)
+        {
+#>
+@@@FILE src/<#= Project.PagesFolder #>/<#= CatalogHomeReact.HomeName #>.tsx@@@
+<#= CatalogHomeReact.Home(v, apiVar, apiFile, Project.ApiFolder) #>
+@@@FILE src/<#= Project.PagesFolder #>/__tests__/<#= CatalogHomeReact.HomeName #>.test.tsx@@@
+<#= CatalogHomeReact.HomeTest(v, apiVar, apiFile, Project.ApiFolder) #>
+<#
+        }
+        if (v.Manufacturers)
+        {
+#>
+@@@FILE src/<#= Project.PagesFolder #>/<#= CatalogHomeReact.ManufacturersName #>.tsx@@@
+<#= CatalogHomeReact.Manufacturers(v, apiVar, apiFile, Project.ApiFolder) #>
+@@@FILE src/<#= Project.PagesFolder #>/__tests__/<#= CatalogHomeReact.ManufacturersName #>.test.tsx@@@
+<#= CatalogHomeReact.ManufacturersTest(v, apiVar, apiFile, Project.ApiFolder) #>
+<#
+        }
+    }
+#>

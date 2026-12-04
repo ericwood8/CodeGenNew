@@ -24,6 +24,15 @@
 @@@FILE src/app/<#= components #>/shopping-cart/shopping-cart.component.spec.ts@@@
 <#= CartAngularCode.Spec(plan) #>
 <#
+        if (plan.HasQuickPage)
+        {
+#>
+@@@FILE src/app/<#= components #>/quick-order/quick-order.component.ts@@@
+<#= CartQuickAngular.Component(plan, fromComponent) #>
+@@@FILE src/app/<#= components #>/quick-order/quick-order.component.spec.ts@@@
+<#= CartQuickAngular.Spec(plan, fromComponent) #>
+<#
+        }
         if (plan.HasVisitors)
         {
 #>

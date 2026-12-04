@@ -1,0 +1,89 @@
+-- SQLite. The catalog of product_page.sql with featured flags and order lines, for StorefrontHome=true, FeaturedColumn=IsFeatured and PopularFrom=OrderLine
+CREATE TABLE Category (
+    CategoryId INTEGER PRIMARY KEY AUTOINCREMENT,
+    Name VARCHAR(60) NOT NULL,
+    ParentId INTEGER NULL REFERENCES Category (CategoryId),
+    SortOrder INTEGER NOT NULL DEFAULT 0,
+    Notes VARCHAR(200) NULL,
+    IsFeatured BOOLEAN NOT NULL DEFAULT 0
+);
+CREATE TABLE Product (
+    ProductId INTEGER PRIMARY KEY AUTOINCREMENT,
+    CatalogNumber VARCHAR(40) NOT NULL,
+    Name VARCHAR(120) NOT NULL,
+    Description VARCHAR(255) NULL,
+    Manufacturer VARCHAR(60) NOT NULL,
+    CategoryId INTEGER NULL REFERENCES Category (CategoryId),
+    Upc VARCHAR(14) NULL,
+    PictureUrl VARCHAR(200) NULL,
+    IsFeatured BOOLEAN NOT NULL DEFAULT 0
+);
+CREATE TABLE OrderLine (
+    OrderLineId INTEGER PRIMARY KEY AUTOINCREMENT,
+    ProductId INTEGER NOT NULL REFERENCES Product (ProductId),
+    Quantity DECIMAL(18, 3) NOT NULL
+);
+CREATE TABLE ProductAttribute (
+    ProductAttributeId INTEGER PRIMARY KEY AUTOINCREMENT,
+    ProductId INTEGER NOT NULL REFERENCES Product (ProductId),
+    Name VARCHAR(40) NOT NULL,
+    Value VARCHAR(80) NULL,
+    NumberValue DECIMAL(18, 4) NULL
+);
+CREATE TABLE ProductDocument (
+    ProductDocumentId INTEGER PRIMARY KEY AUTOINCREMENT,
+    ProductId INTEGER NOT NULL REFERENCES Product (ProductId),
+    Name VARCHAR(120) NOT NULL,
+    Kind VARCHAR(40) NULL,
+    Url VARCHAR(255) NOT NULL
+);
+CREATE TABLE PriceList (
+    PriceListId INTEGER PRIMARY KEY AUTOINCREMENT,
+    Name VARCHAR(80) NOT NULL,
+    CurrencyCode VARCHAR(3) NOT NULL,
+    ValidFrom DATE NOT NULL,
+    ValidTo DATE NULL
+);
+CREATE TABLE PriceListItem (
+    PriceListItemId INTEGER PRIMARY KEY AUTOINCREMENT,
+    PriceListId INTEGER NOT NULL REFERENCES PriceList (PriceListId),
+    ProductId INTEGER NOT NULL REFERENCES Product (ProductId),
+    MinQuantity DECIMAL(18, 3) NOT NULL,
+    Price DECIMAL(18, 4) NOT NULL
+);
+CREATE UNIQUE INDEX UX_PriceListItem_Break ON PriceListItem (PriceListId, ProductId, MinQuantity);
+CREATE UNIQUE INDEX UX_Product_Manufacturer_CatalogNumber ON Product (Manufacturer, CatalogNumber);
+CREATE INDEX IX_ProductAttribute_Product_Name ON ProductAttribute (ProductId, Name);
+CREATE INDEX IX_ProductAttribute_Name_Value ON ProductAttribute (Name, Value);
+
+INSERT INTO Category (Name, ParentId) VALUES ('Wire and Cable', NULL), ('Conduit', NULL), ('Building Wire', 1), ('Armored Cable', 1), ('Romex', 3), ('Steel Conduit', 2), ('Lighting', NULL);
+
+INSERT INTO Product (CatalogNumber, Name, Description, Manufacturer, CategoryId, Upc, PictureUrl) VALUES
+ ('NM-B-14/2', 'Building Wire NM-B Romex 14-2 AWG Copper White 100 Ft', 'Non-metallic sheathed cable', 'Southwire', 5, '012345678905', 'https://example.test/nm14.png'),
+ ('NM-B-12/2', 'Building Wire NM-B Romex 12-2 AWG Copper Yellow 250 Ft', 'Non-metallic sheathed cable', 'Southwire', 5, '012345678912', NULL),
+ ('THHN-12', 'Building Wire THHN 12 AWG Copper Black 500 Ft', NULL, 'Southwire', 3, NULL, NULL),
+ ('MC12/2', 'Armored Cable Aluminum MC 12-2 AWG 2 Conductor Solid', 'Metal clad cable', 'AFC Cable', 4, NULL, NULL),
+ ('EMT-3/4', 'EMT Steel Conduit Straight 3/4 In 10 Ft Galvanized', 'Electrical metallic tubing', 'Allied Tube', 6, NULL, NULL),
+ ('EMT-1', 'EMT Steel Conduit Straight 1 In 10 Ft Galvanized', 'Electrical metallic tubing', 'Allied Tube', 6, NULL, NULL),
+ ('LED-A19-9', 'LED Lamp A19 9 Watt 120 Volt', NULL, 'Sylvania', 7, NULL, NULL),
+ ('SW-1221', 'Toggle Switch 15 Amp 120 Volt White', NULL, 'Pass and Seymour', NULL, NULL, NULL);
+
+INSERT INTO ProductAttribute (ProductId, Name, Value, NumberValue) VALUES
+ (1, 'Material', 'Copper', NULL), (1, 'Color', 'White', NULL),
+ (2, 'Material', 'Copper', NULL), (2, 'Color', 'Yellow', NULL),
+ (3, 'Material', 'Copper', NULL), (3, 'Color', 'Black', NULL),
+ (4, 'Material', 'Aluminum', NULL),
+ (5, 'Material', 'Steel', NULL), (6, 'Material', 'Steel', NULL),
+ (7, 'Voltage', '120 V', 120), (8, 'Voltage', '120 V', 120);
+
+INSERT INTO ProductDocument (ProductId, Name, Kind, Url) VALUES
+ (1, 'NM-B 14/2 data sheet', 'Spec Sheet', 'https://example.test/docs/nm14.pdf'),
+ (1, 'Installation guide', 'Guide', 'https://example.test/docs/install.pdf'),
+ (1, 'Approvals', NULL, 'https://example.test/docs/approvals.pdf');
+
+INSERT INTO PriceList (Name, CurrencyCode, ValidFrom, ValidTo) VALUES ('Standard', 'USD', '2020-01-01', NULL);
+INSERT INTO PriceListItem (PriceListId, ProductId, MinQuantity, Price) VALUES (1, 1, 5, 4.5), (1, 1, 50, 4), (1, 3, 5, 2.25);
+
+UPDATE Product SET IsFeatured = 1 WHERE ProductId IN (2, 7);
+UPDATE Category SET IsFeatured = 1 WHERE CategoryId IN (2, 7);
+INSERT INTO OrderLine (ProductId, Quantity) VALUES (5, 10), (5, 4), (3, 12), (8, 1), (1, 6);

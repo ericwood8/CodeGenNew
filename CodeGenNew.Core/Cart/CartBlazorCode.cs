@@ -3,7 +3,7 @@ namespace CodeGenNew.Core.Cart;
 /// <summary> The Blazor files of the cart (BLZ_Cart): the client, the shopping cart page, the "add to cart" bar of the product list and the page's tests. </summary>
 public static class CartBlazorCode
 {
-    private static string Fill(string text, CartScreenPlan plan, string ns)
+    internal static string Fill(string text, CartScreenPlan plan, string ns)
     {
         string Block(string source, string name, bool keep)
         {
@@ -16,19 +16,27 @@ public static class CartBlazorCode
             }
             return source;
         }
-        text = Block(Block(Block(Block(Block(Block(Block(text.Replace("\r\n", "\n"), "NOUNITS", !plan.HasUnits), "UNITS", plan.HasUnits), "ORDERS", plan.HasOrders), "LISTS", plan.HasLists), "PERSON", plan.HasPerson), "STAFF", !plan.HasPerson), "VISITORS", plan.HasVisitors);
+        text = text.Replace("\r\n", "\n");
+        foreach (var (name, keep) in new[]
+        {
+            ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("ORDERS", plan.HasOrders), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
+            ("VISITORS", plan.HasVisitors), ("NOCUSTOM", !plan.HasCustom), ("CUSTOM", plan.HasCustom), ("NONOTE", !plan.HasNote), ("NOTE", plan.HasNote), ("ACTIONS", plan.HasActions), ("SAVE", plan.HasSave), ("EXCEL", plan.HasExcel),
+        })
+            text = Block(text, name, keep);
         return TemplateText.FillAll(text, [
             ("§NS", ns), ("§ROUTE", plan.Route), ("§BUYERS", plan.BuyerRoute), ("§TITLE", CartScreens.Title), ("§CUSTOMERWORD", plan.BuyerWord), ("§FIND", CartScreens.FindCustomer), ("§CHOOSE", CartScreens.Choose),
             ("§NUMBER", CartScreens.Number), ("§UNITWORD", CartScreens.Unit), ("§QUANTITY", CartScreens.Quantity), ("§ADDALL", CartScreens.AddAll), ("§ADDED", CartScreens.Added), ("§ADD", CartScreens.Add), ("§UPDATE", CartScreens.Update), ("§REMOVE", CartScreens.Remove),
             ("§PASTEHINT", CartScreens.PasteHint), ("§PASTEBUTTON", CartScreens.PasteButton), ("§PASTE", CartScreens.Paste), ("§NOTADDED", CartScreens.NotAdded), ("§ORDER", CartScreens.Order), ("§REORDER", CartScreens.Reorder),
             ("§LIST", CartScreens.SavedList), ("§CHECKOUT", CartScreens.Checkout), ("§TOTAL", CartScreens.Total), ("§EMPTY", CartScreens.Empty), ("§AVAILABLE", CartScreens.Available), ("§PRICE", CartScreens.UnitPrice),
             ("§LINETOTAL", CartScreens.LineTotal), ("§DESCRIPTION", CartScreens.Description), ("§NOMATCH", CartWords.NoMatch),
-            ("§CLAIMHINT", CartScreens.ClaimHint), ("§CLAIMBUTTON", CartScreens.ClaimButton), ("§SESSION", CartWords.SessionHeader)]);
+            ("§CLAIMHINT", CartScreens.ClaimHint), ("§CLAIMBUTTON", CartScreens.ClaimButton), ("§SESSION", CartWords.SessionHeader), ("§NOTEWORD", CartScreens.NoteWord), ("§NOTESAVE", CartScreens.NoteSave),
+            ("§REMOVEALL", CartScreens.RemoveAll), ("§SAVELATER", CartScreens.SaveLater), ("§SORTBY", CartScreens.SortBy), ("§SORTADDED", CartScreens.SortAdded), ("§SORTPRODUCT", CartScreens.SortProduct),
+            ("§COUNTLINES", CartScreens.CountLines), ("§COUNTQUANTITY", CartScreens.CountQuantity)]);
     }
 
-    public static string Client(CartScreenPlan plan, string ns) => Fill(ClientText, plan, ns);
+    public static string Client(CartScreenPlan plan, string ns) => Fill(ClientText.Replace("§CHOICERECORD", plan.HasChoiceTypes ? "public record ShoppingChoice(int Product, string Number, string Description, string? Manufacturer);\n\n" : "").Replace("§CHOICEFIELD", plan.HasChoiceTypes ? ", List<ShoppingChoice>? Choices = null" : "").Replace("§NOTEFIELD", plan.HasNote ? ", string? Note = null" : ""), plan, ns);
 
-    public static string Page(CartScreenPlan plan, string ns) => Fill(PageText, plan, ns);
+    public static string Page(CartScreenPlan plan, string ns) => Fill(PageText.Replace("line.Product", plan.HasCustom ? "line.Product!.Value" : "line.Product").Replace("line.Product!.Value ?? -(", "line.Product ?? -(").Replace("§LINES", (plan.HasActions ? "Sorted(" : "") + (plan.HasCustom ? "cart.Lines.Where(l => l.Product is not null)" : "cart.Lines") + (plan.HasActions ? ")" : "")).Replace("§NOTELINES", plan.HasCustom ? "next.Lines.Where(l => l.Product is not null)" : "next.Lines").Replace("§NOTEKEY", plan.HasCustom ? "held.Product!.Value" : "held.Product"), plan, ns);
 
     public static string Bar(CartScreenPlan plan, string ns) => Fill(BarText, plan, ns);
 
@@ -112,15 +120,27 @@ using System.Net.Http.Json;
 namespace §NS.Services;
 
 «NOUNITS
-public record ShoppingLine(int Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available);
+«NOCUSTOM
+public record ShoppingLine(int Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available§NOTEFIELD);
+»NOCUSTOM
+«CUSTOM
+/// <summary> A line the buyer named, with no product: the line to change or remove it by, and what the branch needs to quote it. </summary>
+public record ShoppingCustom(int Line, string Name, string? Manufacturer, string? Note, string? Image);
+
+public record ShoppingLine(int? Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available, ShoppingCustom? Custom = null§NOTEFIELD);
+»CUSTOM
 »NOUNITS
 «UNITS
-public record ShoppingLine(int Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available, string? Unit = null, decimal? UnitQuantity = null, decimal? PackPrice = null);
+public record ShoppingLine(int Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available, string? Unit = null, decimal? UnitQuantity = null, decimal? PackPrice = null§NOTEFIELD);
 »UNITS
 
 public record ShoppingCart(int Id, int Customer, string Status, string? Currency, decimal Total, List<ShoppingLine> Lines);
+«ACTIONS
 
-public record ShoppingUnmatched(int Line, string Text, string Reason);
+public record ShoppingCount(int Lines, decimal Quantity);
+»ACTIONS
+
+§CHOICERECORDpublic record ShoppingUnmatched(int Line, string Text, string Reason§CHOICEFIELD);
 
 public record ShoppingResult(ShoppingCart Cart, List<ShoppingUnmatched> Unmatched);
 
@@ -264,8 +284,50 @@ public class ShoppingCartClient(HttpClient http)
 »UNITS
 
     public async Task<ShoppingCart> RemoveAsync(int cart, int product) => await Read<ShoppingCart>(await http.DeleteAsync($"{Url}/{cart}/products/{product}"));
+«ACTIONS
+
+    /// <summary> Remove All empties an open cart; the count is how many lines and how much quantity it holds. </summary>
+    public async Task<ShoppingCart> RemoveAllAsync(int cart) => await Read<ShoppingCart>(await http.DeleteAsync($"{Url}/{cart}/products"));
+
+    public async Task<ShoppingCount> CountAsync(int cart) => await Read<ShoppingCount>(await http.GetAsync($"{Url}/{cart}/count"));
+»ACTIONS
+«SAVE
+
+    /// <summary> Moves a line into the buyer's saved list. </summary>
+    public async Task<ShoppingCart> SaveForLaterAsync(int cart, int product) => await Read<ShoppingCart>(await http.PostAsync($"{Url}/{cart}/products/{product}/save-for-later", null));
+»SAVE
+«EXCEL
+
+    /// <summary> The workbook to fill in. </summary>
+    public async Task<byte[]> TemplateAsync()
+    {
+        var response = await http.GetAsync($"{Url}/quick-order/template");
+        if (!response.IsSuccessStatusCode)
+            throw new ApiException((int)response.StatusCode, await ApiSupport.ProblemDetailAsync(response) ?? "The request failed.");
+        return await response.Content.ReadAsByteArrayAsync();
+    }
+
+    /// <summary> The filled workbook, read like the paste box. </summary>
+    public async Task<ShoppingResult> UploadAsync(int cart, Stream content, string name)
+    {
+        using var form = new MultipartFormDataContent { { new StreamContent(content), "file", name } };
+        return await Read<ShoppingResult>(await http.PostAsync($"{Url}/{cart}/quick-order/upload", form));
+    }
+»EXCEL
+«NOTE
+
+    /// <summary> The buyer's note on a line; an empty note clears it. </summary>
+    public async Task<ShoppingCart> SetNoteAsync(int cart, int product, string note) => await Read<ShoppingCart>(await http.PutAsJsonAsync($"{Url}/{cart}/products/{product}/note", new { note }));
+»NOTE
 
     public async Task<ShoppingResult> QuickOrderAsync(int cart, string text) => await Read<ShoppingResult>(await http.PostAsJsonAsync($"{Url}/{cart}/quick-order", new { text }));
+«CUSTOM
+
+    /// <summary> A line the buyer named, with no product: its quantity, or removal. </summary>
+    public async Task<ShoppingCart> SetCustomAsync(int cart, int line, decimal quantity) => await Read<ShoppingCart>(await http.PutAsJsonAsync($"{Url}/{cart}/custom/{line}", new { quantity }));
+
+    public async Task<ShoppingCart> RemoveCustomAsync(int cart, int line) => await Read<ShoppingCart>(await http.DeleteAsync($"{Url}/{cart}/custom/{line}"));
+»CUSTOM
 
     public async Task<ShoppingChoices> ChoicesAsync(int customer) => await Read<ShoppingChoices>(await http.GetAsync($"{Url}/choices?customer={customer}"));
 «ORDERS
@@ -322,12 +384,29 @@ public class ShoppingCartClient(HttpClient http)
     }
     else
     {
+«ACTIONS
+        <p role="status" aria-label="cart count">@(count is null ? "" : count.Lines + " §COUNTLINES, §COUNTQUANTITY " + count.Quantity)</p>
+        <p>
+            <label>§SORTBY
+                <select aria-label="§SORTBY" value="@sort" @onchange="e => sort = e.Value?.ToString() ?? string.Empty">
+                    <option value="added">§SORTADDED</option>
+                    <option value="product">§SORTPRODUCT</option>
+                </select>
+            </label>
+            <button type="button" class="remove-all" @onclick="() => ActAsync(async () => Show(await Client.RemoveAllAsync(cart.Id)))">§REMOVEALL</button>
+        </p>
+»ACTIONS
         <table>
             <thead>
+«NONOTE
                 <tr><th>§NUMBER</th><th>§DESCRIPTION</th><th>§QUANTITY</th><th>§PRICE</th><th>§LINETOTAL</th><th>§AVAILABLE</th><th></th></tr>
+»NONOTE
+«NOTE
+                <tr><th>§NUMBER</th><th>§DESCRIPTION</th><th>§QUANTITY</th><th>§PRICE</th><th>§LINETOTAL</th><th>§AVAILABLE</th><th>§NOTEWORD</th><th></th></tr>
+»NOTE
             </thead>
             <tbody>
-                @foreach (var line in cart.Lines)
+                @foreach (var line in §LINES)
                 {
                     <tr @key="line.Product">
                         <td>@line.Number</td>
@@ -341,6 +420,12 @@ public class ShoppingCartClient(HttpClient http)
                         <td>@line.UnitPrice.ToString("N2")</td>
                         <td>@line.LineTotal.ToString("N2")</td>
                         <td>@line.Available</td>
+«NOTE
+                        <td>
+                            <input type="text" aria-label="§NOTEWORD @line.Number" value="@(notes.GetValueOrDefault(line.Product) ?? string.Empty)" @onchange="e => notes[line.Product] = e.Value?.ToString() ?? string.Empty" />
+                            <button type="button" class="save-note" @onclick="() => ActAsync(async () => Show(await Client.SetNoteAsync(cart.Id, line.Product, (notes.GetValueOrDefault(line.Product) ?? string.Empty))))">§NOTESAVE</button>
+                        </td>
+»NOTE
                         <td>
 «NOUNITS
                             <button type="button" class="update" @onclick="() => ActAsync(async () => Show(await Client.SetAsync(cart.Id, line.Product, quantities[line.Product])))">§UPDATE</button>
@@ -349,12 +434,37 @@ public class ShoppingCartClient(HttpClient http)
                             <button type="button" class="update" @onclick="() => ActAsync(async () => Show(await Client.SetAsync(cart.Id, line.Product, quantities[line.Product], line.Unit)))">§UPDATE</button>
 »UNITS
                             <button type="button" @onclick="() => ActAsync(async () => Show(await Client.RemoveAsync(cart.Id, line.Product)))">§REMOVE</button>
+«SAVE
+                            <button type="button" class="save-later" @onclick="() => ActAsync(async () => { Show(await Client.SaveForLaterAsync(cart.Id, line.Product)); choices = await Client.ChoicesAsync(cart.Customer); })">§SAVELATER</button>
+»SAVE
                         </td>
                     </tr>
                 }
             </tbody>
         </table>
     }
+«CUSTOM
+    @if (cart.Lines.Any(l => l.Custom is not null))
+    {
+        <table>
+            <tbody>
+                @foreach (var line in cart.Lines.Where(l => l.Custom is not null))
+                {
+                    <tr @key="line.Custom!.Line">
+                        <td>@line.Custom!.Name</td>
+                        <td>@line.Custom.Manufacturer</td>
+                        <td>@line.Custom.Note</td>
+                        <td><input type="number" min="0" aria-label="§QUANTITY @line.Custom.Name" value="@quantities[-line.Custom.Line]" @onchange="e => Typed(-line.Custom.Line, e)" /></td>
+                        <td>
+                            <button type="button" class="update-custom" @onclick="() => ActAsync(async () => Show(await Client.SetCustomAsync(cart.Id, line.Custom.Line, quantities[-line.Custom.Line])))">§UPDATE</button>
+                            <button type="button" @onclick="() => ActAsync(async () => Show(await Client.RemoveCustomAsync(cart.Id, line.Custom.Line)))">§REMOVE</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+»CUSTOM
     <p><strong>§TOTAL: @cart.Total.ToString("N2") @cart.Currency</strong></p>
     <p>
         <label>§NUMBER <input aria-label="§NUMBER" @bind="number" @bind:event="oninput" /></label>
@@ -426,6 +536,13 @@ public class ShoppingCartClient(HttpClient http)
     private ShoppingChoices choices = new([], []);
     private List<ShoppingUnmatched> unmatched = [];
     private readonly Dictionary<int, decimal> quantities = [];
+«ACTIONS
+    private string sort = "added";
+    private ShoppingCount? count;
+»ACTIONS
+«NOTE
+    private readonly Dictionary<int, string> notes = [];
+»NOTE
 «ORDERS
     private string order = "";
 »ORDERS
@@ -485,17 +602,47 @@ public class ShoppingCartClient(HttpClient http)
         });
     }
 
+«ACTIONS
+    private IEnumerable<ShoppingLine> Sorted(IEnumerable<ShoppingLine> lines) => sort == "product" ? lines.OrderBy(l => l.Number).ThenBy(l => l.Description) : lines;
+
+    private async Task RefreshCountAsync()
+    {
+        try
+        {
+            count = await Client.CountAsync(cart!.Id);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            count = null;
+        }
+        StateHasChanged();
+    }
+
+»ACTIONS
     private void Show(ShoppingCart next)
     {
         cart = next;
+«ACTIONS
+        _ = RefreshCountAsync();
+»ACTIONS
         quantities.Clear();
         foreach (var line in next.Lines)
 «NOUNITS
+«NOCUSTOM
             quantities[line.Product] = line.Quantity;
+»NOCUSTOM
+«CUSTOM
+            quantities[line.Product ?? -(line.Custom?.Line ?? 0)] = line.Quantity;
+»CUSTOM
 »NOUNITS
 «UNITS
             quantities[line.Product] = line.Unit is null ? line.Quantity : line.UnitQuantity ?? line.Quantity;
 »UNITS
+«NOTE
+        notes.Clear();
+        foreach (var held in §NOTELINES)
+            notes[§NOTEKEY] = held.Note ?? "";
+»NOTE
     }
 
     private void Typed(int product, ChangeEventArgs e)

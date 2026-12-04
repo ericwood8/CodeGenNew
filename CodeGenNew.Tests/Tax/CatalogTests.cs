@@ -186,6 +186,86 @@ public class CatalogTests
     }
 
     [TestMethod]
+    public void The_compare_route_is_written_in_the_three_apis_only_with_facet_compare()
+    {
+        var database = Database();
+        var off = Project();
+        var on = ProjectSettings.FromValues(new Dictionary<string, string> { ["ProjectName"] = "Shop", ["FacetTables"] = "ProductAttribute", ["FacetCompare"] = "true", ["AccessMode"] = "Ef" });
+        var shapeOff = CatalogPlan.ForProduct(database.Tables[0], off, database)!;
+        var shapeOn = CatalogPlan.ForProduct(database.Tables[0], on, database)!;
+        Assert.IsFalse(CatalogWriter.Code(shapeOff, "ShopContext").Contains("CompareAsync") || CatalogWriter.MapLines(shapeOff).Contains("compare"));
+        string csharp = CatalogWriter.Code(shapeOn, "ShopContext");
+        Assert.Contains("CompareAsync(ShopContext context, string[]? ids)", csharp);
+        Assert.Contains("compare-invalid", csharp);
+        Assert.Contains("int.TryParse(raw, out key)", csharp);
+        Assert.Contains("/compare\"", CatalogWriter.MapLines(shapeOn));
+        var names = Core.Python.PythonCatalogWriter.NamesFor(shapeOn, Core.Python.PythonTable.Of(database.Tables[0], on), on)!;
+        string python = Core.Python.PythonCatalogWriter.Routes(names, "/api/products", "", "");
+        Assert.Contains("@router.get(\"/api/products/compare\"", python);
+        Assert.Contains("key = int(part)", python);
+        Assert.IsFalse(Core.Python.PythonCatalogWriter.Routes(Core.Python.PythonCatalogWriter.NamesFor(shapeOff, Core.Python.PythonTable.Of(database.Tables[0], off), off)!, "/api/products", "", "").Contains("compare"));
+        string rust = Core.Rust.RustCatalogWriter.Code(shapeOn, Core.Rust.RustTable.Of(database.Tables[0], on), on, DialectInfo.For(SqlDialect.PostgreSql));
+        Assert.Contains("async fn catalog_compare(", rust);
+        Assert.IsFalse(rust.Contains('§'), "every token is filled");
+        Assert.Contains("catalog_compare", Core.Rust.RustCatalogWriter.RouteLines("/api/products", "", true));
+        Assert.IsFalse(Core.Rust.RustCatalogWriter.RouteLines("/api/products", "").Contains("compare"));
+        Assert.IsFalse(Core.Rust.RustCatalogWriter.Code(shapeOff, Core.Rust.RustTable.Of(database.Tables[0], off), off, DialectInfo.For(SqlDialect.PostgreSql)).Contains("catalog_compare"));
+    }
+
+    [TestMethod]
+    public void The_web_boxes_have_compare_check_boxes_only_with_facet_compare()
+    {
+        string react = string.Join(" ", CatalogScreens.ReactApiLines("${apiUrl}", true).Concat(CatalogScreens.ReactHandlers("productApi", null, true)).Concat(CatalogScreens.ReactBox(true)).Concat(CatalogScreens.ReactBoxTests("productApi", "ProductPage", true, "productId", true)));
+        Assert.Contains("catalogCompare", react);
+        Assert.Contains("toggleCompare", react);
+        Assert.Contains("aria-label=\"Comparison\"", react);
+        Assert.IsFalse(string.Join(" ", CatalogScreens.ReactApiLines("${apiUrl}").Concat(CatalogScreens.ReactHandlers("productApi")).Concat(CatalogScreens.ReactBox())).Contains("ompare"), "off, no compare");
+        string angular = string.Join(" ", CatalogScreens.AngularServiceLines("apiUrl", true).Concat(CatalogScreens.AngularBox(true)).Concat(CatalogScreens.AngularHandlers(true, true))) + CatalogScreens.AngularBoxTest("productId", true);
+        Assert.Contains("catalogCompare(ids", angular);
+        Assert.Contains("runCompare()", angular);
+        Assert.IsFalse((string.Join(" ", CatalogScreens.AngularServiceLines("apiUrl").Concat(CatalogScreens.AngularBox()).Concat(CatalogScreens.AngularHandlers())) + CatalogScreens.AngularBoxTest("productId")).Contains("ompare"), "off, no compare");
+        string blazor = string.Join(" ", CatalogScreens.CsClientLines("api/products", true).Concat(CatalogScreens.BlazorBox(true)).Concat(CatalogScreens.BlazorHandlers("Client", "int", false, true))) + CatalogScreens.BlazorBoxTest("Row", true);
+        Assert.Contains("CatalogCompareAsync", blazor);
+        Assert.Contains("FacetKeys", blazor);
+        Assert.IsFalse((string.Join(" ", CatalogScreens.CsClientLines("api/products").Concat(CatalogScreens.BlazorBox()).Concat(CatalogScreens.BlazorHandlers("Client", "int", false))) + CatalogScreens.BlazorBoxTest("Row")).Contains("ompare"), "off, no compare");
+        Assert.IsFalse((react + angular).Contains('§'));
+    }
+
+    [TestMethod]
+    public void The_sort_and_the_page_size_are_added_only_with_facet_list_controls()
+    {
+        var database = Database();
+        var on = ProjectSettings.FromValues(new Dictionary<string, string> { ["ProjectName"] = "Shop", ["FacetTables"] = "ProductAttribute", ["FacetListControls"] = "true", ["AccessMode"] = "Ef" });
+        var shape = CatalogPlan.ForProduct(database.Tables[0], on, database)!;
+        var list = CatalogListScreens.For(shape)!;
+        Assert.IsTrue(list.Name && list.Code && list.Maker, "a Manufacturer column is the maker");
+        Assert.IsNull(CatalogListScreens.For(CatalogPlan.ForProduct(database.Tables[0], Project(), database)));
+        string csharp = CatalogWriter.Code(shape, "ShopContext");
+        Assert.Contains("string? sort = null", csharp);
+        Assert.Contains("facet-sort-invalid", csharp);
+        Assert.Contains("\"maker\" =>", csharp);
+        Assert.Contains("[FromQuery(Name = \"sort\")]", CatalogWriter.MapLines(shape));
+        var names = Core.Python.PythonCatalogWriter.NamesFor(shape, Core.Python.PythonTable.Of(database.Tables[0], on), on)!;
+        Assert.Contains("sort: str | None = Query(None)", Core.Python.PythonCatalogWriter.Routes(names, "/api/products", "", ""));
+        string rust = Core.Rust.RustCatalogWriter.Code(shape, Core.Rust.RustTable.Of(database.Tables[0], on), on, DialectInfo.For(SqlDialect.Sqlite));
+        Assert.Contains("fn catalog_order(", rust);
+        Assert.IsFalse(rust.Contains('§'), "every token is filled");
+        var offShape = CatalogPlan.ForProduct(database.Tables[0], Project(), database)!;
+        Assert.IsFalse(CatalogWriter.Code(offShape, "ShopContext").Contains("sort"));
+        Assert.IsFalse(Core.Rust.RustCatalogWriter.Code(offShape, Core.Rust.RustTable.Of(database.Tables[0], Project()), Project(), DialectInfo.For(SqlDialect.Sqlite)).Contains("catalog_order"));
+        string react = string.Join(" ", CatalogScreens.ReactApiLines("${apiUrl}", false, list).Concat(CatalogScreens.ReactHandlers("productApi", null, false, list)).Concat(CatalogScreens.ReactBox(false, list)).Concat(CatalogScreens.ReactBoxTests("productApi", "ProductPage", true, "productId", false, list)));
+        Assert.Contains("aria-label=\"Sort by\"", react);
+        Assert.Contains("changeSize", react);
+        string angular = string.Join(" ", CatalogScreens.AngularServiceLines("apiUrl", false, list).Concat(CatalogScreens.AngularBox(false, list)).Concat(CatalogScreens.AngularHandlers(true, false, list))) + CatalogScreens.AngularBoxTest("productId", false, list);
+        Assert.Contains("changeSort(", angular);
+        string blazor = string.Join(" ", CatalogScreens.CsClientLines("api/products", false, list).Concat(CatalogScreens.BlazorBox(false, list)).Concat(CatalogScreens.BlazorHandlers("Client", "int", false, false, list))) + CatalogScreens.BlazorBoxTest("Row", false, list);
+        Assert.Contains("ChangeSizeAsync", blazor);
+        Assert.Contains("string? sort = null", blazor);
+        foreach (string off in new[] { string.Join(" ", CatalogScreens.ReactApiLines().Concat(CatalogScreens.ReactHandlers("productApi")).Concat(CatalogScreens.ReactBox())), string.Join(" ", CatalogScreens.AngularBox().Concat(CatalogScreens.AngularHandlers())), string.Join(" ", CatalogScreens.BlazorBox().Concat(CatalogScreens.CsClientLines("api/products"))) })
+            Assert.IsFalse(off.Contains("Sort by") || off.Contains("changeSort") || off.Contains("ChangeSort"), "off, no sort choice");
+    }
+
+    [TestMethod]
     public void The_angular_blazor_and_desktop_boxes_read_the_two_routes()
     {
         string service = string.Join("\n", CatalogScreens.AngularServiceLines("apiUrl"));

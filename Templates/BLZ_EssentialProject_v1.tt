@@ -156,7 +156,7 @@ await builder.Build().RunAsync();
         window.codegenOpenPage = html => window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank');
     </script>
 <# } #>
-<# if (Project.AssetTables.Length > 0) { #>
+<# if (Project.AssetTables.Length > 0 || Project.QuickOrderExcel) { #>
     <script>
         // An asset table (AssetTables): the page hands the bytes of a downloaded file over and the browser saves them under the name the server gave.
         window.codegenSaveFile = async (fileName, contentType, stream) => {

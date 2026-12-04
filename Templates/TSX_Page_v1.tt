@@ -304,8 +304,14 @@
             foreach (string line in PriceScreens.ReactHandlers(apiVar, priceHandlers)) T(line);
         bool catalogBox = !oneRow && CatalogScreens.HasBox(Model, Project);   // FacetTables: a keyword, the facets and the page of products that match, over the REST route on the OData page too
         if (catalogBox)
-            foreach (string line in CatalogScreens.ReactHandlers(apiVar, setList)) T(line);
+            foreach (string line in CatalogScreens.ReactHandlers(apiVar, setList, Project.FacetCompare, CatalogScreens.Controls(Model, Project))) T(line);
+        bool suggestBox = !oneRow && !nameActive && SuggestScreens.HasBox(Model, Project);   // SuggestTables: a search box that offers products, categories and manufacturers while typing
+        if (suggestBox)
+            foreach (string line in SuggestScreens.ReactHandlers(apiVar, $"This {form.Words} no longer exists!")) T(line);
         bool shipBox = !oneRow && CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project);   // ShipmentTables: the shipping bar
+        var quoteBar = oneRow ? null : CodeGenNew.Core.Quoting.QuoteScreens.Of(Model, Project);   // QuoteTables, RfqTables: the quote bar, and the compare bar of a request for quotation
+        if (quoteBar is not null)
+            foreach (string line in CodeGenNew.Core.Quoting.QuoteScreens.ReactHandlers(quoteBar, apiVar)) T(line);
         if (shipBox)
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactHandlers(apiVar)) T(line);
         bool packBox = !oneRow && CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project);   // PackingTables: the packing bar
@@ -901,7 +907,11 @@
         if (priceNames is { } priceBox)
             foreach (string line in PriceScreens.ReactBox(priceBox)) T(line);
         if (catalogBox)
-            foreach (string line in CatalogScreens.ReactBox()) T(line);
+            foreach (string line in CatalogScreens.ReactBox(Project.FacetCompare, CatalogScreens.Controls(Model, Project))) T(line);
+        if (suggestBox)
+            foreach (string line in SuggestScreens.ReactBox()) T(line);
+        if (quoteBar is not null)
+            foreach (string line in CodeGenNew.Core.Quoting.QuoteScreens.ReactBox(quoteBar)) T(line);
         if (shipBox)
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactBox()) T(line);
         if (packBox)
@@ -1437,7 +1447,9 @@
         if (priceNames is { } priceTests)
             foreach (string line in PriceScreens.ReactBoxTests(apiVar, pageName, priceTests)) S(line);
         if (catalogBox)
-            foreach (string line in CatalogScreens.ReactBoxTests(apiVar, pageName, false, keyProp)) S(line);
+            foreach (string line in CatalogScreens.ReactBoxTests(apiVar, pageName, false, keyProp, Project.FacetCompare, CatalogScreens.Controls(Model, Project))) S(line);
+        if (suggestBox)
+            foreach (string line in SuggestScreens.ReactBoxTests(apiVar, pageName, true, keyProp)) S(line);
         if (paymentBox)
             foreach (string line in PaymentScreens.ReactBoxTests(apiVar, pageName)) S(line);
         if (taxBox)

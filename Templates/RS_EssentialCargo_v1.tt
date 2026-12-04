@@ -33,7 +33,10 @@ base64 = "0.22"
 <#
     }
 #>
-axum = { version = "0.8.9", features = [<#= Project.AssetTables.Length > 0 ? "\"macros\", \"multipart\"" : "\"macros\"" #>] }
+axum = { version = "0.8.9", features = [<#= Project.AssetTables.Length > 0 || (Project.QuickOrderExcel && Project.CartTable.Length > 0) ? "\"macros\", \"multipart\"" : "\"macros\"" #>] }
+<# if (Project.QuickOrderExcel && Project.CartTable.Length > 0) { #>
+calamine = "0.39.0"
+<# } #>
 chrono = { version = "0.4.45", features = ["serde"] }
 dotenvy = "0.15.7"
 <#
@@ -53,6 +56,9 @@ rust_decimal = { version = "1.43.0", features = ["serde-with-float"] }
 <#
     }
 #>
+<# if (Project.QuickOrderExcel && Project.CartTable.Length > 0) { #>
+rust_xlsxwriter = "0.105.0"
+<# } #>
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 <#

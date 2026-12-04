@@ -1,6 +1,7 @@
 <#@ template language="C#" #>
 <#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Catalog" #>
 <#
     // ==========================================================================================
     // Generates: src/index.html, src/main.ts, src/app/app.ts, src/app/app.html and src/app/app.css   (no table, no database: an essentials group; the output folder is the Angular app's own folder)
@@ -10,7 +11,8 @@
     bool auth = Project.Auth;
     bool features = FeatureScreens.Reads(Project);   // the flags are read once after sign-in (FeatureService); a screen with a feature: in app.routes.ts shows only while its flag is on
     bool tenants = TenantPlan.HasSwitcher(Project);   // the top bar also shows the TenantSwitcherComponent of the Auth group
-    string imports = "RouterOutlet, RouterLink, RouterLinkActive" + (controlFlow ? "" : ", NgFor, NgIf") + (tenants ? ", TenantSwitcherComponent" : "");
+    bool menu = CatalogHomeView.For(Project, "Angular") is { Menu: true };   // StorefrontHome: the Products menu of the categories at the top of the navigation
+    string imports = "RouterOutlet, RouterLink, RouterLinkActive" + (controlFlow ? "" : ", NgFor, NgIf") + (tenants ? ", TenantSwitcherComponent" : "") + (menu ? ", " + CatalogHomeAngular.MenuClass : "");
     string html = @"<div class=""app"" [class.menu-closed]=""!menuOpen"">
   <nav class=""rail"" *ngIf=""menuOpen"">
     <a *ngFor=""let screen of screens"" [routerLink]=""'/' + screen.path"" routerLinkActive=""active"">{{ screen.label }}</a>
@@ -40,6 +42,8 @@
   </div>
 </div>
 ";
+    if (menu)
+        html = html.Replace("<a *ngFor=\"let screen of screens\"", "<" + "app-" + CatalogHomeAngular.MenuStem + "></app-" + CatalogHomeAngular.MenuStem + ">\n    <a *ngFor=\"let screen of screens\"");
     html = Project.AdaptAngularHtml(html);
 #>
 @@@FILE src/index.html@@@
@@ -70,6 +74,9 @@ import { NgFor, NgIf } from '@angular/common';
 <# } #>
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { screens } from './app.routes';
+<# if (menu) { #>
+import { <#= CatalogHomeAngular.MenuClass #> } from './<#= Project.ComponentsFolder #>/<#= CatalogHomeAngular.MenuStem #>/<#= CatalogHomeAngular.MenuStem #>.component';
+<# } #>
 <# if (auth) { #>
 import { AuthService } from './<#= Project.ServicesFolder #>/auth.service';
 <# if (features) { #>

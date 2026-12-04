@@ -7,9 +7,13 @@ namespace CodeGenNew.Core.Rust;
 /// Several values of one attribute are alternatives, different attributes all have to match, and an attribute is counted without its own filter. The keyword lowers both sides, so the answer does not depend on the collation. </summary>
 public static class RustCatalogWriter
 {
-    public static string RouteLines(string route, string layer) =>
+    public static string RouteLines(string route, string layer, bool compare = false, bool categories = false, bool page = false, CatalogHome? home = null) =>
         $"        .route(\"{route}/{CatalogPlan.FacetsRoute}\", get(catalog_facets){layer})\n"
-        + $"        .route(\"{route}/{CatalogPlan.NarrowRoute}\", get(catalog_narrow){layer})\n";
+        + $"        .route(\"{route}/{CatalogPlan.NarrowRoute}\", get(catalog_narrow){layer})\n"
+        + (compare ? $"        .route(\"{route}/{CatalogPlan.CompareRoute}\", get(catalog_compare){layer})\n" : "")
+        + (categories ? $"        .route(\"{route}/{CatalogPlan.CategoriesRoute}\", get(catalog_categories){layer})\n" : "")
+        + (page ? $"        .route(\"{route}/{{id}}/{CatalogPlan.PageRoute}\", get(catalog_page){layer})\n" : "")
+        + (home is null ? "" : RustCatalogHome.RouteLines(route, layer, home));
 
     public static string Code(CatalogShape s, RustTable product, ProjectSettings project, DialectInfo di)
     {
@@ -54,7 +58,31 @@ public static class RustCatalogWriter
         };
         rangeWhere = TemplateText.Fill(rangeWhere, inner);
         bounds = TemplateText.Fill(bounds, inner);
-        return TemplateText.FillAll(CodeText, [
+        string compareText = s.Compare ? CompareText : "";
+        string sortText = s.Controls ? SortText : "";
+        var category = RustCatalogCategory.For(s, product, project, di);
+        string codeText = CodeText;
+        if (category is not null)
+            codeText = codeText.Replace("    for (name, values) in &query.filters {", "§WITHIN    for (name, values) in &query.filters {").Replace("    let query = read_catalog(pairs)?;", "    let query = catalog_within(&pool, read_catalog(pairs)?).await?;");
+        if (s.Stock is not null)
+            codeText = RustCatalogStock.Apply(codeText, s, product, project, di);
+        string OrderBy(ColumnModel? c) => RustTable.Raw($" ORDER BY {(c is null ? "" : $"{product.Table}.{Q(c)}, ")}{key} LIMIT ");
+        string pageText = (s.Page is null ? "" : PageText(s, product, attributes, project, di)) + (s.Home is null ? "" : RustCatalogHome.Code(s, product, project, di));
+        return TemplateText.FillAll(codeText + compareText + sortText + (category?.Functions ?? ""), [
+            ("§WITHIN", category?.Where ?? ""),
+            ("§SORTFIELD", (s.Controls ? "\n    sort: Option<String>,\n    all: Vec<String>,\n    search: Option<(String, String)>," : "") + (category?.Field ?? "")), ("§SORTINIT", (s.Controls ? ", sort: None, all: Vec::new(), search: None" : "") + (category?.Init ?? "")),
+            ("§SORTARM", (s.Controls ? "\n            \"sort\" => query.sort = Some(value.trim().to_string()),\n            \"all\" => query.all.push(value.trim().to_lowercase()),\n            \"facetSearch\" => match value.split_once(':') {\n                Some((name, text)) if !name.trim().is_empty() => query.search = Some((name.trim().to_lowercase(), text.trim().to_lowercase())),\n                _ => return Err(catalog_bad_filter()),\n            }," : "") + (category?.Arm ?? "")),
+            ("§VALUETAIL", s.Controls
+                ? "builder.push(\")\");\n        if let Some((search_name, text)) = &query.search {\n            if !text.is_empty() && *search_name == name.to_lowercase() {\n                let like = format!(\"%{}%\", text.replace('!', \"!!\").replace('%', \"!%\").replace('_', \"!_\"));\n                builder.push(" + RustTable.Raw($" AND LOWER({aValue}) LIKE ") + ").push_bind(like).push(\" ESCAPE '!'\");\n            }\n        }\n        let limit = if query.all.contains(&name.to_lowercase()) { 100 } else { value_limit };\n        builder.push(" + RustTable.Raw($" GROUP BY {aValue} ORDER BY {distinct} DESC, {aValue} LIMIT ") + ").push_bind(limit);"
+                : "builder.push(" + RustTable.Raw($") GROUP BY {aValue} ORDER BY {distinct} DESC, {aValue} LIMIT ") + ").push_bind(value_limit);"),
+            ("§ORDERPUSH", s.Controls ? "catalog_order(query.sort.as_deref())?" : OrderBy(null)),
+            ("§SORTNAME", s.Title is null ? "" : "\n        Some(\"name\") => Ok(" + OrderBy(s.Title) + "),"), ("§SORTCODE", s.Code is null ? "" : "\n        Some(\"code\") => Ok(" + OrderBy(s.Code) + "),"), ("§SORTMAKER", s.Maker is null ? "" : "\n        Some(\"maker\") => Ok(" + OrderBy(s.Maker) + "),"),
+            ("§SQL_ORDER_KEY", OrderBy(null)),
+            ("§BADSORTTITLE", CatalogWords.BadSortTitle), ("§BADSORTTYPE", CatalogWords.BadSortType), ("§W_BADSORT", CatalogWords.BadSort),
+            ("§SQL_COMPARE_PRODUCTS", RustTable.Raw($"SELECT {key}, {pick(s.Title)}, {pick(s.Code)} FROM {product.Table} WHERE {key} IN (")),
+            ("§SQL_COMPARE_ATTRIBUTES", RustTable.Raw($"SELECT {aProduct}, {aName}, {aValue} FROM {attributes.Table} WHERE {aProduct} IN (")),
+            ("§BADCOMPARETITLE", CatalogWords.BadCompareTitle), ("§BADCOMPARETYPE", CatalogWords.BadCompareType), ("§W_BADCOMPARE", CatalogWords.BadCompare),
+            ("§MINCOMPARE", CatalogPlan.MinCompare.ToString()), ("§MAXCOMPARE", CatalogPlan.MaxCompare.ToString()),
             ("§COLUMNS", columns), ("§KT", product.Key.Type), ("§RANGEWHERE", rangeWhere), ("§BOUNDS", bounds),
             ("§SQL_VALUE_LIKE", RustTable.Raw($" AND ({key} IN (SELECT {aProduct} FROM {attributes.Table} WHERE LOWER({aValue}) LIKE ")),
             ("§SQL_RANGE_OPEN", RustTable.Raw($" AND {key} IN (SELECT {aProduct} FROM {attributes.Table} WHERE {aName} = ")),
@@ -65,7 +93,6 @@ public static class RustCatalogWriter
             ("§SQL_ATTR_CLOSE", RustTable.Raw($") GROUP BY {aName} ORDER BY {distinct} DESC, {aName} LIMIT ")),
             ("§SQL_VALUE_OPEN", RustTable.Raw($"SELECT {aValue}, {big(distinct)} FROM {attributes.Table} WHERE {aName} = ")),
             ("§SQL_VALUE_MID", RustTable.Raw($" AND {aValue} IS NOT NULL AND {aProduct} IN (SELECT {key} FROM {product.Table} WHERE 1 = 1")),
-            ("§SQL_VALUE_CLOSE", RustTable.Raw($") GROUP BY {aValue} ORDER BY {distinct} DESC, {aValue} LIMIT ")),
             ("§SQL_COUNT", RustTable.Raw($"SELECT {big("COUNT(*)")} FROM {product.Table} WHERE 1 = 1")),
             ("§SQL_PAGE", RustTable.Raw($"SELECT {key}, {pick(s.Title)}, {pick(s.Code)}, {pick(s.Detail)} FROM {product.Table} WHERE 1 = 1")),
             ("§SQL_ORDER", RustTable.Raw($" ORDER BY {key} LIMIT ")),
@@ -74,8 +101,161 @@ public static class RustCatalogWriter
             ("§MAXFACETS", CatalogPlan.MaxFacets.ToString()), ("§MAXVALUES", CatalogPlan.MaxValues.ToString()), ("§PAGESIZE", CatalogPlan.DefaultPageSize), ("§MAXPAGE", CatalogPlan.MaxPageSize.ToString()),
             ("§BADFILTERTITLE", CatalogWords.BadFilterTitle), ("§BADFILTERTYPE", CatalogWords.BadFilterType), ("§W_BADFILTER", CatalogWords.BadFilter),
             ("§BADPAGETITLE", CatalogWords.BadPageTitle), ("§BADPAGETYPE", CatalogWords.BadPageType), ("§W_BADPAGE", CatalogWords.BadPage),
-        ]);
+        ]) + pageText;
     }
+
+    /// <summary> <c>GET {id}/page</c>: the product's fields, the category path from the top and the values of each attribute; 404 when there is no such product. </summary>
+    private static string PageText(CatalogShape s, RustTable product, RustTable attributes, ProjectSettings project, DialectInfo di)
+    {
+        var page = s.Page!;
+        string Q(ColumnModel c) => di.Quote(c.DbName);
+        string nothing = di.Dialect switch { SqlDialect.PostgreSql => "CAST(NULL AS TEXT)", SqlDialect.MySql => "CAST(NULL AS CHAR)", _ => "NULL" };
+        string pick(ColumnModel? c) => c is null ? nothing : $"{product.Table}.{Q(c)}";
+        string key = $"{product.Table}.{Q(s.Key)}", aProduct = $"{attributes.Table}.{Q(s.AttributeProduct)}", aName = $"{attributes.Table}.{Q(s.AttributeName)}", aValue = $"{attributes.Table}.{Q(s.AttributeValue)}";
+        string kt = product.Key.Type;
+        string treeKey = "i64", treeSelect = "", treeTuple = "", trailRead = "    let trail: Vec<serde_json::Value> = Vec::new();\n";
+        string treeSql = "";
+        if (page.Trail is { } c)
+        {
+            var tree = RustTable.Of(c.Table, project);
+            treeKey = tree.Key.Type;
+            treeSelect = $", {product.Table}.{Q(c.ProductColumn)}";
+            treeTuple = $", Option<{treeKey}>";
+            treeSql = RustTable.Raw($"SELECT {tree.Table}.{Q(c.Key)}, {tree.Table}.{Q(c.Parent)}, {tree.Table}.{Q(c.Name)} FROM {tree.Table}");
+            trailRead = $$"""
+    let mut trail: Vec<serde_json::Value> = Vec::new();
+    if let Some(category) = row.7 {
+        let tree = sqlx::query_as::<Db, ({{treeKey}}, Option<{{treeKey}}>, Option<String>)>({{treeSql}}).fetch_all(&pool).await?;
+        let mut at = Some(category);
+        while let Some(current) = at {
+            if trail.len() >= 64 {
+                break;
+            }
+            match tree.iter().find(|(known, _, _)| *known == current) {
+                Some((known, up, name)) => {
+                    trail.insert(0, serde_json::json!({ "id": known, "name": name }));
+                    at = *up;
+                }
+                None => break,
+            }
+        }
+    }
+
+""".Replace("\r\n", "\n");
+        }
+        string documentRead = "    let documents: Vec<serde_json::Value> = Vec::new();\n";
+        if (page.Documents is { } d)
+        {
+            var docs = RustTable.Of(d.Table, project);
+            string docKey = docs.Key.Type;
+            string dkind = d.Kind is null ? nothing : $"{docs.Table}.{Q(d.Kind)}";
+            string docSql = RustTable.Raw($"SELECT {docs.Table}.{Q(d.Key)}, {docs.Table}.{Q(d.Name)}, {dkind}, {docs.Table}.{Q(d.Url)} FROM {docs.Table} WHERE {docs.Table}.{Q(d.Product)} = ");
+            string docTail = RustTable.Raw($" ORDER BY {(d.Kind is null ? "" : $"{docs.Table}.{Q(d.Kind)}, ")}{docs.Table}.{Q(d.Name)}, {docs.Table}.{Q(d.Key)}");
+            documentRead = $$"""
+    let mut builder = sqlx::QueryBuilder::<Db>::new({{docSql}});
+    builder.push_bind(id.clone()).push({{docTail}});
+    let documents: Vec<serde_json::Value> = builder.build_query_as::<({{docKey}}, Option<String>, Option<String>, Option<String>)>().fetch_all(&pool).await?
+        .into_iter().map(|(key, name, kind, url)| serde_json::json!({ "id": key, "name": name, "kind": kind, "url": url })).collect();
+
+""";
+        }
+        string productSql = RustTable.Raw($"SELECT {key}, {pick(s.Title)}, {pick(s.Code)}, {pick(s.Maker)}, {pick(page.Upc)}, {pick(page.Picture)}, {pick(s.Detail)}{treeSelect} FROM {product.Table} WHERE {key} = ");
+        string attributeSql = RustTable.Raw($"SELECT {aName}, {aValue} FROM {attributes.Table} WHERE {aProduct} = ");
+        string attributeTail = RustTable.Raw($" AND {aValue} IS NOT NULL ORDER BY {aName}, {aValue}");
+        string tupleType = $"({kt}, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>{treeTuple})";
+        string text = $$"""
+
+/// The page of one product: its fields, the category path from the top and the values of each attribute; 404 when there is no such product.
+async fn catalog_page(State(pool): State<Pool>, Path(id): Path<{{kt}}>) -> ApiResult<Json<serde_json::Value>> {
+    let mut builder = sqlx::QueryBuilder::<Db>::new({{productSql}});
+    builder.push_bind(id.clone());
+    let row = builder.build_query_as::<{{tupleType}}>().fetch_optional(&pool).await?.ok_or(ApiError::NotFound)?;
+{{trailRead}}{{documentRead}}    let mut builder = sqlx::QueryBuilder::<Db>::new({{attributeSql}});
+    builder.push_bind(id).push({{attributeTail}});
+    let rows = builder.build_query_as::<(String, Option<String>)>().fetch_all(&pool).await?;
+    let mut names: Vec<String> = rows.iter().map(|(name, _)| name.clone()).collect();
+    names.sort_by(|left, right| left.to_lowercase().cmp(&right.to_lowercase()).then_with(|| left.cmp(right)));
+    names.dedup();
+    let attributes: Vec<serde_json::Value> = names.iter().map(|name| {
+        let mut values: Vec<&String> = rows.iter().filter(|(known, _)| known == name).filter_map(|(_, value)| value.as_ref()).collect();
+        values.sort();
+        values.dedup();
+        serde_json::json!({ "name": name, "values": values })
+    }).collect();
+    let product = serde_json::json!({ "id": row.0, "title": row.1, "code": row.2, "maker": row.3, "upc": row.4, "picture": row.5, "detail": row.6 });
+    Ok(Json(serde_json::json!({ "product": product, "trail": trail, "documents": documents, "attributes": attributes })))
+}
+""";
+        return text;
+    }
+
+    private const string SortText = """"
+
+/// The order of the page: the key order, or a text column and then the key.
+fn catalog_order(sort: Option<&str>) -> ApiResult<&'static str> {
+    match sort {
+        None | Some("relevance") => Ok(§SQL_ORDER_KEY),§SORTNAME§SORTCODE§SORTMAKER
+        Some(_) => Err(ApiError::Rejected(400, "§BADSORTTYPE", "§BADSORTTITLE", "§W_BADSORT".into())),
+    }
+}
+"""";
+
+    private const string CompareText = """"
+
+/// Two to six products side by side: one row for each attribute name any of them has, with the value of each product and whether they differ.
+async fn catalog_compare(State(pool): State<Pool>, Query(pairs): Query<Vec<(String, String)>>) -> ApiResult<Json<serde_json::Value>> {
+    let bad = || ApiError::Rejected(400, "§BADCOMPARETYPE", "§BADCOMPARETITLE", "§W_BADCOMPARE".into());
+    let mut keys: Vec<§KT> = Vec::new();
+    for (name, value) in pairs {
+        if name != "ids" {
+            continue;
+        }
+        for part in value.split(',') {
+            let part = part.trim();
+            if part.is_empty() {
+                continue;
+            }
+            let key: §KT = part.parse().map_err(|_| bad())?;
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+    }
+    if keys.len() < §MINCOMPARE || keys.len() > §MAXCOMPARE {
+        return Err(bad());
+    }
+    let mut builder = sqlx::QueryBuilder::<Db>::new(§SQL_COMPARE_PRODUCTS);
+    let mut list = builder.separated(", ");
+    for key in &keys {
+        list.push_bind(key.clone());
+    }
+    list.push_unseparated(")");
+    let found = builder.build_query_as::<(§KT, Option<String>, Option<String>)>().fetch_all(&pool).await?;
+    let products: Vec<&(§KT, Option<String>, Option<String>)> = keys.iter().filter_map(|key| found.iter().find(|row| &row.0 == key)).collect();
+    let mut builder = sqlx::QueryBuilder::<Db>::new(§SQL_COMPARE_ATTRIBUTES);
+    let mut list = builder.separated(", ");
+    for product in &products {
+        list.push_bind(product.0.clone());
+    }
+    list.push_unseparated(")");
+    let attributes = builder.build_query_as::<(§KT, String, Option<String>)>().fetch_all(&pool).await?;
+    let mut names: Vec<String> = attributes.iter().map(|attribute| attribute.1.clone()).collect();
+    names.sort_by(|left, right| left.to_lowercase().cmp(&right.to_lowercase()).then_with(|| left.cmp(right)));
+    names.dedup();
+    let rows: Vec<serde_json::Value> = names.iter().map(|name| {
+        let values: Vec<Option<String>> = products.iter().map(|product| {
+            let mut mine: Vec<&String> = attributes.iter().filter(|attribute| &attribute.1 == name && attribute.0 == product.0).filter_map(|attribute| attribute.2.as_ref()).collect();
+            mine.sort();
+            mine.dedup();
+            if mine.is_empty() { None } else { Some(mine.iter().map(|value| value.as_str()).collect::<Vec<_>>().join(", ")) }
+        }).collect();
+        let differs = values.iter().any(|value| value != &values[0]);
+        serde_json::json!({ "name": name, "values": values, "differs": differs })
+    }).collect();
+    let listed: Vec<serde_json::Value> = products.iter().map(|product| serde_json::json!({ "id": product.0, "title": product.1, "code": product.2 })).collect();
+    Ok(Json(serde_json::json!({ "products": listed, "attributes": rows })))
+}
+"""";
 
     private const string CodeText = """"
 struct CatalogQuery {
@@ -85,7 +265,7 @@ struct CatalogQuery {
     page_size: Option<i64>,
     max_facets: Option<i64>,
     max_values: Option<i64>,
-    ranges: Vec<(String, Option<f64>, Option<f64>)>,
+    ranges: Vec<(String, Option<f64>, Option<f64>)>,§SORTFIELD
 }
 
 fn catalog_bad_filter() -> ApiError {
@@ -98,7 +278,7 @@ fn catalog_bad_page() -> ApiError {
 
 /// The keyword (lower case), the chosen values by attribute name (each is written Name:Value) and the paging of a request.
 fn read_catalog(pairs: Vec<(String, String)>) -> ApiResult<CatalogQuery> {
-    let mut query = CatalogQuery { text: String::new(), filters: Vec::new(), page: None, page_size: None, max_facets: None, max_values: None, ranges: Vec::new() };
+    let mut query = CatalogQuery { text: String::new(), filters: Vec::new(), page: None, page_size: None, max_facets: None, max_values: None, ranges: Vec::new()§SORTINIT };
     for (key, value) in pairs {
         match key.as_str() {
             "q" => query.text = value.trim().to_lowercase(),
@@ -139,7 +319,7 @@ fn read_catalog(pairs: Vec<(String, String)>) -> ApiResult<CatalogQuery> {
             "page" => query.page = Some(value.parse().map_err(|_| catalog_bad_page())?),
             "pageSize" => query.page_size = Some(value.parse().map_err(|_| catalog_bad_page())?),
             "maxFacets" => query.max_facets = value.parse().ok(),
-            "maxValues" => query.max_values = value.parse().ok(),
+            "maxValues" => query.max_values = value.parse().ok(),§SORTARM
             _ => {}
         }
     }
@@ -190,7 +370,7 @@ async fn catalog_facets(State(pool): State<Pool>, Query(pairs): Query<Vec<(Strin
         let mut builder = sqlx::QueryBuilder::<Db>::new(§SQL_VALUE_OPEN);
         builder.push_bind(name.clone()).push(§SQL_VALUE_MID);
         catalog_where(&mut builder, &query, Some(name));
-        builder.push(§SQL_VALUE_CLOSE).push_bind(value_limit);
+        §VALUETAIL
         let counted = builder.build_query_as::<(String, i64)>().fetch_all(&pool).await?;
         let mut values: Vec<serde_json::Value> = counted.iter().map(|(value, count)| serde_json::json!({ "value": value, "count": count, "selected": selected.contains(value) })).collect();
         for value in &selected {
@@ -221,7 +401,7 @@ async fn catalog_narrow(State(pool): State<Pool>, Query(pairs): Query<Vec<(Strin
     let total: i64 = count.build_query_scalar::<i64>().fetch_one(&pool).await?;
     let mut builder = sqlx::QueryBuilder::<Db>::new(§SQL_PAGE);
     catalog_where(&mut builder, &query, None);
-    builder.push(§SQL_ORDER).push_bind(size).push(" OFFSET ").push_bind((number - 1).saturating_mul(size));
+    builder.push(§ORDERPUSH).push_bind(size).push(" OFFSET ").push_bind((number - 1).saturating_mul(size));
     let rows = builder.build_query_as::<(§KT, Option<String>, Option<String>, Option<String>)>().fetch_all(&pool).await?;
     let items: Vec<serde_json::Value> = rows.into_iter().map(|(id, title, code, detail)| serde_json::json!({ "id": id, "title": title, "code": code, "detail": detail })).collect();
     Ok(Json(serde_json::json!({ "total": total, "page": number, "pageSize": size, "items": items })))

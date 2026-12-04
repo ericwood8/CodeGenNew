@@ -1,0 +1,11 @@
+# the catalog box of the WinUI3 and Uno list with the suggest box, the sort, the categories, the compare and the search inside a facet: python matrix_check.py CatalogDesktop --settings-file Matrix/catalog_desktop.settings
+@schema=catalog_full
+@stack=api,winui3,uno
+AccessMode=Ef
+FacetTables=ProductAttribute
+TreeTables=Category:ParentId
+StockTables=StockLevel:ItemId:OnHand:Reserved:StockLedger:StockReservation:ReorderLevel
+FacetListControls=true
+FacetCompare=true
+SuggestTables=Product
+DesktopTests=true

@@ -117,11 +117,27 @@ public static class CartWriter
 
         string N(ColumnModel c) => c.CSharpName();
 
+        // QuickOrderCustomLines: a cart line may have no product, so its key is read as a value only where a product is known
+        var custom = s.Custom;
+        bool excel = project.QuickOrderExcel;
+        string Pk(string expression) => custom is null ? expression : expression + ".Value";
+        string itemKeyType = s.ItemKey.CSharpBase();
+        // a new custom line copied from another: a visitor's cart given to a customer
+        string CustomCopy(string from) => custom is null ? "" : $"new {item} {{ {N(s.ItemCart)} = cart.{N(s.Key)}, {N(s.ItemProduct)} = null, {N(s.Quantity)} = {from}.{N(s.Quantity)}, {N(s.UnitPrice)} = {from}.{N(s.UnitPrice)}"
+            + (s.Added is null ? "" : $", {N(s.Added)} = {Now(s.Added)}") + $", {N(custom.Name)} = {from}.{N(custom.Name)}"
+            + (custom.Maker is null ? "" : $", {N(custom.Maker)} = {from}.{N(custom.Maker)}") + (custom.Note is null ? "" : $", {N(custom.Note)} = {from}.{N(custom.Note)}")
+            + (custom.Image is null ? "" : $", {N(custom.Image)} = {from}.{N(custom.Image)}") + Tenant(s.ItemTenant) + " }";
+
         // UnitLineTables names the cart item table: a product is put in the cart in one of its units
         var units = s.Units;
         static string Nullable(string type) => type.EndsWith('?') ? type : type + "?";
         string unitType = units is null ? "" : Nullable(units.Unit.CSharpBase()), enteredType = units is null ? "" : Nullable(units.Entered.CSharpBase());
         string unitParam = units is null ? "" : ", string? unit = null";
+        // CartItemNoteColumn: the buyer's note on a line; a visitor's note goes with the line when a customer claims the cart
+        var note = s.Note;
+        string noteParam = note is null ? "" : ", string? note = null";
+        int noteMax = CartCustomColumns.Limit(note);
+        bool lineActions = project.CartLineActions;
         string wantedType = $"(int Line, string Text, {productType} Product, decimal Quantity{(units is null ? "" : ", string? Unit")})";
         string Now(ColumnModel c) => c.CSharpBase() switch { "DateOnly" => "DateOnly.FromDateTime(DateTime.Now)", "DateTimeOffset" => "DateTimeOffset.Now", _ => "DateTime.Now" };
         string Visible(ColumnModel? owner, string query, string name, CartThrough? via = null) =>
@@ -291,7 +307,7 @@ public static class CartWriter
             foreach (var line in lines)
             {
                 number++;
-{{ClaimLines()}}                if (await PutAsync(context, http, cart, line.{{N(s.ItemProduct)}}, total{{(units is null ? "" : ", unit")}}) is { } why)
+{{ClaimLines()}}                if (await PutAsync(context, http, cart, {{Pk($"line.{N(s.ItemProduct)}")}}, total{{(units is null ? "" : ", unit")}}{{(note is null ? "" : $", note: line.{N(note)}")}}) is { } why)
                     unmatched.Add(new(number, "", why));
             }
             guest.{{N(s.Status)}} = "{{CartWords.Abandoned}}";
@@ -307,8 +323,9 @@ public static class CartWriter
         string ClaimLines()
         {
             string held = $"                var held = await context.Set<{item}>().AsNoTracking().Where(x => x.{N(s.ItemCart)} == cart.{N(s.Key)} && x.{N(s.ItemProduct)} == line.{N(s.ItemProduct)})";
+            string custom_ = custom is null ? "" : $"                if (line.{N(s.ItemProduct)} is null)\n                {{\n                    context.Set<{item}>().Add({CustomCopy("line")});\n                    continue;\n                }}\n";
             if (units is null)
-                return held + $".Select(x => (decimal?)x.{N(s.Quantity)}).FirstOrDefaultAsync();\n                decimal total = (held ?? 0) + (decimal)line.{N(s.Quantity)};\n";
+                return custom_ + held +$".Select(x => (decimal?)x.{N(s.Quantity)}).FirstOrDefaultAsync();\n                decimal total = (held ?? 0) + (decimal)line.{N(s.Quantity)};\n";
             return held + $".Select(x => new {{ Quantity = (decimal)x.{N(s.Quantity)}, Unit = x.{N(units.Unit)}, Entered = (decimal?)x.{N(units.Entered)} }}).FirstOrDefaultAsync();\n"
                 + $"                decimal total = (held?.Quantity ?? 0) + (decimal)line.{N(s.Quantity)};\n                string? unit = null;\n"
                 + $"                if (line.{N(units.Unit)} is {{ }} lineUnit && line.{N(units.Entered)} is {{ }} lineEntered && (held is null || (held.Unit == lineUnit && held.Entered is not null)))\n                {{\n"
@@ -513,18 +530,20 @@ public static class CartWriter
 
         // ---- the shapes of the answers ----
         b.Append($$"""
-public sealed record CartLineView({{productType}} Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available{{(units is null ? "" : ", string? Unit, decimal? UnitQuantity, decimal? PackPrice")}});
+public sealed record CartLineView({{productType}}{{(custom is null ? "" : "?")}} Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available{{(units is null ? "" : ", string? Unit, decimal? UnitQuantity, decimal? PackPrice")}}{{(custom is null ? "" : ", CartCustomLine? Custom = null")}}{{(note is null ? "" : ", string? Note = null")}});
+{{(custom is null ? "" : $"\n/// <summary> A line the buyer named, with no product: the line to change or remove it by, and what the branch needs to quote it. </summary>\npublic sealed record CartCustomLine({itemKeyType} Line, string Name, string? Manufacturer, string? Note, string? Image);\n")}}
 
 public sealed record CartView({{idType}} Id, {{buyerType}}? Customer, string Status, string? Currency, decimal Total, IReadOnlyList<CartLineView> Lines);
 
 /// <summary> A pasted line, or a line of an order or list, that could not be put in the cart, and why. </summary>
-public sealed record CartUnmatched(int Line, string Text, string Reason);
-
+public sealed record CartUnmatched(int Line, string Text, string Reason{{(project.QuickOrderChoices ? ", IReadOnlyList<CartChoice>? Choices = null" : "")}});
+{{(project.QuickOrderChoices ? $"\n/// <summary> A product a pasted number names, for the buyer to pick when it names more than one. </summary>\npublic sealed record CartChoice({productType} Product, string Number, string Description, string? Manufacturer);\n" : "")}}
 public sealed record CartResult(CartView Cart, IReadOnlyList<CartUnmatched> Unmatched);
 
 public sealed record CartQuantity(decimal Quantity{{(units is null ? "" : ", string? Unit = null")}});
 
 public sealed record CartPaste(string? Text);
+{{(note is null ? "" : "\n/// <summary> The note on a line; an empty note clears it. </summary>\npublic sealed record CartLineNote(string? Note);\n")}}{{(lineActions ? "\n/// <summary> How many lines a cart has and how much quantity they hold. </summary>\npublic sealed record CartCount(int Lines, decimal Quantity);\n" : "")}}{{(custom is null ? "" : "\n/// <summary> The details of a custom line; a value left out stays as it was. </summary>\npublic sealed record CartCustomBody(decimal? Quantity, string? Name, string? Manufacturer, string? Note, string? Image);\n")}}
 {{(guests ? "\n/// <summary> A new anonymous cart and the key that opens it again; only the key's hash is stored. </summary>\npublic sealed record CartGuest(string Session, CartView Cart);\n" : "")}}
 
 /// <summary> The cart routes of {{cart}}: open, read, set and remove a product, quick order{{(o is null ? "" : ", reorder, checkout")}}{{(lists is null ? "" : ", add a saved list")}} and expiry. Generated by API_Cart. </summary>
@@ -538,9 +557,28 @@ public static class CartRoutes
         app.MapDelete("{{route}}/{id}/{{CartWords.ProductsRoute}}/{product}", RemoveProductAsync){{open}};
 
 """);
+        if (note is not null)
+            b.Append($"        app.MapPut(\"{route}/{{id}}/{CartWords.ProductsRoute}/{{product}}/{CartWords.NoteRoute}\", SetNoteAsync){open};\n");
+        if (project.CartSaveForLater)
+            b.Append($"        app.MapPost(\"{route}/{{id}}/{CartWords.ProductsRoute}/{{product}}/{CartWords.SaveRoute}\", SaveForLaterAsync){open};\n");
+        if (lineActions)
+        {
+            b.Append($"        app.MapDelete(\"{route}/{{id}}/{CartWords.ProductsRoute}\", RemoveAllAsync){open};\n");
+            b.Append($"        app.MapGet(\"{route}/{{id}}/{CartWords.CountRoute}\", CountAsync){open};\n");
+        }
         if (s.Makers is not null)
             b.Append($"        app.MapPut(\"{route}/{{id}}/{CartWords.ByMakerRoute}/{{code}}/{{number}}\", SetByMakerAsync){open};\n");
         b.Append($"        app.MapPost(\"{route}/{{id}}/{CartWords.QuickRoute}\", QuickOrderAsync){open};\n");
+        if (excel)
+        {
+            b.Append($"        app.MapGet(\"{route}/{CartWords.TemplateRoute}\", TemplateAsync){open};\n");
+            b.Append($"        app.MapPost(\"{route}/{{id}}/{CartWords.QuickRoute}/{CartWords.UploadRoute}\", UploadAsync){open}.DisableAntiforgery().WithMetadata(new RequestSizeLimitAttribute({project.QuickOrderUploadBytes} + 65536L));\n");
+        }
+        if (custom is not null)
+        {
+            b.Append($"        app.MapPut(\"{route}/{{id}}/{CartWords.CustomRoute}/{{line}}\", SetCustomAsync){open};\n");
+            b.Append($"        app.MapDelete(\"{route}/{{id}}/{CartWords.CustomRoute}/{{line}}\", RemoveCustomAsync){open};\n");
+        }
         if (guests)
         {
             b.Append($"        app.MapPost(\"{route}/{CartWords.GuestRoute}\", OpenGuestAsync){open};\n");
@@ -667,7 +705,7 @@ public static class CartRoutes
 """ : "";
         b.Append($$"""
     /// <summary> Sets the quantity of a product in the cart at today's price, adding the line when the cart has none. Answers why not, or null. </summary>
-    private static async Task<string?> PutAsync({{contextType}} context, HttpContext http, {{cart}} cart, {{productType}} product, decimal quantity{{unitParam}})
+    private static async Task<string?> PutAsync({{contextType}} context, HttpContext http, {{cart}} cart, {{productType}} product, decimal quantity{{unitParam}}{{noteParam}})
     {
         if (quantity <= 0)
             return "{{CartWords.QuantityPositive}}";
@@ -680,7 +718,7 @@ public static class CartRoutes
         line ??= new {{item}} { {{N(s.ItemCart)}} = cart.{{N(s.Key)}}, {{N(s.ItemProduct)}} = product{{(s.Added is null ? "" : $", {N(s.Added)} = {Now(s.Added)}")}}{{Tenant(s.ItemTenant)}} };
         line.{{N(s.Quantity)}} = ({{qtyType}})quantity;
 {{UnitSet}}        line.{{N(s.UnitPrice)}} = ({{priceType}})price;
-{{check}}        if (isNew)
+{{(note is null ? "" : $"        if (!string.IsNullOrWhiteSpace(note) && string.IsNullOrWhiteSpace(line.{N(note)}))\n            line.{N(note)} = CutNote(note);\n")}}{{check}}        if (isNew)
             context.Set<{{item}}>().Add(line);
         Touch(cart);
         await context.SaveChangesAsync();
@@ -705,19 +743,28 @@ public static class CartRoutes
         string unitNames = units is null ? "" : $"        var unitIds = lines.Where(x => x.{N(units.Unit)} != null).Select(x => x.{N(units.Unit)}!.Value).Distinct().ToList();\n"
             + $"        var unitCodes = await context.Set<{units.Pack.UnitTable.TableName}>().AsNoTracking().Where(x => unitIds.Contains(x.{N(units.Pack.UnitKey)})).Select(x => new {{ Id = x.{N(units.Pack.UnitKey)}, Code = x.{N(units.Pack.UnitCode)} }}).ToDictionaryAsync(x => x.Id, x => x.Code);\n";
         string unitValues = units is null ? "" : $", line.{N(units.Unit)} is {{ }} unitId ? unitCodes.GetValueOrDefault(unitId) : null, (decimal?)line.{N(units.Entered)}, {(units.PerUnit is null ? "null" : $"(decimal?)line.{N(units.PerUnit)}")}";
+        string ViewLine()
+        {
+            string linked = custom is null ? $"line.{N(s.ItemProduct)}" : "linked";
+            string noteValue = note is null ? "" : $", Note: line.{N(note)}";
+            string made = $"            products.TryGetValue({linked}, out var named);\n            return new CartLineView({linked}, named?.Number ?? \"\", named?.Description ?? \"\", quantity, price, quantity * price, {availableValue}{unitValues}{noteValue});\n";
+            if (custom is null)
+                return made;
+            string Text(ColumnModel? column) => column is null ? "null" : $"line.{N(column)}";
+            return $"            if (line.{N(s.ItemProduct)} is not {{ }} linked)\n                return new CartLineView(null, \"\", line.{N(custom.Name)} ?? \"\", quantity, price, quantity * price, null, new CartCustomLine(line.{N(s.ItemKey)}, line.{N(custom.Name)} ?? \"\", {Text(custom.Maker)}, {Text(custom.Note)}, {Text(custom.Image)}));\n" + made;
+        }
+
         b.Append($$"""
     private static async Task<CartView> ViewAsync({{contextType}} context, {{cart}} cart)
     {
         var lines = await context.Set<{{item}}>().AsNoTracking().Where(x => x.{{N(s.ItemCart)}} == cart.{{N(s.Key)}}).OrderBy(x => x.{{N(s.ItemKey)}}).ToListAsync();
-        var productIds = lines.Select(x => x.{{N(s.ItemProduct)}}).ToList();
+        var productIds = lines.Select(x => x.{{N(s.ItemProduct)}}){{(custom is null ? "" : $".Where(x => x != null).Select(x => x!.Value)")}}.ToList();
         var products = await context.Set<{{product}}>().AsNoTracking().Where(x => productIds.Contains(x.{{N(s.ProductKey)}}))
             .Select(x => new { Id = x.{{N(s.ProductKey)}}, Number = {{numberSelect}}, Description = {{descriptionSelect}} }).ToDictionaryAsync(x => x.Id);
 {{available}}{{unitNames}}        var views = lines.Select(line =>
         {
             decimal quantity = (decimal)line.{{N(s.Quantity)}}, price = (decimal)line.{{N(s.UnitPrice)}};
-            products.TryGetValue(line.{{N(s.ItemProduct)}}, out var named);
-            return new CartLineView(line.{{N(s.ItemProduct)}}, named?.Number ?? "", named?.Description ?? "", quantity, price, quantity * price, {{availableValue}}{{unitValues}});
-        }).ToList();
+{{ViewLine()}}        }).ToList();
         return new CartView(cart.{{N(s.Key)}}, cart.{{N(s.Buyer)}}, (cart.{{N(s.Status)}} ?? "").Trim(), {{(s.Currency is null ? "null" : $"cart.{N(s.Currency)}?.Trim()")}}, views.Sum(x => x.LineTotal), views);
     }
 
@@ -786,21 +833,116 @@ public static class CartRoutes
 
 """);
 
+        if (project.CartSaveForLater && lists is not null)
+        {
+            string listName = CartCustomColumns.Limit(lists.Name) is > 0 and var nameLimit && nameLimit < CartWords.SavedListName.Length ? CartWords.SavedListName[..nameLimit] : CartWords.SavedListName;
+            b.Append($$"""
+    /// <summary> Moves a line of an open cart into the buyer's saved list "{{listName}}", made when the buyer has none, in one transaction. </summary>
+    private static async Task<IResult> SaveForLaterAsync({{contextType}} context, HttpContext http, {{idType}} id, {{productType}} product)
+    {
+        if (await FindAsync(context, http, id) is not { } cart)
+            return Unknown("{{CartWords.NoCart}}");
+        if (!IsOpen(cart))
+            return Closed();
+        if (cart.{{N(s.Buyer)}} is not { } buyer)
+            return Invalid("{{CartWords.NeedsSignIn}}");
+        var line = await context.Set<{{item}}>().FirstOrDefaultAsync(x => x.{{N(s.ItemCart)}} == cart.{{N(s.Key)}} && x.{{N(s.ItemProduct)}} == product);
+        if (line is null)
+            return Unknown("{{CartWords.NotInCart}}");
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var list = await context.Set<{{lists.List.TableName}}>().FirstOrDefaultAsync(x => x.{{N(lists.Buyer)}} == buyer && x.{{N(lists.Name)}} == "{{listName}}");
+        if (list is null)
+        {
+            list = new {{lists.List.TableName}} { {{N(lists.Buyer)}} = buyer, {{N(lists.Name)}} = "{{listName}}" };
+            context.Set<{{lists.List.TableName}}>().Add(list);
+            await context.SaveChangesAsync();
+        }
+        var held = await context.Set<{{lists.Item.TableName}}>().FirstOrDefaultAsync(x => x.{{N(lists.ItemList)}} == list.{{N(lists.Key)}} && x.{{N(lists.ItemProduct)}} == product);
+        if (held is null)
+            context.Set<{{lists.Item.TableName}}>().Add(new {{lists.Item.TableName}} { {{N(lists.ItemList)}} = list.{{N(lists.Key)}}, {{N(lists.ItemProduct)}} = product, {{N(lists.Quantity)}} = ({{lists.Quantity.CSharpBase()}})(decimal)line.{{N(s.Quantity)}} });
+        else
+            held.{{N(lists.Quantity)}} = ({{lists.Quantity.CSharpBase()}})((decimal)held.{{N(lists.Quantity)}} + (decimal)line.{{N(s.Quantity)}});
+        context.Set<{{item}}>().Remove(line);
+        Touch(cart);
+        await context.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return Results.Ok(await ViewAsync(context, cart));
+    }
+
+
+""");
+        }
+
+        if (lineActions)
+            b.Append($$"""
+    /// <summary> Removes every line of an open cart. </summary>
+    private static async Task<IResult> RemoveAllAsync({{contextType}} context, HttpContext http, {{idType}} id)
+    {
+        if (await FindAsync(context, http, id) is not { } cart)
+            return Unknown("{{CartWords.NoCart}}");
+        if (!IsOpen(cart))
+            return Closed();
+        await context.Set<{{item}}>().Where(x => x.{{N(s.ItemCart)}} == cart.{{N(s.Key)}}).ExecuteDeleteAsync();
+        Touch(cart);
+        await context.SaveChangesAsync();
+        return Results.Ok(await ViewAsync(context, cart));
+    }
+
+    /// <summary> How many lines the cart has and how much quantity they hold: the count a header shows. </summary>
+    private static async Task<IResult> CountAsync({{contextType}} context, HttpContext http, {{idType}} id)
+    {
+        if (await FindAsync(context, http, id) is not { } cart)
+            return Unknown("{{CartWords.NoCart}}");
+        var quantities = await context.Set<{{item}}>().AsNoTracking().Where(x => x.{{N(s.ItemCart)}} == cart.{{N(s.Key)}}).Select(x => (decimal)x.{{N(s.Quantity)}}).ToListAsync();
+        return Results.Ok(new CartCount(quantities.Count, quantities.Sum()));
+    }
+
+
+""");
+
+        if (note is not null)
+            b.Append($$"""
+    private static string? CutNote(string? text)
+    {
+        text = text?.Trim();
+        return text is { Length: 0 } ? null : {{(noteMax > 0 ? $"text is not null && text.Length > {noteMax} ? text[..{noteMax}].TrimEnd() : text" : "text")}};
+    }
+
+    /// <summary> Writes the note of a product's line; an empty note clears it. </summary>
+    private static async Task<IResult> SetNoteAsync({{contextType}} context, HttpContext http, {{idType}} id, {{productType}} product, CartLineNote body)
+    {
+        if (await FindAsync(context, http, id) is not { } cart)
+            return Unknown("{{CartWords.NoCart}}");
+        if (!IsOpen(cart))
+            return Closed();
+        var line = await context.Set<{{item}}>().FirstOrDefaultAsync(x => x.{{N(s.ItemCart)}} == cart.{{N(s.Key)}} && x.{{N(s.ItemProduct)}} == product);
+        if (line is null)
+            return Unknown("{{CartWords.NotInCart}}");
+        line.{{N(note)}} = CutNote(body.Note);
+        Touch(cart);
+        await context.SaveChangesAsync();
+        return Results.Ok(await ViewAsync(context, cart));
+    }
+
+
+""");
+
         // ---- numbers ----
         var main = s.Number is not null && s.MatchColumns.Contains(s.Number) ? s.Number : s.MatchColumns[0];
         var others = s.MatchColumns.Where(c => c != main).ToList();
+        string take = project.QuickOrderChoices ? CartWords.ChoiceLimit.ToString() : "2";
         var other = new System.Text.StringBuilder();
         if (others.Count > 0)
-            other.Append($"        if (found.Count == 0)\n            found = await products.Where(x => {string.Join(" || ", others.Select(c => NullSafe(c, "x")))}).Select(x => x.{N(s.ProductKey)}).Take(2).ToListAsync();\n");
+            other.Append($"        if (found.Count == 0)\n            found = await products.Where(x => {string.Join(" || ", others.Select(c => NullSafe(c, "x")))}).Select(x => x.{N(s.ProductKey)}).Take({take}).ToListAsync();\n");
         if (s.Makers is { Numbers: not null } numbers)
-            other.Append($"        if (found.Count == 0)\n            found = await context.Set<{numbers.Numbers.TableName}>().AsNoTracking().Where(x => x.{N(numbers.Value!)}.ToLower() == wanted && products.Any(p => p.{N(s.ProductKey)} == x.{N(numbers.Link!)})).Select(x => x.{N(numbers.Link!)}).Distinct().Take(2).ToListAsync();\n");
+            other.Append($"        if (found.Count == 0)\n            found = await context.Set<{numbers.Numbers.TableName}>().AsNoTracking().Where(x => x.{N(numbers.Value!)}.ToLower() == wanted && products.Any(p => p.{N(s.ProductKey)} == x.{N(numbers.Link!)})).Select(x => x.{N(numbers.Link!)}).Distinct().Take({take}).ToListAsync();\n");
         b.Append($$"""
     // the products a number names: its own number first, then the other numbers a product is known by
     private static async Task<List<{{productType}}>> MatchAsync({{contextType}} context, HttpContext http, string number)
     {
         string wanted = number.Trim().ToLower();
         var products = await ProductsAsync(context, http);
-        var found = await products.Where(x => {{NullSafe(main, "x")}}).Select(x => x.{{N(s.ProductKey)}}).Take(2).ToListAsync();
+        var found = await products.Where(x => {{NullSafe(main, "x")}}).Select(x => x.{{N(s.ProductKey)}}).Take({{take}}).ToListAsync();
 {{other}}        return found;
     }
 
@@ -821,6 +963,25 @@ public static class CartRoutes
         // ---- quick order, reorder, list ----
         // lines of one product that name different units cannot be added together
         string mixed = units is null ? "" : $"            if (group.Select(x => x.Unit?.Trim().ToLower()).Distinct().Count() > 1)\n            {{\n                unmatched.AddRange(group.Select(x => new CartUnmatched(x.Line, x.Text, \"{CartWords.MixedUnits}\")));\n                continue;\n            }}\n";
+        string unmatchedAdd = project.QuickOrderChoices
+            ? $"                unmatched.Add(found.Count == 0 ? new CartUnmatched(line, text, \"{CartWords.NoMatch}\") : new CartUnmatched(line, text, \"{CartWords.ManyMatches}\", await HeldChoicesAsync(context, http, found)));"
+            : $"                unmatched.Add(new(line, text, found.Count == 0 ? \"{CartWords.NoMatch}\" : \"{CartWords.ManyMatches}\"));";
+        if (project.QuickOrderChoices)
+        {
+            string makerSelect = s.Makers is { } mk ? (mk.Maker.IsNullable ? $"x.{N(mk.Maker)}" : $"(string?)x.{N(mk.Maker)}") : "(string?)null";
+            b.Append($$"""
+    // the products a held line may be: what the buyer needs to tell them apart
+    private static async Task<List<CartChoice>> HeldChoicesAsync({{contextType}} context, HttpContext http, List<{{productType}}> ids)
+    {
+        var products = await ProductsAsync(context, http);
+        var rows = await products.Where(x => ids.Contains(x.{{N(s.ProductKey)}})).OrderBy(x => x.{{N(s.ProductKey)}})
+            .Select(x => new { Id = x.{{N(s.ProductKey)}}, Number = {{numberSelect}}, Description = {{descriptionSelect}}, Manufacturer = {{makerSelect}} }).ToListAsync();
+        return rows.Select(x => new CartChoice(x.Id, x.Number, x.Description, x.Manufacturer)).ToList();
+    }
+
+
+""");
+        }
         b.Append($$"""
     private static async Task<IResult> QuickOrderAsync({{contextType}} context, HttpContext http, {{idType}} id, CartPaste body)
     {
@@ -828,12 +989,12 @@ public static class CartRoutes
             return Unknown("{{CartWords.NoCart}}");
         if (!IsOpen(cart))
             return Closed();
-        var lines = Parse(body.Text);
+{{(excel ? "        return await FillFromPasteAsync(context, http, cart, body.Text);\n    }\n\n    private static async Task<IResult> FillFromPasteAsync(" + contextType + " context, HttpContext http, " + cart + " cart, string? pasted)\n    {\n" : "")}}        var lines = Parse({{(excel ? "pasted" : "body.Text")}});
         if (lines.Count > {{CartWords.PasteLimit}})
             return Invalid("{{CartWords.TooMany}}");
         var unmatched = new List<CartUnmatched>();
         var wanted = new List<{{wantedType}}>();
-        foreach (var (line, text, number, quantity{{(units is null ? "" : ", unit")}}) in lines)
+{{(custom is null ? "" : "        var named = new List<(int Line, string Text, string Name, decimal Quantity)>();\n")}}        foreach (var (line, text, number, quantity{{(units is null ? "" : ", unit")}}) in lines)
         {
             if (quantity is not { } asked)
             {
@@ -841,12 +1002,12 @@ public static class CartRoutes
                 continue;
             }
             var found = await MatchAsync(context, http, number);
-            if (found.Count != 1)
-                unmatched.Add(new(line, text, found.Count == 0 ? "{{CartWords.NoMatch}}" : "{{CartWords.ManyMatches}}"));
+{{(custom is null ? "            " : "            if (found.Count == 0)\n                named.Add((line, text, number, asked));\n            else ")}}if (found.Count != 1)
+{{unmatchedAdd}}
             else
                 wanted.Add((line, text, found[0], asked{{(units is null ? "" : ", unit")}}));
         }
-        await PutAllAsync(context, http, cart, wanted, unmatched);
+{{(custom is null ? "" : "        await PutCustomAsync(context, cart, named, unmatched);\n")}}        await PutAllAsync(context, http, cart, wanted, unmatched);
         return Results.Ok(new CartResult(await ViewAsync(context, cart), unmatched.OrderBy(x => x.Line).ToList()));
     }
 
@@ -863,6 +1024,169 @@ public static class CartRoutes
 {{ParseCode(units is not null)}}
 
 """);
+
+        // ---- the Excel template and upload ----
+        if (excel)
+        {
+            string unitHead = units is null ? "" : $"\n        sheet.Cell(1, 3).Value = \"{CartWords.TemplateUnit}\";";
+            string unitRead = units is null ? "" : "\n            string unit = row.Cell(3).GetFormattedString().Trim();";
+            string unitJoin = units is null ? "" : " + (unit.Length == 0 ? \"\" : \" \" + unit)";
+            b.Append($$"""
+    /// <summary> A workbook of two columns to fill in: the catalog number and the quantity{{(units is null ? "" : " and a unit")}}. </summary>
+    private static IResult TemplateAsync()
+    {
+        using var book = new ClosedXML.Excel.XLWorkbook();
+        var sheet = book.AddWorksheet("{{CartWords.TemplateSheet}}");
+        sheet.Cell(1, 1).Value = "{{CartWords.TemplateNumber}}";
+        sheet.Cell(1, 2).Value = "{{CartWords.TemplateQuantity}}";{{unitHead}}
+        sheet.Row(1).Style.Font.Bold = true;
+        using var stream = new MemoryStream();
+        book.SaveAs(stream);
+        return Results.File(stream.ToArray(), "{{CartWords.XlsxType}}", "{{CartWords.TemplateFile}}");
+    }
+
+    // one line each, as the paste box takes it; the first row is a heading when its quantity is not a number
+    private static string SheetText(Stream stream)
+    {
+        using var book = new ClosedXML.Excel.XLWorkbook(stream);
+        var lines = new List<string>();
+        bool first = true;
+        foreach (var row in book.Worksheets.First().RowsUsed())
+        {
+            string number = row.Cell(1).GetFormattedString().Trim(), quantity = row.Cell(2).GetFormattedString().Trim();{{unitRead}}
+            bool heading = first && !decimal.TryParse(quantity, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out _);
+            first = false;
+            if (heading || number.Length == 0)
+                continue;
+            lines.Add(number + "\t" + quantity{{unitJoin}});
+            if (lines.Count > {{CartWords.PasteLimit}})
+                break;
+        }
+        return string.Join("\n", lines);
+    }
+
+    private static async Task<IResult> UploadAsync({{contextType}} context, HttpContext http, {{idType}} id, IFormFile? file)
+    {
+        if (await FindAsync(context, http, id) is not { } cart)
+            return Unknown("{{CartWords.NoCart}}");
+        if (!IsOpen(cart))
+            return Closed();
+        if (file is null || !file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+            return Invalid("{{CartWords.NeedsFile}}");
+        if (file.Length > {{project.QuickOrderUploadBytes}})
+            return Invalid("{{CartWords.TooBig}}");
+        string text;
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            text = SheetText(stream);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Invalid("{{CartWords.NotXlsx}}");
+        }
+        return await FillFromPasteAsync(context, http, cart, text);
+    }
+
+
+""");
+        }
+
+        // ---- custom lines ----
+        if (custom is not null)
+        {
+            int nameMax = CartCustomColumns.Limit(custom.Name);
+            string Max(ColumnModel? column) => CartCustomColumns.Limit(column).ToString();
+            string quantityWhy = $"quantity <= 0 ? \"{CartWords.QuantityPositive}\" : " + (s.WholeQuantities ? $"quantity != decimal.Truncate(quantity) || quantity > int.MaxValue ? \"{CartWords.QuantityWhole}\" : " : "") + "null";
+            string tenantWhy = s.ItemTenant is null ? "" : $"            if (why is null && context.CurrentTenantId is null)\n                why = \"{CartWords.NeedsTenant}\";\n";
+            string added = s.Added is null ? "" : $", {N(s.Added)} = {Now(s.Added)}";
+            var setDetails = new System.Text.StringBuilder();
+            if (custom.Maker is not null)
+                setDetails.Append($"        if (body.Manufacturer is not null)\n            row.{N(custom.Maker)} = Cut(body.Manufacturer, {Max(custom.Maker)});\n");
+            if (custom.Note is not null)
+                setDetails.Append($"        if (body.Note is not null)\n            row.{N(custom.Note)} = Cut(body.Note, {Max(custom.Note)});\n");
+            if (custom.Image is not null)
+                setDetails.Append($"        if (body.Image is not null)\n            row.{N(custom.Image)} = Cut(body.Image, {Max(custom.Image)});\n");
+            string newMaker = custom.Maker is null ? "" : $", {N(custom.Maker)} = \"{CartWords.CustomMaker}\"";
+            string newNote = custom.Note is null ? "" : $", {N(custom.Note)} = \"{CartWords.CustomNote}\"";
+            b.Append($$"""
+    private static string? Cut(string? text, int max)
+    {
+        text = text?.Trim();
+        return text is not null && max > 0 && text.Length > max ? text[..max].TrimEnd() : text;
+    }
+
+    private static string? CustomQuantityProblem(decimal quantity) => {{quantityWhy}};
+
+    // a pasted number that names no product is kept as a custom line under the pasted text; its quantity is set, so a second paste changes nothing
+    private static async Task PutCustomAsync({{contextType}} context, {{cart}} cart, List<(int Line, string Text, string Name, decimal Quantity)> named, List<CartUnmatched> unmatched)
+    {
+        foreach (var group in named.GroupBy(x => Cut(x.Name, {{nameMax}})!.ToLower()))
+        {
+            decimal quantity = group.Sum(x => x.Quantity);
+            string? why = CustomQuantityProblem(quantity);
+{{tenantWhy}}            if (why is not null)
+            {
+                unmatched.AddRange(group.Select(x => new CartUnmatched(x.Line, x.Text, why)));
+                continue;
+            }
+            var row = await context.Set<{{item}}>().FirstOrDefaultAsync(x => x.{{N(s.ItemCart)}} == cart.{{N(s.Key)}} && x.{{N(s.ItemProduct)}} == null && x.{{N(custom.Name)}} != null && x.{{N(custom.Name)}}!.ToLower() == group.Key);
+            bool isNew = row is null;
+            row ??= new {{item}} { {{N(s.ItemCart)}} = cart.{{N(s.Key)}}, {{N(s.UnitPrice)}} = ({{priceType}})0{{added}}, {{N(custom.Name)}} = Cut(group.First().Name, {{nameMax}}){{newMaker}}{{newNote}}{{Tenant(s.ItemTenant)}} };
+            row.{{N(s.Quantity)}} = ({{qtyType}})quantity;
+            if (isNew)
+                context.Set<{{item}}>().Add(row);
+        }
+        Touch(cart);
+        await context.SaveChangesAsync();
+    }
+
+    /// <summary> Changes a custom line: its name, manufacturer, note, picture and quantity. </summary>
+    private static async Task<IResult> SetCustomAsync({{contextType}} context, HttpContext http, {{idType}} id, {{itemKeyType}} line, CartCustomBody body)
+    {
+        if (await FindAsync(context, http, id) is not { } cart)
+            return Unknown("{{CartWords.NoCart}}");
+        if (!IsOpen(cart))
+            return Closed();
+        var row = await context.Set<{{item}}>().FirstOrDefaultAsync(x => x.{{N(s.ItemCart)}} == cart.{{N(s.Key)}} && x.{{N(s.ItemKey)}} == line && x.{{N(s.ItemProduct)}} == null);
+        if (row is null)
+            return Unknown("{{CartWords.NoLine}}");
+        if (body.Name is not null)
+        {
+            if (string.IsNullOrWhiteSpace(body.Name))
+                return Invalid("{{CartWords.NoCustomName}}");
+            row.{{N(custom.Name)}} = Cut(body.Name, {{nameMax}});
+        }
+{{setDetails}}        if (body.Quantity is { } quantity)
+        {
+            if (CustomQuantityProblem(quantity) is { } why)
+                return Invalid(why);
+            row.{{N(s.Quantity)}} = ({{qtyType}})quantity;
+        }
+        Touch(cart);
+        await context.SaveChangesAsync();
+        return Results.Ok(await ViewAsync(context, cart));
+    }
+
+    private static async Task<IResult> RemoveCustomAsync({{contextType}} context, HttpContext http, {{idType}} id, {{itemKeyType}} line)
+    {
+        if (await FindAsync(context, http, id) is not { } cart)
+            return Unknown("{{CartWords.NoCart}}");
+        if (!IsOpen(cart))
+            return Closed();
+        var row = await context.Set<{{item}}>().FirstOrDefaultAsync(x => x.{{N(s.ItemCart)}} == cart.{{N(s.Key)}} && x.{{N(s.ItemKey)}} == line && x.{{N(s.ItemProduct)}} == null);
+        if (row is not null)
+        {
+            context.Set<{{item}}>().Remove(row);
+            Touch(cart);
+            await context.SaveChangesAsync();
+        }
+        return Results.Ok(await ViewAsync(context, cart));
+    }
+
+
+""");
+        }
 
         // ---- choices ----
         string orderChoices = "new object[0]";
@@ -897,10 +1221,10 @@ public static class CartRoutes
 """);
 
         string NamedLines(string table, ColumnModel link, ColumnModel productColumn, ColumnModel quantity, ColumnModel key, string owner, Units.UnitLineShape? lineUnits = null) => $$"""
-        var rows = await context.Set<{{table}}>().AsNoTracking().Where(x => x.{{N(link)}} == {{owner}}).OrderBy(x => x.{{N(key)}}).Select(x => new { x.{{N(productColumn)}}, x.{{N(quantity)}}{{(units is null || lineUnits is null ? "" : $", x.{N(lineUnits.Unit)}, x.{N(lineUnits.Entered)}")}} }).ToListAsync();
+        var rows = await context.Set<{{table}}>().AsNoTracking().Where(x => x.{{N(link)}} == {{owner}}){{(custom is not null && productColumn.IsNullable ? $".Where(x => x.{N(productColumn)} != null)" : "")}}.OrderBy(x => x.{{N(key)}}).Select(x => new { x.{{N(productColumn)}}, x.{{N(quantity)}}{{(units is null || lineUnits is null ? "" : $", x.{N(lineUnits.Unit)}, x.{N(lineUnits.Entered)}")}} }).ToListAsync();
         var ids = rows.Select(x => x.{{N(productColumn)}}).ToList();
         var names = await context.Set<{{product}}>().AsNoTracking().Where(x => ids.Contains(x.{{N(s.ProductKey)}})).Select(x => new { Id = x.{{N(s.ProductKey)}}, Number = {{numberSelect}} }).ToDictionaryAsync(x => x.Id, x => x.Number);
-{{(units is null || lineUnits is null ? "" : $"        var unitIds = rows.Where(x => x.{N(lineUnits.Unit)} != null).Select(x => x.{N(lineUnits.Unit)}!.Value).Distinct().ToList();\n        var unitCodes = await context.Set<{units.Pack.UnitTable.TableName}>().AsNoTracking().Where(x => unitIds.Contains(x.{N(units.Pack.UnitKey)})).Select(x => new {{ Id = x.{N(units.Pack.UnitKey)}, Code = x.{N(units.Pack.UnitCode)} }}).ToDictionaryAsync(x => x.Id, x => x.Code);\n")}}        var wanted = rows.Select((x, i) => (Line: i + 1, Text: names.GetValueOrDefault(x.{{N(productColumn)}}) ?? "", Product: x.{{N(productColumn)}}{{(productColumn.IsNullable ? ".GetValueOrDefault()" : "")}}, {{(units is null || lineUnits is null ? $"Quantity: (decimal)x.{N(quantity)}{(units is null ? "" : ", Unit: (string?)null")}" : $"Quantity: x.{N(lineUnits.Unit)} != null && x.{N(lineUnits.Entered)} != null ? (decimal)x.{N(lineUnits.Entered)}!.Value : (decimal)x.{N(quantity)}, Unit: x.{N(lineUnits.Unit)} is {{ }} unit ? unitCodes.GetValueOrDefault(unit) : null")}})).ToList();
+{{(units is null || lineUnits is null ? "" : $"        var unitIds = rows.Where(x => x.{N(lineUnits.Unit)} != null).Select(x => x.{N(lineUnits.Unit)}!.Value).Distinct().ToList();\n        var unitCodes = await context.Set<{units.Pack.UnitTable.TableName}>().AsNoTracking().Where(x => unitIds.Contains(x.{N(units.Pack.UnitKey)})).Select(x => new {{ Id = x.{N(units.Pack.UnitKey)}, Code = x.{N(units.Pack.UnitCode)} }}).ToDictionaryAsync(x => x.Id, x => x.Code);\n")}}        var wanted = rows.Select((x, i) => (Line: i + 1, Text: names.GetValueOrDefault(x.{{N(productColumn)}}{{(productColumn.IsNullable ? ".GetValueOrDefault()" : "")}}) ?? "", Product: x.{{N(productColumn)}}{{(productColumn.IsNullable ? ".GetValueOrDefault()" : "")}}, {{(units is null || lineUnits is null ? $"Quantity: (decimal)x.{N(quantity)}{(units is null ? "" : ", Unit: (string?)null")}" : $"Quantity: x.{N(lineUnits.Unit)} != null && x.{N(lineUnits.Entered)} != null ? (decimal)x.{N(lineUnits.Entered)}!.Value : (decimal)x.{N(quantity)}, Unit: x.{N(lineUnits.Unit)} is {{ }} unit ? unitCodes.GetValueOrDefault(unit) : null")}})).ToList();
         var unmatched = new List<CartUnmatched>();
         await PutAllAsync(context, http, cart, wanted, unmatched);
         return Results.Ok(new CartResult(await ViewAsync(context, cart), unmatched.OrderBy(x => x.Line).ToList()));
@@ -963,14 +1287,38 @@ public static class CartRoutes
                 lineSet.Add($"{N(orderUnits.Unit)} = ({Nullable(orderUnits.Unit.CSharpBase())})line.{N(units.Unit)}");
                 lineSet.Add($"{N(orderUnits.Entered)} = ({Nullable(orderUnits.Entered.CSharpBase())})line.{N(units.Entered)}");
             }
+            if (note is not null && s.NoteOrder is { } orderNote)
+                lineSet.Add($"{N(orderNote)} = line.{N(note)}{(orderNote.IsNullable ? "" : " ?? \"\"")}");
             if (o.Tenant is not null)
                 orderSet.Add($"{N(o.Tenant)} = context.CurrentTenantId!.Value");
             if (o.LineTenant is not null)
                 lineSet.Add($"{N(o.LineTenant)} = context.CurrentTenantId!.Value");
             lineSet.AddRange(o.Copies.Select(c => $"{N(c.Target)} = from.{N(c.Source)}{(c.Source.IsNullable && !c.Target.IsNullable && c.Target.IsStringColumn ? " ?? \"\"" : "")}"));
-            string from = o.Copies.Count == 0 ? "" : $"            var from = await context.Set<{product}>().AsNoTracking().FirstAsync(x => x.{N(s.ProductKey)} == line.{N(s.ItemProduct)});\n";
+            string from = o.Copies.Count == 0 ? "" : $"            var from = await context.Set<{product}>().AsNoTracking().FirstAsync(x => x.{N(s.ProductKey)} == {Pk($"line.{N(s.ItemProduct)}")});\n";
             string lineCheck = RowShapeWriter.HasSaveCheck(o.Line, project)
                 ? $"            if (await {o.Line.TableName}Shape.CheckSaveAsync(context, row, true) is {{ }} refused)\n                return refused;\n" : "";
+            // a custom line has no product: its order line carries the name and a note that it needs a price
+            string customLine = "";
+            if (custom is not null && s.CustomOrder is { } onLine)
+            {
+                var set = new List<string>
+                {
+                    $"{N(o.LineOrder)} = order.{N(o.Key)}", $"{N(o.LineQuantity)} = ({o.LineQuantity.CSharpBase()})line.{N(s.Quantity)}", $"{N(o.LinePrice)} = ({o.LinePrice.CSharpBase()})0",
+                    $"{N(onLine.Name)} = line.{N(custom.Name)}",
+                };
+                if (onLine.Maker is not null && custom.Maker is not null)
+                    set.Add($"{N(onLine.Maker)} = line.{N(custom.Maker)}");
+                if (onLine.Note is not null)
+                    set.Add($"{N(onLine.Note)} = (\"{CartWords.NeedsPrice} \" + {(custom.Note is null ? "\"\"" : $"line.{N(custom.Note)}")}).Trim()");
+                if (onLine.Image is not null && custom.Image is not null)
+                    set.Add($"{N(onLine.Image)} = line.{N(custom.Image)}");
+                if (o.LineTenant is not null)
+                    set.Add($"{N(o.LineTenant)} = context.CurrentTenantId!.Value");
+                set.AddRange(o.Copies.Where(c => !c.Target.IsNullable && c.Target.IsStringColumn).Select(c => $"{N(c.Target)} = line.{N(custom.Name)} ?? \"\""));
+                customLine = $"            if (line.{N(s.ItemProduct)} is null)\n            {{\n                var customRow = new {o.Line.TableName} {{ {string.Join(", ", set)} }};\n"
+                    + (lineCheck.Length == 0 ? "" : $"                if (await {o.Line.TableName}Shape.CheckSaveAsync(context, customRow, true) is {{ }} refusedCustom)\n                    return refusedCustom;\n")
+                    + $"                context.Set<{o.Line.TableName}>().Add(customRow);\n                await context.SaveChangesAsync();\n                continue;\n            }}\n";
+            }
             string cartCheck = RowShapeWriter.HasSaveCheck(s.Item, project)
                 ? $"        foreach (var line in lines)\n        {{\n            if (await {item}Shape.CheckSaveAsync(context, line, true) is {{ }} refusedLine)\n                return refusedLine;\n        }}\n" : "";
             string link = s.Order is null ? "" : $".SetProperty(x => x.{N(s.Order)}, order.{N(o.Key)})";
@@ -988,7 +1336,7 @@ public static class CartRoutes
         bool changed = false;
         foreach (var line in lines)
         {
-{{(s.ProductOwner is null && s.ProductThrough is null ? "" : $"            if (!await (await ProductsAsync(context, http)).AnyAsync(x => x.{N(s.ProductKey)} == line.{N(s.ItemProduct)}))\n                return Invalid(\"{CartWords.NoProduct}\");\n")}}            if (await PriceAsync(context, http, cart, line.{{N(s.ItemProduct)}}, (decimal)line.{{N(s.Quantity)}}) is not { } price)
+{{(custom is null ? "" : $"            if (line.{N(s.ItemProduct)} is null)\n                continue;\n")}}{{(s.ProductOwner is null && s.ProductThrough is null ? "" : $"            if (!await (await ProductsAsync(context, http)).AnyAsync(x => x.{N(s.ProductKey)} == {Pk($"line.{N(s.ItemProduct)}")}))\n                return Invalid(\"{CartWords.NoProduct}\");\n")}}            if (await PriceAsync(context, http, cart, {{Pk($"line.{N(s.ItemProduct)}")}}, (decimal)line.{{N(s.Quantity)}}) is not { } price)
                 return Invalid("{{CartWords.NoPrice}}");
             if ((decimal)line.{{N(s.UnitPrice)}} != price)
             {
@@ -1011,7 +1359,7 @@ public static class CartRoutes
         await context.SaveChangesAsync();
         foreach (var line in lines)
         {
-{{from}}            var row = new {{o.Line.TableName}} { {{string.Join(", ", lineSet)}} };
+{{customLine}}{{from}}            var row = new {{o.Line.TableName}} { {{string.Join(", ", lineSet)}} };
 {{lineCheck}}            context.Set<{{o.Line.TableName}}>().Add(row);
             await context.SaveChangesAsync();
         }

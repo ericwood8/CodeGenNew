@@ -5,6 +5,7 @@
 <#@ import namespace="System.Text" #>
 <#@ import namespace="System.Collections.Generic" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Catalog" #>
 <#
     // ==========================================================================================
     // PROJECT SETTINGS - the lines to change to use this template in your own project (folders).
@@ -24,6 +25,8 @@
     // Full notes: Docs/TemplateNotes/TS_Screens_v1.md
 
     var screens = Database.ScreenTables(Project, "Angular");
+    var viewPlans = CatalogViewPlan.All(screens, Project).ToList();   // ProductPage: the own screen of a product
+    var home = CatalogHomeView.For(screens, Project);   // StorefrontHome: the home and the manufacturers page
     var odataScreens = ODataPlan.AngularScreenTables(Database, Project);
     foreach (string name in Database.UnknownScreens(Project))
         Error($"The Screens setting lists '{name}', which is not a table of the database with a single-column primary key.");
@@ -81,6 +84,12 @@
         Line($"import {{ ScreenWithStripComponent }} from './{componentsFolder}/screen-with-strip/screen-with-strip.component';");
     foreach (var t in screens.Where(t => !Replaced(t)))
         Line($"import {{ {ClassName(t)} }} from './{componentsFolder}/{FileStem(t)}/{FileStem(t)}.component';");
+    foreach (var view in viewPlans)
+        Line($"import {{ {CatalogViewAngular.Class(view)} }} from './{componentsFolder}/{CatalogViewAngular.Stem(view)}/{CatalogViewAngular.Stem(view)}.component';");
+    if (home is { HasHome: true })
+        Line($"import {{ {CatalogHomeAngular.HomeClass} }} from './{componentsFolder}/{CatalogHomeAngular.HomeStem}/{CatalogHomeAngular.HomeStem}.component';");
+    if (home is { Manufacturers: true })
+        Line($"import {{ {CatalogHomeAngular.ManufacturersClass} }} from './{componentsFolder}/{CatalogHomeAngular.ManufacturersStem}/{CatalogHomeAngular.ManufacturersStem}.component';");
     foreach (var t in junctions)
         Line($"import {{ {JunctionPlan.AngularClass(t.TableName)} }} from './{componentsFolder}/{JunctionPlan.AngularStem(t.TableName)}/{JunctionPlan.AngularStem(t.TableName)}.component';");
     if (membersScreen)
@@ -98,6 +107,8 @@
     if (cart is not null)
     {
         Line($"import {{ ShoppingCartComponent }} from './{componentsFolder}/shopping-cart/shopping-cart.component';");
+        if (cart.HasQuickPage)
+            Line($"import {{ QuickOrderComponent }} from './{componentsFolder}/quick-order/quick-order.component';");
         if (cart.HasVisitors)
             Line($"import {{ ShopComponent }} from './{componentsFolder}/shop/shop.component';");
         if (screens.Any(HasBar))
@@ -110,12 +121,18 @@
     if (missingChildren.Count > 0)
         Line("// WARNING: these child tables are linked from a master-detail screen but have no screen of their own: " + string.Join(", ", missingChildren) + ".");
     Line("export const screens = [");
+    if (home is { HasHome: true })
+        Line($"  {{ path: '{CatalogHomeView.HomePath}', label: '{CatalogHomeView.HomeLabel}', component: {CatalogHomeAngular.HomeClass} }},");
+    if (home is { Manufacturers: true })
+        Line($"  {{ path: '{CatalogHomeView.ManufacturersPath}', label: '{CatalogHomeView.ManufacturersLabel}', component: {CatalogHomeAngular.ManufacturersClass} }},");
     if (Project.Dashboard)
         Line("  { path: 'dashboard', label: 'Dashboard', component: DashboardComponent },");
     if (approvals)
         Line($"  {{ path: 'approvals', label: '{ApprovalWords.Title}', component: ApprovalsComponent }},");
     if (cart is not null)
         Line($"  {{ path: '{CartScreens.Path}', label: '{CartScreens.Title}', component: ShoppingCartComponent }},");
+    if (cart is { HasQuickPage: true })
+        Line($"  {{ path: '{CartScreens.QuickPath}', label: '{CartScreens.QuickTitle}', component: QuickOrderComponent }},");
     foreach (var t in screens)
         if (Replaced(t))
             Line($"  {{ path: '{ScreenNames.Route(t.TableName)}', label: '{ScreenNames.Label(t.TableName)}', {ODataLoad(t)}{RolesOf(t)}{FeatureOf(t)} }},");
@@ -185,6 +202,15 @@
         string routeGuard = !auth ? "" : anyRoles ? ", canActivate: [canRead], data: { " + roles + " }" : ", canActivate: [authGuard]";
         string target = Replaced(t) ? ODataLoad(t).Replace("load:", "loadComponent:") : "component: " + ClassName(t);
         Line($"  {{ path: '{ScreenNames.Route(t.TableName)}/{ManufacturerNumberScreens.AddressSegment}/:manufacturer/:number', {target}{routeGuard} }},");
+    }
+    // ProductPage: <screen>/p/<manufacturer>/<catalog number>, or <screen>/p/<key>
+    foreach (var view in viewPlans)
+    {
+        string roles = ScreenMenu.RolesOf(Project, view.Table) is { Count: > 0 } list ? "roles: [" + WriteRolePlan.Literal(list, (char)39) + "]" : "";
+        string routeGuard = !auth ? "" : anyRoles ? ", canActivate: [canRead], data: { " + roles + " }" : ", canActivate: [authGuard]";
+        if (view.ByNumber)
+            Line($"  {{ path: '{view.Route}/{CatalogViewPlan.Segment}/:manufacturer/:number', component: {CatalogViewAngular.Class(view)}{routeGuard} }},");
+        Line($"  {{ path: '{view.Route}/{CatalogViewPlan.Segment}/:id', component: {CatalogViewAngular.Class(view)}{routeGuard} }},");
     }
     Line("];");
     Line($"@@@FILE {componentsFolder}/about/about.component.ts@@@");

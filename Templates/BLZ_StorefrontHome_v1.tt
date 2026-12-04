@@ -1,0 +1,39 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Catalog" #>
+<#
+    // ==========================================================================================
+    // Generates: Components/StorefrontMenu.razor (the Products menu of the navigation), Pages/StorefrontHome.razor and Pages/StorefrontManufacturers.razor of StorefrontHome   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with StorefrontHome; BlazorMenu lists the pages and BLZ_Screens draws the menu in the navigation.
+    // ==========================================================================================
+    string ns = BlazorNames.Namespace(Project);
+    var v = CatalogHomeView.For(Database.ScreenTables(Project, "Blazor"), Project);
+    if (v is not null)
+    {
+        var roles = ScreenMenu.RolesOf(Project, v.Table);
+        if (v.Menu)
+        {
+#>
+@@@FILE Components/<#= CatalogHomeBlazor.MenuClass #>.razor@@@
+<#= CatalogHomeBlazor.Menu(v, ns) #>
+<#
+        }
+        if (v.HasHome)
+        {
+#>
+@@@FILE Pages/<#= CatalogHomeBlazor.HomeClass #>.razor@@@
+<#= CatalogHomeBlazor.Home(v, ns, Project.Auth, roles) #>
+<#
+        }
+        if (v.Manufacturers)
+        {
+#>
+@@@FILE Pages/<#= CatalogHomeBlazor.ManufacturersClass #>.razor@@@
+<#= CatalogHomeBlazor.Manufacturers(v, ns, Project.Auth, roles) #>
+<#
+        }
+    }
+#>

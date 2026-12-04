@@ -5,6 +5,7 @@
 <#@ import namespace="System.Collections.Generic" #>
 <#@ import namespace="System.Text" #>
 <#@ import namespace="CodeGenNew.Core.Shipping" #>
+<#@ import namespace="CodeGenNew.Core.Quoting" #>
 <#@ import namespace="CodeGenNew.Core.Totals" #>
 <#@ import namespace="CodeGenNew.Core.References" #>
 <#@ import namespace="CodeGenNew.Core" #>
@@ -67,6 +68,9 @@
     // ShipmentTables: a save is checked against the ordered quantities and writes the order's status in the same transaction
     var shipmentShapes = ShipmentPlan.All(Database, Project).ToList();
     bool shipments = shipmentShapes.Count > 0;
+    // QuoteTables and RfqTables: an accepted or superseded quote and its lines are not written, and neither status is set by hand
+    var quoteShapes = QuotePlan.All(Database, Project).ToList();
+    bool quoting = quoteShapes.Count > 0;
     // PackingTables: a save is checked against the packing rules before anything is written
     var packingShapes = CodeGenNew.Core.Packing.PackingPlan.All(Database, Project).ToList();
     bool packing = packingShapes.Count > 0;
@@ -79,12 +83,14 @@
     var traceUnitLines = CodeGenNew.Core.Units.UnitPlan.AllLines(Database, Project).ToList();
     bool tracing = traceLots.Any(l => l.Serial is not null) || traceIdentifiers.Count > 0 || traceRelations.Count > 0 || traceUnits.Count > 0 || traceUnitLines.Count > 0;
     bool transacts = totals || shipments;
-    bool wraps = totals || shipments || packing || tracing;
+    bool wraps = totals || shipments || packing || tracing || quoting;
     void TotalsStart(bool asynchronous)
     {
         string wait = asynchronous ? "await " : "";
         if (tracing)   // first: a line stated in a unit gets its quantity of the base unit before the packing and shipping rules read it
             Line(asynchronous ? "        await Tracing.CheckAsync(this, cancellationToken);" : "        Tracing.Check(this);");
+        if (quoting)
+            Line(asynchronous ? "        await Quoting.CheckAsync(this, cancellationToken);" : "        Quoting.Check(this);");
         if (packing)
             Line(asynchronous ? "        await Packing.CheckAsync(this, cancellationToken);" : "        Packing.Check(this);");
         if (!transacts)
@@ -538,6 +544,8 @@
         Line(DocumentTotalsWriter.Context(totalsShapes, contextType).TrimEnd('\n'));
     if (shipments)
         Line(ShipmentWriter.Context(shipmentShapes, contextType, Project).TrimEnd('\n'));
+    if (quoting)
+        Line(QuoteWriter.Context(quoteShapes, contextType).TrimEnd('\n'));
     if (packing)
         Line(CodeGenNew.Core.Packing.PackingWriter.Context(packingShapes, contextType).TrimEnd('\n'));
     if (traceLots.Count > 0 || traceIdentifiers.Count > 0 || traceRelations.Count > 0 || traceClassifies.Count > 0 || traceUnits.Count > 0 || traceUnitLines.Count > 0)

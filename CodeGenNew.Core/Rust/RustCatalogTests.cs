@@ -13,12 +13,20 @@ public static class RustCatalogTests
         var plan = CatalogTestPlan.For(database, project)!;
         string numberSet = plan.NumberJson is null ? "" : $"        if let Some(number) = number {{\n            row[{RustNames.Str(plan.NumberJson)}] = json!(number);\n        }}\n";
         string text = plan.NumberJson is null ? Text : Text + RangeText;
+        if (project.FacetCompare)
+            text += CompareText + (plan.Shape.Key.IsIntegerColumn ? CompareKeyText : "");
+        if (project.FacetListControls)
+            text += ControlsText;
+        if (project.ProductPage)
+            text += PageText;
+        if (Suggest.SuggestPlan.For(plan.Shape.Product, project, database) is not null)
+            text += SuggestText;
         var names = new (string, string)[]
         {
             ("§NUMBERSET", numberSet),
             ("§PRODUCTROUTE", RustNames.Str(plan.ProductRoute)), ("§ATTRIBUTEROUTE", RustNames.Str(plan.AttributeRoute)), ("§PRODUCTBODY", plan.ProductBody), ("§ATTRIBUTEBODY", plan.AttributeBody),
             ("§UNIQUE", string.Join(", ", plan.UniqueJson.Select(RustNames.Str))), ("§KEYJSON", RustNames.Str(plan.KeyJson)), ("§TITLEJSON", RustNames.Str(plan.TitleJson)), ("§PRODUCTCOLUMN", RustNames.Str(plan.ProductColumnJson)),
-            ("§NAMEJSON", RustNames.Str(plan.NameJson)), ("§VALUEJSON", RustNames.Str(plan.ValueJson)), ("§T_FILTER", CatalogWords.BadFilterType), ("§T_PAGE", CatalogWords.BadPageType),
+            ("§NAMEJSON", RustNames.Str(plan.NameJson)), ("§VALUEJSON", RustNames.Str(plan.ValueJson)), ("§T_FILTER", CatalogWords.BadFilterType), ("§T_PAGE", CatalogWords.BadPageType), ("§MISSINGKEY", plan.Shape.Key.IsIntegerColumn ? "2147483646" : "zz-no-such-product"), ("§T_COMPARE", CatalogWords.BadCompareType), ("§T_SORT", CatalogWords.BadSortType),
         };
         return TemplateText.FillAll(text, names) + "\n";
     }
@@ -145,6 +153,139 @@ async fn a_bad_filter_and_a_bad_page_are_refused() {
     let page = ask(&api, "narrow", "page=0").await;
     assert_eq!(page.status, StatusCode::BAD_REQUEST, "{}", page.body);
     assert!(page.json()["type"].as_str().unwrap_or("").ends_with("§T_PAGE"), "{}", page.body);
+}
+"""";
+
+    private const string CompareText = """"
+
+fn plain(value: &Value) -> String {
+    value.as_str().map(str::to_string).unwrap_or_else(|| value.to_string())
+}
+
+#[tokio::test]
+async fn compare_puts_the_products_side_by_side_by_their_attributes() {
+    let Some(api) = Client::start().await else { return };
+    let token = token();
+    let first = product(&api, &token, "a", &[("Material", "Copper", None), ("Color", "Red", None)]).await;
+    let second = product(&api, &token, "b", &[("Material", "Copper", None), ("Color", "Blue", None), ("Size", "Big", None)]).await;
+    let answer = ask(&api, "compare", &format!("ids={},{}", plain(&first), plain(&second))).await.json();
+    let ids: Vec<Value> = answer["products"].as_array().unwrap().iter().map(|item| item["id"].clone()).collect();
+    assert_eq!(ids, vec![first.clone(), second.clone()], "{answer}");
+    let rows = answer["attributes"].as_array().unwrap();
+    let names: Vec<&str> = rows.iter().map(|row| row["name"].as_str().unwrap()).collect();
+    assert_eq!(names, vec!["Color", "Material", "Size"]);
+    assert_eq!(rows[0], json!({ "name": "Color", "values": ["Red", "Blue"], "differs": true }));
+    assert_eq!(rows[1]["values"], json!(["Copper", "Copper"]));
+    assert_eq!(rows[1]["differs"], json!(false));
+    assert_eq!(rows[2]["values"], json!([null, "Big"]));
+    let flipped = ask(&api, "compare", &format!("ids={}&ids={}", plain(&second), plain(&first))).await.json();
+    let order: Vec<Value> = flipped["products"].as_array().unwrap().iter().map(|item| item["id"].clone()).collect();
+    assert_eq!(order, vec![second, first], "the products keep the order asked");
+}
+
+#[tokio::test]
+async fn compare_refuses_too_few_and_too_many_products() {
+    let Some(api) = Client::start().await else { return };
+    let token = token();
+    let mut keys = Vec::new();
+    for n in 0..7 {
+        keys.push(plain(&product(&api, &token, &n.to_string(), &[("Material", "Copper", None)]).await));
+    }
+    for ids in [keys[0].clone(), keys.join(","), String::new()] {
+        let bad = ask(&api, "compare", &format!("ids={ids}")).await;
+        assert_eq!(bad.status, StatusCode::BAD_REQUEST, "{}", bad.body);
+        assert!(bad.json()["type"].as_str().unwrap_or("").ends_with("§T_COMPARE"), "{}", bad.body);
+    }
+}
+"""";
+
+    private const string PageText = """"
+
+#[tokio::test]
+async fn the_page_answers_the_product_and_one_row_for_each_attribute() {
+    let Some(api) = Client::start().await else { return };
+    let token = token();
+    let key = product(&api, &token, "page", &[("Material", "Copper", None), ("Color", "Red", None)]).await;
+    let text = key.as_str().map(str::to_string).unwrap_or_else(|| key.to_string());
+    let answer = ask(&api, &format!("{text}/page"), "").await.json();
+    assert_eq!(answer["product"]["id"], key, "{answer}");
+    assert!(answer["product"]["title"].as_str().unwrap_or("").starts_with(&token), "{answer}");
+    let names: Vec<&str> = answer["attributes"].as_array().unwrap().iter().map(|row| row["name"].as_str().unwrap()).collect();
+    assert_eq!(names, vec!["Color", "Material"]);
+    assert_eq!(answer["attributes"][1]["values"], json!(["Copper"]));
+    assert!(answer["trail"].is_array());
+}
+
+#[tokio::test]
+async fn the_page_of_a_product_that_does_not_exist_is_not_found() {
+    let Some(api) = Client::start().await else { return };
+    let missing = ask(&api, "§MISSINGKEY/page", "").await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND, "{}", missing.body);
+}
+"""";
+
+    private const string CompareKeyText = """"
+
+#[tokio::test]
+async fn compare_refuses_a_key_that_is_not_a_number() {
+    let Some(api) = Client::start().await else { return };
+    let token = token();
+    let key = plain(&product(&api, &token, "a", &[("Material", "Copper", None)]).await);
+    let bad = ask(&api, "compare", &format!("ids={key},abc")).await;
+    assert_eq!(bad.status, StatusCode::BAD_REQUEST, "{}", bad.body);
+    assert!(bad.json()["type"].as_str().unwrap_or("").ends_with("§T_COMPARE"), "{}", bad.body);
+}
+"""";
+
+    private const string ControlsText = """"
+
+#[tokio::test]
+async fn narrow_sorts_by_the_title_and_refuses_another_sort() {
+    let Some(api) = Client::start().await else { return };
+    let token = token();
+    for text in ["b", "c", "a"] {
+        product(&api, &token, text, &[("Material", "Copper", None)]).await;
+    }
+    let by_name = ask(&api, "narrow", &format!("q={token}&sort=name")).await.json();
+    let titles: Vec<String> = by_name["items"].as_array().unwrap().iter().map(|item| item["title"].as_str().unwrap().to_string()).collect();
+    let mut sorted = titles.clone();
+    sorted.sort();
+    assert_eq!(titles.len(), 3);
+    assert_eq!(titles, sorted);
+    let plain_ids = ask(&api, "narrow", &format!("q={token}")).await.json()["items"].clone();
+    assert_eq!(ask(&api, "narrow", &format!("q={token}&sort=relevance")).await.json()["items"], plain_ids);
+    let bad = ask(&api, "narrow", &format!("q={token}&sort=price")).await;
+    assert_eq!(bad.status, StatusCode::BAD_REQUEST, "{}", bad.body);
+    assert!(bad.json()["type"].as_str().unwrap_or("").ends_with("§T_SORT"), "{}", bad.body);
+}
+
+#[tokio::test]
+async fn a_facet_shows_all_its_values_and_can_be_searched() {
+    let Some(api) = Client::start().await else { return };
+    let token = token();
+    for n in 0..14 {
+        product(&api, &token, &n.to_string(), &[("Size", &format!("S{n:02}"), None)]).await;
+    }
+    let size = |answer: &Value| counts(answer).get("Size").map(|values| values.keys().cloned().collect::<Vec<_>>()).unwrap_or_default();
+    assert_eq!(size(&facets(&api, &token, "&maxValues=5").await).len(), 5);
+    assert_eq!(size(&facets(&api, &token, "&maxValues=5&all=Size").await).len(), 14);
+    assert_eq!(size(&facets(&api, &token, "&facetSearch=Size:s1").await), vec!["S10", "S11", "S12", "S13"]);
+    let bad = ask(&api, "facets", &format!("q={token}&facetSearch=nothing")).await;
+    assert_eq!(bad.status, StatusCode::BAD_REQUEST, "{}", bad.body);
+    assert!(bad.json()["type"].as_str().unwrap_or("").ends_with("§T_FILTER"), "{}", bad.body);
+}
+"""";
+
+    private const string SuggestText = """"
+
+#[tokio::test]
+async fn suggest_offers_the_products_whose_title_has_the_term() {
+    let Some(api) = Client::start().await else { return };
+    let token = token();
+    let key = product(&api, &token, "zebra crossing", &[]).await;
+    let found = ask(&api, "suggest", &format!("term={token}")).await.json();
+    assert!(found["products"].as_array().unwrap().iter().any(|item| item["id"] == key), "{found}");
+    assert_eq!(ask(&api, "suggest", "term=%20").await.json(), json!({ "products": [], "categories": [], "manufacturers": [] }));
 }
 """";
 

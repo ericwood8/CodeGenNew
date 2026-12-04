@@ -182,6 +182,7 @@ public sealed record CartTestPlan(CartShape Shape, string BuyerRoute, string Buy
         text = text.Replace("\r\n", "\n") + "\n";   // so a block closed on the last line is found
         text = Block(Block(Block(Block(text, "ORDERS", HasOrders), "HOLDS", LedgerRoute is not null), "GUESTS", HasGuests && HiddenText is null), "HIDDEN", HasGuests && HiddenText is not null);
         text = Block(Block(Block(Block(text, "PRICES", Prices is not null), "SETTLE", Settle is not null && LedgerRoute is not null), "PARENTS", Parents.Count > 0), "NOPARENTS", Parents.Count == 0);
+        text = Block(Block(text, "CUSTOM", Shape.Custom is not null), "NOCUSTOM", Shape.Custom is null);
         return Block(Block(Block(Block(text, "TENANT", Tenanted), "OWNER", NeedsOwner), "CURRENCY", Shape.Currency is not null), "NOCURRENCY", Shape.Currency is null).TrimEnd('\n');
     }
 }

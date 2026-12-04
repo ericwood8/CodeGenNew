@@ -244,6 +244,8 @@
             foreach (string line in PaymentScreens.AngularServiceLines("apiUrl")) L(line);
         if (PaymentScreens.HasPaidBox(Model, Project))
             foreach (string line in PaymentScreens.AngularServiceLines("apiUrl", PaymentScreens.Paid)) L(line);
+        if (CodeGenNew.Core.Quoting.QuoteScreens.Of(Model, Project) is { } quoteService)
+            foreach (string line in CodeGenNew.Core.Quoting.QuoteScreens.AngularServiceLines(quoteService, "apiUrl")) L(line);
         if (CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project))
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.AngularServiceLines("apiUrl")) L(line);
         if (CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project))
@@ -253,7 +255,9 @@
         if (StockScreens.HasBox(Model, Project))
             foreach (string line in StockScreens.AngularServiceLines("apiUrl", StockScreens.Placed(Model, Project))) L(line);
         if (CatalogScreens.HasBox(Model, Project))
-            foreach (string line in CatalogScreens.AngularServiceLines("apiUrl")) L(line);
+            foreach (string line in CatalogScreens.AngularServiceLines("apiUrl", Project.FacetCompare, CatalogScreens.Controls(Model, Project))) L(line);
+        if (SuggestScreens.HasBox(Model, Project))
+            foreach (string line in SuggestScreens.AngularServiceLines("apiUrl")) L(line);
         if (TaxScreens.HasBox(Model, Project))
             foreach (string line in TaxScreens.AngularServiceLines("apiUrl")) L(line);
         if (AllowanceScreens.HasBox(Model, Project))

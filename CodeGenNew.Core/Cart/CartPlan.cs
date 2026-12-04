@@ -39,6 +39,13 @@ public sealed record CartPerson(TableModel Table, ColumnModel Name, ColumnModel 
 /// <summary> The tables an abandoned cart and its lines move to (the cart table's and the line table's names with <c>Archive</c>); <c>Copied</c> are the source columns each has. </summary>
 public sealed record CartArchiveShape(TableModel Cart, IReadOnlyList<(ColumnModel From, ColumnModel To)> Copied, ColumnModel? Stamp, TableModel Item, IReadOnlyList<(ColumnModel From, ColumnModel To)> ItemCopied, ColumnModel? ItemStamp);
 
+/// <summary> The columns that hold a custom line (<c>QuickOrderCustomLines</c>): a line with no product, named by the buyer. Each allows NULL. </summary>
+public sealed record CartCustomColumns(ColumnModel Name, ColumnModel? Maker, ColumnModel? Note, ColumnModel? Image)
+{
+    /// <summary> The most characters a column holds, or 0 when it has no limit. </summary>
+    public static int Limit(ColumnModel? column) => column is { CharacterLength: > 0 } ? column.CharacterLength : 0;
+}
+
 /// <summary> A cart, its lines and the products they name. <c>MatchColumns</c> are the product columns a pasted number is matched against. </summary>
 public sealed record CartShape(TableModel Cart, ColumnModel Key, ColumnModel Buyer, TableModel BuyerTable, ColumnModel BuyerKey, ColumnModel? BuyerName,
     ColumnModel Status, ColumnModel? Currency, ColumnModel? Created, ColumnModel? Touched, ColumnModel? Order,
@@ -53,6 +60,18 @@ public sealed record CartShape(TableModel Cart, ColumnModel Key, ColumnModel Buy
     public ColumnModel? Session { get; init; }
 
     public CartPerson? Person { get; init; }
+
+    /// <summary> The custom line columns of the cart item table; null unless <c>QuickOrderCustomLines</c>. </summary>
+    public CartCustomColumns? Custom { get; init; }
+
+    /// <summary> The same columns of the order line table, when the cart is checked out. </summary>
+    public CartCustomColumns? CustomOrder { get; init; }
+
+    /// <summary> The buyer's note on a line (<c>CartItemNoteColumn</c>): a text column of the cart item table that allows NULL. </summary>
+    public ColumnModel? Note { get; init; }
+
+    /// <summary> The order line column of the same name, which a checkout copies the note to. </summary>
+    public ColumnModel? NoteOrder { get; init; }
     public CartArchiveShape? Archive { get; init; }
     public ColumnModel? Tenant { get; init; }
     public ColumnModel? ItemTenant { get; init; }
@@ -135,6 +154,30 @@ public static class CartWords
     public const string NoMatch = "No product has this number.";
     public const string ManyMatches = "More than one product has this number.";
 
+    /// <summary> With <c>QuickOrderChoices</c>: the most candidates a held line lists. </summary>
+    public const int ChoiceLimit = 10;
+
+    // with QuickOrderCustomLines: a line that matches no product is kept under the name the buyer typed
+    public const string CustomRoute = "custom";
+    public const string CustomMaker = "MISC";
+    public const string CustomNote = "TBD";
+    public const string NeedsPrice = "Needs a price.";
+    public const string NoLine = "There is no such line.";
+    public const string NoCustomName = "Give the product a name.";
+
+    // with QuickOrderExcel: the template to fill in and the file that comes back
+    public const string TemplateRoute = "quick-order/template";
+    public const string UploadRoute = "upload";
+    public const string TemplateFile = "quick-order.xlsx";
+    public const string TemplateSheet = "Quick order";
+    public const string TemplateNumber = "Catalog number";
+    public const string TemplateQuantity = "Quantity";
+    public const string TemplateUnit = "Unit";
+    public const string XlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    public const string NeedsFile = "Send an .xlsx file.";
+    public const string NotXlsx = "The file is not an .xlsx workbook.";
+    public const string TooBig = "The file is larger than the limit.";
+
     public const string Open = "open";
     public const string Converted = "converted";
     public const string Abandoned = "abandoned";
@@ -144,6 +187,13 @@ public static class CartWords
     public const string OpenRoute = "open";
     public const string ViewRoute = "view";
     public const string ProductsRoute = "products";
+    /// <summary> The last segment of the route that writes a line's note: <c>PUT {id}/products/{product}/note</c>. </summary>
+    public const string NoteRoute = "note";
+    /// <summary> <c>GET {id}/count</c>: how many lines and how much quantity a cart holds. </summary>
+    public const string CountRoute = "count";
+    /// <summary> <c>POST {id}/products/{product}/save-for-later</c>: the line moves into the buyer's saved list of this name. </summary>
+    public const string SaveRoute = "save-for-later";
+    public const string SavedListName = "Saved for later";
     public const string ByMakerRoute = "by-manufacturer";
     public const string QuickRoute = "quick-order";
     public const string ReorderRoute = "reorder";
@@ -165,19 +215,19 @@ public static class CartPlan
     public const int DefaultHoldDays = 7;
     private static readonly string[] SessionNames = ["SessionKey", "SessionToken", "SessionHash"];
 
-    private static readonly string[] StatusNames = ["Status", "CartStatus", "State"];
-    private static readonly string[] CurrencyNames = ["CurrencyCode", "Currency"];
+    internal static readonly string[] StatusNames = ["Status", "CartStatus", "State"];
+    internal static readonly string[] CurrencyNames = ["CurrencyCode", "Currency"];
     private static readonly string[] CreatedNames = ["CreatedOn", "CreatedAt", "Created"];
     private static readonly string[] TouchedNames = ["LastTouchedOn", "UpdatedOn", "UpdatedAt", "ModifiedOn"];
-    private static readonly string[] QuantityNames = ["Quantity", "Qty"];
-    private static readonly string[] UnitPriceNames = ["UnitPrice", "Price", "ItemPrice"];
+    internal static readonly string[] QuantityNames = ["Quantity", "Qty"];
+    internal static readonly string[] UnitPriceNames = ["UnitPrice", "Price", "ItemPrice"];
     private static readonly string[] AddedNames = ["AddedOn", "AddedAt", "CreatedOn"];
     private static readonly string[] ProductPriceNames = ["ListPrice", "UnitPrice", "Price", "SellPrice"];
     private static readonly string[] NumberNames = ["ItemNumber", "Sku", "ProductNumber", "PartNumber", "CatalogNumber", "Number", "ProductCode", "ItemCode", "Upc", "AlternatePartNumber", "Barcode", "Gtin", "Ean"];
     private static readonly string[] DescriptionNames = ["Description", "ItemDescription", "ProductName", "Name", "Title"];
     private static readonly string[] BuyerNames = ["Name", "CustomerName", "CompanyName", "Title"];
-    private static readonly string[] TotalNames = ["Total", "TotalAmount", "OrderTotal"];
-    private static readonly string[] PlacedNames = ["PlacedOn", "OrderDate", "OrderedOn", "PlacedAt"];
+    internal static readonly string[] TotalNames = ["Total", "TotalAmount", "OrderTotal"];
+    internal static readonly string[] PlacedNames = ["PlacedOn", "OrderDate", "OrderedOn", "PlacedAt"];
 
     public static bool IsListed(ProjectSettings project) => project.CartTable.Length > 0;
 
@@ -200,22 +250,22 @@ public static class CartPlan
         return problems;
     }
 
-    private static TableModel? Table(DatabaseModel database, string name) => database.Tables.FirstOrDefault(t => t.TableName.EqualsIgnoreCase(name));
+    internal static TableModel? Table(DatabaseModel database, string name) => database.Tables.FirstOrDefault(t => t.TableName.EqualsIgnoreCase(name));
 
-    private static ColumnModel? Named(TableModel table, string[] names, Func<ColumnModel, bool> fits) =>
+    internal static ColumnModel? Named(TableModel table, string[] names, Func<ColumnModel, bool> fits) =>
         names.Select(n => table.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(n) && fits(c))).FirstOrDefault(c => c is not null);
 
     // the one single-column foreign key of a table to another table
-    private static ColumnModel? KeyTo(TableModel from, TableModel to) =>
+    internal static ColumnModel? KeyTo(TableModel from, TableModel to) =>
         from.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && f.ReferencedTable.EqualsIgnoreCase(to.TableName))
             .Select(f => from.FindColumn(f.ReferencingColumns[0])).FirstOrDefault(c => c is not null);
 
-    private static ColumnModel? SingleKey(TableModel table) => table.PrimaryKeyColumns is [{ IsIntegerColumn: true } key] ? key : null;
+    internal static ColumnModel? SingleKey(TableModel table) => table.PrimaryKeyColumns is [{ IsIntegerColumn: true } key] ? key : null;
 
-    private static bool IsAmount(ColumnModel c) => (c.IsIntegerColumn || c.IsNumericColumn || c.SqlType is System.Data.SqlDbType.Money or System.Data.SqlDbType.SmallMoney) && !c.IsPrimaryKey;
+    internal static bool IsAmount(ColumnModel c) => (c.IsIntegerColumn || c.IsNumericColumn || c.SqlType is System.Data.SqlDbType.Money or System.Data.SqlDbType.SmallMoney) && !c.IsPrimaryKey;
 
     // a column an insert must give a value: not null, not an identity, no default and not computed
-    private static bool MustFill(ColumnModel c) => !c.IsNullable && !c.IsIdentity && !c.IsComputed && c.DatabaseDefaultSql is null;
+    internal static bool MustFill(ColumnModel c) => !c.IsNullable && !c.IsIdentity && !c.IsComputed && c.DatabaseDefaultSql is null;
 
     private static string? Unfilled(TableModel table, IEnumerable<ColumnModel?> written)
     {
@@ -281,7 +331,7 @@ public static class CartPlan
     }
 
     // "placed", unless the table's checks name the status values and leave it out: then the column's default
-    private static string StatusWhenPlaced(TableModel order, ColumnModel status)
+    internal static string StatusWhenPlaced(TableModel order, ColumnModel status)
     {
         var checks = order.CheckConstraints.Where(c => c.Definition.Contains(status.DbName, StringComparison.OrdinalIgnoreCase)).ToList();
         if (checks.Count == 0 || checks.Any(c => c.Definition.Contains("'" + CartWords.Placed + "'", StringComparison.OrdinalIgnoreCase)))
@@ -340,6 +390,26 @@ public static class CartPlan
             return Fail($"CartItemTable: {item.TableName} needs a foreign key to {cart.TableName}, one foreign key to the products, Quantity and UnitPrice.", out problem);
         var added = Named(item, AddedNames, c => c.IsDateColumn);
 
+        CartCustomColumns? custom = null, customOrder = null;
+        if (project.QuickOrderCustomLines)
+        {
+            if (!itemProduct.IsNullable)
+                return Fail($"QuickOrderCustomLines: {item.TableName}.{itemProduct.Name} must allow NULL, because a custom line has no product.", out problem);
+            custom = CustomOf(item);
+            if (custom is null)
+                return Fail($"QuickOrderCustomLines: {item.TableName} needs a text column CustomName that allows NULL (and may have CustomManufacturer, CustomNote and CustomImage).", out problem);
+            if (UnitsOf(item, product, project, database) is not null || ArchiveOf(database, cart, key, item, itemCart) is not null)
+                return Fail("QuickOrderCustomLines cannot be used with UnitLineTables on the cart lines or with the archive tables of the cart.", out problem);
+        }
+
+        ColumnModel? note = null, noteOrder = null;
+        if (project.CartItemNoteColumn.Length > 0)
+        {
+            note = item.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(project.CartItemNoteColumn) && c.IsStringColumn && c.IsNullable);
+            if (note is null)
+                return Fail($"CartItemNoteColumn: {item.TableName} needs a text column {project.CartItemNoteColumn} that allows NULL.", out problem);
+        }
+
         var number = Named(product, NumberNames, c => c.IsStringColumn);
         var description = Named(product, DescriptionNames, c => c.IsStringColumn && c != number);
         var price = Named(product, ProductPriceNames, IsAmount);
@@ -385,7 +455,7 @@ public static class CartPlan
 
         if (Unfilled(cart, [buyer, status, currency, created, touched, cartOwner, cartTenant, session]) is { } cartMissing)
             return Fail($"CartTable: {cartMissing}.", out problem);
-        if (Unfilled(item, [itemCart, itemProduct, quantity, unitPrice, added, itemTenant]) is { } itemMissing)
+        if (Unfilled(item, [itemCart, itemProduct, quantity, unitPrice, added, itemTenant, custom?.Name, custom?.Maker, custom?.Note, custom?.Image, note]) is { } itemMissing)
             return Fail($"CartItemTable: {itemMissing}.", out problem);
 
         CartOrderShape? orders = null;
@@ -405,7 +475,9 @@ public static class CartPlan
             var orderCurrency = Named(orderTable, CurrencyNames, c => c.IsStringColumn);
             var total = Named(orderTable, TotalNames, IsAmount);
             var placedOn = Named(orderTable, PlacedNames, c => c.IsDateColumn);
-            var written = new[] { lineOrder, lineProduct, lineQuantity, linePrice, TenantOf(lineTable!, project) }.OfType<ColumnModel>().Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (note is not null)
+                noteOrder = lineTable!.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(note.Name) && c.IsStringColumn);
+            var written = new[] { lineOrder, lineProduct, lineQuantity, linePrice, TenantOf(lineTable!, project), noteOrder }.OfType<ColumnModel>().Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var copies = lineTable!.Columns.Where(c => !written.Contains(c.Name) && !c.IsPrimaryKey && !c.IsComputed)
                 .Select(c => (Target: c, Source: product.Columns.FirstOrDefault(p => p.Name.EqualsIgnoreCase(c.Name) && p.CSharpBase() == c.CSharpBase() && !p.IsPrimaryKey)))
                 .Where(pair => pair.Source is not null).Select(pair => (pair.Target, pair.Source!)).ToList();
@@ -424,7 +496,19 @@ public static class CartPlan
                 copies.RemoveAll(c => c.Item1.Name.EqualsIgnoreCase(copy.Target.Name));
                 copies.Add((copy.Target, copy.Source));
             }
-            if (Unfilled(lineTable, [lineOrder, lineProduct, lineQuantity, linePrice, lineTenant, .. copies.Select(c => c.Target), .. snapshot?.Owned ?? []]) is { } lineMissing)
+            if (custom is not null)
+            {
+                if (!lineProduct.IsNullable)
+                    return Fail($"QuickOrderCustomLines: {lineTable.TableName}.{lineProduct.Name} must allow NULL, because the order line of a custom line has no product.", out problem);
+                customOrder = CustomOf(lineTable);
+                if (customOrder is null)
+                    return Fail($"QuickOrderCustomLines: {lineTable.TableName} needs a text column CustomName that allows NULL (and may have CustomManufacturer, CustomNote and CustomImage).", out problem);
+                if (stock is not null)
+                    return Fail("QuickOrderCustomLines cannot be used with a checkout that holds stock (StockTables on the products).", out problem);
+                if (copies.Any(c => MustFill(c.Item1) && !c.Item1.IsStringColumn) || snapshot?.Copies.Any(c => c.Parent.TableName.EqualsIgnoreCase(product.TableName)) == true)
+                    return Fail($"QuickOrderCustomLines: {lineTable.TableName} has columns copied from the product that a custom line cannot fill; allow NULL, or use text columns.", out problem);
+            }
+            if (Unfilled(lineTable, [lineOrder, lineProduct, lineQuantity, linePrice, lineTenant, noteOrder, .. copies.Select(c => c.Target), .. snapshot?.Owned ?? [], customOrder?.Name, customOrder?.Maker, customOrder?.Note, customOrder?.Image]) is { } lineMissing)
                 return Fail($"CartOrderLineTable: {lineMissing}.", out problem);
             orders = new CartOrderShape(orderTable, orderKey, orderBuyer, orderStatus, placed, orderCurrency, total, placedOn,
                 lineTable, lineKey, lineOrder, lineProduct, lineQuantity, linePrice, copies, orderOwner) { Tenant = orderTenant, LineTenant = lineTenant, Through = orderThrough, Units = UnitsOf(lineTable, product, project, database) };
@@ -451,6 +535,18 @@ public static class CartPlan
             lists = new SavedListShape(list, listKey, listBuyer, listTitle, listItem, listItemKey, itemList, listProduct, listQuantity, listOwner) { Tenant = TenantOf(list, project), ItemTenant = TenantOf(listItem, project), Through = listThrough, Units = UnitsOf(listItem, product, project, database) };
         }
 
+        if (project.CartSaveForLater)
+        {
+            if (lists is null)
+                return Fail("CartSaveForLater needs SavedListTables.", out problem);
+            if (lists.Owner is not null || lists.Through is not null || lists.Tenant is not null || lists.ItemTenant is not null || lists.Units is not null || UnitsOf(item, product, project, database) is not null)
+                return Fail("CartSaveForLater cannot be used when the saved lists belong to an owner or a tenant, or when the cart lines are in units.", out problem);
+            if (Unfilled(lists.List, [lists.Key, lists.Buyer, lists.Name]) is { } listMissing)
+                return Fail($"CartSaveForLater: {listMissing}.", out problem);
+            if (Unfilled(lists.Item, [lists.ItemList, lists.ItemProduct, lists.Quantity]) is { } listItemMissing)
+                return Fail($"CartSaveForLater: {listItemMissing}.", out problem);
+        }
+
         string? commit = project.CartCommitStatus.Length > 0 ? project.CartCommitStatus : null;
         string? release = project.CartReleaseStatus.Length > 0 ? project.CartReleaseStatus : null;
         if (commit is not null || release is not null)
@@ -471,6 +567,10 @@ public static class CartPlan
             Session = session,
             Units = UnitsOf(item, product, project, database),
             Person = person,
+            Custom = custom,
+            CustomOrder = customOrder,
+            Note = note,
+            NoteOrder = noteOrder,
             Archive = ArchiveOf(database, cart, key, item, itemCart),
             Tenant = cartTenant,
             ItemTenant = itemTenant,
@@ -482,6 +582,12 @@ public static class CartPlan
             CommitStatus = commit,
             ReleaseStatus = release,
         };
+    }
+
+    private static CartCustomColumns? CustomOf(TableModel table)
+    {
+        ColumnModel? Text(string name) => table.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(name) && c.IsStringColumn && c.IsNullable);
+        return Text("CustomName") is { } named ? new CartCustomColumns(named, Text("CustomManufacturer"), Text("CustomNote"), Text("CustomImage")) : null;
     }
 
     // a line table of UnitLineTables whose item is the cart's product, with the unit on the line itself

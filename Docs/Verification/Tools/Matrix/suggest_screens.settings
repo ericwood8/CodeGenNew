@@ -1,0 +1,9 @@
+# the search box that offers products, categories and manufacturers while typing: python matrix_check.py Suggest --settings-file Matrix/suggest_screens.settings --frontend  (React and Angular share a folder: for Angular set the stack line to api,angular)
+@schema=suggest
+@stack=api,python,rust,blazor,react
+AccessMode=Ef
+TreeTables=Category:ParentId
+SuggestTables=Product
+ApiTests=true
+ReactTests=true
+BlazorTests=true

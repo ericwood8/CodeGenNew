@@ -236,6 +236,9 @@
         if (priceNames is { } priceBox)
             foreach (string line in PriceScreens.AngularBox(priceBox)) H(line);
         bool shipBox = !oneRow && CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project);   // ShipmentTables: the shipping bar
+        var quoteBar = oneRow ? null : CodeGenNew.Core.Quoting.QuoteScreens.Of(Model, Project);   // QuoteTables, RfqTables: the quote bar, and the compare bar of a request for quotation
+        if (quoteBar is not null)
+            foreach (string line in CodeGenNew.Core.Quoting.QuoteScreens.AngularBox(quoteBar)) H(line);
         if (shipBox)
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.AngularBox()) H(line);
         bool packBox = !oneRow && CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project);   // PackingTables: the packing bar
@@ -255,7 +258,10 @@
             foreach (string line in StockScreens.AngularBox(StockScreens.Placed(Model, Project))) H(line);
         bool catalogBox = !oneRow && CatalogScreens.HasBox(Model, Project);   // FacetTables: a keyword, the facets and the page of products that match, over the REST route on the OData screen too
         if (catalogBox)
-            foreach (string line in CatalogScreens.AngularBox()) H(line);
+            foreach (string line in CatalogScreens.AngularBox(Project.FacetCompare, CatalogScreens.Controls(Model, Project))) H(line);
+        bool suggestBox = !oneRow && !nameActive && SuggestScreens.HasBox(Model, Project);   // SuggestTables: a search box that offers products, categories and manufacturers while typing
+        if (suggestBox)
+            foreach (string line in SuggestScreens.AngularBox()) H(line);
         bool taxBox = !oneRow && TaxScreens.HasBox(Model, Project);   // TaxLines: the tax of one document by category and rate, over the REST route on the OData screen too
         if (taxBox)
             foreach (string line in TaxScreens.AngularBox()) H(line);
@@ -795,7 +801,7 @@
             spec.Append("    expect(component.selectedRow).not.toBeNull();\n    expect(component.adding).toBe(true);\n  });\n});\n");
         }
         else
-        spec.Append("  it('should create', () => {\n    expect(component).toBeTruthy();\n  });\n\n" + string.Join("\n", nameActive ? (odata ? odataListSpecs : listSpecs) : pagingSpecs) + (rowSpecs.Count > 0 ? "\n" + string.Join("\n", rowSpecs) : "") + (columnSpecs.Count > 0 ? "\n" + string.Join("\n", columnSpecs) : "") + (catalogBox ? "\n" + CatalogScreens.AngularBoxTest(keyProp) : "") + (makerBox ? "\n" + ManufacturerNumberScreens.AngularBoxTest() : "") + (!oneRow && OrderQuantityScreens.HasBox(Model, Project) && TableShapes.For(Model, Project).Asset is null ? "\n" + OrderQuantityScreens.AngularBoxTest(Model, Project) : "") + (partyBox ? "\n" + PartyScreens.AngularBoxTest() : "") + (rateNames is { } rateSpec ? "\n" + RateScreens.AngularBoxTest(rateSpec) : "") + (priceNames is { } priceSpec ? "\n" + PriceScreens.AngularBoxTest(priceSpec) : "") + (paidBox ? "\n" + PaymentScreens.AngularBoxTest(PaymentScreens.Paid) : "") + (paymentBox ? "\n" + PaymentScreens.AngularBoxTest() : "") + (taxBox ? "\n" + TaxScreens.AngularBoxTest() : "") + (allowBox ? "\n" + AllowanceScreens.AngularBoxTest() : "") + "\n});\n");
+        spec.Append("  it('should create', () => {\n    expect(component).toBeTruthy();\n  });\n\n" + string.Join("\n", nameActive ? (odata ? odataListSpecs : listSpecs) : pagingSpecs) + (rowSpecs.Count > 0 ? "\n" + string.Join("\n", rowSpecs) : "") + (columnSpecs.Count > 0 ? "\n" + string.Join("\n", columnSpecs) : "") + (catalogBox ? "\n" + CatalogScreens.AngularBoxTest(keyProp, Project.FacetCompare, CatalogScreens.Controls(Model, Project)) : "") + (suggestBox ? "\n" + SuggestScreens.AngularBoxTest() : "") + (makerBox ? "\n" + ManufacturerNumberScreens.AngularBoxTest() : "") + (!oneRow && OrderQuantityScreens.HasBox(Model, Project) && TableShapes.For(Model, Project).Asset is null ? "\n" + OrderQuantityScreens.AngularBoxTest(Model, Project) : "") + (partyBox ? "\n" + PartyScreens.AngularBoxTest() : "") + (rateNames is { } rateSpec ? "\n" + RateScreens.AngularBoxTest(rateSpec) : "") + (priceNames is { } priceSpec ? "\n" + PriceScreens.AngularBoxTest(priceSpec) : "") + (paidBox ? "\n" + PaymentScreens.AngularBoxTest(PaymentScreens.Paid) : "") + (paymentBox ? "\n" + PaymentScreens.AngularBoxTest() : "") + (taxBox ? "\n" + TaxScreens.AngularBoxTest() : "") + (allowBox ? "\n" + AllowanceScreens.AngularBoxTest() : "") + "\n});\n");
         if (writeRoles.Count > 0 && !oneRow) spec.Append(WriteRoleSpec.For(Project, cls, writeRoles));
         if (testRow is not null && !oneRow) spec.Append(testRow.AngularOpenedFromAnotherPage(title, cls));
 
@@ -1156,6 +1162,8 @@
             foreach (string line in RateScreens.AngularHandlers(rateHandlers)) T(line);
         if (priceNames is { } priceHandlers)
             foreach (string line in PriceScreens.AngularHandlers(priceHandlers)) T(line);
+        if (quoteBar is not null)
+            foreach (string line in CodeGenNew.Core.Quoting.QuoteScreens.AngularHandlers(quoteBar, odata ? "shapeService" : "service")) T(line);
         if (shipBox)
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.AngularHandlers(odata ? "shapeService" : "service")) T(line);
         if (packBox)
@@ -1169,7 +1177,9 @@
         if (stockBox)
             foreach (string line in StockScreens.AngularHandlers(StockScreens.Placed(Model, Project))) T(line);
         if (catalogBox)
-            foreach (string line in CatalogScreens.AngularHandlers(!nameActive)) T(line);
+            foreach (string line in CatalogScreens.AngularHandlers(!nameActive, Project.FacetCompare, CatalogScreens.Controls(Model, Project))) T(line);
+        if (suggestBox)
+            foreach (string line in SuggestScreens.AngularHandlers()) T(line);
         if (taxBox)
             foreach (string line in TaxScreens.AngularHandlers()) T(line);
         if (allowBox)

@@ -400,6 +400,18 @@ public static class RowShapeWriter
             maps.Append(Fill(Shipping.ShipmentWriter.MapLines(shipping)));
         }
 
+        if (Quoting.QuotePlan.ForQuote(table, project, database) is { } quote)
+        {
+            o.Append(Quoting.QuoteWriter.Code(quote, contextType));
+            maps.Append(Fill(Quoting.QuoteWriter.MapLines(quote)));
+        }
+
+        if (Quoting.QuotePlan.ForRequest(table, project, database) is { } request)
+        {
+            o.Append(Quoting.QuoteWriter.CompareCode(request.Quote, contextType));
+            maps.Append(Fill(Quoting.QuoteWriter.CompareMapLine(request.Quote)));
+        }
+
         if (Packing.PackingPlan.ForUnit(table, project, database) is { } packingUnit)
         {
             o.Append(Packing.PackingWriter.UnitCode(packingUnit, contextType));
@@ -447,6 +459,12 @@ public static class RowShapeWriter
         {
             o.Append(CatalogWriter.Code(catalog, contextType));
             maps.Append(Fill(CatalogWriter.MapLines(catalog)));
+        }
+
+        if (Suggest.SuggestPlan.For(table, project, database) is { } suggest)
+        {
+            o.Append(Suggest.SuggestWriter.Code(suggest, contextType));
+            maps.Append(Fill(Suggest.SuggestWriter.MapLines()));
         }
 
         if (StockPlan.ForLevel(table, project, database) is { } stockLevel)

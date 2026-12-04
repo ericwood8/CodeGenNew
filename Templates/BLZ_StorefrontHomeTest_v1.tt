@@ -1,0 +1,38 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Catalog" #>
+<#
+    // ==========================================================================================
+    // Generates: StorefrontMenuTests.cs, StorefrontHomeTests.cs and StorefrontManufacturersTests.cs   (the output folder is the Blazor page test project)
+    // Written only for a project with StorefrontHome and BlazorTests.
+    // ==========================================================================================
+    string ns = BlazorNames.Namespace(Project);
+    var v = CatalogHomeView.For(Database.ScreenTables(Project, "Blazor"), Project);
+    if (v is not null)
+    {
+        if (v.Menu)
+        {
+#>
+@@@FILE <#= CatalogHomeBlazor.MenuClass #>Tests.cs@@@
+<#= CatalogHomeBlazor.MenuTest(v, ns) #>
+<#
+        }
+        if (v.HasHome)
+        {
+#>
+@@@FILE <#= CatalogHomeBlazor.HomeClass #>Tests.cs@@@
+<#= CatalogHomeBlazor.HomeTest(v, ns) #>
+<#
+        }
+        if (v.Manufacturers)
+        {
+#>
+@@@FILE <#= CatalogHomeBlazor.ManufacturersClass #>Tests.cs@@@
+<#= CatalogHomeBlazor.ManufacturersTest(v, ns) #>
+<#
+        }
+    }
+#>

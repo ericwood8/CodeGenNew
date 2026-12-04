@@ -164,9 +164,15 @@ public class CartApiTests
         var answer = await ReadAsync(await ApiFixture.Client.PostAsJsonAsync($"§CARTROUTE/{cart}/quick-order", new { text = number + ",4\nno-such-" + number + ",1" }));
         Assert.AreEqual(4m * §PRICE, answer.GetProperty("cart").GetProperty("total").GetDecimal());
         var unmatched = answer.GetProperty("unmatched");
+«NOCUSTOM
         Assert.AreEqual(1, unmatched.GetArrayLength());
         Assert.AreEqual(2, unmatched[0].GetProperty("line").GetInt32());
         Assert.AreEqual("§NOMATCH", unmatched[0].GetProperty("reason").GetString());
+»NOCUSTOM
+«CUSTOM
+        Assert.AreEqual(0, unmatched.GetArrayLength(), "a number that names no product is kept as a custom line");
+        Assert.AreEqual(2, answer.GetProperty("cart").GetProperty("lines").GetArrayLength());
+»CUSTOM
     }
 
 «ORDERS
@@ -416,7 +422,12 @@ def test_a_quick_order_adds_what_it_matches_and_says_why_not_for_the_rest(shop):
     assert answer.status_code == 200, answer.text
     body = answer.json()
     assert float(body["cart"]["total"]) == 4 * §PRICE
+«NOCUSTOM
     assert [(row["line"], row["reason"]) for row in body["unmatched"]] == [(2, "§NOMATCH")]
+»NOCUSTOM
+«CUSTOM
+    assert body["unmatched"] == [] and len(body["cart"]["lines"]) == 2, body   # a number that names no product is kept as a custom line
+»CUSTOM
 
 
 «ORDERS
@@ -637,9 +648,16 @@ async fn a_quick_order_adds_what_it_matches_and_says_why_not_for_the_rest() {
     assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
     let body = answer.json();
     assert_eq!(body["cart"]["total"].as_f64(), Some(4.0 * §PRICE.0));
+«NOCUSTOM
     assert_eq!(body["unmatched"].as_array().map(Vec::len), Some(1));
     assert_eq!(body["unmatched"][0]["line"], json!(2));
     assert_eq!(body["unmatched"][0]["reason"], json!("§NOMATCH"));
+»NOCUSTOM
+«CUSTOM
+    // a number that names no product is kept as a custom line
+    assert_eq!(body["unmatched"].as_array().map(Vec::len), Some(0));
+    assert_eq!(body["cart"]["lines"].as_array().map(Vec::len), Some(2));
+»CUSTOM
 }
 
 «ORDERS

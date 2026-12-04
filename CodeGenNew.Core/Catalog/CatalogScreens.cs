@@ -26,15 +26,127 @@ public static class CatalogScreens
 
     public static bool HasBox(TableModel table, ProjectSettings project) => CatalogPlan.IsProduct(table, project);
 
+    /// <summary> The sort choice and the page size of the box when <c>FacetListControls</c> is on; null otherwise. </summary>
+    public static CatalogListControls? Controls(TableModel table, ProjectSettings project)
+    {
+        var shape = CatalogPlan.ForProduct(table, project);
+        var list = CatalogListScreens.For(shape);
+        if (shape?.Page is not null)
+            list = (list ?? new CatalogListControls(false, false, false, Controls: false)) with { Page = true, View = CatalogViewPlan.For(table, project) };
+        if (shape?.Home is { } home)
+            list = (list ?? new CatalogListControls(false, false, false, Controls: false)) with { Home = home };
+        return list;
+    }
+
+    private static bool Listed(CatalogListControls? list) => list is { Controls: true };
+
+    private static bool Paged(CatalogListControls? list) => list is { Page: true };
+
+    private static bool Homed(CatalogListControls? list) => list is { Home: not null };
+
+    public static IReadOnlyList<string> ReactApiLines(string restPath = "${apiUrl}", bool compare = false, CatalogListControls? list = null)
+    {
+        IReadOnlyList<string> lines = ReactApiLinesBase(restPath, compare);
+        if (Listed(list))
+            lines = list!.Categories ? CatalogCategoryScreens.ReactApi(CatalogListScreens.ReactApi(lines), restPath) : CatalogListScreens.ReactApi(lines);
+        lines = Paged(list) ? CatalogPageScreens.ReactApi(lines, restPath) : lines;
+        return Homed(list) ? CatalogHomeScreens.ReactApi(lines, restPath, list!.Home!) : lines;
+    }
+
+    public static IReadOnlyList<string> ReactHandlers(string apiVar, string? setList = null, bool compare = false, CatalogListControls? list = null)
+    {
+        IReadOnlyList<string> lines = ReactHandlersBase(apiVar, setList, compare);
+        if (Listed(list))
+            lines = list!.Categories ? CatalogCategoryScreens.ReactHandlers(CatalogListScreens.ReactHandlers(lines), apiVar) : CatalogListScreens.ReactHandlers(lines);
+        return Paged(list) ? CatalogPageScreens.ReactHandlers(lines, apiVar) : lines;
+    }
+
+    public static IReadOnlyList<string> ReactBox(bool compare = false, CatalogListControls? list = null)
+    {
+        IReadOnlyList<string> lines = ReactBoxBase(compare);
+        if (Listed(list))
+            lines = list!.Categories ? CatalogCategoryScreens.ReactBox(CatalogListScreens.ReactBox(lines, list)) : CatalogListScreens.ReactBox(lines, list);
+        return Paged(list) ? CatalogPageScreens.ReactBox(lines, list!.View) : lines;
+    }
+
+    public static IReadOnlyList<string> ReactBoxTests(string apiVar, string pageName, bool routed = false, string? gridKey = null, bool compare = false, CatalogListControls? list = null)
+    {
+        IReadOnlyList<string> lines = ReactBoxTestsBase(apiVar, pageName, routed, gridKey, compare);
+        if (Listed(list))
+        {
+            lines = CatalogListScreens.ReactTests(lines, apiVar, pageName, routed, gridKey);
+            if (list!.Categories)
+                lines = CatalogCategoryScreens.ReactTests(lines, apiVar, pageName, routed, gridKey);
+        }
+        return Paged(list) ? CatalogPageScreens.ReactTests(lines, apiVar, pageName, routed, gridKey) : lines;
+    }
+
+    public static IReadOnlyList<string> AngularServiceLines(string urlMember, bool compare = false, CatalogListControls? list = null)
+    {
+        IReadOnlyList<string> lines = AngularServiceLinesBase(urlMember, compare);
+        if (Listed(list))
+            lines = list!.Categories ? CatalogCategoryScreens.AngularService(CatalogListScreens.AngularService(lines), urlMember) : CatalogListScreens.AngularService(lines);
+        lines = Paged(list) ? CatalogPageScreens.AngularService(lines, urlMember) : lines;
+        return Homed(list) ? CatalogHomeScreens.AngularService(lines, urlMember, list!.Home!) : lines;
+    }
+
+    public static IReadOnlyList<string> AngularBox(bool compare = false, CatalogListControls? list = null)
+    {
+        IReadOnlyList<string> lines = AngularBoxBase(compare);
+        if (Listed(list))
+            lines = list!.Categories ? CatalogCategoryScreens.AngularBox(CatalogListScreens.AngularBox(lines, list)) : CatalogListScreens.AngularBox(lines, list);
+        return Paged(list) ? CatalogPageScreens.AngularBox(lines, list!.View) : lines;
+    }
+
+    public static IReadOnlyList<string> AngularHandlers(bool paged = true, bool compare = false, CatalogListControls? list = null)
+    {
+        IReadOnlyList<string> lines = AngularHandlersBase(paged, compare);
+        if (Listed(list))
+            lines = list!.Categories ? CatalogCategoryScreens.AngularHandlers(CatalogListScreens.AngularHandlers(lines)) : CatalogListScreens.AngularHandlers(lines);
+        return Paged(list) ? CatalogPageScreens.AngularHandlers(lines, list!.View) : lines;
+    }
+
+    public static string AngularBoxTest(string keyProp, bool compare = false, CatalogListControls? list = null) =>
+        AngularBoxTestBase(keyProp, compare) + (Listed(list) ? CatalogListScreens.AngularTest(keyProp) + (list!.Categories ? CatalogCategoryScreens.AngularTest(keyProp) : "") : "") + (Paged(list) ? CatalogPageScreens.AngularTest() : "");
+
+    public static IReadOnlyList<string> CsClientLines(string route, bool compare = false, CatalogListControls? list = null)
+    {
+        IReadOnlyList<string> lines = CsClientLinesBase(route, compare);
+        if (Listed(list))
+            lines = list!.Categories ? CatalogCategoryScreens.Client(CatalogListScreens.Client(lines), route) : CatalogListScreens.Client(lines);
+        lines = Paged(list) ? CatalogPageScreens.Client(lines, route) : lines;
+        return Homed(list) ? CatalogHomeScreens.Client(lines, route, list!.Home!) : lines;
+    }
+
+    public static IReadOnlyList<string> BlazorBox(bool compare = false, CatalogListControls? list = null)
+    {
+        IReadOnlyList<string> lines = BlazorBoxBase(compare);
+        if (Listed(list))
+            lines = list!.Categories ? CatalogCategoryScreens.BlazorBox(CatalogListScreens.BlazorBox(lines, list)) : CatalogListScreens.BlazorBox(lines, list);
+        return Paged(list) ? CatalogPageScreens.BlazorBox(lines, compare, list!.View) : lines;
+    }
+
+    public static IReadOnlyList<string> BlazorHandlers(string client, string keyType, bool named, bool compare = false, CatalogListControls? list = null)
+    {
+        IReadOnlyList<string> lines = BlazorHandlersBase(client, keyType, named, compare);
+        if (Listed(list))
+            lines = list!.Categories ? CatalogCategoryScreens.BlazorHandlers(CatalogListScreens.BlazorHandlers(lines)) : CatalogListScreens.BlazorHandlers(lines);
+        return Paged(list) ? CatalogPageScreens.BlazorHandlers(lines, client, compare, list!.View) : lines;
+    }
+
+    public static string BlazorBoxTest(string row, bool compare = false, CatalogListControls? list = null, string route = "") =>
+        BlazorBoxTestBase(row, compare) + (Listed(list) ? CatalogListScreens.BlazorTest(row, route) + (list!.Categories ? CatalogCategoryScreens.BlazorTest(row) : "") : "") + (Paged(list) ? CatalogPageScreens.BlazorTest(row) : "");
+
     /// <summary> The members of the React api module. </summary>
-    public static IReadOnlyList<string> ReactApiLines(string restPath = "${apiUrl}") =>
+    private static IReadOnlyList<string> ReactApiLinesBase(string restPath = "${apiUrl}", bool compare = false) =>
     [
         $"  catalogFacets: (query: string, filters: string[], ranges: string[]) => request<{Answer}>(`{restPath}/{CatalogPlan.FacetsRoute}?${{new URLSearchParams([...(query ? [['q', query]] : []), ...filters.map((f) => ['filter', f]), ...ranges.map((r) => ['range', r])])}}`),",
         $"  catalogNarrow: (query: string, filters: string[], page: number, ranges: string[]) => request<{Page}>(`{restPath}/{CatalogPlan.NarrowRoute}?${{new URLSearchParams([...(query ? [['q', query]] : []), ...filters.map((f) => ['filter', f]), ...ranges.map((r) => ['range', r]), ['page', String(page)]])}}`),",
+        .. compare ? CatalogCompareScreens.ReactApiLines(restPath) : Array.Empty<string>(),
     ];
 
     /// <summary> The state and the handlers of the React box. <paramref name="setList"/> is the setter of the grid's rows (a page over the REST routes): the matching products are then also the rows of the grid, read by key; null leaves the grid alone (the OData page). </summary>
-    public static IReadOnlyList<string> ReactHandlers(string apiVar, string? setList = null) =>
+    private static IReadOnlyList<string> ReactHandlersBase(string apiVar, string? setList = null, bool compare = false) =>
     [
         "",
         "  // a product table with attributes (FacetTables): a keyword, the facets (each attribute with its values and counts, and a range for a numeric one) and the page of products that match",
@@ -70,9 +182,10 @@ public static class CatalogScreens
         "  };",
         "  const changeRange = (name: string, edge: 'min' | 'max', value: string) => setFacetRanges({ ...facetRanges, [name]: { ...(facetRanges[name] ?? { min: '', max: '' }), [edge]: value } });",
         $"  const clearFacets = () => {{ setFacetFilters([]); setFacetRanges({{}}); setFacetQuery(''); setFacetData(null); setFacetRows(null); setFacetText(''); {(setList is null ? "" : "load(); ")}}};",
+        .. compare ? CatalogCompareScreens.ReactHandlers(apiVar) : Array.Empty<string>(),
     ];
 
-    public static IReadOnlyList<string> ReactBox() =>
+    private static IReadOnlyList<string> ReactBoxBase(bool compare = false) =>
     [
         "",
         $"      <section aria-label=\"{BoxLabel}\">",
@@ -107,11 +220,12 @@ public static class CatalogScreens
         "          <div>",
         $"            <ul aria-label=\"{ListLabel}\">",
         "              {facetRows.items.map((item) => (",
-        "                <li key={item.id}>{[item.code, item.title].filter(Boolean).join(' - ')}</li>",
+        compare ? CatalogCompareScreens.ReactRow : "                <li key={item.id}>{[item.code, item.title].filter(Boolean).join(' - ')}</li>",
         "              ))}",
         "            </ul>",
         $"            <button type=\"button\" disabled={{facetRows.page <= 1}} onClick={{() => narrowBy(facetQuery.trim(), facetFilters, facetRows.page - 1)}}>{PreviousCaption}</button>",
         $"            <button type=\"button\" disabled={{facetRows.page * facetRows.pageSize >= facetRows.total}} onClick={{() => narrowBy(facetQuery.trim(), facetFilters, facetRows.page + 1)}}>{NextCaption}</button>",
+        .. compare ? CatalogCompareScreens.ReactPanel() : Array.Empty<string>(),
         "          </div>",
         "        )}",
         "      </section>",
@@ -119,7 +233,7 @@ public static class CatalogScreens
 
     /// <summary> The test of the box; <paramref name="routed"/> wraps the page in a router (the master-detail page links to its detail pages). </summary>
     /// <param name="gridKey"> The JSON name of the key when the grid takes the filters: the test then answers the row of a product by key. </param>
-    public static IReadOnlyList<string> ReactBoxTests(string apiVar, string pageName, bool routed = false, string? gridKey = null) =>
+    private static IReadOnlyList<string> ReactBoxTestsBase(string apiVar, string pageName, bool routed = false, string? gridKey = null, bool compare = false) =>
     [
         "",
         "  it('narrows the catalog by facets', async () => {",
@@ -140,14 +254,15 @@ public static class CatalogScreens
         "    expect(narrow).toHaveBeenLastCalledWith('romex', ['Material:Copper'], 1, ['Voltage:100:300']);",
         .. gridKey is null ? Array.Empty<string>() : [$"    await vi.waitFor(() => expect(row).toHaveBeenCalledWith(1));"],
         "  });",
+        .. compare ? CatalogCompareScreens.ReactBoxTests(apiVar, pageName, routed, gridKey) : Array.Empty<string>(),
     ];
 
     public const string NarrowByCaption = "Narrow by";
     public const string ProductsCaption = "products";
-    private const string FacetsJson = "{ \\\"total\\\": 3, \\\"facets\\\": [{ \\\"name\\\": \\\"Voltage\\\", \\\"min\\\": 120, \\\"max\\\": 600, \\\"values\\\": [{ \\\"value\\\": \\\"600 V\\\", \\\"count\\\": 3, \\\"selected\\\": false }] }, { \\\"name\\\": \\\"Gauge\\\", \\\"values\\\": [] }, { \\\"name\\\": \\\"Material\\\", \\\"values\\\": [{ \\\"value\\\": \\\"Copper\\\", \\\"count\\\": 3, \\\"selected\\\": false }, { \\\"value\\\": \\\"Steel\\\", \\\"count\\\": 1, \\\"selected\\\": false }] }] }";
-    private const string PageJson = "{ \\\"total\\\": 3, \\\"page\\\": 1, \\\"pageSize\\\": 25, \\\"items\\\": [{ \\\"id\\\": 1, \\\"title\\\": \\\"Building Wire\\\", \\\"code\\\": \\\"NM-B-14/2\\\", \\\"detail\\\": null }] }";
+    internal const string FacetsJson = "{ \\\"total\\\": 3, \\\"facets\\\": [{ \\\"name\\\": \\\"Voltage\\\", \\\"min\\\": 120, \\\"max\\\": 600, \\\"values\\\": [{ \\\"value\\\": \\\"600 V\\\", \\\"count\\\": 3, \\\"selected\\\": false }] }, { \\\"name\\\": \\\"Gauge\\\", \\\"values\\\": [] }, { \\\"name\\\": \\\"Material\\\", \\\"values\\\": [{ \\\"value\\\": \\\"Copper\\\", \\\"count\\\": 3, \\\"selected\\\": false }, { \\\"value\\\": \\\"Steel\\\", \\\"count\\\": 1, \\\"selected\\\": false }] }] }";
+    internal const string PageJson = "{ \\\"total\\\": 3, \\\"page\\\": 1, \\\"pageSize\\\": 25, \\\"items\\\": [{ \\\"id\\\": 1, \\\"title\\\": \\\"Building Wire\\\", \\\"code\\\": \\\"NM-B-14/2\\\", \\\"detail\\\": null }] }";
 
-    public static IReadOnlyList<string> AngularServiceLines(string urlMember) =>
+    private static IReadOnlyList<string> AngularServiceLinesBase(string urlMember, bool compare = false) =>
     [
         "",
         "    // a product table with attributes (FacetTables): the facets and the page of products that match",
@@ -158,9 +273,10 @@ public static class CatalogScreens
         $"    catalogNarrow(query: string, filters: string[], page: number, ranges: string[] = []): Observable<{Page}> {{",
         $"        return this.http.get<{Page}>(`${{this.{urlMember}}}/{CatalogPlan.NarrowRoute}`, {{ params: {{ ...(query ? {{ q: query }} : {{}}), filter: filters, range: ranges, page: String(page) }} }});",
         "    }",
+        .. compare ? CatalogCompareScreens.AngularServiceLines(urlMember) : Array.Empty<string>(),
     ];
 
-    public static IReadOnlyList<string> AngularBox() =>
+    private static IReadOnlyList<string> AngularBoxBase(bool compare = false) =>
     [
         "",
         $"    <!-- {BoxLabel} -->",
@@ -188,16 +304,17 @@ public static class CatalogScreens
         "        </div>",
         "        <div *ngIf=\"facetRows\">",
         $"            <ul aria-label=\"{ListLabel}\">",
-        "                <li *ngFor=\"let item of facetRows.items\">{{ productLabel(item) }}</li>",
+        compare ? CatalogCompareScreens.AngularRow : "                <li *ngFor=\"let item of facetRows.items\">{{ productLabel(item) }}</li>",
         "            </ul>",
         $"            <button class=\"btn btn-outline-secondary\" type=\"button\" [disabled]=\"facetRows.page <= 1\" (click)=\"previousProducts()\"> {PreviousCaption} </button>",
         $"            <button class=\"btn btn-outline-secondary\" type=\"button\" [disabled]=\"facetRows.page * facetRows.pageSize >= facetRows.total\" (click)=\"nextProducts()\"> {NextCaption} </button>",
+        .. compare ? CatalogCompareScreens.AngularPanel() : Array.Empty<string>(),
         "        </div>",
         "    </section>",
     ];
 
     /// <param name="paged"> True for a paged screen: the grid then takes the matching products (read by key) and the paginator shows their count. </param>
-    public static IReadOnlyList<string> AngularHandlers(bool paged = true) =>
+    private static IReadOnlyList<string> AngularHandlersBase(bool paged = true, bool compare = false) =>
     [
         "",
         "  // a product table with attributes (FacetTables): a keyword, the facets (each attribute with its values and counts, and a range for a numeric one) and the page of products that match; the grid shows those products",
@@ -277,13 +394,14 @@ public static class CatalogScreens
         "  productLabel(item: { code: string | null; title: string | null }): string {",
         "    return [item.code, item.title].filter(Boolean).join(' - ');",
         "  }",
+        .. compare ? CatalogCompareScreens.AngularHandlers() : Array.Empty<string>(),
     ];
 
     /// <summary> The imports the handlers need. </summary>
     public const string AngularImport = "import { forkJoin } from 'rxjs';";
 
     /// <param name="keyProp"> The property that holds the key of a row: the grid reads each matching product by it. </param>
-    public static string AngularBoxTest(string keyProp) =>
+    private static string AngularBoxTestBase(string keyProp, bool compare = false) =>
         "  it('narrows the catalog by facets', () => {\n"
         + "    const http = TestBed.inject(HttpTestingController);\n"
         + $"    const answer = (route: string, check: (r: {{ params: {{ get(name: string): string | null; getAll(name: string): string[] | null }} }}) => boolean, body: object) => http.expectOne((r) => r.url.endsWith('/' + route) && check(r)).flush(body);\n"
@@ -307,9 +425,10 @@ public static class CatalogScreens
         + $"    answer('{CatalogPlan.FacetsRoute}', (r) => r.params.getAll('range')?.[0] === 'Voltage:100:300', {TestFacets});\n"
         + $"    answer('{CatalogPlan.NarrowRoute}', (r) => r.params.getAll('range')?.[0] === 'Voltage:100:300', {TestPage});\n"
         + "    row();\n"
-        + "  });\n";
+        + "  });\n"
+        + (compare ? "\n" + CatalogCompareScreens.AngularBoxTest() : "");
 
-    public static IReadOnlyList<string> CsClientLines(string route) =>
+    private static IReadOnlyList<string> CsClientLinesBase(string route, bool compare = false) =>
     [
         "",
         "    // A product table with attributes (FacetTables): the facets and the page of products that match.",
@@ -328,12 +447,13 @@ public static class CatalogScreens
         $"    public async Task<System.Text.Json.JsonElement> CatalogFacetsAsync(string query, IEnumerable<string> filters, IEnumerable<string>? ranges = null) => await (await http.GetAsync($\"{route}/{CatalogPlan.FacetsRoute}{{CatalogQuery(query, filters, ranges)}}\")).ReadAsync<System.Text.Json.JsonElement>();",
         "",
         $"    public async Task<System.Text.Json.JsonElement> CatalogNarrowAsync(string query, IEnumerable<string> filters, int page, IEnumerable<string>? ranges = null, int? pageSize = null) => await (await http.GetAsync($\"{route}/{CatalogPlan.NarrowRoute}{{CatalogQuery(query, filters, ranges, page)}}{{(pageSize is null ? \"\" : \"&pageSize=\" + pageSize)}}\")).ReadAsync<System.Text.Json.JsonElement>();",
+        .. compare ? CatalogCompareScreens.CsClientLines(route) : Array.Empty<string>(),
     ];
 
     private const string ChoicesCs = "{0}.GetProperty(\"facets\").EnumerateArray().SelectMany(g => g.GetProperty(\"values\").EnumerateArray().Select(v => new CatalogChoice(g.GetProperty(\"name\").GetString()!, v.GetProperty(\"value\").GetString()!, v.GetProperty(\"count\").GetInt32(), v.GetProperty(\"selected\").GetBoolean()))).ToList()";
     private const string LabelsCs = "{0}.GetProperty(\"items\").EnumerateArray().Select(i => string.Join(\" - \", new[] { i.GetProperty(\"code\"), i.GetProperty(\"title\") }.Where(p => p.ValueKind == System.Text.Json.JsonValueKind.String).Select(p => p.GetString()!))).ToList()";
 
-    public static IReadOnlyList<string> BlazorBox() =>
+    private static IReadOnlyList<string> BlazorBoxBase(bool compare = false) =>
     [
         "",
         $"<section aria-label=\"{BoxLabel}\">",
@@ -364,20 +484,24 @@ public static class CatalogScreens
         "            </fieldset>",
         "        }",
         $"        <ul aria-label=\"{ListLabel}\">",
+        .. compare ? CatalogCompareScreens.BlazorRows : new[]
+        {
         "            @foreach (var label in FacetLabels)",
         "            {",
         "                <li>@label</li>",
         "            }",
+        },
         "        </ul>",
         $"        <button type=\"button\" disabled=\"@(FacetPage <= 1)\" @onclick=\"PreviousProductsAsync\">{PreviousCaption}</button>",
         $"        <button type=\"button\" disabled=\"@(FacetPage * FacetPageSize >= FacetTotal)\" @onclick=\"NextProductsAsync\">{NextCaption}</button>",
+        .. compare ? CatalogCompareScreens.BlazorPanel() : Array.Empty<string>(),
         "    }",
         "</section>",
     ];
 
     /// <param name="keyType"> The C# type of the key: the grid reads each matching product by it. </param>
     /// <param name="named"> True when the page looks up the names of parents for the rows of its grid. </param>
-    public static IReadOnlyList<string> BlazorHandlers(string client, string keyType, bool named) =>
+    private static IReadOnlyList<string> BlazorHandlersBase(string client, string keyType, bool named, bool compare = false) =>
     [
         "",
         "    // A product table with attributes (FacetTables): a keyword, the facets (each attribute with its values and counts) and the page of products that match; the grid shows those products.",
@@ -414,6 +538,7 @@ public static class CatalogScreens
         $"            var rows = await {client}.CatalogNarrowAsync(query, FacetFilters, target, ranges);",
         "            FacetChoices = " + ChoicesCs.Replace("{0}", "facets") + ";",
         "            FacetLabels = " + LabelsCs.Replace("{0}", "rows") + ";",
+        .. compare ? [CatalogCompareScreens.BlazorKeysLine] : Array.Empty<string>(),
         "            FacetTotal = rows.GetProperty(\"total\").GetInt32();",
         "            FacetPage = rows.GetProperty(\"page\").GetInt32();",
         "            FacetPageSize = rows.GetProperty(\"pageSize\").GetInt32();",
@@ -457,10 +582,11 @@ public static class CatalogScreens
         "        FacetText = null;",
         "        return LoadAsync();",
         "    }",
+        .. compare ? CatalogCompareScreens.BlazorHandlers(client) : Array.Empty<string>(),
     ];
 
     /// <param name="row"> The expression of the JSON of one row in the generated test class: the grid reads each matching product by its key. </param>
-    public static string BlazorBoxTest(string row) =>
+    private static string BlazorBoxTestBase(string row, bool compare = false) =>
         "\n"
         + "    [TestMethod]\n"
         + "    public void Narrows_the_catalog_by_facets()\n"
@@ -481,10 +607,13 @@ public static class CatalogScreens
         + $"        page.FindAll(\"button\").First(b => b.TextContent.Trim() == \"{ApplyCaption}\").Click();\n"
         + "        page.WaitForAssertion(() => Assert.IsTrue(Api.Requests.Any(r => r.Path.Contains(\"range=Voltage%3A100%3A300\"))));\n"
         + "    }\n"
+        + (compare ? CatalogCompareScreens.BlazorBoxTest(row) : "")
         + "\n";
 
     /// <summary> The keyword box and the buttons in the top bar of a WinUI3 or Uno list (sixteen spaces in); the facets open as a menu of the "Narrow by" button. </summary>
-    public static string DesktopBox() =>
+    public static string DesktopBox(CatalogDesktopOptions? options = null) => DesktopBoxBase() + (options is { Any: true } ? CatalogDesktopScreens.Box(options) : "");
+
+    private static string DesktopBoxBase() =>
         $"                <TextBox Width=\"140\" PlaceholderText=\"{KeywordHint}\" AutomationProperties.Name=\"{KeywordLabel}\" Text=\"{{x:Bind ViewModel.CatalogQuery, Mode=TwoWay}}\" />\n"
         + $"                <Button Content=\"{FindCaption}\" FontWeight=\"Bold\" Background=\"{{ThemeResource SystemControlBackgroundBaseLowBrush}}\" Click=\"OnFindProductsClick\" />\n"
         + $"                <Button Content=\"{NarrowByCaption}\" FontWeight=\"Bold\" Background=\"{{ThemeResource SystemControlBackgroundBaseLowBrush}}\" Click=\"OnNarrowByClick\" />\n"
@@ -492,7 +621,9 @@ public static class CatalogScreens
         + $"                <Button Content=\"{ClearCaption}\" FontWeight=\"Bold\" Background=\"{{ThemeResource SystemControlBackgroundBaseLowBrush}}\" Click=\"OnClearFacetsClick\" />\n"
         + $"                <TextBlock VerticalAlignment=\"Center\" Text=\"{{x:Bind ViewModel.CatalogText, Mode=OneWay}}\" />\n";
 
-    public static string DesktopHandlers() =>
+    public static string DesktopHandlers(CatalogDesktopOptions? options = null) => options is { Any: true } ? CatalogDesktopScreens.Handlers(DesktopHandlersBase(), options) : DesktopHandlersBase();
+
+    private static string DesktopHandlersBase() =>
         "    private async void OnFindProductsClick(object sender, RoutedEventArgs e) => await ViewModel.FindProductsAsync();\n"
         + "    private async void OnClearFacetsClick(object sender, RoutedEventArgs e) => await ViewModel.ClearFacetsAsync();\n"
         + RangesHandler
@@ -630,7 +761,14 @@ public static class CatalogScreens
 
     /// <summary> The members of the Uno list's view model: the keyword, the facets and the answer, read through the API client. </summary>
     /// <param name="entity"> The type of one row of the list. </param>
-    public static string UnoMembers(string entity, string keyType) => DesktopState() + $$"""
+    public static string UnoMembers(string entity, string keyType, CatalogDesktopOptions? options = null)
+    {
+        bool more = options is { Any: true };
+        string text = (more ? CatalogDesktopScreens.State(DesktopState(), options!) : DesktopState()) + UnoBody(entity, keyType);
+        return more ? CatalogDesktopScreens.Uno(text, options!) : text;
+    }
+
+    private static string UnoBody(string entity, string keyType) => $$"""
     private IEnumerable<string> RangeTexts() =>
         ChosenRanges().Select(r => FormattableString.Invariant($"{r.Name}:{r.Min}:{r.Max}"));
 
@@ -665,7 +803,14 @@ public static class CatalogScreens
 """;
 
     /// <summary> The members of the WinUI3 list's view model: the same reads as the API (<see cref="CatalogWriter.Engine"/>) through the list's own context. </summary>
-    public static string WinUI3Members(CatalogShape s, string context, string contextType, string entity) => DesktopState() + CatalogWriter.Engine(s, contextType) + $$"""
+    public static string WinUI3Members(CatalogShape s, string context, string contextType, string entity, CatalogDesktopOptions? options = null)
+    {
+        bool more = options is { Any: true };
+        string text = (more ? CatalogDesktopScreens.State(DesktopState(), options!) : DesktopState()) + CatalogWriter.Engine(s, contextType) + WinUI3Body(s, context, entity);
+        return more ? CatalogDesktopScreens.WinUI3(text, s, context, contextType, options!) : text;
+    }
+
+    private static string WinUI3Body(CatalogShape s, string context, string entity) => $$"""
     private List<(string Name, string[] Values)> ChosenFacets() =>
         CatalogFilters.Select(f => f.Split(':', 2)).GroupBy(p => p[0], StringComparer.OrdinalIgnoreCase).Select(g => (g.Key, g.Select(p => p[1]).ToArray())).ToList();
 

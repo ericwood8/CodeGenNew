@@ -10,12 +10,28 @@ public static class CatalogWords
     public const string BadPageType = ProblemTypes.Prefix + "facet-page-invalid";
     public const string BadPageTitle = "Not a valid page";
     public const string BadPage = "The page and the page size must be whole numbers above zero.";
+    public const string StockName = "Stock Indicator";
+    public const string StockIn = "In stock";
+    public const string StockLow = "Low stock";
+    public const string StockOut = "Out of stock";
+    public const string BadSortType = ProblemTypes.Prefix + "facet-sort-invalid";
+    public const string BadSortTitle = "Not a valid sort";
+    public const string BadSort = "The sort is relevance, name or code, or maker when the product has a manufacturer.";
+    public const string BadCompareType = ProblemTypes.Prefix + "compare-invalid";
+    public const string BadCompareTitle = "Not a valid comparison";
+    public const string BadCompare = "Name two to six products to compare (ids=1,2,3), each by a valid key.";
 }
 
 /// <summary> <c>FacetTables=ProductAttribute[:ProductColumn[:NameColumn[:ValueColumn]]]</c>: an attribute table (one row for each attribute a product carries: the product, the attribute's name and its value) read back as facets.
 /// The product table is the parent of the product column; it gets two routes, <c>facets</c> (the values of each attribute with the number of products that carry them, for the current filters) and <c>narrow</c> (the page of products that match). </summary>
+/// <summary> The category tree of a product table (with <c>FacetListControls</c>): the tree table (also in <c>TreeTables</c>), its parent and name columns and the foreign key of the product table that points at it. </summary>
+public sealed record CatalogCategory(TableModel Table, ColumnModel Key, ColumnModel Parent, ColumnModel Name, ColumnModel ProductColumn);
+
+/// <summary> What <c>ProductPage</c> reads of a product beyond the list: a UPC column, a picture column and the category tree for the path from the top. </summary>
+public sealed record CatalogPage(ColumnModel? Upc, ColumnModel? Picture, CatalogCategory? Trail, CatalogDocuments? Documents = null);
+
 public sealed record CatalogShape(TableModel Product, ColumnModel Key, TableModel Attributes, ColumnModel AttributeKey, ColumnModel AttributeProduct, ColumnModel AttributeName, ColumnModel AttributeValue,
-    IReadOnlyList<ColumnModel> SearchColumns, ColumnModel? Title, ColumnModel? Code, ColumnModel? Detail, ColumnModel? AttributeNumber, bool FullText);
+    IReadOnlyList<ColumnModel> SearchColumns, ColumnModel? Title, ColumnModel? Code, ColumnModel? Detail, ColumnModel? AttributeNumber, bool FullText, bool Compare = false, bool Controls = false, ColumnModel? Maker = null, CatalogCategory? Category = null, Stock.StockShape? Stock = null, Suggest.SuggestShape? Suggest = null, CatalogPage? Page = null, CatalogHome? Home = null);
 
 public static class CatalogPlan
 {
@@ -23,11 +39,18 @@ public static class CatalogPlan
     public static readonly string[] ValueColumns = ["Value", "AttributeValue", "PropertyValue"];
     public static readonly string[] NumberColumns = ["NumberValue", "NumericValue", "ValueNumber", "AttributeNumber"];
     public static readonly string[] TitleColumns = ["Name", "Title", "Description", "ShortDescription", "ProductName"];
+    public static readonly string[] UpcColumns = ["Upc", "UPC12", "Upc12", "Gtin", "Ean", "Barcode"];
     public static readonly string[] CodeColumns = ["CatalogNumber", "CatalogNo", "PartNumber", "Sku", "Code", "ItemNumber", "ProductCode"];
 
     public const string RangeParameter = "range";
     public const string FacetsRoute = "facets";
     public const string NarrowRoute = "narrow";
+    public const string CompareRoute = "compare";
+    public const string CategoriesRoute = "categories";
+    public const string PageRoute = "page";
+    public const string SortParameter = "sort";
+    public const int MinCompare = 2;
+    public const int MaxCompare = 6;
     public const string DefaultPageSize = "25";
     public const int MaxPageSize = 200;
     public const int MaxFacets = 12;
@@ -142,8 +165,21 @@ public static class CatalogPlan
         var title = FindText(product, TitleColumns, 0, text) ?? text.FirstOrDefault();
         var code = FindText(product, CodeColumns, 0, text);
         var detail = text.FirstOrDefault(c => c != title && c != code && c.CharacterLength >= 20);
-        return new CatalogShape(product, key, attributes, attributeKey, productColumn, name, value, text.Take(8).ToList(), title, code, detail, number, project.FacetFullText);
+        var maker = Maker(product, project, database, text);
+        return new CatalogShape(product, key, attributes, attributeKey, productColumn, name, value, text.Take(8).ToList(), title, code, detail, number, project.FacetFullText, project.FacetCompare, project.FacetListControls, maker, project.FacetListControls ? Category(product, project, database, key) : null, project.FacetListControls ? Stock.StockPlan.ForItemTable(product, project, database) : null, Suggest.SuggestPlan.For(product, project, database), project.ProductPage ? new CatalogPage(FindText(product, UpcColumns, 0, text), FindText(product, Suggest.SuggestPlan.PictureColumns, 0, text), Category(product, project, database, key), CatalogDocumentPlan.For(product, project, database)) : null, CatalogHomePlan.For(product, project, database, key, project.FacetListControls ? Category(product, project, database, key) : null, maker, text));
     }
+
+    private static CatalogCategory? Category(TableModel product, ProjectSettings project, DatabaseModel database, ColumnModel productKey)
+    {
+        var found = product.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && database.Tables.FirstOrDefault(t => t.TableName.EqualsIgnoreCase(f.ReferencedTable)) is { } t && Api.TreePlan.For(t, project) is not null).ToList();
+        if (found.Count != 1 || database.Tables.First(t => t.TableName.EqualsIgnoreCase(found[0].ReferencedTable)) is not { } table || Api.TreePlan.For(table, project) is not { Text: { } name } tree)
+            return null;
+        var column = product.FindColumn(found[0].ReferencingColumns[0]);
+        return column is not null && column.IsIntegerColumn && table.TableName != product.TableName && column.CSharpBase() == tree.Key.CSharpBase() ? new CatalogCategory(table, tree.Key, tree.Parent, name, column) : null;
+    }
+
+    private static ColumnModel? Maker(TableModel product, ProjectSettings project, DatabaseModel database, IReadOnlyList<ColumnModel> text) =>
+        Manufacturer.ManufacturerNumberPlan.For(product, project, database)?.Maker ?? Suggest.SuggestPlan.MakerColumns.Select(n => text.FirstOrDefault(c => c.Name.EqualsIgnoreCase(n))).FirstOrDefault(c => c is not null);
 
     private static ColumnModel? FindText(TableModel table, string[] names, int ordinalFallback, IReadOnlyList<ColumnModel>? within = null)
     {

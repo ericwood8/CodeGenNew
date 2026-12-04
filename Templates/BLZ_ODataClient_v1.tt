@@ -62,6 +62,8 @@
             foreach (string line in PaymentScreens.CsClientLines(BlazorNames.ApiRoute(table.TableName))) L(line);
         if (PaymentScreens.HasPaidBox(table, Project))
             foreach (string line in PaymentScreens.CsClientLines(BlazorNames.ApiRoute(table.TableName), PaymentScreens.Paid)) L(line);
+        if (CodeGenNew.Core.Quoting.QuoteScreens.Of(table, Project) is { } quoteClient)
+            foreach (string line in CodeGenNew.Core.Quoting.QuoteScreens.CsClientLines(quoteClient, BlazorNames.ApiRoute(table.TableName))) L(line);
         if (CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(table, Project))
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.CsClientLines(BlazorNames.ApiRoute(table.TableName))) L(line);
         if (CodeGenNew.Core.Packing.PackingScreens.HasBox(table, Project))
@@ -71,7 +73,9 @@
         if (StockScreens.HasBox(table, Project))
             foreach (string line in StockScreens.CsClientLines(BlazorNames.ApiRoute(table.TableName), StockScreens.Placed(table, Project))) L(line);
         if (CatalogScreens.HasBox(table, Project))
-            foreach (string line in CatalogScreens.CsClientLines(BlazorNames.ApiRoute(table.TableName))) L(line);
+            foreach (string line in CatalogScreens.CsClientLines(BlazorNames.ApiRoute(table.TableName), Project.FacetCompare, CatalogScreens.Controls(table, Project))) L(line);
+        if (SuggestScreens.HasBox(table, Project))
+            foreach (string line in SuggestScreens.CsClientLines(BlazorNames.ApiRoute(table.TableName))) L(line);
         if (TaxScreens.HasBox(table, Project))
         {
             foreach (string line in TaxScreens.CsClientLines()) L(line);

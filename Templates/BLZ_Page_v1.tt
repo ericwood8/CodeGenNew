@@ -362,6 +362,9 @@
         if (priceNames is { } priceBox)
             foreach (string line in PriceScreens.BlazorBox(priceBox)) L(line);
         bool shipBox = !oneRow && !nameActive && CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project);   // ShipmentTables: the shipping bar
+        var quoteBar = !oneRow && !nameActive ? CodeGenNew.Core.Quoting.QuoteScreens.Of(Model, Project) : null;   // QuoteTables, RfqTables: the quote bar, and the compare bar of a request for quotation
+        if (quoteBar is not null)
+            foreach (string line in CodeGenNew.Core.Quoting.QuoteScreens.BlazorBox(quoteBar)) L(line);
         if (shipBox)
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.BlazorBox()) L(line);
         bool packBox = !oneRow && !nameActive && CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project);   // PackingTables: the packing bar
@@ -381,7 +384,10 @@
             foreach (string line in StockScreens.BlazorBox(StockScreens.Placed(Model, Project))) L(line);
         bool catalogBox = !oneRow && !nameActive && CatalogScreens.HasBox(Model, Project);   // FacetTables: a keyword, the facets and the page of products that match
         if (catalogBox)
-            foreach (string line in CatalogScreens.BlazorBox()) L(line);
+            foreach (string line in CatalogScreens.BlazorBox(Project.FacetCompare, CatalogScreens.Controls(Model, Project))) L(line);
+        bool suggestBox = !oneRow && !nameActive && SuggestScreens.HasBox(Model, Project);   // SuggestTables: a search box that offers products, categories and manufacturers while typing
+        if (suggestBox)
+            foreach (string line in SuggestScreens.BlazorBox()) L(line);
         bool taxBox = !oneRow && !nameActive && TaxScreens.HasBox(Model, Project);   // TaxLines: the tax of one document by category and rate
         if (taxBox)
             foreach (string line in TaxScreens.BlazorBox()) L(line);
@@ -1052,6 +1058,8 @@
             L("        await LoadInboundStatusAsync();");
         if (!oneRow && !nameActive && ManufacturerNumberScreens.HasBox(Model, Project))
             L(gated ? "        if (CanWrite) await OpenAddressAsync();" : "        await OpenAddressAsync();");
+        if (!oneRow && !nameActive && CatalogScreens.Controls(Model, Project) is { Controls: true })
+            L("        await RestoreSharedAsync();");   // FacetListControls: an address that was shared opens with its filters
         L(gated ? "        if (EditId is not null && CanWrite)" : "        if (EditId is not null)");
         L("        {");
         string openedRow = "Client.GetAsync(" + (keyColumn.CSharpBase() == "string" ? "EditId" : keyColumn.CSharpBase() + ".Parse(EditId)") + ")";
@@ -1726,6 +1734,8 @@
             foreach (string line in RateScreens.BlazorHandlers("Client", rateHandlers)) L(line);
         if (priceNames is { } priceHandlers)
             foreach (string line in PriceScreens.BlazorHandlers("Client", priceHandlers)) L(line);
+        if (quoteBar is not null)
+            foreach (string line in CodeGenNew.Core.Quoting.QuoteScreens.BlazorHandlers(quoteBar, odata ? "ShapeClient" : "Client")) L(line);
         if (shipBox)
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.BlazorHandlers(odata ? "ShapeClient" : "Client")) L(line);
         if (packBox)
@@ -1739,7 +1749,9 @@
         if (stockBox)
             foreach (string line in StockScreens.BlazorHandlers("Client", StockScreens.Placed(Model, Project))) L(line);
         if (catalogBox)
-            foreach (string line in CatalogScreens.BlazorHandlers("Client", keyColumn.CSharpBase(), aheadParents.Count > 0)) L(line);
+            foreach (string line in CatalogScreens.BlazorHandlers("Client", keyColumn.CSharpBase(), aheadParents.Count > 0, Project.FacetCompare, CatalogScreens.Controls(Model, Project))) L(line);
+        if (suggestBox)
+            foreach (string line in SuggestScreens.BlazorHandlers("Client", keyColumn.CSharpBase(), children.Count > 0, $"This {title.ToLowerInvariant()} no longer exists!")) L(line);
         if (taxBox)
             foreach (string line in TaxScreens.BlazorHandlers("Client")) L(line);
         if (allowBox)

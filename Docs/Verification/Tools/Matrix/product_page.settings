@@ -1,0 +1,16 @@
+# the product page of the catalog box, with Compare and without the list controls: python matrix_check.py CatalogPage --settings-file Matrix/product_page.settings --frontend  (React and Angular share a folder: for Angular set the stack line to api,angular)
+@schema=product_page
+@stack=api,python,rust,blazor,react
+AccessMode=Ef
+FacetTables=ProductAttribute
+TreeTables=Category:ParentId
+ProductPage=true
+BaseCurrency=USD
+PriceListTables=PriceListItem:PriceListId:ProductId:MinQuantity:Price:PriceList:CurrencyCode:ValidFrom:ValidTo
+ProductDocuments=ProductDocument
+FacetCompare=true
+ApiTests=true
+PythonTests=true
+RustTests=true
+ReactTests=true
+BlazorTests=true

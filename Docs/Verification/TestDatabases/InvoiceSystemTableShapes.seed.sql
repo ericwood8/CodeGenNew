@@ -811,3 +811,18 @@ SELECT i.ItemId, u.UnitOfMeasureId, 480, 0, 0, 0
 FROM (SELECT TOP (1) ItemId FROM dbo.Item ORDER BY ItemId) i CROSS JOIN dbo.UnitOfMeasure u
 WHERE u.Code = 'PL' AND NOT EXISTS (SELECT 1 FROM dbo.ItemUnit x WHERE x.ItemId = i.ItemId AND x.UnitOfMeasureId = u.UnitOfMeasureId);
 GO
+
+-- quotes of the seller side (QuoteTables, item 143 entry 41): a first quote that was revised, and its second revision still out to the customer
+IF NOT EXISTS (SELECT 1 FROM dbo.SalesQuote)
+BEGIN
+    DECLARE @quoteCustomer INT = (SELECT MIN(CustomerId) FROM dbo.Customer);
+    DECLARE @quoteItem1 INT = (SELECT MIN(ItemId) FROM dbo.Item);
+    DECLARE @quoteItem2 INT = (SELECT MIN(ItemId) FROM dbo.Item WHERE ItemId > @quoteItem1);
+    DECLARE @first INT;
+    INSERT INTO dbo.SalesQuote (CustomerId, RevisionNo, Status, CurrencyCode, QuotedOn, ValidUntil, Notes) VALUES (@quoteCustomer, 1, 'superseded', 'USD', '2026-11-02', '2026-11-30', 'Spring restock, first offer');
+    SET @first = SCOPE_IDENTITY();
+    INSERT INTO dbo.SalesQuoteLine (SalesQuoteId, ItemId, Quantity, UnitPrice) VALUES (@first, @quoteItem1, 100, 4.50), (@first, @quoteItem2, 20, 12.00);
+    INSERT INTO dbo.SalesQuote (CustomerId, PreviousSalesQuoteId, RevisionNo, Status, CurrencyCode, QuotedOn, ValidUntil, Notes) VALUES (@quoteCustomer, @first, 2, 'submitted', 'USD', '2026-11-12', '2027-12-31', 'Spring restock, better price on the first item');
+    INSERT INTO dbo.SalesQuoteLine (SalesQuoteId, ItemId, Quantity, UnitPrice) VALUES (SCOPE_IDENTITY(), @quoteItem1, 100, 4.20), (SCOPE_IDENTITY(), @quoteItem2, 20, 12.00);
+END
+GO

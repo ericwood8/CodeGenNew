@@ -1,0 +1,13 @@
+# the sort choice and the page size of the catalog box, with the comparison: python matrix_check.py Controls --settings-file Matrix/catalog_controls.settings --frontend  (React and Angular share a folder: for Angular set the stack line to api,angular)
+@schema=catalog
+@stack=api,python,rust,blazor,react
+AccessMode=Ef
+FacetTables=ProductAttribute
+FacetListControls=true
+FacetCompare=true
+SuggestTables=Product
+PythonTests=true
+RustTests=true
+ApiTests=true
+ReactTests=true
+BlazorTests=true

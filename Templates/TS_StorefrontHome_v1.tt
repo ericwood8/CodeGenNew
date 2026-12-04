@@ -1,0 +1,45 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Catalog" #>
+<#
+    // ==========================================================================================
+    // Generates: the Products menu, the home and the manufacturers page of StorefrontHome and a spec for each   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with StorefrontHome; TS_Screens routes the pages and the shell draws the menu.
+    // ==========================================================================================
+    string components = Project.ComponentsFolder, services = Project.ServicesFolder;
+    string fromComponent = "../../" + services.Substring(services.LastIndexOf('/') + 1);
+    var v = CatalogHomeView.For(Database.ScreenTables(Project, "Angular"), Project);
+    if (v is not null)
+    {
+        if (v.Menu)
+        {
+#>
+@@@FILE src/app/<#= components #>/<#= CatalogHomeAngular.MenuStem #>/<#= CatalogHomeAngular.MenuStem #>.component.ts@@@
+<#= CatalogHomeAngular.Menu(v, fromComponent) #>
+@@@FILE src/app/<#= components #>/<#= CatalogHomeAngular.MenuStem #>/<#= CatalogHomeAngular.MenuStem #>.component.spec.ts@@@
+<#= CatalogHomeAngular.MenuSpec(v) #>
+<#
+        }
+        if (v.HasHome)
+        {
+#>
+@@@FILE src/app/<#= components #>/<#= CatalogHomeAngular.HomeStem #>/<#= CatalogHomeAngular.HomeStem #>.component.ts@@@
+<#= CatalogHomeAngular.Home(v, fromComponent) #>
+@@@FILE src/app/<#= components #>/<#= CatalogHomeAngular.HomeStem #>/<#= CatalogHomeAngular.HomeStem #>.component.spec.ts@@@
+<#= CatalogHomeAngular.HomeSpec(v) #>
+<#
+        }
+        if (v.Manufacturers)
+        {
+#>
+@@@FILE src/app/<#= components #>/<#= CatalogHomeAngular.ManufacturersStem #>/<#= CatalogHomeAngular.ManufacturersStem #>.component.ts@@@
+<#= CatalogHomeAngular.Manufacturers(v, fromComponent) #>
+@@@FILE src/app/<#= components #>/<#= CatalogHomeAngular.ManufacturersStem #>/<#= CatalogHomeAngular.ManufacturersStem #>.component.spec.ts@@@
+<#= CatalogHomeAngular.ManufacturersSpec(v) #>
+<#
+        }
+    }
+#>

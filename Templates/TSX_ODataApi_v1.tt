@@ -48,7 +48,8 @@
         bool catalogBox = CatalogScreens.HasBox(table, Project);   // FacetTables: the page's facets and product list ask the table's REST routes
         bool makerBox = ManufacturerNumberScreens.HasBox(table, Project);   // ManufacturerNumberTables: the page's find box asks the table's REST route
         bool orderBox = OrderQuantityScreens.HasBox(table, Project);   // OrderQuantityTables: the page's quantity box asks the table's REST route
-        bool restBox = orderBox || makerBox || partyBox || rateBox || priceBox || paymentBox || taxBox || allowBox || catalogBox;
+        bool suggestBox = SuggestScreens.HasBox(table, Project);   // SuggestTables: the page's search box asks the table's REST route
+        bool restBox = orderBox || makerBox || partyBox || rateBox || priceBox || paymentBox || taxBox || allowBox || catalogBox || suggestBox;
         if (restBox) L("import { request } from './client';");
         L("import { createODataApi } from './odataClient';");
         L($"import type {{ {baseName} }} from '../{modelsFolder}/{stem}';");
@@ -68,7 +69,8 @@
             if (orderBox) L(OrderQuantityScreens.ReactApiLine(table, Project, $"/api/{plan.Set}"));
             if (rateBox) L(RateScreens.ReactODataApiLine(baseName, $"/api/{plan.Set}"));
             if (priceBox) L(PriceScreens.ReactODataApiLine(baseName, $"/api/{plan.Set}"));
-            if (catalogBox) foreach (string line in CatalogScreens.ReactApiLines($"/api/{plan.Set}")) L(line);
+            if (catalogBox) foreach (string line in CatalogScreens.ReactApiLines($"/api/{plan.Set}", Project.FacetCompare, CatalogScreens.Controls(table, Project))) L(line);
+            if (suggestBox) foreach (string line in SuggestScreens.ReactApiLines($"/api/{plan.Set}")) L(line);
             if (paymentBox) L(PaymentScreens.ReactODataApiLine($"/api/{plan.Set}"));
             if (taxBox) L(TaxScreens.ReactODataApiLine($"/api/{plan.Set}"));
             if (allowBox) L(AllowanceScreens.ReactODataApiLine($"/api/{plan.Set}"));

@@ -20,6 +20,13 @@
 @@@FILE Components/AddToCartButton.razor@@@
 <#= CartBlazorCode.RowButton(plan, ns) #>
 <#
+        if (plan.HasQuickPage)
+        {
+#>
+@@@FILE Pages/QuickOrderPage.razor@@@
+<#= CartQuickBlazor.Page(plan, ns) #>
+<#
+        }
         if (plan.HasLists)
         {
 #>

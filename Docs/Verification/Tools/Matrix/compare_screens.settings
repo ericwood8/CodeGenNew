@@ -1,0 +1,9 @@
+# the Compare check boxes and the comparison table of the catalog box: python matrix_check.py Compare --settings-file Matrix/compare_screens.settings --frontend  (React and Angular share a folder: for Angular set the stack line to api,angular)
+@schema=catalog
+@stack=api,python,rust,blazor,react
+AccessMode=Ef
+FacetTables=ProductAttribute
+FacetCompare=true
+ApiTests=true
+ReactTests=true
+BlazorTests=true

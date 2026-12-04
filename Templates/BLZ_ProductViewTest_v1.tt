@@ -1,0 +1,19 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Catalog" #>
+<#
+    // ==========================================================================================
+    // Generates: <Table>ViewTests.cs for each product table of ProductPage   (the output folder is the Blazor page test project)
+    // Written only for a project with ProductPage and BlazorTests.
+    // ==========================================================================================
+    foreach (var plan in CatalogViewPlan.All(Database.ScreenTables(Project, "Blazor"), Project))
+    {
+#>
+@@@FILE <#= CatalogViewBlazor.PageClass(plan) #>Tests.cs@@@
+<#= CatalogViewBlazor.Test(plan, BlazorNames.Namespace(Project)) #>
+<#
+    }
+#>

@@ -1,0 +1,14 @@
+# the category chips of the catalog box, with the list controls: python matrix_check.py CatalogTree --settings-file Matrix/catalog_tree.settings --frontend  (React and Angular share a folder: for Angular set the stack line to api,angular)
+@schema=catalog_tree
+@stack=api,python,rust,blazor,react
+AccessMode=Ef
+FacetTables=ProductAttribute
+TreeTables=Category:ParentId
+FacetListControls=true
+FacetCompare=true
+SuggestTables=Product
+ApiTests=true
+PythonTests=true
+RustTests=true
+ReactTests=true
+BlazorTests=true

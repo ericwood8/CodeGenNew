@@ -38,6 +38,9 @@ CARTS = "/api/shopcarts"
 PLACES = (1, 2)
 PLACED = False
 
+# --choices (QuickOrderChoices=true): a line whose number names more than one product is answered with the candidates
+CHOICES = False
+
 
 def placed_schema(schema):
     """cart.sql with its stock tables kept per location, and two locations."""
@@ -109,6 +112,12 @@ def checks(stack, base):
     check("matched lines are set, lines of one product added together", lines(pasted.json()["cart"]) == expected, pasted.json()["cart"])
     missed = [(row["line"], row["reason"]) for row in pasted.json()["unmatched"]]
     check("every other line is answered with why", missed == [(2, "No quantity found."), (5, "No product has this number."), (6, "More than one product has this number."), (8, "There is no price for this product."), (10, "No quantity found.")], missed)
+    if CHOICES:
+        held = {row["line"]: row.get("choices") for row in pasted.json()["unmatched"]}
+        twins = held.get(6) or []
+        check("a held line lists its candidates", [(c["product"], c["number"], c["description"]) for c in twins] == [(5, "TWIN", "Twin one"), (6, "TWIN", "Twin two")], twins)
+        check("only a held line has candidates", [line for line, found in held.items() if found] == [6], held)
+        check("a held line is not in the cart", all(line["number"] != "TWIN" for line in pasted.json()["cart"]["lines"]))
     check("pasting again changes nothing", lines(client.post(f"{CARTS}/{cart}/quick-order", json={"text": PASTE}).json()["cart"]) == expected)
     check("too many lines are refused", problem(client.post(f"{CARTS}/{cart}/quick-order", json={"text": "BOLT-1,1\n" * 501}), 400, "cart-invalid"))
 
@@ -287,9 +296,13 @@ def main():
     parser.add_argument("--dir", default=str(Path(tempfile.gettempdir()) / "cart_run"))
     parser.add_argument("--no-generate", action="store_true")
     parser.add_argument("--placed", action="store_true", help="stock per location (SQLite only)")
+    parser.add_argument("--choices", action="store_true", help="QuickOrderChoices=true: a held line lists its candidates")
     args = parser.parse_args()
-    global PLACED, TABLES
+    global PLACED, TABLES, CHOICES
     PLACED = args.placed
+    CHOICES = args.choices
+    if CHOICES:
+        SETTINGS.append("QuickOrderChoices=true")
     settings = list(SETTINGS)
     if PLACED:
         if args.kind:

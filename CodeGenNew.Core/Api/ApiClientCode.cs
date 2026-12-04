@@ -217,6 +217,8 @@ public static class ApiClientCode
             foreach (string line in PaymentScreens.CsClientLines("{Url}")) L(line);
         if (PaymentScreens.HasPaidBox(table, project))
             foreach (string line in PaymentScreens.CsClientLines("{Url}", PaymentScreens.Paid)) L(line);
+        if (Quoting.QuoteScreens.Of(table, project) is { } quoteClient)
+            foreach (string line in Quoting.QuoteScreens.CsClientLines(quoteClient, "{Url}")) L(line);
         if (Shipping.ShipmentScreens.HasBox(table, project))
             foreach (string line in Shipping.ShipmentScreens.CsClientLines("{Url}")) L(line);
         if (Packing.PackingScreens.HasBox(table, project))
@@ -226,7 +228,9 @@ public static class ApiClientCode
         if (StockScreens.HasBox(table, project))
             foreach (string line in StockScreens.CsClientLines("{Url}", StockScreens.Placed(table, project))) L(line);
         if (Catalog.CatalogScreens.HasBox(table, project))
-            foreach (string line in Catalog.CatalogScreens.CsClientLines("{Url}")) L(line);
+            foreach (string line in Catalog.CatalogScreens.CsClientLines("{Url}", project.FacetCompare, Catalog.CatalogScreens.Controls(table, project))) L(line);
+        if (Suggest.SuggestScreens.HasBox(table, project))
+            foreach (string line in Suggest.SuggestScreens.CsClientLines("{Url}")) L(line);
         if (TaxScreens.HasBox(table, project))
         {
             foreach (string line in TaxScreens.CsClientLines()) L(line);

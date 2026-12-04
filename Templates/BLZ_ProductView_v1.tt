@@ -1,0 +1,21 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Catalog" #>
+<#
+    // ==========================================================================================
+    // Generates: Pages/<Table>View.razor for each product table of ProductPage (the page at /<screen>/p/<manufacturer>/<catalog number>, or /<screen>/p/<key>)   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with ProductPage.
+    // ==========================================================================================
+    string ns = BlazorNames.Namespace(Project);
+    foreach (var plan in CatalogViewPlan.All(Database.ScreenTables(Project, "Blazor"), Project))
+    {
+        var roles = ScreenMenu.RolesOf(Project, plan.Table);
+#>
+@@@FILE Pages/<#= CatalogViewBlazor.PageClass(plan) #>.razor@@@
+<#= CatalogViewBlazor.Page(plan, ns, Project.Auth, roles) #>
+<#
+    }
+#>

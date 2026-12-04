@@ -7,14 +7,20 @@ public static class CatalogWriter
 {
     public static string MapLines(CatalogShape s)
     {
-        return "        app.MapGet(\"§R/" + CatalogPlan.FacetsRoute + "\", ([FromServices] §CTX context, [FromQuery(Name = \"q\")] string? q, [FromQuery(Name = \"filter\")] string[]? filter, [FromQuery(Name = \"range\")] string[]? range, [FromQuery(Name = \"maxFacets\")] int? maxFacets, [FromQuery(Name = \"maxValues\")] int? maxValues) => FacetsAsync(context, q, filter, range, maxFacets, maxValues))§AUTH;\n"
-            + "        app.MapGet(\"§R/" + CatalogPlan.NarrowRoute + "\", ([FromServices] §CTX context, [FromQuery(Name = \"q\")] string? q, [FromQuery(Name = \"filter\")] string[]? filter, [FromQuery(Name = \"range\")] string[]? range, [FromQuery(Name = \"page\")] int? page, [FromQuery(Name = \"pageSize\")] int? pageSize) => NarrowAsync(context, q, filter, range, page, pageSize))§AUTH;\n";
+        return CoreMapLines(s) + (s.Category is null ? "" : CatalogCategoryWriter.MapLines(s)) + (s.Compare ? "        app.MapGet(\"§R/" + CatalogPlan.CompareRoute + "\", ([FromServices] §CTX context, [FromQuery(Name = \"ids\")] string[]? ids) => CompareAsync(context, ids))§AUTH;\n" : "") + (s.Page is null ? "" : CatalogPageWriter.MapLines(s)) + (s.Home is null ? "" : CatalogHomeWriter.MapLines(s));
+    }
+
+    private static string CoreMapLines(CatalogShape s)
+    {
+        return "        app.MapGet(\"§R/" + CatalogPlan.FacetsRoute + "\", ([FromServices] §CTX context, [FromQuery(Name = \"q\")] string? q, [FromQuery(Name = \"filter\")] string[]? filter, [FromQuery(Name = \"range\")] string[]? range, [FromQuery(Name = \"maxFacets\")] int? maxFacets, [FromQuery(Name = \"maxValues\")] int? maxValues" + (s.Controls ? ", [FromQuery(Name = \"all\")] string[]? all, [FromQuery(Name = \"facetSearch\")] string? facetSearch" : "") + (s.Category is not null ? ", [FromQuery(Name = \"category\")] string? category" : "") + ") => FacetsAsync(context, q, filter, range, maxFacets, maxValues" + (s.Controls ? ", all, facetSearch" : "") + (s.Category is not null ? ", category" : "") + "))§AUTH;\n"
+            + "        app.MapGet(\"§R/" + CatalogPlan.NarrowRoute + "\", ([FromServices] §CTX context, [FromQuery(Name = \"q\")] string? q, [FromQuery(Name = \"filter\")] string[]? filter, [FromQuery(Name = \"range\")] string[]? range, [FromQuery(Name = \"page\")] int? page, [FromQuery(Name = \"pageSize\")] int? pageSize" + (s.Controls ? ", [FromQuery(Name = \"" + CatalogPlan.SortParameter + "\")] string? sort" : "") + (s.Category is not null ? ", [FromQuery(Name = \"category\")] string? category" : "") + ") => NarrowAsync(context, q, filter, range, page, pageSize" + (s.Controls ? ", sort" : "") + (s.Category is not null ? ", category" : "") + "))§AUTH;\n";
     }
 
     /// <summary> The routes' C#: the filter reader, the engine the routes and the desktop list share, and the two answers. </summary>
     public static string Code(CatalogShape s, string contextType)
     {
-        return Reader() + Engine(s, contextType) + Wrappers(contextType);
+        string wrappers = Wrappers(s, contextType);
+        return Reader() + Engine(s, contextType) + (s.Category is null ? wrappers : CatalogCategoryWriter.Wrappers(wrappers, s)) + (s.Category is null ? "" : CatalogCategoryWriter.Code(s, contextType)) + (s.Compare ? Compare(s, contextType) : "") + (s.Page is null ? "" : CatalogPageWriter.Code(s, contextType)) + (s.Home is null ? "" : CatalogHomeWriter.Code(s, contextType));
     }
 
     private static string Reader() => $$"""
@@ -55,25 +61,25 @@ public static class CatalogWriter
 
 """;
 
-    private static string Wrappers(string contextType) => $$"""
+    private static string Wrappers(CatalogShape s, string contextType) => $$"""
     /// <summary> The attributes of the matching products (the most common first) with their values and counts. </summary>
-    public static async Task<IResult> FacetsAsync({{contextType}} context, string? q, string[]? filter, string[]? range, int? maxFacets, int? maxValues)
+    public static async Task<IResult> FacetsAsync({{contextType}} context, string? q, string[]? filter, string[]? range, int? maxFacets, int? maxValues{{(s.Controls ? ", string[]? all = null, string? facetSearch = null" : "")}})
     {
         if (ReadFilters(filter, range, out var filters, out var ranges) is { } bad)
             return bad;
-        var (total, groups) = await FacetsCoreAsync(context, q, filters, ranges, Math.Clamp(maxFacets ?? {{CatalogPlan.MaxFacets}}, 1, 50), Math.Clamp(maxValues ?? {{CatalogPlan.MaxValues}}, 1, 100));
+{{(s.Controls ? FacetSearchRead() : "")}}        var (total, groups) = await FacetsCoreAsync(context, q, filters, ranges, Math.Clamp(maxFacets ?? {{CatalogPlan.MaxFacets}}, 1, 50), Math.Clamp(maxValues ?? {{CatalogPlan.MaxValues}}, 1, 100){{(s.Controls ? ", all, searchName, searchText" : "")}});
         return Results.Ok(new { total, facets = groups });
     }
 
     /// <summary> The page of products that match the keyword and the filters, in key order. </summary>
-    public static async Task<IResult> NarrowAsync({{contextType}} context, string? q, string[]? filter, string[]? range, int? page, int? pageSize)
+    public static async Task<IResult> NarrowAsync({{contextType}} context, string? q, string[]? filter, string[]? range, int? page, int? pageSize{{(s.Controls ? ", string? sort = null" : "")}})
     {
         if (ReadFilters(filter, range, out var filters, out var ranges) is { } bad)
             return bad;
         if (page is < 1 || pageSize is < 1)
             return RowShapeProblems.Problem(400, "{{CatalogWords.BadPageType}}", "{{CatalogWords.BadPageTitle}}", "{{CatalogWords.BadPage}}");
         int size = Math.Min(pageSize ?? {{CatalogPlan.DefaultPageSize}}, {{CatalogPlan.MaxPageSize}}), number = page ?? 1;
-        var (total, items) = await NarrowCoreAsync(context, q, filters, ranges, number, size);
+{{(s.Controls ? SortCheck(s) : "")}}        var (total, items) = await NarrowCoreAsync(context, q, filters, ranges, number, size{{(s.Controls ? ", sort" : "")}});
         return Results.Ok(new { total, page = number, pageSize = size, items });
     }
 
@@ -109,6 +115,11 @@ public static class CatalogWriter
             : $"        if (!string.IsNullOrWhiteSpace(text))\n        {{\n            string term = text.Trim().ToLower();\n            products = products.Where(x => {conditions});\n        }}\n";
         string Pick(ColumnModel? c) => c is null ? "(string?)null" : "x." + c.CSharpName();
         string numberName = s.AttributeNumber?.CSharpName() ?? "";
+        string ordering = s.Controls ? Ordering(s, key) : $"matching.OrderBy(x => x.{key})";
+        string facetExtra = s.Controls ? ", string[]? all = null, string? searchName = null, string? searchText = null" : "";
+        string facetPrelude = s.Controls ? "            int limitHere = all is not null && all.Contains(name, StringComparer.OrdinalIgnoreCase) ? 100 : valueLimit;\n            bool searched = searchName is not null && string.Equals(searchName, name, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(searchText);\n            string lowered = searched ? searchText!.Trim().ToLower() : \"\";\n" : "";
+        string searchWhere = s.Controls ? $" && (!searched || a.{aValue}!.ToLower().Contains(lowered))" : "";
+        string takeHere = s.Controls ? "limitHere" : "valueLimit";
         string rangeFilter = s.AttributeNumber is null ? "" : $$"""
         foreach (var (name, min, max) in ranges)
         {
@@ -124,7 +135,7 @@ public static class CatalogWriter
 var numbers = context.Set<{{attr}}>().AsNoTracking().Where(a => a.{{aName}} == attribute && (decimal?)a.{{numberName}} != null && scope.Contains(a.{{aProduct}}));
             decimal? low = await numbers.MinAsync(a => (decimal?)a.{{numberName}}), high = await numbers.MaxAsync(a => (decimal?)a.{{numberName}});
 """;
-        return $$"""
+        string engine = $$"""
     /// <summary> One value of an attribute and the number of products that carry it. </summary>
     public sealed record FacetValue(string Value, int Count, bool Selected);
 
@@ -150,7 +161,7 @@ var numbers = context.Set<{{attr}}>().AsNoTracking().Where(a => a.{{aName}} == a
     }
 
     /// <summary> The attributes of the matching products (the most common first) with their values and counts; an attribute is counted without its own filter. </summary>
-    public static async Task<(int Total, List<FacetGroup> Facets)> FacetsCoreAsync({{contextType}} context, string? q, List<(string Name, string[] Values)> filters, List<(string Name, decimal? Min, decimal? Max)> ranges, int facetLimit, int valueLimit)
+    public static async Task<(int Total, List<FacetGroup> Facets)> FacetsCoreAsync({{contextType}} context, string? q, List<(string Name, string[] Values)> filters, List<(string Name, decimal? Min, decimal? Max)> ranges, int facetLimit, int valueLimit{{facetExtra}})
     {
         var matching = Matching(context, q, filters, ranges, null).Select(x => x.{{key}});
         var names = await context.Set<{{attr}}>().AsNoTracking().Where(a => matching.Contains(a.{{aProduct}}))
@@ -167,9 +178,9 @@ var numbers = context.Set<{{attr}}>().AsNoTracking().Where(a => a.{{aName}} == a
             var selected = filters.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)).Values ?? [];
             var chosenRange = ranges.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));
             string attribute = name;
-            var counted = await context.Set<{{attr}}>().AsNoTracking().Where(a => a.{{aName}} == attribute && a.{{aValue}} != null && scope.Contains(a.{{aProduct}}))
+{{facetPrelude}}            var counted = await context.Set<{{attr}}>().AsNoTracking().Where(a => a.{{aName}} == attribute && a.{{aValue}} != null && scope.Contains(a.{{aProduct}}){{searchWhere}})
                 .GroupBy(a => a.{{aValue}}!).Select(g => new { Value = g.Key, Count = g.Select(a => a.{{aProduct}}).Distinct().Count() })
-                .OrderByDescending(v => v.Count).ThenBy(v => v.Value).Take(valueLimit).ToListAsync();
+                .OrderByDescending(v => v.Count).ThenBy(v => v.Value).Take({{takeHere}}).ToListAsync();
             var list = counted.Select(v => new FacetValue(v.Value, v.Count, selected.Contains(v.Value))).ToList();
             foreach (string value in selected)
                 if (!list.Any(v => v.Value == value))
@@ -181,16 +192,107 @@ var numbers = context.Set<{{attr}}>().AsNoTracking().Where(a => a.{{aName}} == a
     }
 
     /// <summary> One page of the products that match the keyword and the filters, in key order. </summary>
-    public static async Task<(int Total, List<NarrowItem> Items)> NarrowCoreAsync({{contextType}} context, string? q, List<(string Name, string[] Values)> filters, List<(string Name, decimal? Min, decimal? Max)> ranges, int page, int size)
+    public static async Task<(int Total, List<NarrowItem> Items)> NarrowCoreAsync({{contextType}} context, string? q, List<(string Name, string[] Values)> filters, List<(string Name, decimal? Min, decimal? Max)> ranges, int page, int size{{(s.Controls ? ", string? sort = null" : "")}})
     {
         var matching = Matching(context, q, filters, ranges, null);
         int total = await matching.CountAsync();
-        var items = await matching.OrderBy(x => x.{{key}}).Skip((page - 1) * size).Take(size)
+        var items = await {{ordering}}.Skip((page - 1) * size).Take(size)
             .Select(x => new NarrowItem(x.{{key}}, {{Pick(s.Title)}}, {{Pick(s.Code)}}, {{Pick(s.Detail)}})).ToListAsync();
         return (total, items);
     }
 
 
 """;
+        if (s.Stock is not null)
+            engine = CatalogStockWriter.Engine(engine, s, contextType);
+        return s.Category is null ? engine : CatalogCategoryWriter.Engine(engine, s);
     }
+
+    private static string Compare(CatalogShape s, string contextType) => CompareCore(s, contextType) + CompareWrapper(s, contextType);
+
+    /// <summary> The records and the read of a comparison, shared by the route and the WinUI3 list. </summary>
+    public static string CompareCore(CatalogShape s, string contextType)
+    {
+        string product = s.Product.TableName, attr = s.Attributes.TableName;
+        string key = s.Key.CSharpName(), aProduct = s.AttributeProduct.CSharpName(), aName = s.AttributeName.CSharpName(), aValue = s.AttributeValue.CSharpName();
+        string keyType = s.Key.CSharpBase();
+        string Pick(ColumnModel? c) => c is null ? "(string?)null" : "x." + c.CSharpName();
+        return $$"""
+    /// <summary> One product of a comparison: the key, a title and a code. </summary>
+    public sealed record CompareProduct({{keyType}} Id, string? Title, string? Code);
+
+    /// <summary> One attribute of a comparison: the value of each product in the order of the products (none where it has no value) and whether the products differ. </summary>
+    public sealed record CompareRow(string Name, List<string?> Values, bool Differs);
+
+    /// <summary> The products asked for (those that exist, in the order asked) and one row for each attribute name any of them has. </summary>
+    public static async Task<(List<CompareProduct> Products, List<CompareRow> Rows)> CompareCoreAsync({{contextType}} context, List<{{keyType}}> keys)
+    {
+        var found = await context.Set<{{product}}>().AsNoTracking().Where(x => keys.Contains(x.{{key}})).Select(x => new CompareProduct(x.{{key}}, {{Pick(s.Title)}}, {{Pick(s.Code)}})).ToListAsync();
+        var products = keys.Select(k => found.FirstOrDefault(p => p.Id == k)).OfType<CompareProduct>().ToList();
+        var order = products.Select(p => p.Id).ToList();
+        var attributes = await context.Set<{{attr}}>().AsNoTracking().Where(a => order.Contains(a.{{aProduct}})).Select(a => new { Product = a.{{aProduct}}, Name = a.{{aName}}, Value = a.{{aValue}} }).ToListAsync();
+        var rows = attributes.GroupBy(a => a.Name).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g =>
+        {
+            var values = order.Select(id =>
+            {
+                var mine = g.Where(a => a.Product == id && a.Value != null).Select(a => a.Value!).Distinct().OrderBy(v => v, StringComparer.Ordinal).ToList();
+                return mine.Count == 0 ? null : string.Join(", ", mine);
+            }).ToList();
+            return new CompareRow(g.Key, values, values.Distinct().Count() > 1);
+        }).ToList();
+        return (products, rows);
+    }
+
+
+""";
+    }
+
+    private static string CompareWrapper(CatalogShape s, string contextType)
+    {
+        string keyType = s.Key.CSharpBase();
+        string parse = keyType == "string" ? "key = raw;" : $"if (!{keyType}.TryParse(raw, out key))\n                return RowShapeProblems.Problem(400, \"{CatalogWords.BadCompareType}\", \"{CatalogWords.BadCompareTitle}\", \"{CatalogWords.BadCompare}\");";
+        return $$"""
+    /// <summary> Two to six products side by side: one row for each attribute name any of them has. </summary>
+    public static async Task<IResult> CompareAsync({{contextType}} context, string[]? ids)
+    {
+        var keys = new List<{{keyType}}>();
+        foreach (string raw in (ids ?? []).SelectMany(i => i.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)))
+        {
+            {{keyType}} key;
+            {{parse}}
+            if (!keys.Contains(key))
+                keys.Add(key);
+        }
+        if (keys.Count < {{CatalogPlan.MinCompare}} || keys.Count > {{CatalogPlan.MaxCompare}})
+            return RowShapeProblems.Problem(400, "{{CatalogWords.BadCompareType}}", "{{CatalogWords.BadCompareTitle}}", "{{CatalogWords.BadCompare}}");
+        var (products, rows) = await CompareCoreAsync(context, keys);
+        return Results.Ok(new { products, attributes = rows });
+    }
+
+
+""";
+    }
+
+    private static string SortCheck(CatalogShape s)
+    {
+        string allowed = string.Join(", ", new[] { "null", "\"relevance\"", s.Title is null ? null : "\"name\"", s.Code is null ? null : "\"code\"", s.Maker is null ? null : "\"maker\"" }.Where(a => a is not null));
+        return $"        if (!new string?[] {{ {allowed} }}.Contains(sort))\n            return RowShapeProblems.Problem(400, \"{CatalogWords.BadSortType}\", \"{CatalogWords.BadSortTitle}\", \"{CatalogWords.BadSort}\");\n";
+    }
+
+    private static string Ordering(CatalogShape s, string key)
+    {
+        string By(ColumnModel? c) => c is null ? $"matching.OrderBy(x => x.{key})" : $"matching.OrderBy(x => x.{c.CSharpName()}).ThenBy(x => x.{key})";
+        return $"(sort switch {{ \"name\" => {By(s.Title)}, \"code\" => {By(s.Code)}, \"maker\" => {By(s.Maker)}, _ => matching.OrderBy(x => x.{key}) }})";
+    }
+
+    private static string FacetSearchRead() =>
+        "        string? searchName = null, searchText = null;\n"
+        + "        if (!string.IsNullOrEmpty(facetSearch))\n"
+        + "        {\n"
+        + "            int colon = facetSearch.IndexOf(':');\n"
+        + "            if (colon <= 0)\n"
+        + $"                return RowShapeProblems.Problem(400, \"{CatalogWords.BadFilterType}\", \"{CatalogWords.BadFilterTitle}\", \"{CatalogWords.BadFilter}\");\n"
+        + "            searchName = facetSearch[..colon].Trim();\n"
+        + "            searchText = facetSearch[(colon + 1)..];\n"
+        + "        }\n";
 }

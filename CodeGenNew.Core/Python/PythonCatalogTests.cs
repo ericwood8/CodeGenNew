@@ -18,12 +18,20 @@ public static class PythonCatalogTests
         string signOut = project.ApiAuth ? "    app.dependency_overrides.pop(require_user, None)\n" : "";
         string numberSet = plan.NumberJson is null ? "" : $"            if number is not None:\n                row[{PythonNames.Str(plan.NumberJson)}] = number\n";
         string text = plan.NumberJson is null ? Text : Text + RangeText;
+        if (project.FacetCompare)
+            text += CompareText + (plan.Shape.Key.IsIntegerColumn ? CompareKeyText : "");
+        if (project.FacetListControls)
+            text += ControlsText;
+        if (project.ProductPage)
+            text += PageText;
+        if (Suggest.SuggestPlan.For(plan.Shape.Product, project, database) is not null)
+            text += SuggestText;
         var names = new (string, string)[]
         {
             ("§AUTHIMPORT\n", auth), ("§SIGNIN", signIn), ("§SIGNOUT", signOut), ("§NUMBERSET", numberSet),
             ("§PRODUCTROUTE", PythonNames.Str(plan.ProductRoute)), ("§ATTRIBUTEROUTE", PythonNames.Str(plan.AttributeRoute)), ("§PRODUCTBODY", PythonNames.Str(plan.ProductBody)), ("§ATTRIBUTEBODY", PythonNames.Str(plan.AttributeBody)),
             ("§UNIQUE", "[" + string.Join(", ", plan.UniqueJson.Select(PythonNames.Str)) + "]"), ("§KEYJSON", PythonNames.Str(plan.KeyJson)), ("§TITLEJSON", PythonNames.Str(plan.TitleJson)), ("§PRODUCTCOLUMN", PythonNames.Str(plan.ProductColumnJson)),
-            ("§NAMEJSON", PythonNames.Str(plan.NameJson)), ("§VALUEJSON", PythonNames.Str(plan.ValueJson)), ("§T_FILTER", CatalogWords.BadFilterType), ("§T_PAGE", CatalogWords.BadPageType),
+            ("§NAMEJSON", PythonNames.Str(plan.NameJson)), ("§VALUEJSON", PythonNames.Str(plan.ValueJson)), ("§T_FILTER", CatalogWords.BadFilterType), ("§T_PAGE", CatalogWords.BadPageType), ("§MISSINGKEY", plan.Shape.Key.IsIntegerColumn ? "2147483646" : "zz-no-such-product"), ("§T_COMPARE", CatalogWords.BadCompareType), ("§T_SORT", CatalogWords.BadSortType),
         };
         return TemplateText.FillAll(text, names) + "\n";
     }
@@ -132,6 +140,92 @@ def test_a_bad_filter_and_a_bad_page_are_refused(catalog):
     assert bad.status_code == 400 and bad.json()["type"].endswith("§T_FILTER"), bad.text
     page = catalog.client.get(f"{PRODUCTS}/narrow", params={"page": 0})
     assert page.status_code == 400 and page.json()["type"].endswith("§T_PAGE"), page.text
+"""";
+
+    private const string CompareText = """"
+
+
+def test_compare_puts_the_products_side_by_side_by_their_attributes(catalog):
+    first = catalog.product("a", Material="Copper", Color="Red")
+    second = catalog.product("b", Material="Copper", Color="Blue", Size="Big")
+    answer = catalog.client.get(f"{PRODUCTS}/compare", params={"ids": f"{first},{second}"}).json()
+    assert [item["id"] for item in answer["products"]] == [first, second], answer
+    rows = {row["name"]: row for row in answer["attributes"]}
+    assert [row["name"] for row in answer["attributes"]] == ["Color", "Material", "Size"]
+    assert rows["Color"] == {"name": "Color", "values": ["Red", "Blue"], "differs": True}
+    assert rows["Material"]["values"] == ["Copper", "Copper"] and not rows["Material"]["differs"]
+    assert rows["Size"]["values"] == [None, "Big"] and rows["Size"]["differs"]
+    flipped = catalog.client.get(f"{PRODUCTS}/compare", params={"ids": [str(second), str(first)]}).json()
+    assert [item["id"] for item in flipped["products"]] == [second, first], "the products keep the order asked"
+    assert {row["name"]: row for row in flipped["attributes"]}["Color"]["values"] == ["Blue", "Red"]
+
+
+def test_compare_refuses_too_few_and_too_many_products(catalog):
+    keys = [catalog.product(str(n), Material="Copper") for n in range(7)]
+    for ids in ([str(keys[0])], [str(key) for key in keys], []):
+        bad = catalog.client.get(f"{PRODUCTS}/compare", params={"ids": ids})
+        assert bad.status_code == 400 and bad.json()["type"].endswith("§T_COMPARE"), bad.text
+"""";
+
+    private const string PageText = """"
+
+
+def test_the_page_answers_the_product_and_one_row_for_each_attribute(catalog):
+    key = catalog.product("page", Material="Copper", Color="Red")
+    answer = catalog.client.get(f"{PRODUCTS}/{key}/page").json()
+    assert answer["product"]["id"] == key, answer
+    assert answer["product"]["title"].startswith(catalog.token), answer
+    assert [row["name"] for row in answer["attributes"]] == ["Color", "Material"], answer
+    assert answer["attributes"][1]["values"] == ["Copper"], answer
+    assert isinstance(answer["trail"], list)
+
+
+def test_the_page_of_a_product_that_does_not_exist_is_not_found(catalog):
+    assert catalog.client.get(f"{PRODUCTS}/§MISSINGKEY/page").status_code == 404
+"""";
+
+    private const string CompareKeyText = """"
+
+
+def test_compare_refuses_a_key_that_is_not_a_number(catalog):
+    key = catalog.product("a", Material="Copper")
+    bad = catalog.client.get(f"{PRODUCTS}/compare", params={"ids": f"{key},abc"})
+    assert bad.status_code == 400 and bad.json()["type"].endswith("§T_COMPARE"), bad.text
+"""";
+
+    private const string ControlsText = """"
+
+
+def test_narrow_sorts_by_the_title_and_refuses_another_sort(catalog):
+    for text in ("b", "c", "a"):
+        catalog.product(text, Material="Copper")
+    by_name = catalog.ask("narrow", sort="name").json()
+    titles = [item["title"] for item in by_name["items"]]
+    assert len(titles) == 3 and titles == sorted(titles), by_name
+    plain = [item["id"] for item in catalog.ask("narrow").json()["items"]]
+    assert [item["id"] for item in catalog.ask("narrow", sort="relevance").json()["items"]] == plain
+    bad = catalog.ask("narrow", sort="price")
+    assert bad.status_code == 400 and bad.json()["type"].endswith("§T_SORT"), bad.text
+
+
+def test_a_facet_shows_all_its_values_and_can_be_searched(catalog):
+    for n in range(14):
+        catalog.product(str(n), Size=f"S{n:02d}")
+    assert len(counts(catalog.facets(maxValues=5))["Size"]) == 5
+    assert len(counts(catalog.facets(maxValues=5, all="Size"))["Size"]) == 14
+    assert sorted(counts(catalog.facets(facetSearch="Size:s1"))["Size"]) == ["S10", "S11", "S12", "S13"]
+    bad = catalog.ask("facets", facetSearch="nothing")
+    assert bad.status_code == 400 and bad.json()["type"].endswith("§T_FILTER"), bad.text
+"""";
+
+    private const string SuggestText = """"
+
+
+def test_suggest_offers_the_products_whose_title_has_the_term(catalog):
+    key = catalog.product("zebra crossing")
+    found = catalog.client.get(f"{PRODUCTS}/suggest", params={"term": catalog.token}).json()
+    assert key in [item["id"] for item in found["products"]], found
+    assert catalog.client.get(f"{PRODUCTS}/suggest", params={"term": " "}).json() == {"products": [], "categories": [], "manufacturers": []}
 """";
 
     private const string RangeText = """"

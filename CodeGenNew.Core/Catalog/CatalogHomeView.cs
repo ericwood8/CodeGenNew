@@ -1,0 +1,56 @@
+using CodeGenNew.Core.Naming;
+
+namespace CodeGenNew.Core.Catalog;
+
+/// <summary> The home of the shop in a web front end (<c>StorefrontHome</c>): the screen of the product table the routes belong to, what the home reads (<see cref="CatalogHome"/>) and the product page the tiles open. </summary>
+public sealed record CatalogHomeView(TableModel Table, string Route, CatalogHome Home, CatalogViewPlan? View)
+{
+    public const string HomePath = "storefront";
+    public const string ManufacturersPath = "storefront-manufacturers";
+    public const string HomeLabel = "Home";
+    public const string ManufacturersLabel = "Manufacturers";
+    public const string MenuLabel = "Products";
+    public const string ViewAllCaption = "View All";
+    public const string FeaturedLabel = "Featured Products";
+    public const string PopularLabel = "Popular Products";
+    public const string CategoriesLabel = "Featured Categories";
+    public const string PicksLabel = "Highlighted Picks";
+    public const string SearchLabel = "Search manufacturers";
+    public const string LettersLabel = "Letters";
+    public const string AllLetters = "All";
+    public const string FailedText = "The home page could not be read.";
+    public const string NoneText = "No manufacturer matches.";
+
+    public const string TestMenu = "{ categories: [{ id: 2, name: 'Conduit', count: 2, children: [{ id: 6, name: 'Steel Conduit', count: 2 }] }] }";
+    public const string TestMakers = "{ letters: ['A', 'S'], items: [{ name: 'Allied Tube', count: 2 }, { name: 'Southwire', count: 3 }] }";
+    public const string TestFeatured = "{ products: [{ id: 2, title: 'Romex 12-2', code: 'NM-B-12/2', maker: 'Southwire', picture: null }], popular: [{ id: 5, title: 'EMT 3/4', code: 'EMT-3/4', maker: 'Allied Tube', picture: null }], categories: [{ id: 2, name: 'Conduit' }] }";
+
+    internal const string MenuAnswer = "{ categories: { id: number | string; name: string | null; count: number; children: { id: number | string; name: string | null; count: number }[] }[] }";
+    internal const string MakersAnswer = "{ letters: string[]; items: { name: string; count: number }[] }";
+    internal const string Tile = "{ id: number | string; title: string | null; code: string | null; maker: string | null; picture: string | null }";
+    internal const string FeaturedAnswer = "{ products: " + Tile + "[]; popular: " + Tile + "[]; categories: { id: number | string; name: string | null }[] }";
+
+    public bool Menu => Home.Menu;
+
+    public bool Manufacturers => Home.Manufacturers;
+
+    public bool Strips => Home.Strips;
+
+    /// <summary> Whether the home has a page of its own (the strips, or the manufacturers to link to). </summary>
+    public bool HasHome => Strips || Manufacturers;
+
+    public string ListAddress => $"/{Route}";
+
+    /// <summary> The home of a stack for the templates that do not see the tables (the shell): the database the generator remembered, read for the screens of the stack. </summary>
+    public static CatalogHomeView? For(ProjectSettings project, string stack) =>
+        project.StorefrontHome && Rate.RatePlan.Remembered(project) is { } database ? For(database.ScreenTables(project, stack), project) : null;
+
+    /// <summary> The first screen with a home; null when there is none. </summary>
+    public static CatalogHomeView? For(IEnumerable<TableModel> screens, ProjectSettings project)
+    {
+        foreach (var table in screens)
+            if (CatalogPlan.ForProduct(table, project) is { Home: { } home })
+                return new CatalogHomeView(table, ScreenNames.Route(table.TableName), home, CatalogViewPlan.For(table, project));
+        return null;
+    }
+}

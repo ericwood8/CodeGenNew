@@ -73,6 +73,10 @@ public static class PythonCartWriter
         bool itemRule = OrderQuantityPlan.IsLineTable(s.Item.TableName, project);
         bool orderRule = o is not null && OrderQuantityPlan.IsLineTable(o.Line.TableName, project);
         bool snapshot = o is not null && SnapshotPlan.IsListed(o.Line.TableName, project);
+        // QuickOrderCustomLines: a cart line may have no product
+        var custom = s.Custom;
+        bool excel = project.QuickOrderExcel;
+        string CustomBlank(ColumnModel? column) => column is null ? "None" : $"line.{F(item, column)}";
 
         var b = new StringBuilder();
         void L(string text = "") => b.Append(text).Append('\n');
@@ -98,6 +102,13 @@ public static class PythonCartWriter
         L();
         L($"from fastapi import APIRouter, Depends{(guests ? ", Header" : "")}, Query{(guests && project.ApiAuth || s.Settles ? ", Request" : "")}");
         L("from pydantic import BaseModel");
+        if (excel)
+        {
+            L("from io import BytesIO");
+            L("from fastapi import File, UploadFile");
+            L("from fastapi.responses import Response");
+            L("from openpyxl import Workbook, load_workbook");
+        }
         L($"from sqlalchemy import {(archive is null ? "" : "delete, ")}func, select, update");
         L("from sqlalchemy.orm import Session");
         L();
@@ -171,6 +182,26 @@ public static class PythonCartWriter
         L("    text: str | None = None");
         L();
         L();
+        if (s.Note is not null)
+        {
+            L("class CartLineNote(BaseModel):");
+            L("    \"\"\"The note on a line; an empty note clears it.\"\"\"");
+            L("    note: str | None = None");
+            L();
+            L();
+        }
+        if (custom is not null)
+        {
+            L("class CartCustomBody(BaseModel):");
+            L("    \"\"\"The details of a custom line; a value left out stays as it was.\"\"\"");
+            L("    quantity: Decimal | None = None");
+            L("    name: str | None = None");
+            L("    manufacturer: str | None = None");
+            L("    note: str | None = None");
+            L("    image: str | None = None");
+            L();
+            L();
+        }
         L("def invalid(detail: str) -> ApiError:");
         L($"    return ApiError(400, \"{CartWords.InvalidTitle}\", problem_type=\"{CartWords.InvalidType}\", detail=detail)");
         L();
@@ -380,7 +411,16 @@ public static class PythonCartWriter
             L();
             L();
         }
-        L($"def put(session: Session, cart: {cart.Class}, product, quantity: Decimal{(units is null ? "" : ", unit: str | None")}{userParam}) -> str | None:");
+        if (s.Note is { } noteColumn)
+        {
+            int noteMax = CartCustomColumns.Limit(noteColumn);
+            L("def cut_note(text: str | None) -> str | None:");
+            L("    text = (text or \"\").strip()");
+            L(noteMax > 0 ? $"    return text[:{noteMax}].rstrip() or None" : "    return text or None");
+            L();
+            L();
+        }
+        L($"def put(session: Session, cart: {cart.Class}, product, quantity: Decimal{(units is null ? "" : ", unit: str | None")}{userParam}{(s.Note is null ? "" : ", note: str | None = None")}) -> str | None:");
         L("    \"\"\"Sets the quantity of a product in the cart at today's price, adding the line when the cart has none. Answers why not, or None.\"\"\"");
         L("    if quantity <= 0:");
         L($"        return \"{CartWords.QuantityPositive}\"");
@@ -425,6 +465,11 @@ public static class PythonCartWriter
             L($"        line.{I(units.Entered)} = None if unit_id is None else {(units.Entered.CSharpBase().TrimEnd('?') == "decimal" ? "entered" : "float(entered)")}");
         }
         L($"        line.{I(s.UnitPrice)} = price");
+        if (s.Note is { } kept)
+        {
+            L($"        if note and note.strip() and not (line.{I(kept)} or \"\").strip():");
+            L($"            line.{I(kept)} = cut_note(note)");
+        }
         if (units is not null)
         {
             L("        try:");
@@ -447,13 +492,85 @@ public static class PythonCartWriter
         L();
         L();
 
+        if (custom is not null)
+        {
+            int nameMax = CartCustomColumns.Limit(custom.Name);
+            string Max(ColumnModel? column) => CartCustomColumns.Limit(column).ToString();
+            L("def cut(text: str | None, limit: int) -> str | None:");
+            L("    text = text.strip() if text is not None else None");
+            L("    return text[:limit].rstrip() if text is not None and limit > 0 else text");
+            L();
+            L();
+            L("def custom_problem(quantity: Decimal) -> str | None:");
+            L("    if quantity <= 0:");
+            L($"        return \"{CartWords.QuantityPositive}\"");
+            if (s.WholeQuantities)
+            {
+                L("    if quantity != quantity.to_integral_value():");
+                L($"        return \"{CartWords.QuantityWhole}\"");
+            }
+            L("    return None");
+            L();
+            L();
+            L($"def put_custom(session: Session, cart: {cart.Class}, named: list, unmatched: list{userParam}) -> None:");
+            L("    \"\"\"A pasted number that names no product is kept as a custom line under the pasted text; its quantity is set, so a second paste changes nothing.\"\"\"");
+            L("    groups: dict = {}");
+            L("    for line, text, number, quantity in named:");
+            L($"        groups.setdefault(cut(number, {nameMax}).lower(), []).append((line, text, number, quantity))");
+            L("    for key, rows in groups.items():");
+            L("        quantity = sum((amount for _, _, _, amount in rows), Decimal(0))");
+            L("        why = custom_problem(quantity)");
+            L("        if why is not None:");
+            L("            unmatched.extend({\"line\": line, \"text\": text, \"reason\": why} for line, text, _, _ in rows)");
+            L("            continue");
+            L($"        row = session.scalars(select({item.Class}).where({item.Class}.{I(s.ItemCart)} == cart.{C(s.Key)}, {item.Class}.{I(s.ItemProduct)}.is_(None), func.lower({item.Class}.{I(custom.Name)}) == key)).first()");
+            L("        if row is None:");
+            string made = $"{I(s.ItemCart)}=cart.{C(s.Key)}, {I(s.UnitPrice)}=Decimal(0){(s.Added is null ? "" : $", {I(s.Added)}={Today(s.Added)}")}, {I(custom.Name)}=cut(rows[0][2], {nameMax})"
+                + (custom.Maker is null ? "" : $", {I(custom.Maker)}=\"{CartWords.CustomMaker}\"") + (custom.Note is null ? "" : $", {I(custom.Note)}=\"{CartWords.CustomNote}\"") + Tenant(item, s.ItemTenant);
+            L($"            row = {item.Class}({made})");
+            L("            session.add(row)");
+            L($"        row.{I(s.Quantity)} = {(s.WholeQuantities ? "int(quantity)" : "quantity")}");
+            L("    touch(cart)");
+            L("    session.commit()");
+            L();
+            L();
+            L($"def set_custom_row(row: {item.Class}, body: CartCustomBody) -> str | None:");
+            L("    \"\"\"Changes the details of a custom line. Answers why not, or None.\"\"\"");
+            L("    if body.name is not None:");
+            L("        if not body.name.strip():");
+            L($"            return \"{CartWords.NoCustomName}\"");
+            L($"        row.{I(custom.Name)} = cut(body.name, {nameMax})");
+            if (custom.Maker is not null)
+            {
+                L("    if body.manufacturer is not None:");
+                L($"        row.{I(custom.Maker)} = cut(body.manufacturer, {Max(custom.Maker)})");
+            }
+            if (custom.Note is not null)
+            {
+                L("    if body.note is not None:");
+                L($"        row.{I(custom.Note)} = cut(body.note, {Max(custom.Note)})");
+            }
+            if (custom.Image is not null)
+            {
+                L("    if body.image is not None:");
+                L($"        row.{I(custom.Image)} = cut(body.image, {Max(custom.Image)})");
+            }
+            L("    if body.quantity is not None:");
+            L("        why = custom_problem(body.quantity)");
+            L("        if why is not None:");
+            L("            return why");
+            L($"        row.{I(s.Quantity)} = {(s.WholeQuantities ? "int(body.quantity)" : "body.quantity")}");
+            L("    return None");
+            L();
+            L();
+        }
         string UnitView() => units is null ? "" : $", \"unit\": unit_codes.get(line.{I(units.Unit)}), \"unitQuantity\": None if line.{I(units.Entered)} is None else Decimal(str(line.{I(units.Entered)})), "
             + $"\"packPrice\": {(units.PerUnit is null ? "None" : $"None if line.{I(units.PerUnit)} is None else Decimal(str(line.{I(units.PerUnit)}))")}";
         string number = s.Number is null ? "\"\"" : $"row.{P(s.Number)} or \"\"";
         string description = s.Description is null ? "\"\"" : $"row.{P(s.Description)} or \"\"";
         L($"def view(session: Session, cart: {cart.Class}) -> dict:");
         L($"    lines = session.scalars(select({item.Class}).where({item.Class}.{I(s.ItemCart)} == cart.{C(s.Key)}).order_by({item.Class}.{I(s.ItemKey)})).all()");
-        L($"    ids = [line.{I(s.ItemProduct)} for line in lines]");
+        L(custom is null ? $"    ids = [line.{I(s.ItemProduct)} for line in lines]" : $"    ids = [line.{I(s.ItemProduct)} for line in lines if line.{I(s.ItemProduct)} is not None]");
         L($"    products = {{row.{P(s.ProductKey)}: row for row in session.scalars(select({product.Class}).where({product.Class}.{P(s.ProductKey)}.in_(ids)))}}");
         if (s.Stock is { } stock)
         {
@@ -474,9 +591,16 @@ public static class PythonCartWriter
         L("    views = []");
         L("    for line in lines:");
         L($"        quantity, price = Decimal(str(line.{I(s.Quantity)})), Decimal(str(line.{I(s.UnitPrice)}))");
+        if (custom is not null)
+        {
+            L($"        if line.{I(s.ItemProduct)} is None:");
+            L($"            views.append({{\"product\": None, \"number\": \"\", \"description\": line.{I(custom.Name)} or \"\", \"quantity\": quantity, \"unitPrice\": price, \"lineTotal\": quantity * price, \"available\": None,");
+            L($"                          \"custom\": {{\"line\": line.{I(s.ItemKey)}, \"name\": line.{I(custom.Name)} or \"\", \"manufacturer\": {CustomBlank(custom.Maker)}, \"note\": {CustomBlank(custom.Note)}, \"image\": {CustomBlank(custom.Image)}}}}})");
+            L("            continue");
+        }
         L($"        row = products.get(line.{I(s.ItemProduct)})");
         L($"        views.append({{\"product\": line.{I(s.ItemProduct)}, \"number\": (\"\" if row is None else {number}), \"description\": (\"\" if row is None else {description}),");
-        L($"                      \"quantity\": quantity, \"unitPrice\": price, \"lineTotal\": quantity * price, \"available\": {(s.Stock is null ? "None" : $"stock.get(line.{I(s.ItemProduct)})")}{UnitView()}}})");
+        L($"                      \"quantity\": quantity, \"unitPrice\": price, \"lineTotal\": quantity * price, \"available\": {(s.Stock is null ? "None" : $"stock.get(line.{I(s.ItemProduct)})")}{UnitView()}{(custom is null ? "" : ", \"custom\": None")}{(s.Note is null ? "" : $", \"note\": line.{I(s.Note)}")}}})");
         L($"    return {{\"id\": cart.{C(s.Key)}, \"customer\": cart.{C(s.Buyer)}, \"status\": (cart.{C(s.Status)} or \"\").strip(), \"currency\": {(s.Currency is null ? "None" : $"(cart.{C(s.Currency)} or \"\").strip()")},");
         L("            \"total\": sum((line[\"lineTotal\"] for line in views), Decimal(0)), \"lines\": views}");
         L();
@@ -488,20 +612,31 @@ public static class PythonCartWriter
         L($"def match(session: Session, number: str{userParam}) -> list:");
         L("    \"\"\"The products a number names: its own number first, then the other numbers a product is known by.\"\"\"");
         L("    wanted = number.strip().lower()");
-        L($"    found = session.scalars(products_of(select({product.Class}.{P(s.ProductKey)}).where(func.lower({product.Class}.{P(main)}) == wanted){userArg}).limit(2)).all()");
+        string take = project.QuickOrderChoices ? CartWords.ChoiceLimit.ToString() : "2";
+        L($"    found = session.scalars(products_of(select({product.Class}.{P(s.ProductKey)}).where(func.lower({product.Class}.{P(main)}) == wanted){userArg}).limit({take})).all()");
         if (others.Count > 0)
         {
             L("    if not found:");
-            L($"        found = session.scalars(products_of(select({product.Class}.{P(s.ProductKey)}).where({string.Join(" | ", others.Select(c => $"(func.lower({product.Class}.{P(c)}) == wanted)"))}){userArg}).limit(2)).all()");
+            L($"        found = session.scalars(products_of(select({product.Class}.{P(s.ProductKey)}).where({string.Join(" | ", others.Select(c => $"(func.lower({product.Class}.{P(c)}) == wanted)"))}){userArg}).limit({take})).all()");
         }
         if (s.Makers is { Numbers: not null } maker)
         {
             L("    if not found:");
-            L($"        found = session.scalars(select({numbers!.Class}.{F(numbers, maker.Link!)}).where(func.lower({numbers.Class}.{F(numbers, maker.Value!)}) == wanted, {numbers.Class}.{F(numbers, maker.Link!)}.in_(products_of(select({product.Class}.{P(s.ProductKey)}){userArg}))).distinct().limit(2)).all()");
+            L($"        found = session.scalars(select({numbers!.Class}.{F(numbers, maker.Link!)}).where(func.lower({numbers.Class}.{F(numbers, maker.Value!)}) == wanted, {numbers.Class}.{F(numbers, maker.Link!)}.in_(products_of(select({product.Class}.{P(s.ProductKey)}){userArg}))).distinct().limit({take})).all()");
         }
         L("    return list(found)");
         L();
         L();
+        if (project.QuickOrderChoices)
+        {
+            string makerValue = s.Makers is { } mk ? $"row.{P(mk.Maker)}" : "None";
+            L($"def held_choices(session: Session, ids: list{userParam}) -> list:");
+            L("    \"\"\"The products a held line may be: what the buyer needs to tell them apart.\"\"\"");
+            L($"    statement = products_of(select({product.Class}).where({product.Class}.{P(s.ProductKey)}.in_(ids)).order_by({product.Class}.{P(s.ProductKey)}){userArg})");
+            L($"    return [{{\"product\": row.{P(s.ProductKey)}, \"number\": {number}, \"description\": {description}, \"manufacturer\": {makerValue}}} for row in session.scalars(statement)]");
+            L();
+            L();
+        }
         L("def parse(text: str | None) -> list:");
         L($"    \"\"\"One line each: a number, then a tab, a comma or an x, then a quantity{(units is null ? "" : " and, for a product with units, the code of the unit")}.\"\"\"");
         L("    lines = []");
@@ -666,6 +801,72 @@ public static class PythonCartWriter
         L("    return view(session, cart)");
         L();
         L();
+        if (s.Note is { } noted)
+        {
+            L($"@{openRouter}.put(\"{route}/{{id}}/{CartWords.ProductsRoute}/{{product}}/{CartWords.NoteRoute}\")");
+            L($"def set_note(id: int, product: int, body: CartLineNote, session: Session = Depends(get_session){openDepends}):");
+            L($"    cart = find_cart({findArgs}, need_open=True)");
+            L($"    line = session.scalars(select({item.Class}).where({item.Class}.{I(s.ItemCart)} == cart.{C(s.Key)}, {item.Class}.{I(s.ItemProduct)} == product)).first()");
+            L("    if line is None:");
+            L($"        raise unknown(\"{CartWords.NotInCart}\")");
+            L($"    line.{I(noted)} = cut_note(body.note)");
+            L("    touch(cart)");
+            L("    session.commit()");
+            L("    return view(session, cart)");
+            L();
+            L();
+        }
+        if (project.CartSaveForLater && lists is not null)
+        {
+            string listName = CartCustomColumns.Limit(lists.Name) is > 0 and var nameLimit && nameLimit < CartWords.SavedListName.Length ? CartWords.SavedListName[..nameLimit] : CartWords.SavedListName;
+            L($"@{openRouter}.post(\"{route}/{{id}}/{CartWords.ProductsRoute}/{{product}}/{CartWords.SaveRoute}\")");
+            L($"def save_for_later(id: int, product: int, session: Session = Depends(get_session){openDepends}):");
+            L("    \"\"\"Moves a line of an open cart into the buyer's saved list, made when the buyer has none, in one transaction.\"\"\"");
+            L($"    cart = find_cart({findArgs}, need_open=True)");
+            L($"    if cart.{C(s.Buyer)} is None:");
+            L($"        raise invalid(\"{CartWords.NeedsSignIn}\")");
+            L($"    line = session.scalars(select({item.Class}).where({item.Class}.{I(s.ItemCart)} == cart.{C(s.Key)}, {item.Class}.{I(s.ItemProduct)} == product)).first()");
+            L("    if line is None:");
+            L($"        raise unknown(\"{CartWords.NotInCart}\")");
+            L($"    saved = session.scalars(select({list!.Class}).where({list.Class}.{F(list, lists.Buyer)} == cart.{C(s.Buyer)}, {list.Class}.{F(list, lists.Name)} == \"{listName}\")).first()");
+            L("    if saved is None:");
+            L($"        saved = {list.Class}({F(list, lists.Buyer)}=cart.{C(s.Buyer)}, {F(list, lists.Name)}=\"{listName}\")");
+            L("        session.add(saved)");
+            L("        session.flush()");
+            L($"    held = session.scalars(select({listItem!.Class}).where({listItem.Class}.{F(listItem, lists.ItemList)} == saved.{F(list, lists.Key)}, {listItem.Class}.{F(listItem, lists.ItemProduct)} == product)).first()");
+            L("    if held is None:");
+            L($"        session.add({listItem.Class}({F(listItem, lists.ItemList)}=saved.{F(list, lists.Key)}, {F(listItem, lists.ItemProduct)}=product, {F(listItem, lists.Quantity)}=line.{I(s.Quantity)}))");
+            L("    else:");
+            L($"        held.{F(listItem, lists.Quantity)} = held.{F(listItem, lists.Quantity)} + line.{I(s.Quantity)}");
+            L("    session.delete(line)");
+            L("    touch(cart)");
+            L("    session.commit()");
+            L("    return view(session, cart)");
+            L();
+            L();
+        }
+        if (project.CartLineActions)
+        {
+            L($"@{openRouter}.delete(\"{route}/{{id}}/{CartWords.ProductsRoute}\")");
+            L($"def remove_all(id: int, session: Session = Depends(get_session){openDepends}):");
+            L("    \"\"\"Removes every line of an open cart.\"\"\"");
+            L($"    cart = find_cart({findArgs}, need_open=True)");
+            L($"    for line in session.scalars(select({item.Class}).where({item.Class}.{I(s.ItemCart)} == cart.{C(s.Key)})).all():");
+            L("        session.delete(line)");
+            L("    touch(cart)");
+            L("    session.commit()");
+            L("    return view(session, cart)");
+            L();
+            L();
+            L($"@{openRouter}.get(\"{route}/{{id}}/{CartWords.CountRoute}\")");
+            L($"def count(id: int, session: Session = Depends(get_session){openDepends}):");
+            L("    \"\"\"How many lines the cart has and how much quantity they hold.\"\"\"");
+            L($"    cart = find_cart({findArgs})");
+            L($"    quantities = session.scalars(select({item.Class}.{I(s.Quantity)}).where({item.Class}.{I(s.ItemCart)} == cart.{C(s.Key)})).all()");
+            L("    return {\"lines\": len(quantities), \"quantity\": sum((Decimal(str(quantity)) for quantity in quantities), Decimal(0))}");
+            L();
+            L();
+        }
         L($"@{openRouter}.delete(\"{route}/{{id}}/{CartWords.ProductsRoute}/{{product}}\")");
         L($"def remove_product(id: int, product: int, session: Session = Depends(get_session){openDepends}):");
         L($"    cart = find_cart({findArgs}, need_open=True)");
@@ -691,22 +892,130 @@ public static class PythonCartWriter
         L($"@{openRouter}.post(\"{route}/{{id}}/{CartWords.QuickRoute}\")");
         L($"def quick_order(id: int, body: CartPaste, session: Session = Depends(get_session){openDepends}):");
         L($"    cart = find_cart({findArgs}, need_open=True)");
-        L("    lines = parse(body.text)");
+        if (excel)
+        {
+            L($"    return fill_from_paste(session, cart, body.text{userArg})");
+            L();
+            L();
+            L($"def fill_from_paste(session: Session, cart: {cart.Class}, text: str | None{userParam}) -> dict:");
+        }
+        L(excel ? "    lines = parse(text)" : "    lines = parse(body.text)");
         L("    if len(lines) > PASTE_LIMIT:");
         L($"        raise invalid(\"{CartWords.TooMany}\")");
         L("    unmatched, wanted = [], []");
+        if (custom is not null)
+            L("    named = []");
         L(units is null ? "    for line, text, number, quantity in lines:" : "    for line, text, number, quantity, unit in lines:");
         L("        if quantity is None:");
         L($"            unmatched.append({{\"line\": line, \"text\": text, \"reason\": \"{CartWords.NoQuantity}\"}})");
         L("            continue");
         L($"        found = match(session, number{userArg})");
+        if (custom is not null)
+        {
+            L("        if not found:");
+            L("            named.append((line, text, number, quantity))");
+            L("            continue");
+        }
         L("        if len(found) != 1:");
-        L($"            unmatched.append({{\"line\": line, \"text\": text, \"reason\": \"{CartWords.ManyMatches}\" if found else \"{CartWords.NoMatch}\"}})");
+        if (project.QuickOrderChoices)
+        {
+            L($"            held = {{\"line\": line, \"text\": text, \"reason\": \"{CartWords.ManyMatches}\" if found else \"{CartWords.NoMatch}\"}}");
+            L("            if found:");
+            L($"                held[\"choices\"] = held_choices(session, found{userArg})");
+            L("            unmatched.append(held)");
+        }
+        else
+            L($"            unmatched.append({{\"line\": line, \"text\": text, \"reason\": \"{CartWords.ManyMatches}\" if found else \"{CartWords.NoMatch}\"}})");
         L("        else:");
         L(units is null ? "            wanted.append((line, text, found[0], quantity))" : "            wanted.append((line, text, found[0], quantity, unit))");
+        if (custom is not null)
+            L($"    put_custom(session, cart, named, unmatched{userArg})");
         L($"    return put_all(session, cart, wanted, unmatched{userArg})");
         L();
         L();
+        if (excel)
+            ExcelRoutes();
+        if (custom is not null)
+        {
+            L($"@{openRouter}.put(\"{route}/{{id}}/{CartWords.CustomRoute}/{{line}}\")");
+            L($"def set_custom(id: int, line: int, body: CartCustomBody, session: Session = Depends(get_session){openDepends}):");
+            L("    \"\"\"Changes a custom line: its name, manufacturer, note, picture and quantity.\"\"\"");
+            L($"    cart = find_cart({findArgs}, need_open=True)");
+            L($"    row = session.scalars(select({item.Class}).where({item.Class}.{I(s.ItemCart)} == cart.{C(s.Key)}, {item.Class}.{I(s.ItemKey)} == line, {item.Class}.{I(s.ItemProduct)}.is_(None))).first()");
+            L("    if row is None:");
+            L($"        raise unknown(\"{CartWords.NoLine}\")");
+            L("    why = set_custom_row(row, body)");
+            L("    if why is not None:");
+            L("        raise invalid(why)");
+            L("    touch(cart)");
+            L("    session.commit()");
+            L("    return view(session, cart)");
+            L();
+            L();
+            L($"@{openRouter}.delete(\"{route}/{{id}}/{CartWords.CustomRoute}/{{line}}\")");
+            L($"def remove_custom(id: int, line: int, session: Session = Depends(get_session){openDepends}):");
+            L($"    cart = find_cart({findArgs}, need_open=True)");
+            L($"    row = session.scalars(select({item.Class}).where({item.Class}.{I(s.ItemCart)} == cart.{C(s.Key)}, {item.Class}.{I(s.ItemKey)} == line, {item.Class}.{I(s.ItemProduct)}.is_(None))).first()");
+            L("    if row is not None:");
+            L("        session.delete(row)");
+            L("        touch(cart)");
+            L("        session.commit()");
+            L("    return view(session, cart)");
+            L();
+            L();
+        }
+
+        // the Excel template to fill in and the workbook that comes back
+        void ExcelRoutes()
+        {
+            string limit = project.QuickOrderUploadBytes.ToString();
+            L("def sheet_text(data: bytes) -> str:");
+            L("    \"\"\"One line each, as the paste box takes it; the first row is a heading when its quantity is not a number.\"\"\"");
+            L("    book = load_workbook(BytesIO(data), read_only=True, data_only=True)");
+            L("    lines = []");
+            L("    for index, row in enumerate(book.worksheets[0].iter_rows(values_only=True)):");
+            L("        cells = [(\"\" if cell is None else str(cell).strip()) for cell in (list(row) + [None, None, None])[:3]]");
+            L("        if index == 0:");
+            L("            try:");
+            L("                Decimal(cells[1])");
+            L("            except InvalidOperation:");
+            L("                continue");
+            L("        if not cells[0]:");
+            L("            continue");
+            L(units is null ? "        lines.append(cells[0] + \"\\t\" + cells[1])" : "        lines.append(cells[0] + \"\\t\" + cells[1] + (\" \" + cells[2] if cells[2] else \"\"))");
+            L("        if len(lines) > PASTE_LIMIT:");
+            L("            break");
+            L("    return \"\\n\".join(lines)");
+            L();
+            L();
+            L($"@{openRouter}.get(\"{route}/{CartWords.TemplateRoute}\")");
+            L($"def quick_order_template(session: Session = Depends(get_session){openDepends}):");
+            L($"    \"\"\"A workbook of two columns to fill in: the catalog number and the quantity{(units is null ? "" : " and a unit")}.\"\"\"");
+            L("    book = Workbook()");
+            L("    sheet = book.active");
+            L($"    sheet.title = \"{CartWords.TemplateSheet}\"");
+            L($"    sheet.append([\"{CartWords.TemplateNumber}\", \"{CartWords.TemplateQuantity}\"{(units is null ? "" : $", \"{CartWords.TemplateUnit}\"")}])");
+            L("    buffer = BytesIO()");
+            L("    book.save(buffer)");
+            L($"    return Response(buffer.getvalue(), media_type=\"{CartWords.XlsxType}\", headers={{\"Content-Disposition\": 'attachment; filename=\"{CartWords.TemplateFile}\"'}})");
+            L();
+            L();
+            L($"@{openRouter}.post(\"{route}/{{id}}/{CartWords.QuickRoute}/{CartWords.UploadRoute}\")");
+            L($"def quick_order_upload(id: int, file: UploadFile | None = File(None), session: Session = Depends(get_session){openDepends}):");
+            L($"    cart = find_cart({findArgs}, need_open=True)");
+            L("    if file is None or not (file.filename or \"\").lower().endswith(\".xlsx\"):");
+            L($"        raise invalid(\"{CartWords.NeedsFile}\")");
+            L($"    data = file.file.read({limit} + 1)");
+            L($"    if len(data) > {limit}:");
+            L($"        raise invalid(\"{CartWords.TooBig}\")");
+            L("    try:");
+            L("        text = sheet_text(data)");
+            L("    except Exception:");
+            L($"        raise invalid(\"{CartWords.NotXlsx}\")");
+            L($"    return fill_from_paste(session, cart, text{userArg})");
+            L();
+            L();
+        }
 
         // the lines of an order or a saved list, set in the cart
         void CopyFrom(string name, string function, string routeName, string query, PythonTable head, ColumnModel headKey, ColumnModel headBuyer, ColumnModel? headOwner, string missing,
@@ -721,7 +1030,8 @@ public static class PythonCartWriter
             Lines(Mine(headOwner, head, headTenant, via: headVia));
             L($"    if {name} is None or session.scalars(statement).first() is None:");
             L($"        raise unknown(\"{missing}\")");
-            L($"    rows = session.scalars(select({rows.Class}).where({rows.Class}.{F(rows, link)} == {name}).order_by({rows.Class}.{F(rows, key)})).all()");
+            string linked = custom is not null && productColumn.IsNullable ? $", {rows.Class}.{F(rows, productColumn)}.is_not(None)" : "";
+            L($"    rows = session.scalars(select({rows.Class}).where({rows.Class}.{F(rows, link)} == {name}{linked}).order_by({rows.Class}.{F(rows, key)})).all()");
             string shown = s.Number is null ? "\"\"" : $"{product.Class}.{P(s.Number)}";
             L($"    names = {{key: text or \"\" for key, text in session.execute(select({product.Class}.{P(s.ProductKey)}, {(s.Number is null ? $"{product.Class}.{P(s.ProductKey)}" : shown)}).where({product.Class}.{P(s.ProductKey)}.in_([row.{F(rows, productColumn)} for row in rows])))}}");
             if (units is null)
@@ -758,6 +1068,11 @@ public static class PythonCartWriter
             L($"        raise ApiError(400, \"{CartWords.EmptyTitle}\", problem_type=\"{CartWords.EmptyType}\", detail=\"{CartWords.Empty}\")");
             L("    changed = False");
             L("    for line in lines:");
+            if (custom is not null)
+            {
+                L($"        if line.{I(s.ItemProduct)} is None:");
+                L("            continue");
+            }
             if (s.ProductOwner is not null || s.ProductTenant is not null || s.ProductThrough is not null)
                 L($"        if session.scalar(products_of(select({product.Class}.{P(s.ProductKey)}).where({product.Class}.{P(s.ProductKey)} == line.{I(s.ItemProduct)}){userArg})) is None:\n            raise invalid(\"{CartWords.NoProduct}\")");
             L($"        price = price_of(session, cart, line.{I(s.ItemProduct)}, Decimal(str(line.{I(s.Quantity)})){userArg})");
@@ -803,8 +1118,33 @@ public static class PythonCartWriter
             L("    session.add(order)");
             L("    session.flush()");
             L("    for line in lines:");
+            if (custom is not null && s.CustomOrder is { } onLine)
+            {
+                // a custom line has no product: its order line carries the name and a note that it needs a price
+                var own = new List<string>
+                {
+                    $"{F(orderLine!, o.LineOrder)}=order.{F(order, o.Key)}", $"{F(orderLine!, o.LineQuantity)}=line.{I(s.Quantity)}", $"{F(orderLine!, o.LinePrice)}=0",
+                    $"{F(orderLine!, onLine.Name)}=line.{I(custom.Name)}",
+                };
+                if (onLine.Maker is not null && custom.Maker is not null)
+                    own.Add($"{F(orderLine!, onLine.Maker)}=line.{I(custom.Maker)}");
+                if (onLine.Note is not null)
+                    own.Add($"{F(orderLine!, onLine.Note)}=(\"{CartWords.NeedsPrice} \" + ({(custom.Note is null ? "\"\"" : $"line.{I(custom.Note)} or \"\"")})).strip()");
+                if (onLine.Image is not null && custom.Image is not null)
+                    own.Add($"{F(orderLine!, onLine.Image)}=line.{I(custom.Image)}");
+                if (o.LineTenant is not null)
+                    own.Add($"{F(orderLine!, o.LineTenant)}=user.tenant_id");
+                own.AddRange(o.Copies.Where(c => !c.Target.IsNullable && c.Target.IsStringColumn).Select(c => $"{F(orderLine!, c.Target)}=line.{I(custom.Name)} or \"\""));
+                L($"        if line.{I(s.ItemProduct)} is None:");
+                L($"            row = {orderLine!.Class}({string.Join(", ", own)})");
+                if (orderRule)
+                    L("            check_line_rule(session, row, None)");
+                L("            session.add(row)");
+                L("            session.flush()");
+                L("            continue");
+            }
             if (o.Copies.Count > 0)
-                L($"        source = session.scalars(select({product.Class}).where({product.Class}.{P(s.ProductKey)} == line.{I(s.ItemProduct)})).one()");
+                L($"        source =session.scalars(select({product.Class}).where({product.Class}.{P(s.ProductKey)} == line.{I(s.ItemProduct)})).one()");
             var columns = new List<string>
             {
                 $"{F(orderLine!, o.LineOrder)}=order.{F(order, o.Key)}", $"{F(orderLine!, o.LineProduct)}=line.{I(s.ItemProduct)}",
@@ -815,6 +1155,8 @@ public static class PythonCartWriter
             columns.AddRange(o.Copies.Select(c => $"{F(orderLine!, c.Target)}=source.{P(c.Source)}{(c.Source.IsNullable && !c.Target.IsNullable && c.Target.IsStringColumn ? " or \"\"" : "")}"));
             if (o.LineTenant is not null)
                 columns.Add($"{F(orderLine!, o.LineTenant)}=user.tenant_id");
+            if (s.Note is not null && s.NoteOrder is { } orderNote)
+                columns.Add($"{F(orderLine!, orderNote)}=line.{I(s.Note)}{(orderNote.IsNullable ? "" : " or \"\"")}");
             L($"        row = {orderLine!.Class}({string.Join(", ", columns)})");
             if (snapshot)
                 L("        fill_snapshot(session, row, True)");
@@ -1070,10 +1412,25 @@ public static class PythonCartWriter
             L($"        lines = session.scalars(select({item.Class}).where({item.Class}.{I(s.ItemCart)} == id).order_by({item.Class}.{I(s.ItemKey)})).all()");
             if (units is null)
             {
-                L($"        wanted = [(line.{I(s.ItemProduct)}, Decimal(str(line.{I(s.Quantity)}))) for line in lines]");
-                L("        for number, (product, quantity) in enumerate(wanted, start=1):");
+                if (custom is not null)
+                {
+                    // the visitor's custom lines have no product to add together: they are copied
+                    string copied = $"{I(s.ItemCart)}=cart.{C(s.Key)}, {I(s.Quantity)}=line.{I(s.Quantity)}, {I(s.UnitPrice)}=line.{I(s.UnitPrice)}{(s.Added is null ? "" : $", {I(s.Added)}={Today(s.Added)}")}, {I(custom.Name)}=line.{I(custom.Name)}"
+                        + (custom.Maker is null ? "" : $", {I(custom.Maker)}=line.{I(custom.Maker)}") + (custom.Note is null ? "" : $", {I(custom.Note)}=line.{I(custom.Note)}")
+                        + (custom.Image is null ? "" : $", {I(custom.Image)}=line.{I(custom.Image)}") + Tenant(item, s.ItemTenant);
+                    L("        for line in lines:");
+                    L($"            if line.{I(s.ItemProduct)} is None:");
+                    L($"                session.add({item.Class}({copied}))");
+                }
+                L($"        wanted = [(line.{I(s.ItemProduct)}, Decimal(str(line.{I(s.Quantity)})){(s.Note is null ? "" : $", line.{I(s.Note)}")}) for line in lines]");
+                L($"        for number, (product, quantity{(s.Note is null ? "" : ", note")}) in enumerate(wanted, start=1):");
+                if (custom is not null)
+                {
+                    L("            if product is None:");
+                    L("                continue");
+                }
                 L($"            held = session.scalar(select({item.Class}.{I(s.Quantity)}).where({item.Class}.{I(s.ItemCart)} == cart.{C(s.Key)}, {item.Class}.{I(s.ItemProduct)} == product))");
-                L($"            why = put(session, cart, product, Decimal(str(held or 0)) + quantity{userArg})");
+                L($"            why = put(session, cart, product, Decimal(str(held or 0)) + quantity{userArg}{(s.Note is null ? "" : ", note=note")})");
             }
             else
             {
@@ -1085,7 +1442,7 @@ public static class PythonCartWriter
                 L($"            if line.{I(units.Unit)} is not None and line.{I(units.Entered)} is not None and (held is None or (held.{I(units.Unit)} == line.{I(units.Unit)} and held.{I(units.Entered)} is not None)):");
                 L($"                unit = session.scalar(select({unitTable!.Class}.{F(unitTable, units.Pack.UnitCode)}).where({unitTable.Class}.{F(unitTable, units.Pack.UnitKey)} == line.{I(units.Unit)}))");
                 L($"                quantity = Decimal(str(line.{I(units.Entered)})) + (Decimal(0) if held is None else Decimal(str(held.{I(units.Entered)})))");
-                L($"            why = put(session, cart, product, quantity, unit{userArg})");
+                L($"            why = put(session, cart, product, quantity, unit{userArg}{(s.Note is null ? "" : $", note=line.{I(s.Note)}")})");
             }
             L("            if why is not None:");
             L("                unmatched.append({\"line\": number, \"text\": \"\", \"reason\": why})");

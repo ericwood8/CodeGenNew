@@ -216,6 +216,8 @@
             L("  // a payment ledger (LedgerTables): what a document has been paid");
             L(PaymentScreens.ReactApiLine(PaymentScreens.Paid));
         }
+        if (CodeGenNew.Core.Quoting.QuoteScreens.Of(Model, Project) is { } quoteApi)
+            foreach (string line in CodeGenNew.Core.Quoting.QuoteScreens.ReactApiLines(quoteApi)) L(line);
         if (CodeGenNew.Core.Shipping.ShipmentScreens.HasBox(Model, Project))
             foreach (string line in CodeGenNew.Core.Shipping.ShipmentScreens.ReactApiLines()) L(line);
         if (CodeGenNew.Core.Packing.PackingScreens.HasBox(Model, Project))
@@ -232,7 +234,13 @@
         {
             L();
             L("  // a product table with attributes (FacetTables): the facets of the products that match a keyword and the chosen values, and the page of products");
-            foreach (string line in CatalogScreens.ReactApiLines()) L(line);
+            foreach (string line in CatalogScreens.ReactApiLines("${apiUrl}", Project.FacetCompare, CatalogScreens.Controls(Model, Project))) L(line);
+        }
+        if (SuggestScreens.HasBox(Model, Project))
+        {
+            L();
+            L("  // a product table with SuggestTables: the products, categories and manufacturers that match the typed text");
+            foreach (string line in SuggestScreens.ReactApiLines()) L(line);
         }
         if (TaxScreens.HasBox(Model, Project))
         {

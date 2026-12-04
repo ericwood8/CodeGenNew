@@ -21,20 +21,29 @@ public static class CartDesktopCode
             }
             return text;
         }
-        return Block(Block(Block(Block(Block(Block(source.Replace("\r\n", "\n"), "NOUNITS", !plan.HasUnits), "UNITS", plan.HasUnits), "ORDERS", plan.HasOrders), "LISTS", plan.HasLists), "PERSON", plan.HasPerson), "STAFF", !plan.HasPerson);
+        string text = source.Replace("\r\n", "\n");
+        foreach (var (name, keep) in new[]
+        {
+            ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("ORDERS", plan.HasOrders), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
+            ("NOCHOICES", !plan.HasChoiceTypes), ("CHOICES", plan.HasChoiceTypes), ("QUICK", plan.HasQuickPage), ("NOTE", plan.HasNote), ("ACTIONS", plan.HasActions), ("SAVE", plan.HasSave),
+        })
+            text = Block(text, name, keep);
+        return text;
     }
 
-    private static string Fill(string text, CartScreenPlan plan, params (string Token, string Value)[] more) => TemplateText.FillAll(Blocks(text, plan), [.. more,
+    private static string Fill(string text, CartScreenPlan plan, params (string Token, string Value)[] more) => TemplateText.FillAll(Blocks(CartQuickReact.Words(text), plan), [.. more,
         ("§TITLE", CartScreens.Title), ("§CUSTOMERWORD", plan.BuyerWord), ("§FIND", CartScreens.FindCustomer), ("§CHOOSE", CartScreens.Choose),
         ("§NUMBER", CartScreens.Number), ("§UNITWORD", CartScreens.Unit), ("§QUANTITY", CartScreens.Quantity), ("§ADDALL", CartScreens.AddAll), ("§ADDED", CartScreens.Added), ("§NOTALL", CartScreens.NotAll), ("§NOCUSTOMER", CartScreens.NoCustomer), ("§ADD", CartScreens.Add), ("§UPDATE", CartScreens.Update), ("§REMOVE", CartScreens.Remove),
         ("§PASTEHINT", CartScreens.PasteHint), ("§PASTEBUTTON", CartScreens.PasteButton), ("§PASTE", CartScreens.Paste), ("§NOTADDED", CartScreens.NotAdded), ("§ORDER", CartScreens.Order), ("§REORDER", CartScreens.Reorder),
         ("§LIST", CartScreens.SavedList), ("§CHECKOUT", CartScreens.Checkout), ("§TOTAL", CartScreens.Total), ("§EMPTY", CartScreens.Empty), ("§AVAILABLE", CartScreens.Available), ("§PRICE", CartScreens.UnitPrice),
+        ("§NOTEWORD", CartScreens.NoteWord), ("§NOTESAVE", CartScreens.NoteSave), ("§REMOVEALL", CartScreens.RemoveAll), ("§SAVELATER", CartScreens.SaveLater),
+        ("§SORTBY", CartScreens.SortBy), ("§SORTADDED", CartScreens.SortAdded), ("§SORTPRODUCT", CartScreens.SortProduct), ("§COUNTLINES", CartScreens.CountLines), ("§COUNTQUANTITY", CartScreens.CountQuantity), ("§NOTEFIELD", plan.HasNote ? ", string? Note = null" : ""),
         ("§BUYERS", plan.BuyerRoute), ("§ROUTE", plan.Route)]);
 
     /// <summary> The rows of the screen and the service the page and the bar call. </summary>
     public static string Contract(CartScreenPlan plan, string ns) => Fill(ContractText, plan, ("§NS", ns));
 
-    public static string Page(CartScreenPlan plan, string ns, string servicesUsing) => Fill(PageText, plan, ("§NS", ns), ("§USING", servicesUsing));
+    public static string Page(CartScreenPlan plan, string ns, string servicesUsing) => Fill(PageText.Replace("§SHOWN", plan.HasActions ? "(_sort.SelectedIndex == 1 ? cart.Lines.OrderBy(l => l.Number).ThenBy(l => l.Description).ToList() : cart.Lines)" : "cart.Lines"), plan, ("§NS", ns), ("§USING", servicesUsing));
 
     public static string UnoService(CartScreenPlan plan, string ns, string viewNamespace) => Fill(UnoServiceText, plan, ("§NS", ns), ("§CHOICE", "ShoppingChoice"),
         ("§LISTROUTE", plan.Shape.Lists is { } lists ? Api.ApiRequests.Route(lists.List) : ""), ("§LISTBUYER", plan.Shape.Lists is { } named ? Naming.JsonNames.Camel(named.Buyer.Name) : ""));
@@ -47,15 +56,23 @@ using System.Threading.Tasks;
 namespace §NS;
 
 «NOUNITS
-public record ShoppingLine(int Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available);
+public record ShoppingLine(int Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available§NOTEFIELD);
 »NOUNITS
 «UNITS
-public record ShoppingLine(int Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available, string? Unit = null, decimal? UnitQuantity = null, decimal? PackPrice = null);
+public record ShoppingLine(int Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available, string? Unit = null, decimal? UnitQuantity = null, decimal? PackPrice = null§NOTEFIELD);
 »UNITS
 
 public record ShoppingCart(int Id, int Customer, string Status, string? Currency, decimal Total, List<ShoppingLine> Lines);
 
+«NOCHOICES
 public record ShoppingUnmatched(int Line, string Text, string Reason);
+»NOCHOICES
+«CHOICES
+/// <summary> A product a pasted number names, for the buyer to pick when it names more than one. </summary>
+public record ShoppingCandidate(int Product, string Number, string Description, string? Manufacturer);
+
+public record ShoppingUnmatched(int Line, string Text, string Reason, List<ShoppingCandidate>? Choices = null);
+»CHOICES
 
 public record ShoppingResult(ShoppingCart Cart, List<ShoppingUnmatched> Unmatched);
 
@@ -96,6 +113,18 @@ public interface IShoppingCart
     Task<ShoppingCart> SetAsync(int cart, int product, decimal quantity, string? unit = null);
 »UNITS
     Task<ShoppingCart> RemoveAsync(int cart, int product);
+«ACTIONS
+    /// <summary> Remove All empties an open cart. </summary>
+    Task<ShoppingCart> RemoveAllAsync(int cart);
+»ACTIONS
+«SAVE
+    /// <summary> Moves a line into the buyer's saved list. </summary>
+    Task<ShoppingCart> SaveForLaterAsync(int cart, int product);
+»SAVE
+«NOTE
+    /// <summary> The buyer's note on a line; an empty note clears it. </summary>
+    Task<ShoppingCart> SetNoteAsync(int cart, int product, string note);
+»NOTE
     Task<ShoppingResult> QuickOrderAsync(int cart, string text);
     Task<ShoppingChoices> ChoicesAsync(int customer);
 «ORDERS
@@ -230,6 +259,10 @@ public sealed class ShoppingCartPage : UserControl
 «LISTS
     private readonly ComboBox _list = ShoppingControls.Choice("§LIST", "§LIST");
 »LISTS
+«ACTIONS
+    private readonly ComboBox _sort = ShoppingControls.Choice("§SORTBY", "§SORTBY");
+    private readonly TextBlock _count = new TextBlock().Named("cart count");
+»ACTIONS
     private ShoppingCart? _cart;
     private bool _filling;
 
@@ -240,6 +273,18 @@ public sealed class ShoppingCartPage : UserControl
         page.Children.Add(new TextBlock { Text = "§TITLE", Style = (Style)Application.Current.Resources["TitleTextBlockStyle"] });
         page.Children.Add(ShoppingControls.Row(_search, _customer));
         page.Children.Add(_message);
+«ACTIONS
+        _sort.Items.Add(new ComboBoxItem { Content = "§SORTADDED", Tag = 0 });
+        _sort.Items.Add(new ComboBoxItem { Content = "§SORTPRODUCT", Tag = 1 });
+        _sort.SelectedIndex = 0;
+        _sort.SelectionChanged += (_, _) =>
+        {
+            if (_cart is { } shown)
+                Show(shown);
+        };
+        _body.Children.Add(_count);
+        _body.Children.Add(ShoppingControls.Row(_sort, ShoppingControls.Action("§REMOVEALL", () => ActAsync(async cart => Show(await _service.RemoveAllAsync(cart.Id))))));
+»ACTIONS
         _body.Children.Add(_lines);
         _body.Children.Add(_total);
 «NOUNITS
@@ -251,6 +296,9 @@ public sealed class ShoppingCartPage : UserControl
         _body.Children.Add(_paste);
         _body.Children.Add(ShoppingControls.Action("§PASTEBUTTON", () => ActAsync(async cart => Filled(await _service.QuickOrderAsync(cart.Id, _paste.Text.Replace('\r', '\n'))))));
         _body.Children.Add(_unmatched);
+«QUICK
+        _body.Children.Add(ShoppingControls.Action("§QTITLE", OpenQuickAsync));
+»QUICK
 «ORDERS
         _body.Children.Add(ShoppingControls.Row(_order, ShoppingControls.Action("§REORDER", () => ShoppingControls.Picked(_order) is { } order ? ActAsync(async cart => Filled(await _service.ReorderAsync(cart.Id, order))) : Task.CompletedTask)));
 »ORDERS
@@ -329,7 +377,11 @@ public sealed class ShoppingCartPage : UserControl
         _lines.Children.Clear();
         if (cart.Lines.Count == 0)
             _lines.Children.Add(new TextBlock { Text = "§EMPTY" });
-        foreach (var line in cart.Lines)
+«ACTIONS
+        _count.Text = $"{cart.Lines.Count} §COUNTLINES, §COUNTQUANTITY {cart.Lines.Sum(l => l.Quantity).ToString(CultureInfo.CurrentCulture)}";
+        AutomationProperties.SetName(_count, _count.Text);
+»ACTIONS
+        foreach (var line in §SHOWN)
         {
 «NOUNITS
             var quantity = new NumberBox { Value = (double)line.Quantity, Minimum = 0, Width = 120 }.Named("§QUANTITY " + line.Number);
@@ -349,6 +401,13 @@ public sealed class ShoppingCartPage : UserControl
                 ShoppingControls.Action("§UPDATE", () => ActAsync(async c => Show(await _service.SetAsync(c.Id, line.Product, ShoppingControls.Amount(quantity), line.Unit))), "§UPDATE " + line.Number),
 »UNITS
                 ShoppingControls.Action("§REMOVE", () => ActAsync(async c => Show(await _service.RemoveAsync(c.Id, line.Product))), "§REMOVE " + line.Number)));
+«SAVE
+            _lines.Children.Add(ShoppingControls.Row(ShoppingControls.Action("§SAVELATER", () => ActAsync(async c => Show(await _service.SaveForLaterAsync(c.Id, line.Product))), "§SAVELATER " + line.Number)));
+»SAVE
+«NOTE
+            var note = new TextBox { Text = line.Note ?? "", Width = 260, PlaceholderText = "§NOTEWORD" }.Named("§NOTEWORD " + line.Number);
+            _lines.Children.Add(ShoppingControls.Row(note, ShoppingControls.Action("§NOTESAVE", () => ActAsync(async c => Show(await _service.SetNoteAsync(c.Id, line.Product, note.Text))), "§NOTESAVE " + line.Number)));
+»NOTE
         }
         _total.Text = $"§TOTAL: {ShoppingControls.Money(cart.Total)} {cart.Currency}";
         AutomationProperties.SetName(_total, _total.Text);
@@ -384,6 +443,17 @@ public sealed class ShoppingCartPage : UserControl
         if (result.Unmatched.Count == 0)
             _number.Text = "";
     });
+«QUICK
+
+    private async Task OpenQuickAsync()
+    {
+        if (_cart is not { } cart)
+            return;
+        var dialog = new ContentDialog { Title = "§QTITLE", Content = new QuickOrderPanel(_service, cart, Show), CloseButtonText = "OK", XamlRoot = XamlRoot };
+        dialog.Resources["ContentDialogMaxWidth"] = 760d;
+        await dialog.ShowAsync();
+    }
+»QUICK
 «ORDERS
 
     private Task CheckoutAsync() => ActAsync(async cart =>
@@ -396,6 +466,182 @@ public sealed class ShoppingCartPage : UserControl
 »ORDERS
 }
 
+«QUICK
+/// <summary> The quick order of an open cart: a list kept until Add to Cart, sent as one request; a line the cart refused stays with its reason, and a held line with the products to pick from. </summary>
+public sealed class QuickOrderPanel : UserControl
+{
+    private sealed class QuickRow
+    {
+        public string Number { get; init; } = "";
+        public string Quantity { get; set; } = "";
+        public string? Reason { get; set; }
+        public List<ShoppingCandidate>? Choices { get; set; }
+    }
+
+    // the list lasts as long as the app is open, also when the dialog is closed and opened again
+    private static List<QuickRow> _rows = [];
+
+    private readonly IShoppingCart _service;
+    private readonly Action<ShoppingCart> _shown;
+    private ShoppingCart _cart;
+    private readonly TextBox _number = new TextBox { Header = "§NUMBER", Width = 200 }.Named("§NUMBER");
+    private readonly NumberBox _quantity = ShoppingControls.Number("§QUANTITY", "§QUANTITY", 1);
+    private readonly TextBox _bulk = new TextBox { Header = "§QBULK", PlaceholderText = "§PASTEHINT", AcceptsReturn = true, Height = 110, Width = 520, HorizontalAlignment = HorizontalAlignment.Left }.Named("§QBULK");
+    private readonly TextBlock _summary = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }.Named("§QSUMMARY");
+    private readonly TextBlock _message = new TextBlock { TextWrapping = TextWrapping.Wrap }.Named("Quick order message");
+    private readonly StackPanel _list = new() { Spacing = 8 };
+    private readonly StackPanel _added = new() { Spacing = 2 };
+
+    public QuickOrderPanel(IShoppingCart service, ShoppingCart cart, Action<ShoppingCart> shown)
+    {
+        _service = service;
+        _cart = cart;
+        _shown = shown;
+        var page = new StackPanel { Spacing = 12, MinWidth = 600 };
+        page.Children.Add(ShoppingControls.Row(_number, _quantity, ShoppingControls.Action("§QADDLINE", () =>
+        {
+            Append([(_number.Text.Trim(), ShoppingControls.Amount(_quantity).ToString(CultureInfo.InvariantCulture))]);
+            _number.Text = "";
+            return Task.CompletedTask;
+        })));
+        page.Children.Add(_bulk);
+        page.Children.Add(ShoppingControls.Action("§PASTEBUTTON", () =>
+        {
+            Append(Parse(_bulk.Text.Replace('\r', '\n')));
+            _bulk.Text = "";
+            return Task.CompletedTask;
+        }, "§QBULK add"));
+        page.Children.Add(_summary);
+        page.Children.Add(_message);
+        page.Children.Add(_list);
+        page.Children.Add(ShoppingControls.Action("§QADDTOCART", SendAsync));
+        page.Children.Add(_added);
+        Content = new ScrollViewer { Content = page, MaxHeight = 520 };
+        Render();
+    }
+
+    /// <summary> One line each: a number, then a tab, a comma, a semicolon, a space or an x, then a quantity. A line with no quantity keeps an empty one, which the cart refuses with its reason. </summary>
+    public static List<(string Number, string Quantity)> Parse(string text) =>
+        text.Split('\n').Select(raw => raw.Trim()).Where(line => line.Length > 0).Select(line =>
+        {
+            var found = System.Text.RegularExpressions.Regex.Match(line, @"^(.*?)[\s,;]+x?\s*(\d+(?:\.\d+)?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return found.Success && found.Groups[1].Value.Trim().Length > 0 ? (found.Groups[1].Value.Trim(), found.Groups[2].Value) : (line, "");
+        }).ToList();
+
+    /// <summary> Forgets the list. </summary>
+    public static void Clear() => _rows = [];
+
+    private void Append(IEnumerable<(string Number, string Quantity)> found)
+    {
+        foreach (var (number, quantity) in found.Where(x => x.Number.Length > 0))
+            _rows.Add(new QuickRow { Number = number, Quantity = quantity });
+        Render();
+    }
+
+    private decimal TotalQuantity => _rows.Sum(r => decimal.TryParse(r.Quantity, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal q) ? q : 0);
+
+    private void Summarize()
+    {
+        _summary.Text = $"{_rows.Count} §QSUMMARY: {TotalQuantity.ToString(CultureInfo.CurrentCulture)}";
+        AutomationProperties.SetName(_summary, _summary.Text);
+    }
+
+    private void Render()
+    {
+        Summarize();
+        _list.Children.Clear();
+        foreach (var row in _rows)
+        {
+            var quantity = new TextBox { Text = row.Quantity, Width = 90 }.Named("§QUANTITY " + row.Number);
+            quantity.TextChanged += (_, _) =>
+            {
+                row.Quantity = quantity.Text;
+                Summarize();
+            };
+            var one = new StackPanel { Spacing = 4 };
+            one.Children.Add(ShoppingControls.Row(
+                new TextBlock { Text = row.Number, Width = 220, VerticalAlignment = VerticalAlignment.Center }.Named(row.Number), quantity,
+                ShoppingControls.Action("§REMOVE", () =>
+                {
+                    _rows.Remove(row);
+                    Render();
+                    return Task.CompletedTask;
+                }, "§REMOVE " + row.Number)));
+            if (row.Reason is not null)
+                one.Children.Add(new TextBlock { Text = row.Reason, TextWrapping = TextWrapping.Wrap }.Named(row.Number + ": " + row.Reason));
+            if (row.Choices is { Count: > 0 })
+            {
+                one.Children.Add(new TextBlock { Text = "§QHELD" }.Named("§QHELD"));
+                foreach (var candidate in row.Choices)
+                {
+                    string text = (candidate.Manufacturer is null ? "" : candidate.Manufacturer + " ") + candidate.Number + " " + candidate.Description;
+                    one.Children.Add(ShoppingControls.Row(
+                        new TextBlock { Text = text, Width = 420, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center }.Named(text),
+                        ShoppingControls.Action("§QSELECT", () => SelectAsync(row, candidate.Product), "§QSELECT " + candidate.Number)));
+                }
+            }
+            _list.Children.Add(one);
+        }
+    }
+
+    private void ShowAdded(ShoppingCart cart)
+    {
+        _added.Children.Clear();
+        if (cart.Lines.Count > 0)
+            _added.Children.Add(new TextBlock { Text = "§QADDED", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        foreach (var line in cart.Lines)
+        {
+            string text = $"{line.Number}  {line.Description}  {line.Quantity.ToString(CultureInfo.CurrentCulture)}  §AVAILABLE: {(line.Available is { } on ? on.ToString(CultureInfo.CurrentCulture) : "§QCALL")}";
+            _added.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }.Named(text));
+        }
+    }
+
+    private async Task TryAsync(Func<Task> work)
+    {
+        _message.Text = "";
+        try
+        {
+            await work();
+        }
+        catch (Exception ex)
+        {
+            _message.Text = ex.Message;
+        }
+        AutomationProperties.SetName(_message, _message.Text);
+    }
+
+    // one request: the lines the cart took leave the list, the others stay with their reason and candidates
+    private Task SendAsync() => TryAsync(async () =>
+    {
+        if (_rows.Count == 0)
+            return;
+        var current = _rows.ToList();
+        var result = await _service.QuickOrderAsync(_cart.Id, string.Join("\n", current.Select(r => r.Number + "\t" + r.Quantity)));
+        var failed = result.Unmatched.GroupBy(u => u.Line).ToDictionary(g => g.Key, g => g.First());
+        _rows = current.Where((r, index) => failed.ContainsKey(index + 1)).ToList();
+        foreach (var (row, index) in current.Select((r, index) => (r, index)).Where(x => failed.ContainsKey(x.index + 1)))
+        {
+            row.Reason = failed[index + 1].Reason;
+            row.Choices = failed[index + 1].Choices;
+        }
+        _cart = result.Cart;
+        _shown(_cart);
+        ShowAdded(_cart);
+        Render();
+    });
+
+    private Task SelectAsync(QuickRow row, int product) => TryAsync(async () =>
+    {
+        decimal.TryParse(row.Quantity, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal asked);
+        _cart = await _service.SetAsync(_cart.Id, product, asked);
+        _shown(_cart);
+        _rows.Remove(row);
+        ShowAdded(_cart);
+        Render();
+    });
+}
+
+»QUICK
 /// <summary> Above the product list: puts an item, by its number, in a customer's open cart. </summary>
 public sealed class AddToCartBar : UserControl
 {
@@ -530,6 +776,18 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
 »UNITS
 
     public Task<ShoppingCart> RemoveAsync(int cart, int product) => Read<ShoppingCart>(http.DeleteAsync($"{Url}/{cart}/products/{product}"));
+«ACTIONS
+
+    public Task<ShoppingCart> RemoveAllAsync(int cart) => Read<ShoppingCart>(http.DeleteAsync($"{Url}/{cart}/products"));
+»ACTIONS
+«SAVE
+
+    public Task<ShoppingCart> SaveForLaterAsync(int cart, int product) => Read<ShoppingCart>(http.PostAsync($"{Url}/{cart}/products/{product}/save-for-later", null));
+»SAVE
+«NOTE
+
+    public Task<ShoppingCart> SetNoteAsync(int cart, int product, string note) => Read<ShoppingCart>(http.PutAsJsonAsync($"{Url}/{cart}/products/{product}/note", new { note }));
+»NOTE
 
     public Task<ShoppingResult> QuickOrderAsync(int cart, string text) => Read<ShoppingResult>(http.PostAsJsonAsync($"{Url}/{cart}/quick-order", new { text }));
 
@@ -824,7 +1082,9 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         L("    {");
         L("        _context.ChangeTracker.Clear();");
         L("        var cart = await FindAsync(id, false);");
-        L($"        var lines = await _context.Set<{item}>().AsNoTracking().Where(x => x.{N(s.ItemCart)} == id).OrderBy(x => x.{N(s.ItemKey)}).ToListAsync();");
+        // a custom line has no product to show here: the web cart names it, and a checkout of it is refused on the desktop
+        string productsOnly = s.Custom is null ? "" : $".Where(x => x.{N(s.ItemProduct)} != null)";
+        L($"        var lines = await _context.Set<{item}>().AsNoTracking().Where(x => x.{N(s.ItemCart)} == id){productsOnly}.OrderBy(x => x.{N(s.ItemKey)}).ToListAsync();");
         L($"        var ids = lines.Select(x => x.{N(s.ItemProduct)}).ToList();");
         L($"        var products = await _context.Set<{product}>().AsNoTracking().Where(x => ids.Contains(x.{N(s.ProductKey)})).Select(x => new {{ Id = x.{N(s.ProductKey)}, Number = {Text(s.Number, "x")}, Description = {Text(s.Description, "x")} }}).ToDictionaryAsync(x => x.Id);");
         string available = "(long?)null";
@@ -845,8 +1105,8 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         L("        var views = lines.Select(line =>");
         L("        {");
         L($"            decimal quantity = (decimal)line.{N(s.Quantity)}, price = (decimal)line.{N(s.UnitPrice)};");
-        L($"            products.TryGetValue(line.{N(s.ItemProduct)}, out var named);");
-        L($"            return new ShoppingLine(line.{N(s.ItemProduct)}{Nullable(s.ItemProduct)}, named?.Number ?? \"\", named?.Description ?? \"\", quantity, price, quantity * price, {available}{unitValues});");
+        L($"            products.TryGetValue(line.{N(s.ItemProduct)}{Nullable(s.ItemProduct)}, out var named);");
+        L($"            return new ShoppingLine(line.{N(s.ItemProduct)}{Nullable(s.ItemProduct)}, named?.Number ?? \"\", named?.Description ?? \"\", quantity, price, quantity * price, {available}{unitValues}{(s.Note is null ? "" : $", line.{N(s.Note)}")});");
         L("        }).ToList();");
         L($"        return new ShoppingCart(id, cart.{N(s.Buyer)}{Nullable(s.Buyer)}, (cart.{N(s.Status)} ?? \"\").Trim(), {(s.Currency is null ? "null" : $"cart.{N(s.Currency)}?.Trim()")}, views.Sum(x => x.LineTotal), views);");
         L("    }");
@@ -891,6 +1151,74 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         L("        return await ShowAsync(cart);");
         L("    });");
         L();
+        if (project.CartLineActions)
+        {
+            L("    public Task<ShoppingCart> RemoveAllAsync(int cart) => InTurn(async () =>");
+            L("    {");
+            L("        await FindAsync(cart, true);");
+            L($"        await _context.Set<{item}>().Where(x => x.{N(s.ItemCart)} == cart).ExecuteDeleteAsync();");
+            L("        await TouchAsync(cart);");
+            L("        return await ShowAsync(cart);");
+            L("    });");
+            L();
+        }
+        if (project.CartSaveForLater && lists is not null)
+        {
+            string listName = CartCustomColumns.Limit(lists.Name) is > 0 and var nameLimit && nameLimit < CartWords.SavedListName.Length ? CartWords.SavedListName[..nameLimit] : CartWords.SavedListName;
+            string listType = lists.List.TableName, listItemType = lists.Item.TableName;
+            L("    public Task<ShoppingCart> SaveForLaterAsync(int cart, int product) => InTurn(async () =>");
+            L("    {");
+            L("        var target = await FindAsync(cart, true);");
+            L($"        if (target.{N(s.Buyer)} is not {{ }} buyer)");
+            L($"            throw Refuse(\"{CartWords.NeedsSignIn}\");");
+            L($"        var line = await _context.Set<{item}>().FirstOrDefaultAsync(x => x.{N(s.ItemCart)} == cart && x.{N(s.ItemProduct)} == product);");
+            L("        if (line is null)");
+            L($"            throw Refuse(\"{CartWords.NotInCart}\");");
+            L("        await using var transaction = await _context.Database.BeginTransactionAsync();");
+            L($"        var list = await _context.Set<{listType}>().FirstOrDefaultAsync(x => x.{N(lists.Buyer)} == buyer && x.{N(lists.Name)} == \"{listName}\");");
+            L("        if (list is null)");
+            L("        {");
+            L($"            list = new {listType} {{ {N(lists.Buyer)} = buyer, {N(lists.Name)} = \"{listName}\" }};");
+            L($"            _context.Set<{listType}>().Add(list);");
+            L("            await _context.SaveChangesAsync();");
+            L("        }");
+            L($"        var held = await _context.Set<{listItemType}>().FirstOrDefaultAsync(x => x.{N(lists.ItemList)} == list.{N(lists.Key)} && x.{N(lists.ItemProduct)} == product);");
+            L("        if (held is null)");
+            L($"            _context.Set<{listItemType}>().Add(new {listItemType} {{ {N(lists.ItemList)} = list.{N(lists.Key)}, {N(lists.ItemProduct)} = product, {N(lists.Quantity)} = ({lists.Quantity.CSharpBase()})(decimal)line.{N(s.Quantity)} }});");
+            L("        else");
+            L($"            held.{N(lists.Quantity)} = ({lists.Quantity.CSharpBase()})((decimal)held.{N(lists.Quantity)} + (decimal)line.{N(s.Quantity)});");
+            L("        _context.Set<" + item + ">().Remove(line);");
+            L("        await _context.SaveChangesAsync();");
+            L("        await transaction.CommitAsync();");
+            L("        await TouchAsync(cart);");
+            L("        return await ShowAsync(cart);");
+            L("    });");
+            L();
+        }
+        if (s.Note is { } noteColumn)
+        {
+            int noteMax = CartCustomColumns.Limit(noteColumn);
+            L("    private static string? CutNote(string? text)");
+            L("    {");
+            L("        text = text?.Trim();");
+            L("        if (string.IsNullOrEmpty(text))");
+            L("            return null;");
+            L(noteMax > 0 ? $"        return text.Length > {noteMax} ? text[..{noteMax}].TrimEnd() : text;" : "        return text;");
+            L("    }");
+            L();
+            L("    public Task<ShoppingCart> SetNoteAsync(int cart, int product, string note) => InTurn(async () =>");
+            L("    {");
+            L("        await FindAsync(cart, true);");
+            L($"        var line = await _context.Set<{item}>().FirstOrDefaultAsync(x => x.{N(s.ItemCart)} == cart && x.{N(s.ItemProduct)} == product);");
+            L("        if (line is null)");
+            L($"            throw Refuse(\"{CartWords.NotInCart}\");");
+            L($"        line.{N(noteColumn)} = CutNote(note);");
+            L("        await _context.SaveChangesAsync();");
+            L("        await TouchAsync(cart);");
+            L("        return await ShowAsync(cart);");
+            L("    });");
+            L();
+        }
         L("    public Task<ShoppingCart> RemoveAsync(int cart, int product) => InTurn(async () =>");
         L("    {");
         L("        await FindAsync(cart, true);");
@@ -903,18 +1231,30 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         // ---- numbers ----
         var main = s.Number is not null && s.MatchColumns.Contains(s.Number) ? s.Number : s.MatchColumns[0];
         var others = s.MatchColumns.Where(c => c != main).ToList();
+        // a held line lists the products it may be, as the API does
+        string take = project.QuickOrderChoices ? CartWords.ChoiceLimit.ToString() : "2";
         L("    private async Task<List<int>> MatchAsync(string number)");
         L("    {");
         L("        string wanted = number.Trim().ToLower();");
-        L($"        var found = await {products}.AsNoTracking().Where(x => {Equals(main, "x")}).Select(x => x.{N(s.ProductKey)}).Take(2).ToListAsync();");
+        L($"        var found = await {products}.AsNoTracking().Where(x => {Equals(main, "x")}).Select(x => x.{N(s.ProductKey)}).Take({take}).ToListAsync();");
         if (others.Count > 0)
-            L($"        if (found.Count == 0)\n            found = await {products}.AsNoTracking().Where(x => {string.Join(" || ", others.Select(c => Equals(c, "x")))}).Select(x => x.{N(s.ProductKey)}).Take(2).ToListAsync();");
+            L($"        if (found.Count == 0)\n            found = await {products}.AsNoTracking().Where(x => {string.Join(" || ", others.Select(c => Equals(c, "x")))}).Select(x => x.{N(s.ProductKey)}).Take({take}).ToListAsync();");
         if (s.Makers is { Numbers: not null } numbers)
-            L($"        if (found.Count == 0)\n            found = await _context.Set<{numbers.Numbers.TableName}>().AsNoTracking().Where(x => x.{N(numbers.Value!)}.ToLower() == wanted && {products}.Any(p => p.{N(s.ProductKey)} == x.{N(numbers.Link!)})).Select(x => x.{N(numbers.Link!)}).Distinct().Take(2).ToListAsync();");
+            L($"        if (found.Count == 0)\n            found = await _context.Set<{numbers.Numbers.TableName}>().AsNoTracking().Where(x => x.{N(numbers.Value!)}.ToLower() == wanted && {products}.Any(p => p.{N(s.ProductKey)} == x.{N(numbers.Link!)})).Select(x => x.{N(numbers.Link!)}).Distinct().Take({take}).ToListAsync();");
         L("        return found;");
         L("    }");
         L();
-        L(TemplateText.FillAll(Blocks(ParseText, plan), ("§W_MIXED", CartWords.MixedUnits), ("§W_NOQUANTITY", CartWords.NoQuantity), ("§W_NOMATCH", CartWords.NoMatch), ("§W_MANY", CartWords.ManyMatches), ("§W_TOOMANY", CartWords.TooMany), ("§LIMIT", CartWords.PasteLimit.ToString()), ("§CARTTYPE", cart), ("§CARTKEY", N(s.Key))).TrimEnd('\n'));
+        if (project.QuickOrderChoices)
+        {
+            string makerSelect = s.Makers is { } mk ? (mk.Maker.IsNullable ? $"x.{N(mk.Maker)}" : $"(string?)x.{N(mk.Maker)}") : "(string?)null";
+            L("    private async Task<List<ShoppingCandidate>> HeldAsync(List<int> ids)");
+            L("    {");
+            L($"        var rows = await {products}.AsNoTracking().Where(x => ids.Contains(x.{N(s.ProductKey)})).OrderBy(x => x.{N(s.ProductKey)}).Select(x => new {{ Id = x.{N(s.ProductKey)}, Number = {Text(s.Number, "x")}, Description = {Text(s.Description, "x")}, Manufacturer = {makerSelect} }}).ToListAsync();");
+            L("        return rows.Select(x => new ShoppingCandidate(x.Id, x.Number, x.Description, x.Manufacturer)).ToList();");
+            L("    }");
+            L();
+        }
+        L(TemplateText.FillAll(Blocks(ParseText, plan), ("§W_MIXED", CartWords.MixedUnits), ("§W_NOQUANTITY", CartWords.NoQuantity), ("§W_NOMATCH", CartWords.NoMatch), ("§W_MANY", CartWords.ManyMatches), ("§W_TOOMANY", CartWords.TooMany), ("§LIMIT", CartWords.PasteLimit.ToString()), ("§CARTTYPE", cart), ("§CARTKEY", N(s.Key)), ("§HELD", project.QuickOrderChoices ? "await HeldAsync(found)" : "null")).TrimEnd('\n'));
         L();
 
         // ---- choices ----
@@ -955,10 +1295,10 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
             {
                 L($"        var unitIds = rows.Where(x => x.{N(lineUnits!.Unit)} != null).Select(x => x.{N(lineUnits.Unit)}!.Value).Distinct().ToList();");
                 L($"        var unitCodes = await _context.Set<{units!.Pack.UnitTable.TableName}>().AsNoTracking().Where(x => unitIds.Contains(x.{N(units.Pack.UnitKey)})).Select(x => new {{ Id = x.{N(units.Pack.UnitKey)}, Code = x.{N(units.Pack.UnitCode)} }}).ToDictionaryAsync(x => x.Id, x => x.Code);");
-                L($"        var wanted = rows.Select((x, i) => (Line: i + 1, Text: names.GetValueOrDefault(x.{N(productColumn)}) ?? \"\", Product: x.{N(productColumn)}{Nullable(productColumn)}, Quantity: x.{N(lineUnits.Unit)} != null && x.{N(lineUnits.Entered)} != null ? (decimal)x.{N(lineUnits.Entered)}!.Value : (decimal)x.{N(quantity)}, Unit: x.{N(lineUnits.Unit)} is {{ }} unit ? unitCodes.GetValueOrDefault(unit) : null)).ToList();");
+                L($"        var wanted = rows.Select((x, i) => (Line: i + 1, Text: names.GetValueOrDefault(x.{N(productColumn)}{Nullable(productColumn)}) ?? \"\", Product: x.{N(productColumn)}{Nullable(productColumn)}, Quantity: x.{N(lineUnits.Unit)} != null && x.{N(lineUnits.Entered)} != null ? (decimal)x.{N(lineUnits.Entered)}!.Value : (decimal)x.{N(quantity)}, Unit: x.{N(lineUnits.Unit)} is {{ }} unit ? unitCodes.GetValueOrDefault(unit) : null)).ToList();");
             }
             else
-                L($"        var wanted = rows.Select((x, i) => (Line: i + 1, Text: names.GetValueOrDefault(x.{N(productColumn)}) ?? \"\", Product: x.{N(productColumn)}{Nullable(productColumn)}, Quantity: (decimal)x.{N(quantity)}{(units is null ? "" : ", Unit: (string?)null")})).ToList();");
+                L($"        var wanted = rows.Select((x, i) => (Line: i + 1, Text: names.GetValueOrDefault(x.{N(productColumn)}{Nullable(productColumn)}) ?? \"\", Product: x.{N(productColumn)}{Nullable(productColumn)}, Quantity: (decimal)x.{N(quantity)}{(units is null ? "" : ", Unit: (string?)null")})).ToList();");
             L("        return await PutAllAsync(target, wanted, []);");
             L("    });");
             L();
@@ -1005,6 +1345,8 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
             var snapshot = SnapshotPlan.For(o.Line, project, database);
             if (snapshot?.Total is { } lineTotal)
                 columns.Add($"{N(lineTotal.Target)} = ({lineTotal.Target.CSharpBase()})((decimal)line.{N(s.Quantity)} * (decimal)line.{N(s.UnitPrice)})");
+            if (s.Note is { } cartNote && s.NoteOrder is { } orderNote)
+                columns.Add($"{N(orderNote)} = line.{N(cartNote)}{(orderNote.IsNullable ? "" : " ?? \"\"")}");
             L("    public Task<int> CheckoutAsync(int id) => InTurn(async () =>");
             L("    {");
             L("        var cart = await FindAsync(id, true);");
@@ -1266,8 +1608,14 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
                 continue;
             }
             var found = await MatchAsync(number);
+«NOCHOICES
             if (found.Count != 1)
                 unmatched.Add(new(line, typed, found.Count == 0 ? "§W_NOMATCH" : "§W_MANY"));
+»NOCHOICES
+«CHOICES
+            if (found.Count != 1)
+                unmatched.Add(found.Count == 0 ? new ShoppingUnmatched(line, typed, "§W_NOMATCH") : new ShoppingUnmatched(line, typed, "§W_MANY", §HELD));
+»CHOICES
             else
 «NOUNITS
                 wanted.Add((line, typed, found[0], asked));

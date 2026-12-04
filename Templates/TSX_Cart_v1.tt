@@ -21,6 +21,15 @@
 @@@FILE src/<#= Project.PagesFolder #>/__tests__/ShoppingCartPage.test.tsx@@@
 <#= CartReactCode.Test(plan, Project.ApiFolder) #>
 <#
+        if (plan.HasQuickPage)
+        {
+#>
+@@@FILE src/<#= Project.PagesFolder #>/QuickOrderPage.tsx@@@
+<#= CartQuickReact.Page(plan, Project.ApiFolder) #>
+@@@FILE src/<#= Project.PagesFolder #>/__tests__/QuickOrderPage.test.tsx@@@
+<#= CartQuickReact.Test(plan, Project.ApiFolder) #>
+<#
+        }
         if (plan.HasVisitors)
         {
 #>

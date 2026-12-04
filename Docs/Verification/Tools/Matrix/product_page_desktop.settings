@@ -1,0 +1,11 @@
+# the product page on the WinUI3 and Uno lists (a Details button that shows the page as text): python matrix_check.py CatalogPageDesktop --settings-file Matrix/product_page_desktop.settings
+@schema=product_page
+@stack=api,winui3,uno
+AccessMode=Ef
+FacetTables=ProductAttribute
+TreeTables=Category:ParentId
+ProductPage=true
+ProductDocuments=ProductDocument
+FacetListControls=true
+FacetCompare=true
+DesktopTests=true

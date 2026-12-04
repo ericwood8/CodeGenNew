@@ -76,7 +76,9 @@
         if (paymentBox)
             foreach (string line in PaymentScreens.AngularServiceLines("restUrl")) L(line);
         if (CatalogScreens.HasBox(table, Project))
-            foreach (string line in CatalogScreens.AngularServiceLines("restUrl")) L(line);
+            foreach (string line in CatalogScreens.AngularServiceLines("restUrl", Project.FacetCompare, CatalogScreens.Controls(table, Project))) L(line);
+        if (SuggestScreens.HasBox(table, Project))
+            foreach (string line in SuggestScreens.AngularServiceLines("restUrl")) L(line);
         if (TaxScreens.HasBox(table, Project))
             foreach (string line in TaxScreens.AngularServiceLines("restUrl")) L(line);
         if (AllowanceScreens.HasBox(table, Project))

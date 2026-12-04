@@ -3,7 +3,7 @@ namespace CodeGenNew.Core.Cart;
 /// <summary> The Angular files of the cart (TS_Cart): the service, the shopping cart screen, the "add to cart" bar, the product screen that hosts the bar and the screen's spec. </summary>
 public static class CartAngularCode
 {
-    private static string Fill(string text, CartScreenPlan plan, params (string Token, string Value)[] more)
+    internal static string Fill(string text, CartScreenPlan plan, params (string Token, string Value)[] more)
     {
         string Block(string source, string name, bool keep)
         {
@@ -16,21 +16,29 @@ public static class CartAngularCode
             }
             return source;
         }
-        text = Block(Block(Block(Block(Block(Block(Block(Block(text.Replace("\r\n", "\n"), "NOUNITS", !plan.HasUnits), "UNITS", plan.HasUnits), "NOVISITORS", !plan.HasVisitors), "ORDERS", plan.HasOrders), "LISTS", plan.HasLists), "PERSON", plan.HasPerson), "STAFF", !plan.HasPerson), "VISITORS", plan.HasVisitors);
+        text = text.Replace("\r\n", "\n");
+        foreach (var (name, keep) in new[]
+        {
+            ("NOEXCEL", !plan.HasExcel), ("NOACTIONS", !plan.HasActions), ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("NOVISITORS", !plan.HasVisitors), ("ORDERS", plan.HasOrders), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
+            ("VISITORS", plan.HasVisitors), ("NOCUSTOM", !plan.HasCustom), ("CUSTOM", plan.HasCustom), ("NONOTE", !plan.HasNote), ("NOTE", plan.HasNote), ("ACTIONS", plan.HasActions), ("SAVE", plan.HasSave), ("EXCEL", plan.HasExcel),
+        })
+            text = Block(text, name, keep);
         return TemplateText.FillAll(text, [
             ("§ROUTE", plan.Route.TrimStart('/')), ("§BUYERS", plan.BuyerRoute.TrimStart('/')), ("§TITLE", CartScreens.Title), ("§CUSTOMERWORD", plan.BuyerWord), ("§FIND", CartScreens.FindCustomer), ("§CHOOSE", CartScreens.Choose),
             ("§NUMBER", CartScreens.Number), ("§UNITWORD", CartScreens.Unit), ("§QUANTITY", CartScreens.Quantity), ("§ADDALL", CartScreens.AddAll), ("§ADDED", CartScreens.Added), ("§ADD", CartScreens.Add), ("§UPDATE", CartScreens.Update), ("§REMOVE", CartScreens.Remove),
             ("§PASTEHINT", CartScreens.PasteHint), ("§PASTEBUTTON", CartScreens.PasteButton), ("§PASTE", CartScreens.Paste), ("§NOTADDED", CartScreens.NotAdded), ("§ORDER", CartScreens.Order), ("§REORDER", CartScreens.Reorder),
             ("§LIST", CartScreens.SavedList), ("§CHECKOUT", CartScreens.Checkout), ("§TOTAL", CartScreens.Total), ("§EMPTY", CartScreens.Empty), ("§AVAILABLE", CartScreens.Available), ("§PRICE", CartScreens.UnitPrice),
             ("§LINETOTAL", CartScreens.LineTotal), ("§DESCRIPTION", CartScreens.Description), ("§NOMATCH", CartWords.NoMatch),
-            ("§CLAIMHINT", CartScreens.ClaimHint), ("§CLAIMBUTTON", CartScreens.ClaimButton), ("§SESSION", CartWords.SessionHeader), .. more]);
+            ("§CLAIMHINT", CartScreens.ClaimHint), ("§CLAIMBUTTON", CartScreens.ClaimButton), ("§SESSION", CartWords.SessionHeader), ("§NOTEWORD", CartScreens.NoteWord), ("§NOTESAVE", CartScreens.NoteSave),
+            ("§REMOVEALL", CartScreens.RemoveAll), ("§SAVELATER", CartScreens.SaveLater), ("§SORTBY", CartScreens.SortBy), ("§SORTADDED", CartScreens.SortAdded), ("§SORTPRODUCT", CartScreens.SortProduct),
+            ("§COUNTLINES", CartScreens.CountLines), ("§COUNTQUANTITY", CartScreens.CountQuantity), ("§VIEWCART", CartScreens.QuickViewCart), ("§CARTPATH", CartScreens.Path), .. more]);
     }
 
-    public static string Service(CartScreenPlan plan) => Fill(ServiceText, plan);
+    public static string Service(CartScreenPlan plan) => Fill(ServiceText.Replace("§CHOICETYPES", plan.HasChoiceTypes ? "export interface CartChoice { product: number; number: string; description: string; manufacturer: string | null }\n\n" : "").Replace("§CHOICEFIELD", plan.HasChoiceTypes ? "; choices?: CartChoice[]" : ""), plan);
 
-    public static string Component(CartScreenPlan plan, string servicesPath) => Fill(ComponentText, plan, ("§SERVICES", servicesPath));
+    public static string Component(CartScreenPlan plan, string servicesPath) => Fill(ComponentText.Replace("§SHOWNLINES", plan.HasActions ? "this.shownLines" : "this.cart!.lines"), plan, ("§SERVICES", servicesPath));
 
-    public static string Html(CartScreenPlan plan) => Fill(HtmlText, plan);
+    public static string Html(CartScreenPlan plan) => Fill(HtmlText.Replace("§SHOWN", plan.HasActions ? "shownLines" : "cart.lines"), plan);
 
     public static string Bar(CartScreenPlan plan, string servicesPath) => Fill(BarText, plan, ("§SERVICES", servicesPath));
 
@@ -41,6 +49,9 @@ public static class CartAngularCode
     private const string RowButtonText = """
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
+«ACTIONS
+import { RouterLink } from '@angular/router';
+»ACTIONS
 import { switchMap } from 'rxjs';
 import { ShoppingCartService, cartProblem, rememberCustomer, rememberedCustomer, rememberedQuantity } from '§SERVICES/shopping-cart.service';
 «UNITS
@@ -52,8 +63,18 @@ import { rememberedUnit } from '§SERVICES/shopping-cart.service';
   selector: 'app-add-to-cart-button',
   changeDetection: ChangeDetectionStrategy.Default,
   standalone: true,
+«NOACTIONS
   imports: [CommonModule],
+»NOACTIONS
+«ACTIONS
+  imports: [CommonModule, RouterLink],
+»ACTIONS
+«NOACTIONS
   template: '<button type="button" class="btn-action" (click)="add()">§ADD</button> <span *ngIf="message" role="status">{{ message }}</span>'
+»NOACTIONS
+«ACTIONS
+  template: '<button type="button" class="btn-action" (click)="add()">§ADD</button> <span *ngIf="message" role="status">{{ message }}</span> <a *ngIf="message === ' + "'§ADDED'" + '" routerLink="/§CARTPATH">§VIEWCART</a>'
+»ACTIONS
 })
 export class AddToCartButtonComponent {
   @Input() product!: number;
@@ -122,13 +143,22 @@ import { Observable, switchMap } from 'rxjs';
 
 // The cart routes. Every route that fills the cart sets a product's quantity, so a request sent twice changes nothing.
 export interface CartLine {
+«NOCUSTOM
   product: number;
+»NOCUSTOM
+«CUSTOM
+  product: number | null;
+  custom?: { line: number; name: string; manufacturer: string | null; note: string | null; image: string | null } | null;
+»CUSTOM
   number: string;
   description: string;
   quantity: number;
   unitPrice: number;
   lineTotal: number;
   available: number | null;
+«NOTE
+  note?: string | null;
+»NOTE
 «UNITS
   unit?: string | null;
   unitQuantity?: number | null;
@@ -145,7 +175,7 @@ export interface Cart {
   lines: CartLine[];
 }
 
-export interface CartUnmatched { line: number; text: string; reason: string }
+§CHOICETYPESexport interface CartUnmatched { line: number; text: string; reason: string§CHOICEFIELD }
 
 export interface CartResult { cart: Cart; unmatched: CartUnmatched[] }
 
@@ -243,8 +273,43 @@ export class ShoppingCartService {
 »UNITS
 
   remove(cart: number, product: number): Observable<Cart> { return this.http.delete<Cart>(`${this.url}/${cart}/products/${product}`); }
+«ACTIONS
+
+  // Remove All empties an open cart; the count is how many lines and how much quantity it holds
+  removeAll(cart: number): Observable<Cart> { return this.http.delete<Cart>(`${this.url}/${cart}/products`); }
+
+  count(cart: number): Observable<{ lines: number; quantity: number }> { return this.http.get<{ lines: number; quantity: number }>(`${this.url}/${cart}/count`); }
+»ACTIONS
+«SAVE
+
+  // moves a line into the buyer's saved list
+  saveForLater(cart: number, product: number): Observable<Cart> { return this.http.post<Cart>(`${this.url}/${cart}/products/${product}/save-for-later`, {}); }
+»SAVE
+«EXCEL
+
+  // the workbook to fill in, and the filled one, read like the paste box
+  downloadTemplate(): Observable<Blob> { return this.http.get(`${this.url}/quick-order/template`, { responseType: 'blob' }); }
+
+  uploadOrder(cart: number, file: File): Observable<CartResult> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return this.http.post<CartResult>(`${this.url}/${cart}/quick-order/upload`, form);
+  }
+»EXCEL
+«NOTE
+
+  // the buyer's note on a line; an empty note clears it
+  setNote(cart: number, product: number, note: string): Observable<Cart> { return this.http.put<Cart>(`${this.url}/${cart}/products/${product}/note`, { note }); }
+»NOTE
 
   quickOrder(cart: number, text: string): Observable<CartResult> { return this.http.post<CartResult>(`${this.url}/${cart}/quick-order`, { text }); }
+«CUSTOM
+
+  // a line the buyer named, with no product: its details and quantity, or removal
+  setCustom(cart: number, line: number, body: { name?: string; manufacturer?: string; note?: string; image?: string; quantity?: number }): Observable<Cart> { return this.http.put<Cart>(`${this.url}/${cart}/custom/${line}`, body); }
+
+  removeCustom(cart: number, line: number): Observable<Cart> { return this.http.delete<Cart>(`${this.url}/${cart}/custom/${line}`); }
+»CUSTOM
 
   choices(customer: number): Observable<CartChoices> { return this.http.get<CartChoices>(`${this.url}/choices?customer=${customer}`); }
 «ORDERS
@@ -289,6 +354,9 @@ import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
+«CUSTOM
+import { CartLine } from '§SERVICES/shopping-cart.service';
+»CUSTOM
 «NOVISITORS
 import { Cart, CartChoices, CartResult, CartUnmatched, ShoppingCartService, cartProblem, rememberCustomer, rememberedCustomer } from '§SERVICES/shopping-cart.service';
 »NOVISITORS
@@ -311,6 +379,13 @@ export class ShoppingCartComponent implements OnInit {
   cart: Cart | null = null;
   choices: CartChoices = { orders: [], lists: [] };
   quantities: Record<number, number> = {};
+«NOTE
+  notes: Record<number, string> = {};
+»NOTE
+«ACTIONS
+  sort: 'added' | 'product' = 'added';
+  count: { lines: number; quantity: number } | null = null;
+»ACTIONS
   number = '';
   quantity = 1;
 «UNITS
@@ -370,12 +445,23 @@ export class ShoppingCartComponent implements OnInit {
 
   private show(cart: Cart): void {
     this.cart = cart;
+«ACTIONS
+    this.service.count(cart.id).subscribe({ next: (found) => (this.count = found), error: () => (this.count = null) });
+»ACTIONS
 «NOUNITS
+«NOCUSTOM
     this.quantities = Object.fromEntries(cart.lines.map((line) => [line.product, line.quantity]));
+»NOCUSTOM
+«CUSTOM
+    this.quantities = Object.fromEntries(cart.lines.map((line) => [line.product ?? -(line.custom?.line ?? 0), line.quantity]));
+»CUSTOM
 »NOUNITS
 «UNITS
     this.quantities = Object.fromEntries(cart.lines.map((line) => [line.product, line.unit ? (line.unitQuantity ?? line.quantity) : line.quantity]));
 »UNITS
+«NOTE
+    this.notes = Object.fromEntries(cart.lines.filter((line) => line.product !== null).map((line) => [line.product as number, line.note ?? '']));
+»NOTE
   }
 
   // every action says what went wrong, and a refused one reads the cart again (its prices may have changed)
@@ -407,6 +493,51 @@ export class ShoppingCartComponent implements OnInit {
   removeLine(product: number): void {
     this.act(this.service.remove(this.cart!.id, product), (cart) => this.show(cart));
   }
+«NOTE
+
+  saveNote(product: number): void {
+    this.act(this.service.setNote(this.cart!.id, product, this.notes[product] ?? ''), (cart) => this.show(cart));
+  }
+»NOTE
+«ACTIONS
+
+  // the lines in the order the buyer chose
+  get shownLines(): CartLine[] {
+    const lines = this.cart!.lines;
+    return this.sort === 'product' ? [...lines].sort((a, b) => a.number.localeCompare(b.number) || a.description.localeCompare(b.description)) : lines;
+  }
+
+  removeAll(): void {
+    this.act(this.service.removeAll(this.cart!.id), (cart) => this.show(cart));
+  }
+»ACTIONS
+«SAVE
+
+  saveLater(product: number): void {
+    this.act(this.service.saveForLater(this.cart!.id, product), (cart) => {
+      this.show(cart);
+      this.service.choices(cart.customer).subscribe((found) => (this.choices = found));
+    });
+  }
+»SAVE
+«CUSTOM
+
+  get productLines(): (CartLine & { product: number })[] {
+    return §SHOWNLINES.filter((line): line is CartLine & { product: number } => line.product !== null);
+  }
+
+  get customLines(): CartLine[] {
+    return this.cart!.lines.filter((line) => line.custom);
+  }
+
+  updateCustom(line: number): void {
+    this.act(this.service.setCustom(this.cart!.id, line, { quantity: Number(this.quantities[-line]) }), (cart) => this.show(cart));
+  }
+
+  removeCustom(line: number): void {
+    this.act(this.service.removeCustom(this.cart!.id, line), (cart) => this.show(cart));
+  }
+»CUSTOM
 
   addNumber(): void {
 «NOUNITS
@@ -478,13 +609,35 @@ export class ShoppingCartComponent implements OnInit {
 <p *ngIf="visit && cart" role="status">§CLAIMHINT <button type="button" (click)="takeVisit()">§CLAIMBUTTON</button></p>
 »VISITORS
 <ng-container *ngIf="cart">
+«ACTIONS
+  <p role="status" aria-label="cart count" *ngIf="count">{{ count.lines }} §COUNTLINES, §COUNTQUANTITY {{ count.quantity }}</p>
+  <p *ngIf="cart.lines.length > 0">
+    <label>§SORTBY
+      <select [(ngModel)]="sort" aria-label="§SORTBY">
+        <option value="added">§SORTADDED</option>
+        <option value="product">§SORTPRODUCT</option>
+      </select>
+    </label>
+    <button type="button" class="remove-all" (click)="removeAll()">§REMOVEALL</button>
+  </p>
+»ACTIONS
   <p *ngIf="cart.lines.length === 0">§EMPTY</p>
   <table *ngIf="cart.lines.length > 0">
     <thead>
+«NONOTE
       <tr><th>§NUMBER</th><th>§DESCRIPTION</th><th>§QUANTITY</th><th>§PRICE</th><th>§LINETOTAL</th><th>§AVAILABLE</th><th></th></tr>
+»NONOTE
+«NOTE
+      <tr><th>§NUMBER</th><th>§DESCRIPTION</th><th>§QUANTITY</th><th>§PRICE</th><th>§LINETOTAL</th><th>§AVAILABLE</th><th>§NOTEWORD</th><th></th></tr>
+»NOTE
     </thead>
     <tbody>
-      <tr *ngFor="let line of cart.lines">
+«NOCUSTOM
+      <tr *ngFor="let line of §SHOWN">
+»NOCUSTOM
+«CUSTOM
+      <tr *ngFor="let line of productLines">
+»CUSTOM
         <td>{{ line.number }}</td>
         <td>{{ line.description }}</td>
 «NOUNITS
@@ -496,13 +649,38 @@ export class ShoppingCartComponent implements OnInit {
         <td>{{ line.unitPrice | number: '1.2-2' }}</td>
         <td>{{ line.lineTotal | number: '1.2-2' }}</td>
         <td>{{ line.available }}</td>
+«NOTE
+        <td>
+          <input type="text" [attr.aria-label]="'§NOTEWORD ' + line.number" [(ngModel)]="notes[line.product]" />
+          <button type="button" (click)="saveNote(line.product)">§NOTESAVE</button>
+        </td>
+»NOTE
         <td>
           <button type="button" (click)="update(line.product)">§UPDATE</button>
           <button type="button" (click)="removeLine(line.product)">§REMOVE</button>
+«SAVE
+          <button type="button" (click)="saveLater(line.product)">§SAVELATER</button>
+»SAVE
         </td>
       </tr>
     </tbody>
   </table>
+«CUSTOM
+  <table *ngIf="customLines.length > 0">
+    <tbody>
+      <tr *ngFor="let line of customLines">
+        <td>{{ line.custom!.name }}</td>
+        <td>{{ line.custom!.manufacturer }}</td>
+        <td>{{ line.custom!.note }}</td>
+        <td><input type="number" min="0" [attr.aria-label]="'§QUANTITY ' + line.custom!.name" [(ngModel)]="quantities[-line.custom!.line]" /></td>
+        <td>
+          <button type="button" (click)="updateCustom(line.custom!.line)">§UPDATE</button>
+          <button type="button" (click)="removeCustom(line.custom!.line)">§REMOVE</button>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+»CUSTOM
   <p><strong>§TOTAL: {{ cart.total | number: '1.2-2' }} {{ cart.currency }}</strong></p>
   <p>
     <label>§NUMBER <input [(ngModel)]="number" /></label>

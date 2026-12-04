@@ -1,0 +1,23 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Catalog" #>
+<#
+    // ==========================================================================================
+    // Generates: the own screen of each product table of ProductPage (the page at <screen>/p/<manufacturer>/<catalog number>, or <screen>/p/<key>) and its test   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with ProductPage; TSX_Screens routes the address.
+    // ==========================================================================================
+    foreach (var plan in CatalogViewPlan.All(Database.ScreenTables(Project, "React"), Project))
+    {
+        string apiVar = ReactNames.ApiVar(plan.Table.TableName), apiFile = ReactNames.ApiFile(plan.Table.TableName);
+        string page = CatalogViewReact.PageName(plan);
+#>
+@@@FILE src/<#= Project.PagesFolder #>/<#= page #>.tsx@@@
+<#= CatalogViewReact.Page(plan, apiVar, apiFile, Project.ApiFolder) #>
+@@@FILE src/<#= Project.PagesFolder #>/__tests__/<#= page #>.test.tsx@@@
+<#= CatalogViewReact.Test(plan, apiVar, apiFile, Project.ApiFolder) #>
+<#
+    }
+#>

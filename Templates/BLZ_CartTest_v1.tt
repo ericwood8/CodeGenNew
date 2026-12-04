@@ -15,6 +15,13 @@
 @@@FILE ShoppingCartPageTests.cs@@@
 <#= CartBlazorCode.Test(plan, BlazorNames.Namespace(Project)) #>
 <#
+        if (plan.HasQuickPage)
+        {
+#>
+@@@FILE QuickOrderPageTests.cs@@@
+<#= CartQuickBlazor.Test(plan, BlazorNames.Namespace(Project)) #>
+<#
+        }
         if (plan.HasVisitors)
         {
 #>

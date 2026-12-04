@@ -31,9 +31,19 @@ public static class BlazorMenu
                 _ => AngularNames.ODataRoute(m.Table!.TableName)
             }, m.Label, m.Roles, m.Kind == ScreenMenuKind.Screen ? FeatureScreens.FlagOf(project, m.Table!.TableName) : null))
             .ToList();
+        // StorefrontHome: the home page and the manufacturers page come first, so the start page is the home
+        if (Catalog.CatalogHomeView.For(screens, project) is { } home)
+        {
+            if (home.Manufacturers)
+                entries.Insert(0, new BlazorMenuEntry(Catalog.CatalogHomeView.ManufacturersPath, Catalog.CatalogHomeView.ManufacturersLabel, ScreenMenu.RolesOf(project, home.Table)));
+            if (home.HasHome)
+                entries.Insert(0, new BlazorMenuEntry(Catalog.CatalogHomeView.HomePath, Catalog.CatalogHomeView.HomeLabel, ScreenMenu.RolesOf(project, home.Table)));
+        }
         // CartTable: the shopping cart (BLZ_Cart)
         if (Cart.CartScreens.For(database, project) is not null)
             entries.Add(new BlazorMenuEntry(Cart.CartScreens.Path, Cart.CartScreens.Title, []));
+        if (Cart.CartScreens.For(database, project) is { HasQuickPage: true })
+            entries.Add(new BlazorMenuEntry(Cart.CartScreens.QuickPath, Cart.CartScreens.QuickTitle, []));
         // administrators say who works in the tenant (BLZ_People)
         if (project.Auth && PeoplePlan.For(database, project) is { HasMembers: true })
             entries.Add(new BlazorMenuEntry("members", MemberWords.Menu, [project.AuthAdminRole]));

@@ -5,6 +5,7 @@
 <#@ import namespace="System.Text" #>
 <#@ import namespace="System.Collections.Generic" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Catalog" #>
 <#
     // ==========================================================================================
     // PROJECT SETTINGS - the lines to change to use this template in your own project (folders).
@@ -27,6 +28,8 @@
     // Full notes: Docs/TemplateNotes/TSX_Screens_v1.md
 
     var screens = Database.ScreenTables(Project, "React");
+    var viewPlans = CatalogViewPlan.All(screens, Project).ToList();   // ProductPage: the own screen of a product
+    var home = CatalogHomeView.For(screens, Project);   // StorefrontHome: the home page and the manufacturers page
     foreach (string name in Database.UnknownScreens(Project))
         Error($"The Screens setting lists '{name}', which is not a table of the database with a single-column primary key.");
     if (screens.Count == 0)
@@ -54,7 +57,7 @@
     var replaced = Project.ODataReplacesScreens ? odataScreens.Where(t => !stripTables.Contains(t.TableName)).ToList() : new List<TableModel>();
     bool Replaced(TableModel t) => replaced.Any(r => r.TableName.EqualsIgnoreCase(t.TableName));
     string ODataElement(TableModel t) => $"<Suspense fallback={{null}}><{ReactNames.ODataPageName(t, Project)} /></Suspense>";
-    if (Project.ManufacturerNumberTables.Length > 0)
+    if (Project.ManufacturerNumberTables.Length > 0 || viewPlans.Count > 0)
         Line("import type { ReactNode } from 'react';");
     if (odataScreens.Count > 0)
         Line("import { Suspense, lazy } from 'react';");
@@ -69,6 +72,12 @@
         Line($"import {{ {PageName(t)} }} from './{pagesFolder}/{PageName(t)}';");
     foreach (var t in junctions)
         Line($"import {{ {JunctionPlan.ReactPage(t.TableName)} }} from './{pagesFolder}/{JunctionPlan.ReactPage(t.TableName)}';");
+    foreach (var view in viewPlans)
+        Line($"import {{ {CatalogViewReact.PageName(view)} }} from './{pagesFolder}/{CatalogViewReact.PageName(view)}';");
+    if (home is { HasHome: true })
+        Line($"import {{ {CatalogHomeReact.HomeName} }} from './{pagesFolder}/{CatalogHomeReact.HomeName}';");
+    if (home is { Manufacturers: true })
+        Line($"import {{ {CatalogHomeReact.ManufacturersName} }} from './{pagesFolder}/{CatalogHomeReact.ManufacturersName}';");
     bool membersPage = Project.Auth && PeoplePlan.For(Database, Project) is { HasMembers: true };   // administrators say who works in the tenant (TSX_People)
     if (membersPage)
         Line($"import {{ MembersPage }} from './{pagesFolder}/MembersPage';");
@@ -88,6 +97,8 @@
     if (cart is not null)
     {
         Line($"import {{ ShoppingCartPage }} from './{pagesFolder}/ShoppingCartPage';");
+        if (cart.HasQuickPage)
+            Line($"import {{ QuickOrderPage }} from './{pagesFolder}/QuickOrderPage';");
         if (screens.Any(HasBar))
             Line($"import {{ AddToCartBar }} from './{pagesFolder}/AddToCartBar';");
     }
@@ -104,10 +115,16 @@
     if (missingChildren.Count > 0)
         Line("// WARNING: these child tables are linked from a master-detail screen but have no screen of their own: " + string.Join(", ", missingChildren) + ".");
     Line("export const screens = [");
+    if (home is { HasHome: true })
+        Line($"  {{ path: '{CatalogHomeView.HomePath}', label: '{CatalogHomeView.HomeLabel}', element: <{CatalogHomeReact.HomeName} /> }},");
+    if (home is { Manufacturers: true })
+        Line($"  {{ path: '{CatalogHomeView.ManufacturersPath}', label: '{CatalogHomeView.ManufacturersLabel}', element: <{CatalogHomeReact.ManufacturersName} /> }},");
     if (Project.Dashboard)
         Line("  { path: 'dashboard', label: 'Dashboard', element: <DashboardPage /> },");
     if (cart is not null)
         Line($"  {{ path: '{CartScreens.Path}', label: '{CartScreens.Title}', element: <ShoppingCartPage /> }},");
+    if (cart is { HasQuickPage: true })
+        Line($"  {{ path: '{CartScreens.QuickPath}', label: '{CartScreens.QuickTitle}', element: <QuickOrderPage /> }},");
     foreach (var t in screens)
         Line($"  {{ path: '{ScreenNames.Route(t.TableName)}', label: '{ScreenNames.Label(t.TableName)}', element: {(Replaced(t) ? ODataElement(t) : Element(t))}{RolesOf(t)}{FeatureOf(t)} }},");
     foreach (var t in odataScreens.Where(t => !Replaced(t)))
@@ -144,12 +161,14 @@
     Line($"  {{ path: '{AboutScreens.Route}', label: '{AboutScreens.Title}', element: <AboutPage /> }},");
     Line("];");
     // ManufacturerNumberTables: <screen>/by/<manufacturer code>/<catalog number> opens the screen on that product; the shell routes these without a menu entry
-    if (Project.ManufacturerNumberTables.Length > 0)
+    if (Project.ManufacturerNumberTables.Length > 0 || viewPlans.Count > 0)
     {
         Line();
         Line("export const addressRoutes: { path: string; element: ReactNode; roles?: readonly string[] }[] = [");
         foreach (var t in screens.Where(t => ManufacturerNumberScreens.HasBox(t, Project) && !t.IsNameActiveTable))
             Line($"  {{ path: '{ScreenNames.Route(t.TableName)}/{ManufacturerNumberScreens.AddressSegment}/:manufacturer/*', element: {(Replaced(t) ? ODataElement(t) : Element(t))}{RolesOf(t)} }},");
+        foreach (var view in viewPlans)
+            Line($"  {{ path: '{view.Route}/{CatalogViewPlan.Segment}/{(view.ByNumber ? ":manufacturer/*" : ":id")}', element: <{CatalogViewReact.PageName(view)} />{RolesOf(view.Table)} }},");
         Line("];");
     }
     Line($"@@@FILE {pagesFolder}/AboutPage.tsx@@@");

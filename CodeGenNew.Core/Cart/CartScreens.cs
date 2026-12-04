@@ -14,6 +14,22 @@ public sealed record CartScreenPlan(CartShape Shape, string Route, string BuyerR
     public bool HasPerson => Shape.Person is not null;
     /// <summary> The web front ends have a signed-out shop page. </summary>
     public bool HasVisitors { get; init; }
+    /// <summary> <c>QuickOrderPage</c>: the quick order page is generated. </summary>
+    public bool HasQuickPage { get; init; }
+    /// <summary> <c>QuickOrderCustomLines</c>: a cart line may have no product. </summary>
+    public bool HasCustom => Shape.Custom is not null;
+    /// <summary> <c>CartItemNoteColumn</c>: a cart line has a note the buyer writes. </summary>
+    public bool HasNote => Shape.Note is not null;
+    /// <summary> The answer of a quick order may carry candidates (<c>QuickOrderChoices</c>), which the quick order page shows. </summary>
+    public bool HasChoiceTypes { get; init; }
+    /// <summary> <c>CartLineActions</c>: Remove All, the cart count, the product sort and the notice with View Cart. </summary>
+    public bool HasActions { get; init; }
+    /// <summary> <c>CartSaveForLater</c>: a line has a Save for Later button. </summary>
+    public bool HasSave { get; init; }
+    /// <summary> <c>QuickOrderExcel</c>: the quick order page downloads the template and uploads the filled one. </summary>
+    public bool HasExcel { get; init; }
+    /// <summary> The largest <c>QuickOrderExcel</c> upload in bytes. </summary>
+    public int UploadBytes { get; init; }
     public string ProductTable => Shape.Product.TableName;
 }
 
@@ -53,6 +69,28 @@ public static class CartScreens
     public const string NotAll = "could not be added";
     public const string NoCustomer = "Choose a customer first.";
     public const string Checked = "Order {0} was placed.";
+    public const string RemoveAll = "Remove All";
+    public const string SaveLater = "Save for Later";
+    public const string SortBy = "Sort by";
+    public const string SortAdded = "Added";
+    public const string SortProduct = "Product";
+    public const string CountLines = "lines";
+    public const string CountQuantity = "quantity";
+    public const string LogInToProceed = "Log in to proceed with order";
+    public const string QuickTemplate = "Download template";
+    public const string QuickUpload = "Upload file";
+    public const string NoteWord = "Note";
+    public const string NoteSave = "Save note";
+    public const string QuickTitle = "Quick order";
+    public const string QuickPath = "quick-order";
+    public const string QuickAddToCart = "Add to Cart";
+    public const string QuickSummary = "lines, total quantity";
+    public const string QuickSelect = "Select";
+    public const string QuickAddLine = "Add line";
+    public const string QuickBulk = "Paste lines";
+    public const string QuickViewCart = "View Cart";
+    public const string QuickCall = "Call";
+    public const string QuickHeld = "Pick one of these";
     public const string ShopTitle = "Shop";
     public const string ShopPath = "shop";
     public const string ShopSearch = "Search products";
@@ -65,7 +103,7 @@ public static class CartScreens
     /// <summary> The plan of the cart screen; null when the project has no cart or the cart cannot be served. </summary>
     public static CartScreenPlan? For(DatabaseModel database, ProjectSettings project) =>
         CartPlan.For(database, project) is { } shape
-            ? new CartScreenPlan(shape, ApiRequests.Route(shape.Cart), ApiRequests.Route(shape.BuyerTable), CustomerWord(shape)) { HasVisitors = project.WantsVisitorShop && shape.Session is not null }
+            ? new CartScreenPlan(shape, ApiRequests.Route(shape.Cart), ApiRequests.Route(shape.BuyerTable), CustomerWord(shape)) { HasVisitors = project.WantsVisitorShop && shape.Session is not null, HasQuickPage = project.QuickOrderPage, HasActions = project.CartLineActions, HasSave = project.CartSaveForLater && shape.Lists is not null, HasExcel = project.QuickOrderExcel, UploadBytes = project.QuickOrderUploadBytes, HasChoiceTypes = project.QuickOrderChoices || project.QuickOrderPage }
             : null;
 
     private static string CustomerWord(CartShape shape) => ScreenNames.Label(shape.BuyerTable.TableName);

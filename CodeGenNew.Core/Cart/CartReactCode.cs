@@ -3,16 +3,18 @@ namespace CodeGenNew.Core.Cart;
 /// <summary> The React files of the cart (TSX_Cart): the api module, the shopping cart page, the "add to cart" bar of the product list and the page's test. </summary>
 public static class CartReactCode
 {
-    private static string Fill(string text, CartScreenPlan plan, string apiFolder = "api") => TemplateText.FillAll(text,
+    internal static string Fill(string text, CartScreenPlan plan, string apiFolder = "api") => TemplateText.FillAll(text,
         ("§ROUTE", plan.Route), ("§BUYERS", plan.BuyerRoute), ("§API", apiFolder), ("§TITLE", CartScreens.Title), ("§CUSTOMERWORD", plan.BuyerWord), ("§FIND", CartScreens.FindCustomer), ("§CHOOSE", CartScreens.Choose),
         ("§NUMBER", CartScreens.Number), ("§UNITWORD", CartScreens.Unit), ("§QUANTITY", CartScreens.Quantity), ("§ADDALL", CartScreens.AddAll), ("§ADD", CartScreens.Add), ("§UPDATE", CartScreens.Update), ("§REMOVE", CartScreens.Remove),
         ("§PASTEHINT", CartScreens.PasteHint), ("§PASTEBUTTON", CartScreens.PasteButton), ("§PASTE", CartScreens.Paste), ("§NOTADDED", CartScreens.NotAdded), ("§ORDER", CartScreens.Order), ("§REORDER", CartScreens.Reorder),
         ("§LIST", CartScreens.SavedList), ("§CHECKOUT", CartScreens.Checkout), ("§TOTAL", CartScreens.Total), ("§EMPTY", CartScreens.Empty), ("§AVAILABLE", CartScreens.Available), ("§PRICE", CartScreens.UnitPrice),
         ("§LINETOTAL", CartScreens.LineTotal), ("§DESCRIPTION", CartScreens.Description), ("§ADDED", CartScreens.Added), ("§NOTALL", CartScreens.NotAll), ("§NOCUSTOMER", CartScreens.NoCustomer), ("§NOMATCH", CartWords.NoMatch),
-        ("§CLAIMHINT", CartScreens.ClaimHint), ("§CLAIMBUTTON", CartScreens.ClaimButton), ("§SESSION", CartWords.SessionHeader));
+        ("§CLAIMHINT", CartScreens.ClaimHint), ("§CLAIMBUTTON", CartScreens.ClaimButton), ("§SESSION", CartWords.SessionHeader), ("§NOTEWORD", CartScreens.NoteWord), ("§NOTESAVE", CartScreens.NoteSave),
+        ("§REMOVEALL", CartScreens.RemoveAll), ("§SAVELATER", CartScreens.SaveLater), ("§SORTBY", CartScreens.SortBy), ("§SORTADDED", CartScreens.SortAdded), ("§SORTPRODUCT", CartScreens.SortProduct),
+        ("§COUNTLINES", CartScreens.CountLines), ("§COUNTQUANTITY", CartScreens.CountQuantity), ("§VIEWCART", CartScreens.QuickViewCart), ("§CARTPATH", CartScreens.Path));
 
     // the text of a block only a project with orders (or saved lists) has
-    private static string Parts(string text, CartScreenPlan plan)
+    internal static string Parts(string text, CartScreenPlan plan)
     {
         string Block(string source, string name, bool keep)
         {
@@ -26,31 +28,51 @@ public static class CartReactCode
             return source;
         }
         text = text.Replace("\r\n", "\n");
-        return Block(Block(Block(Block(Block(Block(Block(Block(text, "NOUNITS", !plan.HasUnits), "UNITS", plan.HasUnits), "NOVISITORS", !plan.HasVisitors), "ORDERS", plan.HasOrders), "LISTS", plan.HasLists), "PERSON", plan.HasPerson), "STAFF", !plan.HasPerson), "VISITORS", plan.HasVisitors);
+        foreach (var (name, keep) in new[]
+        {
+            ("NOEXCEL", !plan.HasExcel), ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("NOVISITORS", !plan.HasVisitors), ("ORDERS", plan.HasOrders), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
+            ("VISITORS", plan.HasVisitors), ("NOCUSTOM", !plan.HasCustom), ("CUSTOM", plan.HasCustom), ("NONOTE", !plan.HasNote), ("NOTE", plan.HasNote), ("ACTIONS", plan.HasActions), ("SAVE", plan.HasSave), ("EXCEL", plan.HasExcel),
+        })
+            text = Block(text, name, keep);
+        return text;
     }
 
-    public static string Api(CartScreenPlan plan) => Fill(Parts(ApiText, plan), plan);
+    public static string Api(CartScreenPlan plan) => Fill(Parts(ApiText.Replace("§CHOICETYPES", plan.HasChoiceTypes ? "export interface CartChoice { product: number; number: string; description: string; manufacturer: string | null }\n\n" : "").Replace("§CHOICEFIELD", plan.HasChoiceTypes ? "; choices?: CartChoice[]" : ""), plan), plan);
 
-    public static string Page(CartScreenPlan plan, string apiFolder) => Fill(Parts(PageText, plan), plan, apiFolder);
+    public static string Page(CartScreenPlan plan, string apiFolder) => Fill(Parts(PageText.Replace("§LINES", plan.HasActions ? "sortedLines" : "cart.lines"), plan), plan, apiFolder);
 
     public static string Bar(CartScreenPlan plan, string apiFolder) => Fill(Parts(BarText, plan), plan, apiFolder);
 
     public static string Test(CartScreenPlan plan, string apiFolder) => Fill(Parts(TestText, plan), plan, apiFolder);
 
     private const string ApiText = """
+«EXCEL
+import { downloadFile, lookupQuery, request, uploadFile } from './client';
+»EXCEL
+«NOEXCEL
 import { lookupQuery, request } from './client';
+»NOEXCEL
 
 // The cart routes. Every route that fills the cart sets a product's quantity, so a request sent twice changes nothing.
 const apiUrl = '§ROUTE';
 
 export interface CartLine {
+«NOCUSTOM
   product: number;
+»NOCUSTOM
+«CUSTOM
+  product: number | null;
+  custom?: { line: number; name: string; manufacturer: string | null; note: string | null; image: string | null } | null;
+»CUSTOM
   number: string;
   description: string;
   quantity: number;
   unitPrice: number;
   lineTotal: number;
   available: number | null;
+«NOTE
+  note?: string | null;
+»NOTE
 «UNITS
   unit?: string | null;
   unitQuantity?: number | null;
@@ -67,7 +89,7 @@ export interface Cart {
   lines: CartLine[];
 }
 
-export interface CartUnmatched { line: number; text: string; reason: string }
+§CHOICETYPESexport interface CartUnmatched { line: number; text: string; reason: string§CHOICEFIELD }
 
 export interface CartResult { cart: Cart; unmatched: CartUnmatched[] }
 
@@ -98,7 +120,30 @@ export const shoppingCartApi = {
   set: (cart: number, product: number, quantity: number, unit?: string | null) => request<Cart>(`${apiUrl}/${cart}/products/${product}`, { method: 'PUT', body: JSON.stringify({ quantity, unit }) }),
 »UNITS
   remove: (cart: number, product: number) => request<Cart>(`${apiUrl}/${cart}/products/${product}`, { method: 'DELETE' }),
+«NOTE
+  // the buyer's note on a line; an empty note clears it
+  setNote: (cart: number, product: number, note: string) => request<Cart>(`${apiUrl}/${cart}/products/${product}/note`, { method: 'PUT', body: JSON.stringify({ note }) }),
+»NOTE
   quickOrder: (cart: number, text: string) => request<CartResult>(`${apiUrl}/${cart}/quick-order`, { method: 'POST', body: JSON.stringify({ text }) }),
+«ACTIONS
+  // Remove All empties an open cart; the count is how many lines and how much quantity it holds
+  removeAll: (cart: number) => request<Cart>(`${apiUrl}/${cart}/products`, { method: 'DELETE' }),
+  count: (cart: number) => request<{ lines: number; quantity: number }>(`${apiUrl}/${cart}/count`),
+»ACTIONS
+«SAVE
+  // moves a line into the buyer's saved list
+  saveForLater: (cart: number, product: number) => request<Cart>(`${apiUrl}/${cart}/products/${product}/save-for-later`, { method: 'POST' }),
+»SAVE
+«EXCEL
+  // the workbook to fill in, and the filled one, read like the paste box
+  downloadTemplate: () => downloadFile(`${apiUrl}/quick-order/template`, 'quick-order.xlsx'),
+  uploadOrder: (cart: number, file: File) => uploadFile<CartResult>(`${apiUrl}/${cart}/quick-order/upload`, file),
+»EXCEL
+«CUSTOM
+  // a line the buyer named, with no product: its details and quantity, or removal
+  setCustom: (cart: number, line: number, body: { name?: string; manufacturer?: string; note?: string; image?: string; quantity?: number }) => request<Cart>(`${apiUrl}/${cart}/custom/${line}`, { method: 'PUT', body: JSON.stringify(body) }),
+  removeCustom: (cart: number, line: number) => request<Cart>(`${apiUrl}/${cart}/custom/${line}`, { method: 'DELETE' }),
+»CUSTOM
   choices: (customer: number) => request<CartChoices>(`${apiUrl}/choices?customer=${customer}`),
 «ORDERS
   reorder: (cart: number, order: number) => request<CartResult>(`${apiUrl}/${cart}/reorder?order=${order}`, { method: 'POST' }),
@@ -196,6 +241,9 @@ import { cartProblem, rememberCustomer, rememberVisit, rememberedCustomer, remem
 import { cartProblem, rememberCustomer, rememberedCustomer, shoppingCartApi } from '../§API/shoppingCartApi';
 »NOVISITORS
 import type { Cart, CartChoices, CartResult, CartUnmatched } from '../§API/shoppingCartApi';
+«CUSTOM
+import type { CartLine } from '../§API/shoppingCartApi';
+»CUSTOM
 
 const money = (value: number) => value.toFixed(2);
 
@@ -206,6 +254,9 @@ export function ShoppingCartPage() {
   const [cart, setCart] = useState<Cart | null>(null);
   const [choices, setChoices] = useState<CartChoices>({ orders: [], lists: [] });
   const [quantities, setQuantities] = useState<Record<number, string>>({});
+«NOTE
+  const [notes, setNotes] = useState<Record<number, string>>({});
+»NOTE
   const [number, setNumber] = useState('');
   const [quantity, setQuantity] = useState('1');
 «UNITS
@@ -214,6 +265,10 @@ export function ShoppingCartPage() {
   const [text, setText] = useState('');
   const [unmatched, setUnmatched] = useState<CartUnmatched[]>([]);
   const [message, setMessage] = useState('');
+«ACTIONS
+  const [sort, setSort] = useState<'added' | 'product'>('added');
+  const [count, setCount] = useState<{ lines: number; quantity: number } | null>(null);
+»ACTIONS
 «ORDERS
   const [order, setOrder] = useState('');
 »ORDERS
@@ -221,11 +276,26 @@ export function ShoppingCartPage() {
   const [list, setList] = useState('');
 »LISTS
 
+«NONOTE
   const show = (next: Cart) => { setCart(next); setQuantities({}); };
+»NONOTE
+«NOTE
+  const show = (next: Cart) => { setCart(next); setQuantities({}); setNotes({}); };
+»NOTE
 «VISITORS
   const [visit, setVisit] = useState(rememberedVisit);
 »VISITORS
 
+«ACTIONS
+  // the count of the cart, read again whenever the cart changes
+  useEffect(() => {
+    if (cart) shoppingCartApi.count(cart.id).then(setCount, () => undefined);
+    else setCount(null);
+  }, [cart]);
+
+  const sortedLines = cart ? (sort === 'product' ? [...cart.lines].sort((a, b) => a.number.localeCompare(b.number) || a.description.localeCompare(b.description)) : cart.lines) : [];
+
+»ACTIONS
   // every action says what went wrong, and a refused checkout reads the cart again (its prices may have changed)
   const act = async (work: () => Promise<void>) => {
     setMessage('');
@@ -311,13 +381,37 @@ export function ShoppingCartPage() {
 »VISITORS
       {cart && (
         <>
+«ACTIONS
+          <p role="status" aria-label="cart count">{count ? `${count.lines} §COUNTLINES, §COUNTQUANTITY ${count.quantity}` : ''}</p>
+          {cart.lines.length > 0 && (
+            <p>
+              <label>§SORTBY{' '}
+                <select aria-label="§SORTBY" value={sort} onChange={(e) => setSort(e.target.value as 'added' | 'product')}>
+                  <option value="added">§SORTADDED</option>
+                  <option value="product">§SORTPRODUCT</option>
+                </select>
+              </label>{' '}
+              <button type="button" onClick={() => act(async () => show(await shoppingCartApi.removeAll(cart.id)))}>§REMOVEALL</button>
+            </p>
+          )}
+»ACTIONS
           {cart.lines.length === 0 ? <p>§EMPTY</p> : (
             <table>
               <thead>
+«NONOTE
                 <tr><th>§NUMBER</th><th>§DESCRIPTION</th><th>§QUANTITY</th><th>§PRICE</th><th>§LINETOTAL</th><th>§AVAILABLE</th><th /></tr>
+»NONOTE
+«NOTE
+                <tr><th>§NUMBER</th><th>§DESCRIPTION</th><th>§QUANTITY</th><th>§PRICE</th><th>§LINETOTAL</th><th>§AVAILABLE</th><th>§NOTEWORD</th><th /></tr>
+»NOTE
               </thead>
               <tbody>
-                {cart.lines.map((line) => (
+«NOCUSTOM
+                {§LINES.map((line) => (
+»NOCUSTOM
+«CUSTOM
+                {§LINES.filter((line): line is CartLine & { product: number } => line.product !== null).map((line) => (
+»CUSTOM
                   <tr key={line.product}>
                     <td>{line.number}</td>
                     <td>{line.description}</td>
@@ -335,6 +429,13 @@ export function ShoppingCartPage() {
                     <td>{money(line.unitPrice)}</td>
                     <td>{money(line.lineTotal)}</td>
                     <td>{line.available ?? ''}</td>
+«NOTE
+                    <td>
+                      <input type="text" aria-label={`§NOTEWORD ${line.number}`} value={notes[line.product] ?? line.note ?? ''}
+                        onChange={(e) => setNotes({ ...notes, [line.product]: e.target.value })} />{' '}
+                      <button type="button" onClick={() => act(async () => show(await shoppingCartApi.setNote(cart.id, line.product, notes[line.product] ?? line.note ?? '')))}>§NOTESAVE</button>
+                    </td>
+»NOTE
                     <td>
 «NOUNITS
                       <button type="button" onClick={() => act(async () => show(await shoppingCartApi.set(cart.id, line.product, Number(quantities[line.product] ?? line.quantity))))}>§UPDATE</button>{' '}
@@ -343,12 +444,38 @@ export function ShoppingCartPage() {
                       <button type="button" onClick={() => act(async () => show(await shoppingCartApi.set(cart.id, line.product, Number(quantities[line.product] ?? (line.unit ? (line.unitQuantity ?? line.quantity) : line.quantity)), line.unit ?? undefined)))}>§UPDATE</button>{' '}
 »UNITS
                       <button type="button" onClick={() => act(async () => show(await shoppingCartApi.remove(cart.id, line.product)))}>§REMOVE</button>
+«SAVE
+                      {' '}<button type="button" onClick={() => act(async () => { show(await shoppingCartApi.saveForLater(cart.id, line.product)); setChoices(await shoppingCartApi.choices(cart.customer)); })}>§SAVELATER</button>
+»SAVE
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
+«CUSTOM
+          {cart.lines.some((line) => line.custom) && (
+            <table>
+              <tbody>
+                {cart.lines.filter((line) => line.custom).map((line) => (
+                  <tr key={`custom-${line.custom!.line}`}>
+                    <td>{line.custom!.name}</td>
+                    <td>{line.custom!.manufacturer}</td>
+                    <td>{line.custom!.note}</td>
+                    <td>
+                      <input type="number" min="0" aria-label={`§QUANTITY ${line.custom!.name}`} value={quantities[-line.custom!.line] ?? String(line.quantity)}
+                        onChange={(e) => setQuantities({ ...quantities, [-line.custom!.line]: e.target.value })} />
+                    </td>
+                    <td>
+                      <button type="button" onClick={() => act(async () => show(await shoppingCartApi.setCustom(cart.id, line.custom!.line, { quantity: Number(quantities[-line.custom!.line] ?? line.quantity) })))}>§UPDATE</button>{' '}
+                      <button type="button" onClick={() => act(async () => show(await shoppingCartApi.removeCustom(cart.id, line.custom!.line)))}>§REMOVE</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+»CUSTOM
           <p><strong>§TOTAL: {money(cart.total)}{cart.currency ? ` ${cart.currency}` : ''}</strong></p>
           <p>
             <label>§NUMBER <input value={number} onChange={(e) => setNumber(e.target.value)} /></label>{' '}
@@ -438,7 +565,11 @@ export function AddToCartButton({ product }: { product: number }) {
     }
   };
 
-  return <><button type="button" onClick={() => void add()}>§ADD</button>{message && <span role="status"> {message}</span>}</>;
+  return <><button type="button" onClick={() => void add()}>§ADD</button>{message && <span role="status"> {message}</span>}
+«ACTIONS
+    {message === '§ADDED' && <> <Link to="/§CARTPATH">§VIEWCART</Link></>}
+»ACTIONS
+  </>;
 }
 «LISTS
 

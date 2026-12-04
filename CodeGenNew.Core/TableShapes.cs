@@ -4,6 +4,7 @@ using CodeGenNew.Core.Content;
 using CodeGenNew.Core.Manufacturer;
 using CodeGenNew.Core.OrderQuantity;
 using CodeGenNew.Core.Packing;
+using CodeGenNew.Core.Quoting;
 using CodeGenNew.Core.Traceability;
 using CodeGenNew.Core.Party;
 using CodeGenNew.Core.Payment;
@@ -112,6 +113,15 @@ public sealed class TableShapes
     /// <summary> The table as the pack level table of <c>UnitTables</c> (it carries the convert route); null when it is not. </summary>
     public UnitShape? Unit => Shape<UnitShape>();
 
+    /// <summary> The table as the quote table of <c>QuoteTables</c> (seller side) or the quotation table of <c>RfqTables</c> (buyer side); it carries the accept, revise and expire-due routes. </summary>
+    public QuoteShape? Quote => Shape<QuoteShape>();
+
+    /// <summary> The table as the line table of a quote: a write is refused once its quote is accepted or superseded. </summary>
+    public QuoteLineOf? QuoteLine => Shape<QuoteLineOf>();
+
+    /// <summary> The table as the request for quotation of <c>RfqTables</c> (buyer side): it carries the compare route. </summary>
+    public RfqShape? Rfq => Shape<RfqShape>();
+
     /// <summary> The table as the identifier table of <c>IdentifierTables</c> (it carries the lookup route); null when it is not. </summary>
     public IdentifierShape? Identifier => Shape<IdentifierShape>();
 
@@ -211,7 +221,7 @@ public sealed class TableShapes
     }
 
     private static readonly Type[] Known = [typeof(SoftDeleteShape), typeof(QueueShape), typeof(InboundShape), typeof(TokenShape), typeof(UsageShape), typeof(LogShape), typeof(TreeShape), typeof(ContentShape), typeof(AssetShape), typeof(EffectiveShape), typeof(DefaultRowShape), typeof(ExtensionShape), typeof(TaxLineShape), typeof(NameActiveShape), typeof(TenantOwnedShape), typeof(JunctionShape), typeof(UserTableShape), typeof(OwnerLinkShape), typeof(OwnerColumnShape), typeof(TenantTableShape),
-        typeof(RateShape), typeof(ShipmentShape), typeof(PackingShape), typeof(PackingContentOf), typeof(LotShape), typeof(LotSerialOf), typeof(IdentifierShape), typeof(RelationShape), typeof(ClassifyShape), typeof(UnitShape), typeof(PriceListShape), typeof(PriceListHeadShape), typeof(SingleRowShape), typeof(TemporalShape), typeof(KeySequenceShape)];
+        typeof(RateShape), typeof(ShipmentShape), typeof(PackingShape), typeof(PackingContentOf), typeof(LotShape), typeof(LotSerialOf), typeof(IdentifierShape), typeof(RelationShape), typeof(ClassifyShape), typeof(UnitShape), typeof(QuoteShape), typeof(QuoteLineOf), typeof(RfqShape), typeof(PriceListShape), typeof(PriceListHeadShape), typeof(SingleRowShape), typeof(TemporalShape), typeof(KeySequenceShape)];
     private static readonly Type[] NeedDatabase = [typeof(TenantMembershipShape), typeof(ApprovalTableShape), typeof(ApprovalSide), typeof(SnapshotShape), typeof(RateDocumentShape), typeof(PartyRootShape), typeof(PartyIdentifierShape), typeof(ManufacturerNumberShape), typeof(ManufacturerNumberListShape), typeof(OrderQuantityShape), typeof(OrderRuleProductShape), typeof(CartTableShape), typeof(SavedListTableShape),
         typeof(LinkShape), typeof(LinkedShape), typeof(ArchiveJob), typeof(PartitionJob), typeof(TaxCategoryShape), typeof(PermissionTableShape), typeof(FeatureTableShape), typeof(SubscriptionModel), typeof(SubscriptionPlanShape),
         typeof(PlanLimitModel)];
@@ -258,6 +268,9 @@ public sealed class TableShapes
         if (shape == typeof(RelationShape)) return _database is null ? ClassifyPlan.ForRelation(_table, _project) : ClassifyPlan.ForRelation(_table, _project, _database);
         if (shape == typeof(ClassifyShape)) return _database is null ? ClassifyPlan.ForCategory(_table, _project) : ClassifyPlan.ForCategory(_table, _project, _database);
         if (shape == typeof(UnitShape)) return _database is null ? UnitPlan.For(_table, _project) : UnitPlan.For(_table, _project, _database);
+        if (shape == typeof(QuoteShape)) return _database is null ? QuotePlan.ForQuote(_table, _project) : QuotePlan.ForQuote(_table, _project, _database);
+        if (shape == typeof(QuoteLineOf)) return _database is null ? QuotePlan.ForLine(_table, _project) : QuotePlan.ForLine(_table, _project, _database);
+        if (shape == typeof(RfqShape)) return _database is null ? QuotePlan.ForRequest(_table, _project) : QuotePlan.ForRequest(_table, _project, _database);
         if (shape == typeof(IdentifierShape)) return _database is null ? TracePlan.ForIdentifier(_table, _project) : TracePlan.ForIdentifier(_table, _project, _database);
         if (shape == typeof(ShipmentShape)) return _database is null ? ShipmentPlan.ForShipment(_table, _project) : ShipmentPlan.ForShipment(_table, _project, _database);
         if (shape == typeof(LedgerShape)) return _database is null ? LedgerPlan.For(_table, _project) : LedgerPlan.For(_table, _project, _database);

@@ -1,0 +1,23 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Catalog" #>
+<#
+    // ==========================================================================================
+    // Generates: the own screen of each product table of ProductPage (the page at <screen>/p/<manufacturer>/<catalog number>, or <screen>/p/<key>) and its spec   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with ProductPage; TS_Screens routes the address.
+    // ==========================================================================================
+    string components = Project.ComponentsFolder, services = Project.ServicesFolder;
+    string fromComponent = "../../" + services.Substring(services.LastIndexOf('/') + 1);
+    foreach (var plan in CatalogViewPlan.All(Database.ScreenTables(Project, "Angular"), Project))
+    {
+#>
+@@@FILE src/app/<#= components #>/<#= CatalogViewAngular.Stem(plan) #>/<#= CatalogViewAngular.Stem(plan) #>.component.ts@@@
+<#= CatalogViewAngular.Component(plan, fromComponent) #>
+@@@FILE src/app/<#= components #>/<#= CatalogViewAngular.Stem(plan) #>/<#= CatalogViewAngular.Stem(plan) #>.component.spec.ts@@@
+<#= CatalogViewAngular.Spec(plan) #>
+<#
+    }
+#>

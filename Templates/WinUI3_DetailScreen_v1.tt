@@ -278,6 +278,13 @@ public sealed partial class <#= table #>DetailDialog : ContentDialog
             args.Cancel = true;
         }
 <# } #>
+<# if (CodeGenNew.Core.Quoting.QuotePlan.IsQuote(Model.TableName, Project) || CodeGenNew.Core.Quoting.QuotePlan.IsLine(Model.TableName, Project)) { #>
+        catch (QuoteRuleException refused)
+        {
+            ViewModel.ErrorMessage = refused.Message;   // QuoteTables, RfqTables: the rules refused the save and nothing was written
+            args.Cancel = true;
+        }
+<# } #>
 <# if (CodeGenNew.Core.Packing.PackingPlan.IsListed(Model.TableName, Project)) { #>
         catch (PackingRuleException refused)
         {

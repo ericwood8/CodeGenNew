@@ -8,6 +8,7 @@ using CodeGenNew.Core.Payment;
 using CodeGenNew.Core.Price;
 using CodeGenNew.Core.Rate;
 using CodeGenNew.Core.Packing;
+using CodeGenNew.Core.Quoting;
 using CodeGenNew.Core.Traceability;
 using CodeGenNew.Core.Shipping;
 using CodeGenNew.Core.Stock;
@@ -35,7 +36,7 @@ public static class DatabaseShapeDetector
         {
             foreach (var s in TableShapeDetector.Of(table, project))
                 yield return new(table.TableName, s);
-            foreach (var s in new[] { Polymorphic(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Cart(table, database, project), SavedList(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Shipments(table, database, project), Packing(table, database, project), Lots(table, database, project), Identifiers(table, database, project), PackLevels(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
+            foreach (var s in new[] { Polymorphic(table, database, project), Quotes(table, database, project), Requests(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Cart(table, database, project), SavedList(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Shipments(table, database, project), Packing(table, database, project), Lots(table, database, project), Identifiers(table, database, project), PackLevels(table, database, project), Facets(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
                 Approval(table, database, project), RateDocument(table, database, project), DocumentTotals(table, database, project) })
                 if (s is not null)
                     yield return new(table.TableName, s);
@@ -444,6 +445,50 @@ public static class DatabaseShapeDetector
             return null;
         return Payment("ShipmentTables", "Shipments and split fulfillment", $"{table.TableName}:{shape.Item.TableName}", $"{shape.Item.TableName} ships a quantity of {shape.Line.TableName} rows of one {shape.OrderTable.TableName}",
             p => ShipmentPlan.Problems(database, p), table.TableName, project, project.ShipmentTables);
+    }
+
+    private static readonly string[] QuoteNames = ["Quote", "Quotation", "Estimate", "Proposal"];
+    private static readonly string[] RequestNames = ["RequestForQuot", "Rfq", "RequestForProposal"];
+
+    // the order a quote header names through a key that may be NULL, and that order's line table
+    private static (TableModel Order, TableModel Line)? OrderOf(TableModel header, DatabaseModel database)
+    {
+        foreach (var fk in header.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && header.FindColumn(f.ReferencingColumns[0]) is { IsIntegerColumn: true, IsNullable: true } && !f.ReferencedTable.EqualsIgnoreCase(header.TableName)))
+            if (database.Tables.FirstOrDefault(t => t.TableName.EqualsIgnoreCase(fk.ReferencedTable)) is { } order
+                && database.Tables.FirstOrDefault(t => t.TableName.EqualsIgnoreCase(order.TableName + "Line")) is { } line)
+                return (order, line);
+        return null;
+    }
+
+    /// <summary> SELLER side: a table named like a quote, with a <c>&lt;Table&gt;Line</c> table and a key that may be NULL to the order it becomes, that answers no request for quotation. </summary>
+    private static ShapeSuggestion? Quotes(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (QuotePlan.IsQuote(table.TableName, project) || QuoteNames.All(n => !table.TableName.ContainsIgnoreCase(n)) || table.TableName.EndsWith("Line", StringComparison.OrdinalIgnoreCase)
+            || table.ForeignKeys.Any(f => RequestNames.Any(n => f.ReferencedTable.ContainsIgnoreCase(n))) || OrderOf(table, database) is not { } target)
+            return null;
+        var entry = new QuotePlan.Entry(false, null, null, table.TableName, table.TableName + "Line", target.Order.TableName, target.Line.TableName);
+        if (QuotePlan.Resolve(entry, project, database, out _) is not { } shape)
+            return null;
+        string text = $"{table.TableName}:{table.TableName}Line:{target.Order.TableName}:{target.Line.TableName}";
+        return Payment("QuoteTables", "Quotes (seller side)", text, $"{shape.Table.TableName} has revisions and a validity date and turns into {shape.Order.Table.TableName} when it is accepted",
+            p => QuotePlan.Problems(database, p), table.TableName, project, project.QuoteTables);
+    }
+
+    /// <summary> BUYER side: a table named like a request for quotation with a <c>&lt;Table&gt;Line</c> table, and a quotation table whose key points at it. </summary>
+    private static ShapeSuggestion? Requests(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (QuotePlan.IsRequest(table.TableName, project) || RequestNames.All(n => !table.TableName.ContainsIgnoreCase(n)) || table.TableName.EndsWith("Line", StringComparison.OrdinalIgnoreCase))
+            return null;
+        var quotation = database.Tables.FirstOrDefault(t => QuoteNames.Any(n => t.TableName.ContainsIgnoreCase(n)) && !t.TableName.EndsWith("Line", StringComparison.OrdinalIgnoreCase)
+            && t.ForeignKeys.Any(f => f.ReferencingColumns.Count == 1 && f.ReferencedTable.EqualsIgnoreCase(table.TableName)));
+        if (quotation is null || OrderOf(quotation, database) is not { } target)
+            return null;
+        var entry = new QuotePlan.Entry(true, table.TableName, table.TableName + "Line", quotation.TableName, quotation.TableName + "Line", target.Order.TableName, target.Line.TableName);
+        if (QuotePlan.Resolve(entry, project, database, out _) is not { } shape)
+            return null;
+        string text = $"{table.TableName}:{table.TableName}Line:{quotation.TableName}:{quotation.TableName}Line:{target.Order.TableName}:{target.Line.TableName}";
+        return Payment("RfqTables", "Requests for quotation (buyer side)", text, $"{shape.Table.TableName} answers {table.TableName}: compare them side by side and accepting one turns it into {shape.Order.Table.TableName}",
+            p => QuotePlan.Problems(database, p), table.TableName, project, project.RfqTables);
     }
 
     private static readonly string[] PackingNames = ["Unit", "Package", "Pallet", "Carton", "Container", "Packaging"];

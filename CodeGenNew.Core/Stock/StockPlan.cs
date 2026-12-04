@@ -161,6 +161,10 @@ public static class StockPlan
     public static StockShape? ForLevel(TableModel table, ProjectSettings project, DatabaseModel database) =>
         IsLevel(table.TableName, project) && Resolve(Entries(project).First(e => e.Level.EqualsIgnoreCase(table.TableName)), project, database, out _) is { } shape ? shape : null;
 
+    /// <summary> The stock of the table whose rows are the items (the product table), or null. </summary>
+    public static StockShape? ForItemTable(TableModel table, ProjectSettings project, DatabaseModel database) =>
+        Entries(project).Select(e => Resolve(e, project, database, out _)).FirstOrDefault(s => s is not null && s.ItemTable.TableName.EqualsIgnoreCase(table.TableName));
+
     public static StockShape? ForLevel(TableModel table, ProjectSettings project) => RatePlan.Remembered(project) is { } d ? ForLevel(table, project, d) : null;
 
     /// <summary> The stock the ledger table belongs to: the ledger table is the one that carries the routes. </summary>

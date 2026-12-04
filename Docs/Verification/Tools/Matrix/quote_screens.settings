@@ -1,0 +1,11 @@
+# the quote bar of the quote lists and the compare box of the request for quotation list in every front end: python matrix_check.py QuoteMatrix --settings-file Matrix/quote_screens.settings --frontend  (React and Angular share a folder: one at a time, with @stack=api,react or api,angular)
+@schema=quotes
+@stack=api,python,rust,blazor,uno,winui3,react
+QuoteTables=SalesQuote:SalesQuoteLine:SalesOrder:SalesOrderLine
+RfqTables=RequestForQuotation:RequestForQuotationLine:Quotation:QuotationLine:PurchaseOrder:PurchaseOrderLine
+AccessMode=Ef
+ApiTests=true
+PythonTests=true
+BlazorTests=true
+DesktopTests=true
+ReactTests=true

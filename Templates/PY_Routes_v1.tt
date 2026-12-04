@@ -188,6 +188,8 @@
     var categoryNames = log || tenantTable ? null : PythonClassifyWriter.CategoryFor(CodeGenNew.Core.Traceability.ClassifyPlan.ForCategory(Model, Project), Project);
     var unitNames = log || tenantTable ? null : PythonUnitWriter.For(CodeGenNew.Core.Units.UnitPlan.For(Model, Project), Project);   // UnitTables: pack level rules and the route convert
     var unitLineNames = log || tenantTable ? null : PythonUnitWriter.LineFor(CodeGenNew.Core.Units.UnitPlan.ForLine(Model, Project), Project);   // UnitLineTables: a quantity in a unit becomes the quantity of the base unit
+    var quoteNames = log || tenantTable ? null : PythonQuoteWriter.NamesFor(Model, Project);   // QuoteTables and RfqTables: a quote that is accepted or superseded is read-only, accept, revise and expire-due; the request for quotation has compare
+    var suggestNames = log || tenantTable ? null : PythonSuggestWriter.NamesFor(CodeGenNew.Core.Suggest.SuggestPlan.For(Model, Project), t, Project);   // SuggestTables: the product table also has the suggest route
     var catalogNames = log || tenantTable ? null : PythonCatalogWriter.NamesFor(CatalogPlan.ForProduct(Model, Project), t, Project);   // FacetTables: the product table also has the facets and narrow routes
     string TenantRefusal(string row) => tenantTable ? $"    refuse_other_tenant_row({row}.{key}, user)"
         : people ? $"    refuse_non_member(session, {row}.{key}, user)"
@@ -309,16 +311,22 @@
         foreach (string word in PythonCatalogWriter.SqlAlchemyWords)
             if (!sqlalchemy.Contains(word))
                 sqlalchemy.Add(word);
+    if (suggestNames is not null)
+        foreach (string word in PythonSuggestWriter.SqlAlchemyWords)
+            if (!sqlalchemy.Contains(word))
+                sqlalchemy.Add(word);
     if (shippingNames is not null)
         foreach (string word in new[] { "event", "func", "inspect", "update as sql_update" })
             if (!sqlalchemy.Contains(word))
                 sqlalchemy.Add(word);
+    if (quoteNames?.Role == PythonQuoteWriter.Role.Quote && !sqlalchemy.Contains("event"))
+        sqlalchemy.Add("event");
     if (stockNames?.At is { Group: not null })
         Line("import uuid");   // the value the two ledger rows of a transfer share
     // a foreign key may only name a row the caller can see (a tenant's or an owner's)
     var foreignDatabase = CodeGenNew.Core.References.ForeignRowWords.Applies(Project) && !log ? RatePlan.Remembered(Project) : null;
     var foreignRows = foreignDatabase is null ? new List<CodeGenNew.Core.References.ForeignRow>() : CodeGenNew.Core.References.ForeignRowPlan.For(Model, Project, foreignDatabase).ToList();
-    Line("from fastapi import " + string.Join(", ", new[] { "APIRouter", "Depends" }.Concat(search || priceNames is not null || effNames is not null || contentNames is not null || rateNames is not null || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null || payNames?.HasRoute == true || stockNames is not null || catalogNames is not null || shippingNames is not null || packNames is not null ? ["Query"] : []).Concat(log && payNames?.Kind != PythonPaymentWriter.Kind.Ledger ? [] : ["Response"])));
+    Line("from fastapi import " + string.Join(", ", new[] { "APIRouter", "Depends" }.Concat(search || priceNames is not null || effNames is not null || contentNames is not null || rateNames is not null || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null || payNames?.HasRoute == true || stockNames is not null || catalogNames is not null || suggestNames is not null || shippingNames is not null || packNames is not null ? ["Query"] : []).Concat(log && payNames?.Kind != PythonPaymentWriter.Kind.Ledger ? [] : ["Response"])));
     if (shippingNames is not null || packUnitNames is not null)
         Line("from fastapi.responses import HTMLResponse");
     if (makerRedirect)
@@ -397,6 +405,9 @@
     if (catalogNames is not null)
         foreach (var related in catalogNames.Related)
             Line($"from app.models.{related.Module} import {related.Class}");
+    if (suggestNames is not null)
+        foreach (var related in suggestNames.Related)
+            Line($"from app.models.{related.Module} import {related.Class}");
     if (shippingNames is not null)
         foreach (var import in PythonShipmentWriter.Imports(shippingNames))
             Line(import);
@@ -414,6 +425,9 @@
             Line(import);
     if (categoryNames is not null)
         foreach (var import in PythonClassifyWriter.Imports(categoryNames))
+            Line(import);
+    if (quoteNames is not null)
+        foreach (var import in PythonQuoteWriter.Imports(quoteNames))
             Line(import);
     if (unitNames is not null)
         foreach (var import in PythonUnitWriter.Imports(unitNames))
@@ -695,6 +709,12 @@
         Line();
         Line(PythonShipmentWriter.Helpers(shippingNames).TrimEnd('\n'));
     }
+    if (quoteNames?.Role == PythonQuoteWriter.Role.Quote)
+    {
+        Line();
+        Line();
+        Line(PythonQuoteWriter.Helpers(quoteNames).TrimEnd('\n'));
+    }
     if (packNames is not null)
     {
         Line();
@@ -821,6 +841,13 @@
         Line();
     }
 
+    if (suggestNames is not null)
+    {
+        Line();
+        Line(PythonSuggestWriter.Routes(suggestNames, t.Route, readDepends, userParameter).TrimEnd('\n'));
+        Line();
+    }
+
     if (priceNames is not null)
     {
         Line();
@@ -839,6 +866,12 @@
     {
         Line();
         Line(PythonShipmentWriter.Routes(shippingNames, readDepends, userParameter, writeDepends).TrimEnd('\n'));
+        Line();
+    }
+    if (quoteNames is not null)
+    {
+        Line();
+        Line((quoteNames.Role == PythonQuoteWriter.Role.Quote ? PythonQuoteWriter.Routes(quoteNames, readDepends, userParameter, writeDepends) : PythonQuoteWriter.Compare(quoteNames, readDepends, userParameter)).TrimEnd('\n'));
         Line();
     }
     if (packItemNames is not null && packNames is null)
