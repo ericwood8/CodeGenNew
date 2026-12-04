@@ -78,7 +78,7 @@ public static class CatalogHomeBlazor
             Entries = answer.GetProperty("categories").EnumerateArray()
                 .Select(c => new MenuEntry(c.GetProperty("id").ToString(), c.GetProperty("name").GetString() ?? "", c.GetProperty("count").GetInt32(), c.GetProperty("children").EnumerateArray().Select(Child).ToList())).ToList();
         }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or JsonException) { Entries = []; }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or JsonException or InvalidOperationException) { Entries = []; }
     }
 }
 
@@ -174,7 +174,7 @@ public class {{MenuClass}}Tests : PageTestContext
             Popular = Tiles(answer, "popular");
             Categories = answer.GetProperty("categories").EnumerateArray().Select(c => new HomeCategory(c.GetProperty("id").ToString(), c.GetProperty("name").GetString() ?? "")).ToList();
         }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or JsonException) { Message = "{{CatalogHomeView.FailedText}}"; }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or JsonException or InvalidOperationException) { Message = "{{CatalogHomeView.FailedText}}"; }
     }
 }
 
@@ -278,7 +278,7 @@ public class {{HomeClass}}Tests : PageTestContext
             Items = answer.GetProperty("items").EnumerateArray().Select(i => new Maker(i.GetProperty("name").GetString() ?? "", i.GetProperty("count").GetInt32())).ToList();
             Message = null;
         }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or JsonException) { Message = "{{CatalogHomeView.FailedText}}"; }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or JsonException or InvalidOperationException) { Message = "{{CatalogHomeView.FailedText}}"; }
     }
 }
 

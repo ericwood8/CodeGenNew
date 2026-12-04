@@ -1,4 +1,4 @@
-# the home of the shop on the product page settings: python matrix_check.py StorefrontHome --settings-file Matrix/storefront_home.settings --frontend  (React and Angular share a folder: for Angular set the stack line to api,angular)
+# the home of the shop on the product page settings: python matrix_check.py ShopHome --settings-file Matrix/storefront_home.settings --frontend  (React and Angular share a folder: for Angular set the stack line to api,angular)
 @schema=storefront_home
 @stack=api,python,rust,blazor,react
 AccessMode=Ef

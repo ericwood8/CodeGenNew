@@ -327,6 +327,8 @@ Angular, React, Blazor, Uno and WinUI3 code: models, services, screens and dashb
 | `BLZ` | `BLZ_Dashboard` | Blazor dashboard page (`Services/DashboardClient.cs`, `Components/DashboardWidgetView.razor`, `Pages/Dashboard.razor`; money shown as currency; with `DashboardStrip=true`, `Components/DashboardStrip.razor` above each table page). |
 | `BLZ` | `BLZ_Cart`, `BLZ_CartTest` | Blazor shopping cart page, its client and the add to cart bar above the product list, with bUnit tests (`CartTable`; tests with `BlazorTests=true`). |
 | `BLZ` | `BLZ_ProductView`, `BLZ_ProductViewTest` | Blazor own screen of a product (`ProductPage`), as `TSX_ProductView`, with a bUnit test (`BlazorTests=true`). |
+| `BLZ` | `BLZ_StorefrontHome`, `BLZ_StorefrontHomeTest` | Blazor Products menu, home and manufacturers page (`StorefrontHome`), with bUnit tests (`BlazorTests=true`). |
+| `TSX` | `TSX_StorefrontHome` | React Products menu, home page and manufacturers page (`StorefrontHome`). |
 | `BLZ` | `BLZ_ODataClient` | `Services/TableODataClient.cs` for each table the project serves as OData: a short class on `ODataClient` (`BLZ_EssentialOData`) with entity set, key, search boxes, header sorts and REST route a clone goes through (opt in with `OData=true`). |
 | `BLZ` | `BLZ_Junction` | `Pages/TableJunctionPage.razor` and `Services/TableJunctionClient.cs` for a many-to-many junction table - a routed page (`/table-links`) that picks a row of the anchor table and moves rows of the other table between an Available and a Selected list over the junction routes; each move is saved at once. |
 | `BLZ` | `BLZ_ODataPage` | `BLZ_Page` run as its OData form (`Base`/`Variant` in its config): `Pages/TableODataPage.razor`, same page over table's OData client with several-column sort (Shift-click) and filter row; `ODataScreens=Replace` gives it REST page's route. |
@@ -348,6 +350,7 @@ Angular, React, Blazor, Uno and WinUI3 code: models, services, screens and dashb
 | `TS` | `TS_Dashboard` | Angular dashboard: service, page, widget component, strip and host that puts it above a screen. |
 | `TS` | `TS_Cart` | Angular shopping cart screen, service, add to cart bar and spec (`CartTable`). |
 | `TS` | `TS_ProductView` | Angular own screen of a product (`ProductPage`), as `TSX_ProductView`, and its spec. |
+| `TS` | `TS_StorefrontHome` | Angular Products menu, home and manufacturers page (`StorefrontHome`), with specs. |
 | `TS` | `TS_Model` | `models/table.ts` — Angular interface matching JSON the API really sends. |
 | `TS` | `TS_Validators` | `validators/table.validators.ts` - Angular `Validators` schema states for each field (required, length, allowed values, ranges, email, phone, URL), keyed by property name. |
 | `TS` | `TS_Service` | `services/table.service.ts` — `HttpClient` wrapper with same table method names. |
