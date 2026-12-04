@@ -101,13 +101,16 @@
     var contentModules = Project.ApiAuth ? tables.Where(t => TableShapes.For(t.Model, Project).Content is not null).Select(t => t.Module).ToList() : [];
     if (Project.ApiAuth && CartPlan.For(Database, Project) is { Session: not null })
         contentModules.Add(PythonCartWriter.Module);   // the routes an anonymous cart is used through
-    if (contentModules.Count > 0)
+    bool tracks = Project.ApiAuth && CodeGenNew.Core.Cart.OrderTrackPlan.For(Database, Project) is not null;
+    if (contentModules.Count > 0 || tracks)
     {
         Line();
         Line("# Routes main.py includes without the sign-in check (public reads, anonymous carts).");
         Line("public_routers = [");
         foreach (string module in contentModules)
             Line($"    {module}.public_router,");
+        if (tracks)
+            Line($"    {PythonCartWriter.Module}.track_router,");
         Line("]");
     }
     if (Project.WantsSchedule)

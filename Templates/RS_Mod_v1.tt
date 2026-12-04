@@ -93,15 +93,18 @@
     var contentModules = Project.ApiAuth ? modules.Where(m => Database.PythonRustApiTables(Project).Any(t => RustNames.Snake(t.TableName) == m && TableShapes.For(t, Project).Content is not null)).ToList() : [];
     if (Project.ApiAuth && CartPlan.For(Database, Project) is { Session: not null })
         contentModules.Add(RustCartWriter.Module);   // the routes an anonymous cart is used through
-    if (contentModules.Count > 0)
+    bool tracks = Project.ApiAuth && CodeGenNew.Core.Cart.OrderTrackPlan.For(Database, Project) is not null;
+    if (contentModules.Count > 0 || tracks)
     {
         Line();
-        Line("/// Routes merged after the sign-in check (public reads, anonymous carts).");
+        Line("/// Routes merged after the sign-in check (public reads, anonymous carts, order lookups).");
         bool pooled = Project.WantsHostVisitors && contentModules.Contains(RustCartWriter.Module);
         Line(pooled ? "pub fn public_router(pool: Pool) -> Router<Pool> {" : "pub fn public_router() -> Router<Pool> {");
         Line("    Router::new()");
         foreach (string m in contentModules)
             Line($"        .merge({m}::public_router({(pooled && m == RustCartWriter.Module ? "pool" : "")}))");
+        if (tracks)
+            Line($"        .merge({RustCartWriter.Module}::{CodeGenNew.Core.Cart.RustOrderTrack.Router}())");
         Line("}");
     }
     if (Project.WantsSchedule)

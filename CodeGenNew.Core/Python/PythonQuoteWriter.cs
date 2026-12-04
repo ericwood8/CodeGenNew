@@ -48,7 +48,6 @@ public static class PythonQuoteWriter
         string Q(ColumnModel c) => n.Quote.FieldOf(c).Name;
         string L(ColumnModel c) => n.Line.FieldOf(c).Name;
         string O(ColumnModel c) => n.Order.FieldOf(c).Name;
-        string OL(ColumnModel c) => n.OrderLine.FieldOf(c).Name;
         var tokens = new List<(string, string)>
         {
             ("§QUOTE", n.Quote.Class), ("§LINE", n.Line.Class), ("§ORDERLINE", n.OrderLine.Class), ("§ORDER", n.Order.Class), ("§PARTYCLASS", n.Party.Class), ("§ITEMCLASS", n.Item.Class),
@@ -151,7 +150,6 @@ def quote_lines(session, id):
     {
         var s = n.Shape;
         string Q(ColumnModel c) => n.Quote.FieldOf(c).Name;
-        string L(ColumnModel c) => n.Line.FieldOf(c).Name;
         string O(ColumnModel c) => n.Order.FieldOf(c).Name;
         string OL(ColumnModel c) => n.OrderLine.FieldOf(c).Name;
 

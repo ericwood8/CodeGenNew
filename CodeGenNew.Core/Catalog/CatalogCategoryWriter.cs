@@ -14,6 +14,7 @@ public static class CatalogCategoryWriter
     /// <summary> The engine with the category filter: <c>Matching</c> and the two reads take the keys of the categories to stay in. </summary>
     public static string Engine(string engine, CatalogShape s)
     {
+        engine = engine.Replace("\r\n", "\n");
         var c = s.Category!;
         string key = c.Key.CSharpBase(), fk = c.ProductColumn.CSharpName();
         string condition = c.ProductColumn.IsNullable ? $"x.{fk} != null && within.Contains(x.{fk}.Value)" : $"within.Contains(x.{fk})";

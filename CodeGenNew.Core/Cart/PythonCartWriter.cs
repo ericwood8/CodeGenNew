@@ -25,6 +25,7 @@ public static class PythonCartWriter
         var prices_ = s.Prices;
         bool guests = s.Session is not null;
         var person = s.Person;
+        var track = OrderTrackPlan.For(database, project);
         bool owned = s.Owner is not null || o?.Owner is not null || lists?.Owner is not null || s.ProductOwner is not null || prices_ is { Owner: not null } or { ListOwner: not null }
             || s.OwnerThrough is not null || o?.Through is not null || lists?.Through is not null || s.ProductThrough is not null;
         bool tenanted = s.Tenanted || s.ProductTenant is not null || s.BuyerTenant is not null || prices_ is { IsLimited: true };
@@ -68,6 +69,9 @@ public static class PythonCartWriter
         if (s.ProductThrough is { } productVia)
             models.Add(PythonTable.Of(productVia.Parent, project));
         models.AddRange(new[] { order, orderLine, list, listItem, level, numbers, packTable, unitTable, userTable, archiveCart, archiveItem, holdTable, ledgerTable, prices_ is null || !(prices_.IsLimited || prices_.Owner is not null || prices_.ListOwner is not null) ? null : priceTable, prices_?.ListOwner is null ? null : priceList }.OfType<PythonTable>());
+
+        if (track is not null)
+            models.AddRange(PythonOrderTrack.Models(track, project));
 
         // the checks a saved line goes through, as the tables' own routes run them
         bool itemRule = OrderQuantityPlan.IsLineTable(s.Item.TableName, project);
@@ -141,6 +145,9 @@ public static class PythonCartWriter
         if (holds is not null)
             L($"from app.routes.{ledgerTable!.Module} import {(s.Settles ? "close_hold, expire_holds" : "expire_holds")}");
         L("from app.support import ApiError");
+        if (track is not null)
+            foreach (string line in PythonOrderTrack.Imports(track, project))
+                L(line);
         if (access is not null)
             foreach (string line in PythonPriceAccess.Imports(access, project))
                 L(line);
@@ -1195,6 +1202,8 @@ public static class PythonCartWriter
             L("    session.commit()");
             L(archive is null ? $"    return {{\"abandoned\": taken.rowcount{settled}}}" : $"    return {{\"abandoned\": taken.rowcount, \"archived\": archive_abandoned(session){settled}}}");
         }
+        if (track is not null)
+            b.Append(PythonOrderTrack.Code(track, project));
         if (archive is not null)
             Archive();
         if (s.Settles)

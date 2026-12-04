@@ -66,7 +66,7 @@ public static class CatalogHomeWriter
     private static string ManufacturersCore(CatalogShape s, string contextType)
     {
         string product = s.Product.TableName, maker = s.Maker!.CSharpName();
-        string present = s.Maker.IsNullable ? $"x.{maker} != null && x.{maker} != \"\"" : $"x.{maker} != \"\"";
+        string present = s.Maker!.IsNullable ? $"x.{maker} != null && x.{maker} != \"\"" : $"x.{maker} != \"\"";
         return $$"""
     /// <summary> One manufacturer and the number of products it has. </summary>
     public sealed record MakerEntry(string Name, int Count);

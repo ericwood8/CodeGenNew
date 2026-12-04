@@ -95,7 +95,7 @@ fn shipment_invalid(message: &str) -> ApiError {
     ApiError::Rejected(400, §BAD_TYPE, §BAD_TITLE, message.to_string())
 }
 
-fn tracking_url(carrier: Option<&str>, number: Option<&str>) -> Option<String> {
+pub(crate) fn tracking_url(carrier: Option<&str>, number: Option<&str>) -> Option<String> {
     let number = number.map(str::trim).filter(|n| !n.is_empty())?;
     let carrier = carrier?.trim().to_ascii_lowercase();
     CARRIER_PAGES.iter().find(|(name, _)| *name == carrier).map(|(_, page)| page.replace("{{ShipmentPlan.NumberMark}}", &crate::support::path_segment(number)))

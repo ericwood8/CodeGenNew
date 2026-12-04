@@ -16,7 +16,6 @@ public static class RustCatalogStock
         string available = $"(SELECT COALESCE(SUM(lvl.{Q(stock.OnHand)} - lvl.{Q(stock.Reserved)}), 0) FROM {level.Table} AS lvl WHERE lvl.{Q(stock.Item)} = {key})";
         string reorder = stock.Reorder is null ? "0" : $"(SELECT COALESCE(SUM(lvl.{Q(stock.Reorder)}), 0) FROM {level.Table} AS lvl WHERE lvl.{Q(stock.Item)} = {key})";
         string name = CatalogWords.StockName.ToLowerInvariant();
-        string big(string expression) => $"CAST({expression} AS {(di.Dialect == SqlDialect.MySql ? "SIGNED" : "BIGINT")})";
         text = Once(text, "        builder.push(§SQL_FILTER_OPEN).push_bind(name.clone()).push(§SQL_FILTER_VALUES);",
             $"        if name.to_lowercase() == \"{name}\" {{\n            catalog_stock(builder, values);\n            continue;\n        }}\n        builder.push(§SQL_FILTER_OPEN).push_bind(name.clone()).push(§SQL_FILTER_VALUES);");
         text = Once(text, ".map(|(name, _)| name).chain(", $".map(|(name, _)| name).filter(|name| name.to_lowercase() != \"{name}\").chain(");

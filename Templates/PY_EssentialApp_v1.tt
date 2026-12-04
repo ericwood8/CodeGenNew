@@ -463,7 +463,7 @@ app.include_router(people_router)
 <# if (Project.ApiAuth && Project.TokenTables.Length > 0 && Project.TokenAnonymousSpend.Length > 0) { #>
 app.include_router(token_public_router)
 <# } #>
-<# if (Project.ContentTables.Length > 0 || Project.CartAnonymous) { #>
+<# if (Project.ContentTables.Length > 0 || Project.CartAnonymous || Project.OrderTrackEmail.Length > 0) { #>
 for router in getattr(routes, "public_routers", []):
     app.include_router(router)   # public reads and anonymous carts
 <# } #>

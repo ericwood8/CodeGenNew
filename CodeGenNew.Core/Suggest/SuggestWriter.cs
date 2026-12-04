@@ -20,8 +20,8 @@ public static class SuggestWriter
         if (s.Category is not null)
         {
             string categoryKey = s.CategoryKey!.CSharpName(), name = s.CategoryName!.CSharpName();
-            categoryType = $"    /// <summary> One category: the key and the name. </summary>\n    public sealed record SuggestCategory({s.CategoryKey.CSharpBase()} Id, string? Name);\n\n";
-            string nameHit = s.CategoryName.IsNullable ? $"(x.{name} != null && x.{name}!.ToLower().Contains(text))" : $"x.{name}.ToLower().Contains(text)";
+            categoryType = $"    /// <summary> One category: the key and the name. </summary>\n    public sealed record SuggestCategory({s.CategoryKey!.CSharpBase()} Id, string? Name);\n\n";
+            string nameHit = s.CategoryName!.IsNullable ? $"(x.{name} != null && x.{name}!.ToLower().Contains(text))" : $"x.{name}.ToLower().Contains(text)";
             categoryCode = $"        var categories = await context.Set<{s.Category.TableName}>().AsNoTracking().Where(x => {nameHit}).OrderBy(x => x.{name}).Take(take)\n            .Select(x => new SuggestCategory(x.{categoryKey}, x.{name})).ToListAsync();\n";
             categories = "categories";
         }
