@@ -32,6 +32,33 @@
 <#= CatalogHomeAngular.HomeSpec(v) #>
 <#
         }
+        if (v.Picks)
+        {
+#>
+@@@FILE src/app/<#= components #>/<#= CatalogHomeExtrasAngular.PicksStem #>/<#= CatalogHomeExtrasAngular.PicksStem #>.component.ts@@@
+<#= CatalogHomeExtrasAngular.Picks(v, fromComponent) #>
+@@@FILE src/app/<#= components #>/<#= CatalogHomeExtrasAngular.PicksStem #>/<#= CatalogHomeExtrasAngular.PicksStem #>.component.spec.ts@@@
+<#= CatalogHomeExtrasAngular.PicksSpec(v) #>
+<#
+        }
+        if (v.PageStrips)
+        {
+#>
+@@@FILE src/app/<#= components #>/<#= CatalogHomeExtrasAngular.StripsStem #>/<#= CatalogHomeExtrasAngular.StripsStem #>.component.ts@@@
+<#= CatalogHomeExtrasAngular.Strips(v, fromComponent) #>
+@@@FILE src/app/<#= components #>/<#= CatalogHomeExtrasAngular.StripsStem #>/<#= CatalogHomeExtrasAngular.StripsStem #>.component.spec.ts@@@
+<#= CatalogHomeExtrasAngular.StripsSpec(v) #>
+<#
+        }
+        if (v.QuickPanel)
+        {
+#>
+@@@FILE src/app/<#= components #>/<#= CatalogHomeExtrasAngular.PanelStem #>/<#= CatalogHomeExtrasAngular.PanelStem #>.component.ts@@@
+<#= CatalogHomeExtrasAngular.Panel(v, fromComponent) #>
+@@@FILE src/app/<#= components #>/<#= CatalogHomeExtrasAngular.PanelStem #>/<#= CatalogHomeExtrasAngular.PanelStem #>.component.spec.ts@@@
+<#= CatalogHomeExtrasAngular.PanelSpec(v) #>
+<#
+        }
         if (v.Manufacturers)
         {
 #>

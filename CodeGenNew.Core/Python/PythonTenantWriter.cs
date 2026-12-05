@@ -31,6 +31,8 @@ public static class PythonTenantWriter
         o.Append(Tables(tenantTable, key, active, text, host, membership, userPlan, soft, userOwned));
         if (host is not null)
             o.Append(FillAll(HostLookup, ("§HOST_TYPE", TenantWords.HostType), ("§HOST_TEXT", TenantWords.Host)));
+        if (host is not null && Catalog.CatalogAvailability.BranchOf(database, project) is { } branch)
+            o.Append($"\n\nBRANCH_SWITCH = {Str(branch.Switch.DbName)}\nbranches = {LightTable(tenantTable, [key, branch.Switch])}\n\n\ndef availability_on(host: str | None) -> bool:\n    \"\"\"Whether the branch the host name names shows the availability sentence: its tenant row has the switch on. A host that names no branch shows it.\"\"\"\n    tenant = host_tenant(host)\n    if tenant is None:\n        return True\n    with SessionLocal() as session:\n        shown = session.scalar(select(branches.c[BRANCH_SWITCH]).where(branches.c[TENANT_KEY] == tenant))\n    return shown is not False\n");
         var ownedTables = TenantPlan.OwnedTables(database, project);
         if (ownedTables.Count > 0)
             o.Append($"\nTENANT_COLUMN = {Str(ownedTables[0].Column.DbName)}\nTENANT_OWNED = frozenset({{{string.Join(", ", ownedTables.Select(t => Str(t.Table.DbTableName)))}}})\n");

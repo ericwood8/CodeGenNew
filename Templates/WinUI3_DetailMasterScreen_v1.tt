@@ -54,8 +54,7 @@
     var keyType = form.KeyType;   // how the key travels: a text key is typed by the person on a new row and read-only afterwards
     if (keyColumn is null || keyType is null)
     {
-        Error($"WinUI3_DetailMasterScreen needs a table with a single int, uniqueidentifier or text primary key (CS_Repo's GenericRepo<T, TKey> takes it as the id), but [{Model.SchemaName}].[{Model.TableName}] has "
-              + (Model.PrimaryKeyColumns.Count == 0 ? "none." : Model.PrimaryKeyColumns.Count > 1 ? "a composite primary key." : $"a {keyColumn.SqlTypeDeclaration} primary key."));
+        Error(KeyProblem.Text("WinUI3_DetailMasterScreen", Model, keyColumn, KeyProblem.Reader.Repository));
     }
     else if (!Model.HasAtLeastOneChildForeignKey)
     {

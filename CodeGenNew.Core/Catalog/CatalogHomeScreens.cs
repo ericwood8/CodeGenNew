@@ -11,7 +11,7 @@ public static class CatalogHomeScreens
         if (home.Manufacturers)
             result.Add($"  catalogManufacturers: (text = '', letter = '') => request<{CatalogHomeView.MakersAnswer}>(`{restPath}/{CatalogHomeWords.ManufacturersRoute}?${{new URLSearchParams([...(text ? [['q', text]] : []), ...(letter ? [['{CatalogHomeWords.LetterParameter}', letter]] : [])])}}`),");
         if (home.Strips)
-            result.Add($"  catalogFeatured: () => request<{CatalogHomeView.FeaturedAnswer}>(`{restPath}/{CatalogHomeWords.FeaturedRoute}`),");
+            result.Add($"  catalogFeatured: () => request<{CatalogHomeView.FeaturedOf(home.Availability, home.HasNamed)}>(`{restPath}/{CatalogHomeWords.FeaturedRoute}`),");
         return result;
     }
 
@@ -35,8 +35,8 @@ public static class CatalogHomeScreens
         if (home.Strips)
         {
             result.Add("");
-            result.Add($"    catalogFeatured(): Observable<{CatalogHomeView.FeaturedAnswer}> {{");
-            result.Add($"        return this.http.get<{CatalogHomeView.FeaturedAnswer}>(`${{this.{urlMember}}}/{CatalogHomeWords.FeaturedRoute}`);");
+            result.Add($"    catalogFeatured(): Observable<{CatalogHomeView.FeaturedOf(home.Availability, home.HasNamed)}> {{");
+            result.Add($"        return this.http.get<{CatalogHomeView.FeaturedOf(home.Availability, home.HasNamed)}>(`${{this.{urlMember}}}/{CatalogHomeWords.FeaturedRoute}`);");
             result.Add("    }");
         }
         return result;

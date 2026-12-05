@@ -15,7 +15,7 @@ public static class CatalogHomeWriter
         if (home.Manufacturers)
             lines += $"        app.MapGet(\"§R/{CatalogHomeWords.ManufacturersRoute}\", ([FromServices] §CTX context, [FromQuery(Name = \"q\")] string? q, [FromQuery(Name = \"{CatalogHomeWords.LetterParameter}\")] string? letter) => ManufacturersAsync(context, q, letter))§AUTH;\n";
         if (home.Strips)
-            lines += $"        app.MapGet(\"§R/{CatalogHomeWords.FeaturedRoute}\", ([FromServices] §CTX context) => FeaturedAsync(context))§AUTH;\n";
+            lines += $"        app.MapGet(\"§R/{CatalogHomeWords.FeaturedRoute}\", ([FromServices] §CTX context{(s.Branch is null ? "" : ", HttpContext http")}) => FeaturedAsync(context{(s.Branch is null ? "" : ", http")}))§AUTH;\n";
         return lines;
     }
 
@@ -100,10 +100,20 @@ public static class CatalogHomeWriter
         string Pick(ColumnModel? c) => c is null ? "(string?)null" : "x." + c.CSharpName();
         string text = $$"""
     /// <summary> One tile of a strip. </summary>
-    public sealed record HomeTile({{keyType}} Id, string? Title, string? Code, string? Maker, string? Picture);
+    public sealed record HomeTile({{keyType}} Id, string? Title, string? Code, string? Maker, string? Picture{{(s.Availability ? ", string? Availability = null" : "")}});
 
     private static IQueryable<HomeTile> HomeTiles(IQueryable<{{product}}> products) =>
         products.Select(x => new HomeTile(x.{{key}}, {{Pick(s.Title)}}, {{Pick(s.Code)}}, {{Pick(s.Maker)}}, {{Pick(home.Picture)}}));
+
+""";
+        if (s.Availability)
+            text += $$"""
+    /// <summary> The tiles with the availability sentence of each product, read in one query. </summary>
+    private static async Task<List<HomeTile>> WithAvailabilityAsync({{contextType}} context, List<HomeTile> tiles)
+    {
+        var sentences = await AvailabilityByKeyAsync(context, tiles.Select(t => t.Id));
+        return tiles.Select(t => sentences.TryGetValue(t.Id, out var sentence) ? t with { Availability = sentence } : t).ToList();
+    }
 
 """;
         string featured = "        var featured = new List<HomeTile>();\n";
@@ -134,11 +144,39 @@ public static class CatalogHomeWriter
         }
         else
             categoryType = "    /// <summary> One featured category. </summary>\n    public sealed record HomeCategory(int Id, string? Name);\n\n";
-        return categoryType + text + $$"""
+        return categoryType + text + (home.HasNamed ? StripsCore(s, contextType) : "") + $$"""
     /// <summary> The featured products, the popular products (the most quantity on the lines) and the featured categories. </summary>
     public static async Task<(List<HomeTile> Products, List<HomeTile> Popular, List<HomeCategory> Categories)> FeaturedCoreAsync({{contextType}} context)
     {
-{{featured}}{{popular}}{{categories}}        return (featured, popular, categories);
+{{featured}}{{popular}}{{categories}}{{(s.Availability ? "        featured = await WithAvailabilityAsync(context, featured);\n        popular = await WithAvailabilityAsync(context, popular);\n" : "")}}        return (featured, popular, categories);
+    }
+
+
+""";
+    }
+
+    private static string StripsCore(CatalogShape s, string contextType)
+    {
+        var home = s.Home!;
+        string product = s.Product.TableName, key = s.Key.CSharpName();
+        var entries = new System.Text.StringBuilder();
+        foreach (var strip in home.Named!)
+        {
+            string tiles = strip.Flag is { } flag
+                ? $"await HomeTiles(context.Set<{product}>().AsNoTracking().Where(x => x.{flag.CSharpName()} == true).OrderBy(x => x.{key}).Take({CatalogHomeWords.StripSize})).ToListAsync()"
+                : "(await FeaturedCoreAsync(context)).Popular";
+            entries.Append($"        strips.Add(new HomeStrip({CSharpText.Quote(strip.Heading)}, await shown({tiles})));\n");
+        }
+        return $$"""
+    /// <summary> One named strip of the home page. </summary>
+    public sealed record HomeStrip(string Name, List<HomeTile> Products);
+
+    /// <summary> The strips <c>HomeStrips</c> names, in order. </summary>
+    public static async Task<List<HomeStrip>> StripsCoreAsync({{contextType}} context)
+    {
+        Func<List<HomeTile>, Task<List<HomeTile>>> shown = {{(s.Availability ? "tiles => WithAvailabilityAsync(context, tiles)" : "tiles => Task.FromResult(tiles)")}};
+        var strips = new List<HomeStrip>();
+{{entries}}        return strips;
     }
 
 
@@ -172,10 +210,10 @@ public static class CatalogHomeWriter
         if (home.Strips)
             text += $$"""
     /// <summary> The strips of the home page. </summary>
-    public static async Task<IResult> FeaturedAsync({{contextType}} context)
+    public static async Task<IResult> FeaturedAsync({{contextType}} context{{(s.Branch is null ? "" : ", HttpContext http")}})
     {
         var (products, popular, categories) = await FeaturedCoreAsync(context);
-        return Results.Ok(new { products, popular, categories });
+{{(home.HasNamed ? "        var strips = await StripsCoreAsync(context);\n" : "")}}{{(s.Branch is null ? "" : "        if (!await AvailabilityOnAsync(context, http))\n        {\n            products = products.Select(t => t with { Availability = null }).ToList();\n            popular = popular.Select(t => t with { Availability = null }).ToList();\n" + (home.HasNamed ? "            strips = strips.Select(t => t with { Products = t.Products.Select(p => p with { Availability = null }).ToList() }).ToList();\n" : "") + "        }\n")}}        return Results.Ok(new { products, popular, categories{{(home.HasNamed ? ", strips" : "")}} });
     }
 
 

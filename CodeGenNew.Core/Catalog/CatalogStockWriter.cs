@@ -50,6 +50,14 @@ public static class CatalogStockWriter
         return Once(engine, "    /// <summary> The attributes of the matching products (the most common first) with their values and counts; an attribute is counted without its own filter. </summary>", helper + "    /// <summary> The attributes of the matching products (the most common first) with their values and counts; an attribute is counted without its own filter. </summary>");
     }
 
+    /// <summary> The C# expression of what is available for the product <c>x</c>: on hand less reserved over its stock rows. </summary>
+    public static string AvailableExpression(CatalogShape s)
+    {
+        var stock = s.Stock!;
+        string Num(ColumnModel c) => $"((decimal?)l.{c.CSharpName()} ?? 0m)";
+        return $"context.Set<{stock.Level.TableName}>().Where(l => l.{stock.Item.CSharpName()} == x.{s.Key.CSharpName()}).Sum(l => {Num(stock.OnHand)} - {Num(stock.Reserved)})";
+    }
+
     private static string Once(string text, string from, string to)
     {
         int at = text.IndexOf(from, StringComparison.Ordinal);

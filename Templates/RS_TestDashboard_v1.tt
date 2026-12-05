@@ -17,9 +17,9 @@
         foreach (string problem in plan.Problems)
             Error(problem);
 
-        var strip = Project.DashboardStrip ? plan.StripTables.SelectMany(plan.StripOf).Select(w => w.Id).ToHashSet() : new HashSet<string>();
-        var onDashboard = plan.Widgets.Select(w => w.Id).ToHashSet();
-        var widgets = plan.Widgets.Concat(plan.Candidates.Where(w => strip.Contains(w.Id) && !onDashboard.Contains(w.Id))).ToList();
+        var strip = plan.StripIds(Project);
+        var onDashboard = plan.PageIds;
+        var widgets = plan.WithStrips(Project);
         var stripTables = Project.DashboardStrip ? plan.StripTables.Where(t => widgets.Any(w => strip.Contains(w.Id) && w.Table.EqualsIgnoreCase(t))).ToList() : new List<string>();
         var limited = Database.Tables.Select(t => (t.TableName, Roles: WriteRolePlan.ReadFor(Project, t))).Where(t => t.Roles.Count > 0).ToList();
         string Json(string text) => ApiSampleValues.Json(text);

@@ -6,7 +6,10 @@ CREATE TABLE Product (
     Description VARCHAR(255) NULL,
     Manufacturer VARCHAR(60) NOT NULL,
     UnitOfMeasure VARCHAR(10) NULL,
-    Notes VARCHAR(200) NULL
+    Notes VARCHAR(200) NULL,
+    LeadTimeDays INTEGER NULL,
+    MinimumOrderQuantity DECIMAL(12, 2) NULL,
+    IsFeatured BIT NOT NULL DEFAULT 0
 );
 CREATE TABLE ProductAttribute (
     ProductAttributeId INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -47,12 +50,14 @@ CREATE TABLE StockReservation (
 CREATE INDEX IX_StockLedger_Item ON StockLedger (ItemId, OccurredOn);
 CREATE INDEX IX_StockReservation_Expiry ON StockReservation (Status, ExpiresOn);
 
-INSERT INTO Product (CatalogNumber, Name, Description, Manufacturer) VALUES
- ('WIRE-A', 'Wire A', NULL, 'Southwire'),
- ('WIRE-B', 'Wire B', NULL, 'Southwire'),
- ('WIRE-C', 'Wire C', NULL, 'AFC Cable'),
- ('WIRE-D', 'Wire D', NULL, 'AFC Cable'),
- ('WIRE-E', 'Wire E', NULL, 'Ideal');
+-- LeadTimeDays is for AvailabilityBadges: D (nothing available) has 5 days, E (no stock row) has none, and A has 1 day that is not shown while it is in stock
+-- the order minimum: A needs 5 (50 are available), B needs 10 (8 are available: not covered, no lead time: call), C needs 5 (exactly 5 are available: covered); A and D are featured on the home page
+INSERT INTO Product (CatalogNumber, Name, Description, Manufacturer, LeadTimeDays, MinimumOrderQuantity, IsFeatured) VALUES
+ ('WIRE-A', 'Wire A', NULL, 'Southwire', 1, 5, 1),
+ ('WIRE-B', 'Wire B', NULL, 'Southwire', NULL, 10, 0),
+ ('WIRE-C', 'Wire C', NULL, 'AFC Cable', NULL, 5, 0),
+ ('WIRE-D', 'Wire D', NULL, 'AFC Cable', 5, NULL, 1),
+ ('WIRE-E', 'Wire E', NULL, 'Ideal', NULL, NULL, 0);
 
 INSERT INTO ProductAttribute (ProductId, Name, Value, NumberValue) VALUES
  (1, 'Material', 'Copper', NULL), (2, 'Material', 'Copper', NULL), (3, 'Material', 'Aluminum', NULL), (4, 'Material', 'Copper', NULL), (5, 'Material', 'Copper', NULL);

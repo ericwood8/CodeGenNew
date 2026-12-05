@@ -1,0 +1,12 @@
+# the availability sentence on the product rows of every front end (the API checks are catalog_stock_run.py; the generated CRUD tests of the seeded StockLevel table collide with its unique item): python matrix_check.py Avail --settings-file Matrix/availability_screens.settings --frontend  (React and Angular share a folder: one at a time, with @stack=api,react or api,angular)
+@schema=catalog_stock
+@stack=api,python,rust,blazor,uno,winui3,react
+AccessMode=Ef
+FacetTables=ProductAttribute
+StockTables=StockLevel:ItemId:OnHand:Reserved:StockLedger:StockReservation:ReorderLevel
+FacetListControls=true
+AvailabilityBadges=true
+PythonTests=true
+BlazorTests=true
+DesktopTests=true
+ReactTests=true

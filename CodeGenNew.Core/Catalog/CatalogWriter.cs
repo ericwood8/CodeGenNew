@@ -13,7 +13,7 @@ public static class CatalogWriter
     private static string CoreMapLines(CatalogShape s)
     {
         return "        app.MapGet(\"§R/" + CatalogPlan.FacetsRoute + "\", ([FromServices] §CTX context, [FromQuery(Name = \"q\")] string? q, [FromQuery(Name = \"filter\")] string[]? filter, [FromQuery(Name = \"range\")] string[]? range, [FromQuery(Name = \"maxFacets\")] int? maxFacets, [FromQuery(Name = \"maxValues\")] int? maxValues" + (s.Controls ? ", [FromQuery(Name = \"all\")] string[]? all, [FromQuery(Name = \"facetSearch\")] string? facetSearch" : "") + (s.Category is not null ? ", [FromQuery(Name = \"category\")] string? category" : "") + ") => FacetsAsync(context, q, filter, range, maxFacets, maxValues" + (s.Controls ? ", all, facetSearch" : "") + (s.Category is not null ? ", category" : "") + "))§AUTH;\n"
-            + "        app.MapGet(\"§R/" + CatalogPlan.NarrowRoute + "\", ([FromServices] §CTX context, [FromQuery(Name = \"q\")] string? q, [FromQuery(Name = \"filter\")] string[]? filter, [FromQuery(Name = \"range\")] string[]? range, [FromQuery(Name = \"page\")] int? page, [FromQuery(Name = \"pageSize\")] int? pageSize" + (s.Controls ? ", [FromQuery(Name = \"" + CatalogPlan.SortParameter + "\")] string? sort" : "") + (s.Category is not null ? ", [FromQuery(Name = \"category\")] string? category" : "") + ") => NarrowAsync(context, q, filter, range, page, pageSize" + (s.Controls ? ", sort" : "") + (s.Category is not null ? ", category" : "") + "))§AUTH;\n";
+            + "        app.MapGet(\"§R/" + CatalogPlan.NarrowRoute + "\", ([FromServices] §CTX context, " + (s.Branch is null ? "" : "HttpContext http, ") + "[FromQuery(Name = \"q\")] string? q, [FromQuery(Name = \"filter\")] string[]? filter, [FromQuery(Name = \"range\")] string[]? range, [FromQuery(Name = \"page\")] int? page, [FromQuery(Name = \"pageSize\")] int? pageSize" + (s.Controls ? ", [FromQuery(Name = \"" + CatalogPlan.SortParameter + "\")] string? sort" : "") + (s.Category is not null ? ", [FromQuery(Name = \"category\")] string? category" : "") + ") => NarrowAsync(context, " + (s.Branch is null ? "" : "http, ") + "q, filter, range, page, pageSize" + (s.Controls ? ", sort" : "") + (s.Category is not null ? ", category" : "") + "))§AUTH;\n";
     }
 
     /// <summary> The routes' C#: the filter reader, the engine the routes and the desktop list share, and the two answers. </summary>
@@ -72,7 +72,7 @@ public static class CatalogWriter
     }
 
     /// <summary> The page of products that match the keyword and the filters, in key order. </summary>
-    public static async Task<IResult> NarrowAsync({{contextType}} context, string? q, string[]? filter, string[]? range, int? page, int? pageSize{{(s.Controls ? ", string? sort = null" : "")}})
+    public static async Task<IResult> NarrowAsync({{contextType}} context, {{(s.Branch is null ? "" : "HttpContext http, ")}}string? q, string[]? filter, string[]? range, int? page, int? pageSize{{(s.Controls ? ", string? sort = null" : "")}})
     {
         if (ReadFilters(filter, range, out var filters, out var ranges) is { } bad)
             return bad;
@@ -80,7 +80,7 @@ public static class CatalogWriter
             return RowShapeProblems.Problem(400, "{{CatalogWords.BadPageType}}", "{{CatalogWords.BadPageTitle}}", "{{CatalogWords.BadPage}}");
         int size = Math.Min(pageSize ?? {{CatalogPlan.DefaultPageSize}}, {{CatalogPlan.MaxPageSize}}), number = page ?? 1;
 {{(s.Controls ? SortCheck(s) : "")}}        var (total, items) = await NarrowCoreAsync(context, q, filters, ranges, number, size{{(s.Controls ? ", sort" : "")}});
-        return Results.Ok(new { total, page = number, pageSize = size, items });
+{{(s.Branch is null ? "" : "        if (!await AvailabilityOnAsync(context, http))\n            items = items.Select(i => i with { Availability = null }).ToList();\n")}}        return Results.Ok(new { total, page = number, pageSize = size, items });
     }
 
 
@@ -116,6 +116,10 @@ public static class CatalogWriter
         string Pick(ColumnModel? c) => c is null ? "(string?)null" : "x." + c.CSharpName();
         string numberName = s.AttributeNumber?.CSharpName() ?? "";
         string ordering = s.Controls ? Ordering(s, key) : $"matching.OrderBy(x => x.{key})";
+        string narrowRows = s.Availability
+            ? $"        var rows = await {ordering}.Skip((page - 1) * size).Take(size)\n            .Select(x => new {{ Id = x.{key}, Title = {Pick(s.Title)}, Code = {Pick(s.Code)}, Detail = {Pick(s.Detail)}, {CatalogAvailability.CSharpColumns(s)} }}).ToListAsync();\n"
+              + "        var items = rows.Select(r => new NarrowItem(r.Id, r.Title, r.Code, r.Detail, AvailabilityText(r.Available, r.Lead, r.Minimum))).ToList();\n        return (total, items);"
+            : $"        var items = await {ordering}.Skip((page - 1) * size).Take(size)\n            .Select(x => new NarrowItem(x.{key}, {Pick(s.Title)}, {Pick(s.Code)}, {Pick(s.Detail)})).ToListAsync();\n        return (total, items);";
         string facetExtra = s.Controls ? ", string[]? all = null, string? searchName = null, string? searchText = null" : "";
         string facetPrelude = s.Controls ? "            int limitHere = all is not null && all.Contains(name, StringComparer.OrdinalIgnoreCase) ? 100 : valueLimit;\n            bool searched = searchName is not null && string.Equals(searchName, name, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(searchText);\n            string lowered = searched ? searchText!.Trim().ToLower() : \"\";\n" : "";
         string searchWhere = s.Controls ? $" && (!searched || a.{aValue}!.ToLower().Contains(lowered))" : "";
@@ -143,7 +147,7 @@ var numbers = context.Set<{{attr}}>().AsNoTracking().Where(a => a.{{aName}} == a
     public sealed record FacetGroup(string Name, List<FacetValue> Values, decimal? Min, decimal? Max, decimal? SelectedMin, decimal? SelectedMax);
 
     /// <summary> One product of a page: the key, a title, a code and a detail. </summary>
-    public sealed record NarrowItem({{s.Key.CSharpBase()}} Id, string? Title, string? Code, string? Detail);
+    public sealed record NarrowItem({{s.Key.CSharpBase()}} Id, string? Title, string? Code, string? Detail{{(s.Availability ? ", string? Availability = null" : "")}});{{(s.Availability ? "\n\n" + CatalogAvailability.CSharp(s.ShowQuantity) + "\n\n" + CatalogAvailability.CSharpByKey(s, contextType) + (s.Branch is null ? "" : "\n\n" + CatalogAvailability.CSharpBranch(s, contextType)) : "")}}
 
 {{(s.FullText ? FullTextHelper : "")}}    /// <summary> The products that match the keyword (in the product's text columns and the attribute values) and every filter but the one named in <paramref name="except"/>: several values of one attribute are alternatives, different attributes all have to match. </summary>
     private static IQueryable<{{product}}> Matching({{contextType}} context, string? text, List<(string Name, string[] Values)> filters, List<(string Name, decimal? Min, decimal? Max)> ranges, string? except)
@@ -196,9 +200,7 @@ var numbers = context.Set<{{attr}}>().AsNoTracking().Where(a => a.{{aName}} == a
     {
         var matching = Matching(context, q, filters, ranges, null);
         int total = await matching.CountAsync();
-        var items = await {{ordering}}.Skip((page - 1) * size).Take(size)
-            .Select(x => new NarrowItem(x.{{key}}, {{Pick(s.Title)}}, {{Pick(s.Code)}}, {{Pick(s.Detail)}})).ToListAsync();
-        return (total, items);
+{{narrowRows}}
     }
 
 

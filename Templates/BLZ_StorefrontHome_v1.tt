@@ -28,6 +28,27 @@
 <#= CatalogHomeBlazor.Home(v, ns, Project.Auth, roles) #>
 <#
         }
+        if (v.Picks)
+        {
+#>
+@@@FILE Components/<#= CatalogHomeExtrasBlazor.PicksClass #>.razor@@@
+<#= CatalogHomeExtrasBlazor.Picks(v, ns) #>
+<#
+        }
+        if (v.PageStrips)
+        {
+#>
+@@@FILE Components/<#= CatalogHomeExtrasBlazor.StripsClass #>.razor@@@
+<#= CatalogHomeExtrasBlazor.Strips(v, ns) #>
+<#
+        }
+        if (v.QuickPanel)
+        {
+#>
+@@@FILE Components/<#= CatalogHomeExtrasBlazor.PanelClass #>.razor@@@
+<#= CatalogHomeExtrasBlazor.Panel(ns, v) #>
+<#
+        }
         if (v.Manufacturers)
         {
 #>

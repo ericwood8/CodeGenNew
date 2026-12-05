@@ -37,8 +37,7 @@
 
     if (keyColumn is null || form.KeyType is null)
     {
-        Error($"WinUI3_SingleRowScreen needs a table with a single int, uniqueidentifier or text primary key, but [{Model.SchemaName}].[{Model.TableName}] has "
-              + (Model.PrimaryKeyColumns.Count == 0 ? "none." : Model.PrimaryKeyColumns.Count > 1 ? "a composite primary key." : $"a {keyColumn.SqlTypeDeclaration} primary key."));
+        Error(KeyProblem.Text("WinUI3_SingleRowScreen", Model, keyColumn));
     }
     else if (form.IsNameActive)
     {

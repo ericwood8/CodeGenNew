@@ -51,8 +51,7 @@
     var keyType = form.KeyType;   // how the key travels: its C# type (int, long, Guid or string) is the type of the row id and of the Edit / Delete buttons' Tag
     if (keyColumn is null || keyType is null)
     {
-        Error($"WinUI3_MasterScreen needs a table with a single int, uniqueidentifier or text primary key (CS_Repo's GenericRepo<T, TKey> takes it as the id), but [{Model.SchemaName}].[{Model.TableName}] has "
-              + (Model.PrimaryKeyColumns.Count == 0 ? "none." : Model.PrimaryKeyColumns.Count > 1 ? "a composite primary key." : $"a {keyColumn.SqlTypeDeclaration} primary key."));
+        Error(KeyProblem.Text("WinUI3_MasterScreen", Model, keyColumn, KeyProblem.Reader.Repository));
     }
     else
     {

@@ -7,10 +7,16 @@ public sealed record CatalogPopular(TableModel Table, ColumnModel Product, Colum
 
 /// <summary> What the home page of a product table reads (<c>StorefrontHome</c>): the two-level menu of the category tree, the manufacturers by letter, and the strips of featured products, featured categories and popular products.
 /// <c>Picture</c> is the product's picture column for the tiles of the strips. </summary>
-public sealed record CatalogHome(bool Menu, bool Manufacturers, ColumnModel? FeaturedProduct, ColumnModel? FeaturedCategory, CatalogPopular? Popular, ColumnModel? Picture)
+public sealed record CatalogHome(bool Menu, bool Manufacturers, ColumnModel? FeaturedProduct, ColumnModel? FeaturedCategory, CatalogPopular? Popular, ColumnModel? Picture, bool Availability = false, IReadOnlyList<CatalogHomeStrip>? Named = null, bool Carousel = false, bool Picks = false, bool QuickPanel = false, bool PageStrips = false)
 {
-    public bool Strips => FeaturedProduct is not null || FeaturedCategory is not null || Popular is not null;
+    public bool Strips => FeaturedProduct is not null || FeaturedCategory is not null || Popular is not null || HasNamed;
+
+    /// <summary> <c>HomeStrips</c> names strips: the home shows them in place of the two fixed ones. </summary>
+    public bool HasNamed => Named is { Count: > 0 };
 }
+
+/// <summary> One named strip of the home page (<c>HomeStrips</c>): its heading, and the yes or no column of the product table that picks the products (null: the products with the most quantity on the lines, <c>PopularFrom</c>). </summary>
+public sealed record CatalogHomeStrip(string Heading, ColumnModel? Flag);
 
 public static class CatalogHomeWords
 {
@@ -44,8 +50,31 @@ public static class CatalogHomePlan
             return null;
         ColumnModel? Flag(TableModel table) => project.FeaturedColumn.Length == 0 ? null : table.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(project.FeaturedColumn) && c.IsBooleanColumn);
         var home = new CatalogHome(category is not null, maker is not null, Flag(product), category is null ? null : Flag(category.Table), Popular(product, project, database, productKey),
-            Suggest.SuggestPlan.PictureColumns.Select(n => text.FirstOrDefault(c => c.Name.EqualsIgnoreCase(n))).FirstOrDefault(c => c is not null));
+            Suggest.SuggestPlan.PictureColumns.Select(n => text.FirstOrDefault(c => c.Name.EqualsIgnoreCase(n))).FirstOrDefault(c => c is not null), project.AvailabilityBadges, NamedStrips(product, project, Popular(product, project, database, productKey) is not null), project.HomeCarousel, project.HighlightedPicks && Flag(product) is not null, project.HomeQuickOrder);
+        home = home with { PageStrips = project.PageStrips && home.HasNamed };
         return home.Menu || home.Manufacturers || home.Strips ? home : null;
+    }
+
+    public const string PopularSource = "PopularFrom";
+
+    /// <summary> The strips <c>HomeStrips</c> names that can be read: a source that is a yes or no column of the product table, or <c>PopularFrom</c> when the popular lines can be read. </summary>
+    public static List<CatalogHomeStrip> NamedStrips(TableModel product, ProjectSettings project, bool popular)
+    {
+        var strips = new List<CatalogHomeStrip>();
+        foreach (var parts in SettingParts.Items(project.HomeStrips))
+        {
+            string? heading = SettingParts.At(parts, 0), source = SettingParts.At(parts, 1);
+            if (heading is null || source is null)
+                continue;
+            if (source.EqualsIgnoreCase(PopularSource))
+            {
+                if (popular)
+                    strips.Add(new CatalogHomeStrip(heading, null));
+            }
+            else if (product.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(source) && c.IsBooleanColumn) is { } flag)
+                strips.Add(new CatalogHomeStrip(heading, flag));
+        }
+        return strips;
     }
 
     public static List<string> Problems(DatabaseModel database, ProjectSettings project)
@@ -53,9 +82,17 @@ public static class CatalogHomePlan
         var problems = new List<string>();
         if (!project.StorefrontHome)
         {
-            if (project.FeaturedColumn.Length > 0 || project.PopularFrom.Length > 0)
-                problems.Add("FeaturedColumn and PopularFrom need StorefrontHome=true.");
+            if (project.FeaturedColumn.Length > 0 || project.PopularFrom.Length > 0 || project.HomeStrips.Length > 0)
+                problems.Add("FeaturedColumn, PopularFrom and HomeStrips need StorefrontHome=true.");
             return problems;
+        }
+        foreach (var parts in SettingParts.Items(project.HomeStrips))
+        {
+            string? source = SettingParts.At(parts, 1);
+            if (SettingParts.At(parts, 0) is null || source is null)
+                problems.Add("HomeStrips: each strip is written Heading:Source (HomeStrips=Best Sellers:BestSeller,Most Popular:PopularFrom).");
+            else if (source.EqualsIgnoreCase(PopularSource) ? project.PopularFrom.Length == 0 : !database.Tables.Any(t => t.Columns.Any(c => c.Name.EqualsIgnoreCase(source) && c.IsBooleanColumn)))
+                problems.Add($"HomeStrips: the source of {parts[0]} is {source}, which must be {PopularSource} (with PopularFrom) or a yes or no column of the product table.");
         }
         if (project.FacetTables.Length == 0)
             problems.Add("StorefrontHome needs FacetTables.");

@@ -31,7 +31,7 @@ public static class CartReactCode
         foreach (var (name, keep) in new[]
         {
             ("NOEXCEL", !plan.HasExcel), ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("NOVISITORS", !plan.HasVisitors), ("ORDERS", plan.HasOrders), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
-            ("VISITORS", plan.HasVisitors), ("NOCUSTOM", !plan.HasCustom), ("CUSTOM", plan.HasCustom), ("NONOTE", !plan.HasNote), ("NOTE", plan.HasNote), ("ACTIONS", plan.HasActions), ("SAVE", plan.HasSave), ("EXCEL", plan.HasExcel),
+            ("VISITORS", plan.HasVisitors), ("NOCUSTOM", !plan.HasCustom), ("CUSTOM", plan.HasCustom), ("NONOTE", !plan.HasNote), ("NOTE", plan.HasNote), ("PICKS", plan.HasPicks), ("STRIPS", plan.HasPageStrips),("NOAVAIL", !plan.HasAvailability), ("AVAIL", plan.HasAvailability), ("ACTIONS", plan.HasActions), ("SAVE", plan.HasSave), ("EXCEL", plan.HasExcel),
         })
             text = Block(text, name, keep);
         return text;
@@ -121,6 +121,9 @@ export interface CartLine {
   unitPrice: number;
   lineTotal: number;
   available: number | null;
+«AVAIL
+  availability?: string | null;
+»AVAIL
 «NOTE
   note?: string | null;
 »NOTE
@@ -315,6 +318,12 @@ import { cartProblem, rememberCustomer, rememberVisit, rememberedCustomer, remem
 import { cartProblem, rememberCustomer, rememberedCustomer, shoppingCartApi } from '../§API/shoppingCartApi';
 »NOVISITORS
 import type { Cart, CartChoices, CartResult, CartUnmatched } from '../§API/shoppingCartApi';
+«PICKS
+import { HighlightedPicks } from './HighlightedPicks';
+»PICKS
+«STRIPS
+import { PageStrips } from './PageStrips';
+»STRIPS
 «CUSTOM
 import type { CartLine } from '../§API/shoppingCartApi';
 »CUSTOM
@@ -502,7 +511,12 @@ export function ShoppingCartPage() {
                     </td>
                     <td>{money(line.unitPrice)}</td>
                     <td>{money(line.lineTotal)}</td>
+«NOAVAIL
                     <td>{line.available ?? ''}</td>
+»NOAVAIL
+«AVAIL
+                    <td>{line.availability ?? ''}</td>
+»AVAIL
 «NOTE
                     <td>
                       <input type="text" aria-label={`§NOTEWORD ${line.number}`} value={notes[line.product] ?? line.note ?? ''}
@@ -605,6 +619,12 @@ export function ShoppingCartPage() {
 »ORDERS
         </>
       )}
+«PICKS
+      <HighlightedPicks />
+»PICKS
+«STRIPS
+      <PageStrips />
+»STRIPS
     </section>
   );
 }

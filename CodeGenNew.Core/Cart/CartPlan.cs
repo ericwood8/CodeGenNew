@@ -59,6 +59,18 @@ public sealed record CartShape(TableModel Cart, ColumnModel Key, ColumnModel Buy
     /// <summary> The column that keeps the hash of an anonymous cart's session key; null unless <c>CartAnonymous</c>. </summary>
     public ColumnModel? Session { get; init; }
 
+    /// <summary> <c>AvailabilityBadges</c> on a product table that has the catalog routes: a cart line says what is available in the words of the catalog, in place of the quantity. </summary>
+    public bool Availability { get; init; }
+
+    /// <summary> <c>HighlightedPicks</c>: the cart page has the strip of featured products. </summary>
+    public bool Picks { get; init; }
+
+    /// <summary> <c>PageStrips</c>: the cart page ends with the named strips of the home. </summary>
+    public bool PageStrips { get; init; }
+
+    /// <summary> <c>HomeCarousel</c>: the Highlighted Picks show a few products at a time. </summary>
+    public bool Carousel { get; init; }
+
     public CartPerson? Person { get; init; }
 
     /// <summary> The custom line columns of the cart item table; null unless <c>QuickOrderCustomLines</c>. </summary>
@@ -565,6 +577,10 @@ public static class CartPlan
             item, itemKey, itemCart, itemProduct, quantity, unitPrice, added, product, productKey, number, description, price, matches, orders, lists, prices, stock, makers, cartOwner)
         {
             Session = session,
+            Availability = project.AvailabilityBadges && Catalog.CatalogPlan.ForProduct(product, project, database) is { Availability: true },
+            Picks = Catalog.CatalogPlan.ForProduct(product, project, database) is { Home: { Picks: true } },
+            PageStrips = Catalog.CatalogPlan.ForProduct(product, project, database) is { Home: { PageStrips: true } },
+            Carousel = Catalog.CatalogPlan.ForProduct(product, project, database) is { Home: { Carousel: true } },
             Units = UnitsOf(item, product, project, database),
             Person = person,
             Custom = custom,

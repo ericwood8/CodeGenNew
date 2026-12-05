@@ -6,6 +6,52 @@ namespace CodeGenNew.Core.Rust;
 /// <summary> The Rust counterpart of <see cref="CatalogStockWriter"/>: the Stock Indicator facet, chosen with <c>filter=Stock Indicator:In stock</c>. The facet text is written first, and these changes are made on it. </summary>
 public static class RustCatalogStock
 {
+    /// <summary> The SQL of what is available for the product row: on hand less reserved over its stock rows. </summary>
+    public static string AvailableSql(CatalogShape s, RustTable product, ProjectSettings project, DialectInfo di)
+    {
+        var stock = s.Stock!;
+        var level = RustTable.Of(stock.Level, project);
+        return $"(SELECT COALESCE(SUM(lvl.{di.Quote(stock.OnHand.DbName)} - lvl.{di.Quote(stock.Reserved.DbName)}), 0) FROM {level.Table} AS lvl WHERE lvl.{di.Quote(stock.Item.DbName)} = {product.Table}.{di.Quote(s.Key.DbName)})";
+    }
+
+    /// <summary> The three values the availability sentence is made of, as columns of a query over the product row: what is available, the lead time in days and the order minimum. They are read as <c>f64, Option&lt;i64&gt;, Option&lt;f64&gt;</c>. </summary>
+    public static string AvailabilityColumns(CatalogShape s, RustTable product, ProjectSettings project, DialectInfo di)
+    {
+        string real = di.Dialect switch { SqlDialect.PostgreSql => "DOUBLE PRECISION", SqlDialect.MySql => "DOUBLE", _ => "REAL" };
+        string whole = di.Dialect == SqlDialect.MySql ? "SIGNED" : "BIGINT";
+        string Pick(ColumnModel c) => $"{product.Table}.{di.Quote(c.DbName)}";
+        return $", CAST({(s.Stock is null ? "0" : AvailableSql(s, product, project, di))} AS {real}), CAST({(s.Lead is null ? "NULL" : Pick(s.Lead))} AS {whole}), CAST({(s.Minimum is null ? "NULL" : Pick(s.Minimum))} AS {real})";
+    }
+
+    /// <summary> The Rust function that gives the sentence of each of a few products at once, by key: the cart lines call it. </summary>
+    public static string AvailabilityLookup(CatalogShape s, RustTable product, ProjectSettings project, DialectInfo di)
+    {
+        string key = $"{product.Table}.{di.Quote(s.Key.DbName)}";
+        string whole = di.Dialect == SqlDialect.MySql ? "SIGNED" : "BIGINT";
+        string sql = RustTable.Raw($"SELECT CAST({key} AS {whole}){AvailabilityColumns(s, product, project, di)} FROM {product.Table} WHERE {key} IN (");
+        return $$"""
+
+/// The availability sentence of each of the products, by key.
+pub async fn catalog_availability(pool: &Pool, ids: &[i64]) -> ApiResult<std::collections::HashMap<i64, String>> {
+    let mut found = std::collections::HashMap::new();
+    if ids.is_empty() {
+        return Ok(found);
+    }
+    let mut builder = sqlx::QueryBuilder::<Db>::new({{sql}});
+    let mut list = builder.separated(", ");
+    for id in ids {
+        list.push_bind(*id);
+    }
+    list.push_unseparated(")");
+    for (id, available, lead, minimum) in builder.build_query_as::<(i64, f64, Option<i64>, Option<f64>)>().fetch_all(pool).await? {
+        found.insert(id, availability_text(Some(available), lead, minimum));
+    }
+    Ok(found)
+}
+
+""";
+    }
+
     /// <summary> The facet text with the stock condition, the group of the stock states and the function that writes the condition. </summary>
     public static string Apply(string text, CatalogShape s, RustTable product, ProjectSettings project, DialectInfo di)
     {

@@ -531,7 +531,7 @@ public static class CartWriter
 
         // ---- the shapes of the answers ----
         b.Append($$"""
-public sealed record CartLineView({{productType}}{{(custom is null ? "" : "?")}} Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available{{(units is null ? "" : ", string? Unit, decimal? UnitQuantity, decimal? PackPrice")}}{{(custom is null ? "" : ", CartCustomLine? Custom = null")}}{{(note is null ? "" : ", string? Note = null")}});
+public sealed record CartLineView({{productType}}{{(custom is null ? "" : "?")}} Product, string Number, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal, long? Available{{(units is null ? "" : ", string? Unit, decimal? UnitQuantity, decimal? PackPrice")}}{{(custom is null ? "" : ", CartCustomLine? Custom = null")}}{{(note is null ? "" : ", string? Note = null")}}{{(s.Availability ? ", string? Availability = null" : "")}});
 {{(custom is null ? "" : $"\n/// <summary> A line the buyer named, with no product: the line to change or remove it by, and what the branch needs to quote it. </summary>\npublic sealed record CartCustomLine({itemKeyType} Line, string Name, string? Manufacturer, string? Note, string? Image);\n")}}
 
 public sealed record CartView({{idType}} Id, {{buyerType}}? Customer, string Status, string? Currency, decimal Total, IReadOnlyList<CartLineView> Lines);
@@ -749,7 +749,7 @@ public static class CartRoutes
         string ViewLine()
         {
             string linked = custom is null ? $"line.{N(s.ItemProduct)}" : "linked";
-            string noteValue = note is null ? "" : $", Note: line.{N(note)}";
+            string noteValue = (note is null ? "" : $", Note: line.{N(note)}") + (s.Availability ? $", Availability: sentences.GetValueOrDefault({linked})" : "");
             string made = $"            products.TryGetValue({linked}, out var named);\n            return new CartLineView({linked}, named?.Number ?? \"\", named?.Description ?? \"\", quantity, price, quantity * price, {availableValue}{unitValues}{noteValue});\n";
             if (custom is null)
                 return made;
@@ -764,7 +764,7 @@ public static class CartRoutes
         var productIds = lines.Select(x => x.{{N(s.ItemProduct)}}){{(custom is null ? "" : $".Where(x => x != null).Select(x => x!.Value)")}}.ToList();
         var products = await context.Set<{{product}}>().AsNoTracking().Where(x => productIds.Contains(x.{{N(s.ProductKey)}}))
             .Select(x => new { Id = x.{{N(s.ProductKey)}}, Number = {{numberSelect}}, Description = {{descriptionSelect}} }).ToDictionaryAsync(x => x.Id);
-{{available}}{{unitNames}}        var views = lines.Select(line =>
+{{available}}{{(s.Availability ? $"        var sentences = await {product}Shape.AvailabilityByKeyAsync(context, productIds);\n" : "")}}{{unitNames}}        var views = lines.Select(line =>
         {
             decimal quantity = (decimal)line.{{N(s.Quantity)}}, price = (decimal)line.{{N(s.UnitPrice)}};
 {{ViewLine()}}        }).ToList();

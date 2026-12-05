@@ -30,6 +30,10 @@ public static class CatalogViewAngular
             o.Add("import { AddToCartButtonComponent } from '../add-to-cart-bar/add-to-cart-button.component';");
             o.Add($"import {{ rememberQuantity, rememberedQuantity }} from '{servicesPath}/shopping-cart.service';");
         }
+        if (plan.Picks)
+            o.Add(CatalogHomeExtrasAngular.Import(CatalogHomeExtrasAngular.PicksClass, CatalogHomeExtrasAngular.PicksStem));
+        if (plan.PageStrips)
+            o.Add(CatalogHomeExtrasAngular.Import(CatalogHomeExtrasAngular.StripsClass, CatalogHomeExtrasAngular.StripsStem));
         o.Add("");
         o.Add($"type ViewAnswer = {CatalogPageScreens.Answer};");
         o.Add("");
@@ -41,7 +45,7 @@ public static class CatalogViewAngular
         o.Add($"  selector: 'app-{Stem(plan)}',");
         o.Add("  changeDetection: ChangeDetectionStrategy.Default,   // plain properties change inside subscribe callbacks");
         o.Add("  standalone: true,");
-        o.Add("  imports: [CommonModule" + (plan.Cart ? ", FormsModule, AddToCartButtonComponent" : "") + "],");
+        o.Add("  imports: [CommonModule" + (plan.Cart ? ", FormsModule, AddToCartButtonComponent" : "") + (plan.Picks ? ", " + CatalogHomeExtrasAngular.PicksClass : "") + (plan.PageStrips ? ", " + CatalogHomeExtrasAngular.StripsClass : "") + "],");
         o.Add("  template: `");
         o.Add($"<section aria-label=\"{CatalogPageScreens.PageLabel}\">");
         o.Add("  <p role=\"alert\" *ngIf=\"message\">{{ message }}</p>");
@@ -80,6 +84,10 @@ public static class CatalogViewAngular
         o.Add($"    <h3>{CatalogPageScreens.RecentlyViewedLabel}</h3>");
         o.Add("    <ul><li *ngFor=\"let entry of recentlyViewed\"><button type=\"button\" (click)=\"open(entry.id)\">{{ entry.label }}</button></li></ul>");
         o.Add("  </section>");
+        if (plan.Picks)
+            o.Add($"  <app-{CatalogHomeExtrasAngular.PicksStem}></app-{CatalogHomeExtrasAngular.PicksStem}>");
+        if (plan.PageStrips)
+            o.Add($"  <app-{CatalogHomeExtrasAngular.StripsStem}></app-{CatalogHomeExtrasAngular.StripsStem}>");
         o.Add("</section>");
         o.Add("`");
         o.Add("})");

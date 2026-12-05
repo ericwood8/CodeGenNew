@@ -16,7 +16,7 @@ public static class CatalogViewBlazor
         o.Add($"@page \"/{plan.Route}/{CatalogViewPlan.Segment}/{{Key}}\"");
         o.Add($"@using {ns}.Models");
         o.Add($"@using {ns}.Services");
-        if (plan.Cart)
+        if (plan.Cart || plan.Picks || plan.PageStrips)
             o.Add($"@using {ns}.Components");
         o.Add("@using System.Text.Json");
         if (auth)
@@ -82,6 +82,10 @@ public static class CatalogViewBlazor
         o.Add("            <ul>@foreach (var entry in Viewed) { <li><button type=\"button\" @onclick=\"() => OpenAsync(entry.Key)\">@entry.Label</button></li> }</ul>");
         o.Add("        </section>");
         o.Add("    }");
+        if (plan.Picks)
+            o.Add("    <HighlightedPicks />");
+        if (plan.PageStrips)
+            o.Add("    <PageStrips />");
         o.Add("</section>");
         o.Add("");
         o.Add("@code {");

@@ -23,6 +23,7 @@ public static class RustCatalogWriter
         string nothing = di.Dialect switch { SqlDialect.PostgreSql => "CAST(NULL AS TEXT)", SqlDialect.MySql => "CAST(NULL AS CHAR)", _ => "NULL" };
         string pick(ColumnModel? c) => c is null ? nothing : $"{product.Table}.{Q(c)}";
         string key = $"{product.Table}.{Q(s.Key)}", aProduct = $"{attributes.Table}.{Q(s.AttributeProduct)}", aName = $"{attributes.Table}.{Q(s.AttributeName)}", aValue = $"{attributes.Table}.{Q(s.AttributeValue)}";
+        string availabilityColumns = !s.Availability ? "" : RustCatalogStock.AvailabilityColumns(s, product, project, di);
         string distinct = $"COUNT(DISTINCT {aProduct})";
         string number = s.AttributeNumber is null ? "" : $"{attributes.Table}.{Q(s.AttributeNumber)}";
         string real = di.Dialect switch { SqlDialect.PostgreSql => "DOUBLE PRECISION", SqlDialect.MySql => "DOUBLE", _ => "REAL" };
@@ -68,9 +69,11 @@ public static class RustCatalogWriter
             codeText = RustCatalogStock.Apply(codeText, s, product, project, di);
         if (s.Controls && s.Maker is not null)
             codeText = RustCatalogMaker.Apply(codeText, s, product, di);
+        if (s.Availability)
+            codeText = Availability(codeText, s.ShowQuantity, s.Branch is not null);
         string OrderBy(ColumnModel? c, bool reverse = false) => RustTable.Raw($" ORDER BY {(c is null ? "" : $"{product.Table}.{Q(c)}{(reverse ? " DESC" : "")}, ")}{key} LIMIT ");
         string SortArms(string word, ColumnModel? c) => c is null ? "" : $"\n        Some(\"{word}\") => Ok(" + OrderBy(c) + $"),\n        Some(\"-{word}\") => Ok(" + OrderBy(c, true) + "),";
-        string pageText = (s.Page is null ? "" : PageText(s, product, attributes, project, di)) + (s.Home is null ? "" : RustCatalogHome.Code(s, product, project, di));
+        string pageText = (s.Page is null ? "" : PageText(s, product, attributes, project, di)) + (s.Home is null ? "" : RustCatalogHome.Code(s, product, project, di)) + (s.Availability ? RustCatalogStock.AvailabilityLookup(s, product, project, di) : "");
         return TemplateText.FillAll(codeText + compareText + sortText + (category?.Functions ?? ""), [
             ("§WITHIN", category?.Where ?? ""),
             ("§SORTFIELD", (s.Controls ? "\n    sort: Option<String>,\n    all: Vec<String>,\n    search: Option<(String, String)>," : "") + (category?.Field ?? "")), ("§SORTINIT", (s.Controls ? ", sort: None, all: Vec::new(), search: None" : "") + (category?.Init ?? "")),
@@ -97,7 +100,7 @@ public static class RustCatalogWriter
             ("§SQL_VALUE_OPEN", RustTable.Raw($"SELECT {aValue}, {big(distinct)} FROM {attributes.Table} WHERE {aName} = ")),
             ("§SQL_VALUE_MID", RustTable.Raw($" AND {aValue} IS NOT NULL AND {aProduct} IN (SELECT {key} FROM {product.Table} WHERE 1 = 1")),
             ("§SQL_COUNT", RustTable.Raw($"SELECT {big("COUNT(*)")} FROM {product.Table} WHERE 1 = 1")),
-            ("§SQL_PAGE", RustTable.Raw($"SELECT {key}, {pick(s.Title)}, {pick(s.Code)}, {pick(s.Detail)} FROM {product.Table} WHERE 1 = 1")),
+            ("§SQL_PAGE", RustTable.Raw($"SELECT {key}, {pick(s.Title)}, {pick(s.Code)}, {pick(s.Detail)}{availabilityColumns} FROM {product.Table} WHERE 1 = 1")),
             ("§SQL_ORDER", RustTable.Raw($" ORDER BY {key} LIMIT ")),
             ("§SQL_FILTER_OPEN", RustTable.Raw($" AND {key} IN (SELECT {aProduct} FROM {attributes.Table} WHERE {aName} = ")),
             ("§SQL_FILTER_VALUES", RustTable.Raw($" AND {aValue} IN (")),
@@ -259,6 +262,28 @@ async fn catalog_compare(State(pool): State<Pool>, Query(pairs): Query<Vec<(Stri
     Ok(Json(serde_json::json!({ "products": listed, "attributes": rows })))
 }
 """";
+
+    /// <summary> The narrow rows carry the availability sentence of <see cref="CatalogAvailability"/>: the two extra columns of the page query are read and told to the function. </summary>
+    private static string Availability(string text, bool quantity, bool branch)
+    {
+        text = Once(text, "build_query_as::<(§KT, Option<String>, Option<String>, Option<String>)>()", "build_query_as::<(§KT, Option<String>, Option<String>, Option<String>, f64, Option<i64>, Option<f64>)>()");
+        text = Once(text, "|(id, title, code, detail)| serde_json::json!({ \"id\": id, \"title\": title, \"code\": code, \"detail\": detail })", "|(id, title, code, detail, available, lead, minimum)| serde_json::json!({ \"id\": id, \"title\": title, \"code\": code, \"detail\": detail, \"availability\": availability_text(Some(available), lead, minimum) })");
+        if (branch)
+        {
+            text = Once(text, "async fn catalog_narrow(State(pool): State<Pool>, Query(pairs)", "async fn catalog_narrow(State(pool): State<Pool>, headers: axum::http::HeaderMap, Query(pairs)");
+            text = Once(text, "    let items: Vec<serde_json::Value> = rows.into_iter()", "    let shows = crate::tenancy::availability_on(&pool, &headers).await?;\n    let items: Vec<serde_json::Value> = rows.into_iter()");
+            text = Once(text, "\"availability\": availability_text(Some(available), lead, minimum) })", "\"availability\": if shows { Some(availability_text(Some(available), lead, minimum)) } else { None } })");
+        }
+        return text + "\n" + CatalogAvailability.Rust(quantity) + "\n";
+    }
+
+    private static string Once(string text, string from, string to)
+    {
+        int at = text.IndexOf(from, StringComparison.Ordinal);
+        if (at < 0 || text.IndexOf(from, at + 1, StringComparison.Ordinal) >= 0)
+            throw new InvalidOperationException($"The Rust catalog text has no single \"{from}\" to change for the availability.");
+        return text.Replace(from, to);
+    }
 
     private const string CodeText = """"
 struct CatalogQuery {

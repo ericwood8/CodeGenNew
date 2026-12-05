@@ -101,14 +101,17 @@ async fn catalog_manufacturers(State(pool): State<Pool>, Query(pairs): Query<Vec
         string nothing = di.Dialect switch { SqlDialect.PostgreSql => "CAST(NULL AS TEXT)", SqlDialect.MySql => "CAST(NULL AS CHAR)", _ => "NULL" };
         string pick(ColumnModel? c) => c is null ? nothing : $"{product.Table}.{Q(c)}";
         string key = $"{product.Table}.{Q(s.Key)}", kt = product.Key.Type;
-        string tuple = $"({kt}, Option<String>, Option<String>, Option<String>, Option<String>)";
-        string columns = $"{key}, {pick(s.Title)}, {pick(s.Code)}, {pick(s.Maker)}, {pick(home.Picture)}";
+        string tuple = $"({kt}, Option<String>, Option<String>, Option<String>, Option<String>{(s.Availability ? ", f64, Option<i64>, Option<f64>" : "")})";
+        string columns = $"{key}, {pick(s.Title)}, {pick(s.Code)}, {pick(s.Maker)}, {pick(home.Picture)}{(s.Availability ? RustCatalogStock.AvailabilityColumns(s, product, project, di) : "")}";
+        bool branch = s.Availability && s.Branch is not null;
+        string sentence = s.Availability ? ", \"availability\": " + (branch ? "if shows { Some(availability_text(Some(row.5), row.6, row.7)) } else { None }" : "availability_text(Some(row.5), row.6, row.7)") : "";
+        string tileCall = branch ? "|row| catalog_tile(row, shows)" : "catalog_tile";
         string featured = "    let featured: Vec<serde_json::Value> = Vec::new();\n";
         if (home.FeaturedProduct is { } flag)
             featured = $$"""
     let mut builder = sqlx::QueryBuilder::<Db>::new({{RustTable.Raw($"SELECT {columns} FROM {product.Table} WHERE {product.Table}.{Q(flag)} = ")}});
     builder.push_bind(true).push({{RustTable.Raw($" ORDER BY {key} LIMIT {CatalogHomeWords.StripSize}")}});
-    let featured: Vec<serde_json::Value> = builder.build_query_as::<{{tuple}}>().fetch_all(&pool).await?.iter().map(catalog_tile).collect();
+    let featured: Vec<serde_json::Value> = builder.build_query_as::<{{tuple}}>().fetch_all(&pool).await?.iter().map({{tileCall}}).collect();
 
 """;
         string popular = "    let popular: Vec<serde_json::Value> = Vec::new();\n";
@@ -128,7 +131,7 @@ async fn catalog_manufacturers(State(pool): State<Pool>, Query(pairs): Query<Vec
         }
         list.push_unseparated(")");
         let found = builder.build_query_as::<{{tuple}}>().fetch_all(&pool).await?;
-        popular = top.iter().filter_map(|(id,)| found.iter().find(|row| row.0 == *id)).map(catalog_tile).collect();
+        popular = top.iter().filter_map(|(id,)| found.iter().find(|row| row.0 == *id)).map({{tileCall}}).collect();
     }
 
 """;
@@ -147,15 +150,34 @@ async fn catalog_manufacturers(State(pool): State<Pool>, Query(pairs): Query<Vec
 
 """;
         }
+        string strips = "";
+        if (home.HasNamed)
+        {
+            strips = "    let mut strips: Vec<serde_json::Value> = Vec::new();\n";
+            foreach (var strip in home.Named!)
+            {
+                string heading = "\"" + strip.Heading.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+                if (strip.Flag is null)
+                    strips += $"    strips.push(serde_json::json!({{ \"name\": {heading}, \"products\": popular.clone() }}));\n";
+                else
+                    strips += $$"""
+    let mut builder = sqlx::QueryBuilder::<Db>::new({{RustTable.Raw($"SELECT {columns} FROM {product.Table} WHERE {product.Table}.{Q(strip.Flag)} = ")}});
+    builder.push_bind(true).push({{RustTable.Raw($" ORDER BY {key} LIMIT {CatalogHomeWords.StripSize}")}});
+    let tiles: Vec<serde_json::Value> = builder.build_query_as::<{{tuple}}>().fetch_all(&pool).await?.iter().map({{tileCall}}).collect();
+    strips.push(serde_json::json!({ "name": {{heading}}, "products": tiles }));
+
+""";
+            }
+        }
         return $$"""
 
-fn catalog_tile(row: &{{tuple}}) -> serde_json::Value {
-    serde_json::json!({ "id": row.0, "title": row.1, "code": row.2, "maker": row.3, "picture": row.4 })
+fn catalog_tile(row: &{{tuple}}{{(branch ? ", shows: bool" : "")}}) -> serde_json::Value {
+    serde_json::json!({ "id": row.0, "title": row.1, "code": row.2, "maker": row.3, "picture": row.4{{sentence}} })
 }
 
 /// The strips of the home page: the featured products, the popular products (the most quantity on the lines) and the featured categories.
-async fn catalog_featured(State(pool): State<Pool>) -> ApiResult<Json<serde_json::Value>> {
-{{featured}}{{popular}}{{categories}}    Ok(Json(serde_json::json!({ "products": featured, "popular": popular, "categories": categories })))
+async fn catalog_featured(State(pool): State<Pool>{{(branch ? ", headers: axum::http::HeaderMap" : "")}}) -> ApiResult<Json<serde_json::Value>> {
+{{(branch ? "    let shows = crate::tenancy::availability_on(&pool, &headers).await?;\n" : "")}}{{featured}}{{popular}}{{categories}}{{strips}}    Ok(Json(serde_json::json!({ "products": featured, "popular": popular, "categories": categories{{(home.HasNamed ? ", \"strips\": strips" : "")}} })))
 }
 """;
     }

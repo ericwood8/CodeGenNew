@@ -8,7 +8,7 @@ namespace CodeGenNew.Core.Python;
 public static class PythonCatalogWriter
 {
     /// <summary> The Python names the facet routes of a product table need. </summary>
-    public sealed record Names(PythonTable Product, PythonTable Attributes, string Key, string AProduct, string AName, string AValue, string? ANumber, bool FullText, IReadOnlyList<string> Search, string? Title, string? Code, string? Detail, bool Compare = false, bool IntegerKey = true, bool Controls = false, string? Maker = null, PythonCatalogCategory.Names? Category = null, PythonCatalogStock.Names? Stock = null, PageNames? Page = null, PythonCatalogHome.Names? Home = null)
+    public sealed record Names(PythonTable Product, PythonTable Attributes, string Key, string AProduct, string AName, string AValue, string? ANumber, bool FullText, IReadOnlyList<string> Search, string? Title, string? Code, string? Detail, bool Compare = false, bool IntegerKey = true, bool Controls = false, string? Maker = null, PythonCatalogCategory.Names? Category = null, PythonCatalogStock.Names? Stock = null, PageNames? Page = null, PythonCatalogHome.Names? Home = null, PythonCatalogAvailability.Names? Availability = null)
     {
         /// <summary> The tables whose model the routes read. </summary>
         public IEnumerable<PythonTable> Related => new[] { Attributes, Category?.Table, Stock?.Level, Page?.Trail?.Table, Page?.Documents?.Table, Home?.Popular?.Table }.OfType<PythonTable>().Where(t => t.Class != Product.Class);
@@ -31,7 +31,7 @@ public static class PythonCatalogWriter
         string? Of(ColumnModel? c) => c is null ? null : product.FieldOf(c).Name;
         return new Names(product, attributes, product.FieldOf(shape.Key).Name, attributes.FieldOf(shape.AttributeProduct).Name, attributes.FieldOf(shape.AttributeName).Name, attributes.FieldOf(shape.AttributeValue).Name,
             shape.AttributeNumber is null ? null : attributes.FieldOf(shape.AttributeNumber).Name, shape.FullText, shape.SearchColumns.Select(c => product.FieldOf(c).Name).ToList(), Of(shape.Title), Of(shape.Code), Of(shape.Detail), shape.Compare, shape.Key.IsIntegerColumn, shape.Controls, Of(shape.Maker), PythonCatalogCategory.NamesFor(shape, product, project), PythonCatalogStock.NamesFor(shape, product, project),
-            shape.Page is { } page ? new PageNames(Of(shape.Maker), Of(page.Upc), Of(page.Picture), page.Trail is { } trail ? PythonCatalogCategory.NamesOf(trail, product, project) : null, page.Documents is { } docs ? DocumentNamesOf(docs, project) : null) : null, PythonCatalogHome.NamesFor(shape, product, project));
+            shape.Page is { } page ? new PageNames(Of(shape.Maker), Of(page.Upc), Of(page.Picture), page.Trail is { } trail ? PythonCatalogCategory.NamesOf(trail, product, project) : null, page.Documents is { } docs ? DocumentNamesOf(docs, project) : null) : null, PythonCatalogHome.NamesFor(shape, product, project), PythonCatalogAvailability.NamesFor(shape, product));
     }
 
     public static string Helper(Names n)
@@ -41,6 +41,8 @@ public static class PythonCatalogWriter
             text = PythonCatalogStock.Helper(text, n.Stock);
         if (n.Controls && n.Maker is not null)
             text = PythonCatalogMaker.Helper(text, n.Maker);
+        if (n.Availability is not null)
+            text = PythonCatalogAvailability.Helper(text, n.Availability, n.Stock);
         return Fill(n.Category is null ? text : PythonCatalogCategory.Helper(text, "§PRODUCT", n.Category), n);
     }
 
@@ -101,6 +103,7 @@ def catalog_page(id: §KEYCAST, session: Session = Depends(get_session)§USER):
     private static string StockRoutes(Names n, string routes)
     {
         routes = n.Stock is null ? routes : PythonCatalogStock.Routes(routes, "§PRODUCT", n.Category is not null);
+        routes = n.Availability is null ? routes : PythonCatalogAvailability.Routes(routes, n.Availability, n.Stock is not null);
         return n.Controls && n.Maker is not null ? PythonCatalogMaker.Routes(routes, "§PRODUCT", n.Maker, n.Category is not null) : routes;
     }
 
@@ -181,8 +184,8 @@ def catalog_compare(ids: list[str] | None = Query(None), session: Session = Depe
         string p = n.Product.Class, a = n.Attributes.Class;
         string pick(string? field, string json) => field is null ? $"\"{json}\": None" : $"\"{json}\": row.{field}";
         var columns = new List<string> { $"{p}.{n.Key}" };
-        foreach (string? f in new[] { n.Title, n.Code, n.Detail })
-            if (f is not null)
+        foreach (string? f in new[] { n.Title, n.Code, n.Detail, n.Availability?.Lead, n.Availability?.Minimum })
+            if (f is not null && !columns.Contains($"{p}.{f}"))
                 columns.Add($"{p}.{f}");
         var hits = n.Search.Select(f => n.FullText ? $"func.contains({p}.{f}, fts)" : $"func.lower({p}.{f}).contains(term, autoescape=True)").ToList();
         hits.Add(n.FullText

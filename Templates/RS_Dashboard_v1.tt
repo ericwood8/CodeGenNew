@@ -17,9 +17,9 @@
     foreach (string problem in plan.Problems)
         Error(problem);
 
-    var strip = Project.DashboardStrip ? plan.StripTables.SelectMany(plan.StripOf).Select(w => w.Id).ToHashSet() : new HashSet<string>();
-    var onDashboard = plan.Widgets.Select(w => w.Id).ToHashSet();
-    var widgets = plan.Widgets.Concat(plan.Candidates.Where(w => strip.Contains(w.Id) && !onDashboard.Contains(w.Id))).ToList();
+    var strip = plan.StripIds(Project);
+    var onDashboard = plan.PageIds;
+    var widgets = plan.WithStrips(Project);
     var screenTables = Database.ScreenTables(Project).Select(t => t.TableName).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     // ReadRoles with ApiAuth: the widgets of a table whose reads are limited go only to those roles

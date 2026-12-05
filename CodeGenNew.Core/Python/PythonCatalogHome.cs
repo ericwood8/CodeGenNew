@@ -6,9 +6,11 @@ namespace CodeGenNew.Core.Python;
 public static class PythonCatalogHome
 {
     /// <summary> The Python names of the home routes. </summary>
-    public sealed record Names(bool Menu, bool Manufacturers, string? FeaturedProduct, string? FeaturedCategory, PopularNames? Popular, string? Picture)
+    public sealed record Names(bool Menu, bool Manufacturers, string? FeaturedProduct, string? FeaturedCategory, PopularNames? Popular, string? Picture, IReadOnlyList<(string Heading, string? Flag)>? Named = null)
     {
-        public bool Strips => FeaturedProduct is not null || FeaturedCategory is not null || Popular is not null;
+        public bool Strips => FeaturedProduct is not null || FeaturedCategory is not null || Popular is not null || HasNamed;
+
+        public bool HasNamed => Named is { Count: > 0 };
     }
 
     public sealed record PopularNames(PythonTable Table, string Product, string Quantity);
@@ -25,7 +27,7 @@ public static class PythonCatalogHome
             popular = new PopularNames(table, table.FieldOf(p.Product).Name, table.FieldOf(p.Quantity).Name);
         }
         string? categoryFlag = home.FeaturedCategory is { } flag && shape.Category is { } c ? PythonTable.Of(c.Table, project).FieldOf(flag).Name : null;
-        return new Names(home.Menu, home.Manufacturers, Of(home.FeaturedProduct), categoryFlag, popular, Of(home.Picture));
+        return new Names(home.Menu, home.Manufacturers, Of(home.FeaturedProduct), categoryFlag, popular, Of(home.Picture), home.Named?.Select(strip => (strip.Heading, Of(strip.Flag))).ToList());
     }
 
     private static string BadLetter => $"raise ApiError(400, \"{CatalogHomeWords.BadLetterTitle}\", problem_type=\"{CatalogHomeWords.BadLetterType}\", detail=\"{CatalogHomeWords.BadLetter}\")";
@@ -124,17 +126,28 @@ def catalog_manufacturers(q: str | None = Query(None), {{CatalogHomeWords.Letter
             string t = c.Table.Class;
             categories = $"    categories = [{{\"id\": key, \"name\": name}} for key, name in session.execute(select({t}.{c.Key}, {t}.{c.Name}).where({t}.{cflag} == True).order_by({t}.{c.Name}, {t}.{c.Key}).limit({CatalogHomeWords.StripSize})).all()]  # noqa: E712\n";
         }
+        string strips = "";
+        if (h.HasNamed)
+        {
+            strips = "    strips = []\n";
+            foreach (var (heading, stripFlag) in h.Named!)
+                strips += stripFlag is null
+                    ? $"    strips.append({{\"name\": {PythonNames.Str(heading)}, \"products\": list(popular)}})\n"
+                    : $"    strips.append({{\"name\": {PythonNames.Str(heading)}, \"products\": [tile(row) for row in session.execute(select({select}).where({p}.{stripFlag} == True).order_by({p}.{n.Key}).limit({CatalogHomeWords.StripSize})).all()]}})  # noqa: E712\n";
+        }
+        string every = h.HasNamed ? "featured + popular + [tile for strip in strips for tile in strip[\"products\"]]" : "featured + popular";
+        string shown = n.Availability is null ? "" : "    named = catalog_availability(session, [tile[\"id\"] for tile in " + every + "])" + (n.Availability.Branch ? " if availability_on(request.url.hostname) else {}" : "") + "\n    for tile in " + every + ":\n        tile[\"availability\"] = named.get(tile[\"id\"])\n";
         return $$$""""
 
 
 @router.get("§ROUTE/{{{CatalogHomeWords.FeaturedRoute}}}"§READ)
-def catalog_featured(session: Session = Depends(get_session)§USER):
+def catalog_featured({{{(n.Availability?.Branch == true ? "request: Request, " : "")}}}session: Session = Depends(get_session)§USER):
     """The strips of the home page: the featured products, the popular products (the most quantity on the lines) and the featured categories."""
 
     def tile(row):
         return {"id": row.{{{n.Key}}}, {{{Field(n.Title, "title")}}}, {{{Field(n.Code, "code")}}}, {{{Field(n.Maker, "maker")}}}, {{{Field(h.Picture, "picture")}}}}
 
-{{{featured}}}{{{popular}}}{{{categories}}}    return {"products": featured, "popular": popular, "categories": categories}
+{{{featured}}}{{{popular}}}{{{categories}}}{{{strips}}}{{{shown}}}    return {"products": featured, "popular": popular, "categories": categories{{{(h.HasNamed ? ", \"strips\": strips" : "")}}}}
 """";
     }
 }

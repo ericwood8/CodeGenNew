@@ -31,6 +31,42 @@
 <#= CatalogHomeReact.HomeTest(v, apiVar, apiFile, Project.ApiFolder) #>
 <#
         }
+        if (v.Carousel)
+        {
+#>
+@@@FILE src/<#= Project.PagesFolder #>/<#= CatalogHomeExtrasReact.CarouselName #>.tsx@@@
+<#= CatalogHomeExtrasReact.Carousel() #>
+@@@FILE src/<#= Project.PagesFolder #>/__tests__/<#= CatalogHomeExtrasReact.CarouselName #>.test.tsx@@@
+<#= CatalogHomeExtrasReact.CarouselTest() #>
+<#
+        }
+        if (v.Picks)
+        {
+#>
+@@@FILE src/<#= Project.PagesFolder #>/<#= CatalogHomeExtrasReact.PicksName #>.tsx@@@
+<#= CatalogHomeExtrasReact.Picks(v, apiVar, apiFile, Project.ApiFolder) #>
+@@@FILE src/<#= Project.PagesFolder #>/__tests__/<#= CatalogHomeExtrasReact.PicksName #>.test.tsx@@@
+<#= CatalogHomeExtrasReact.PicksTest(v, apiVar, apiFile, Project.ApiFolder) #>
+<#
+        }
+        if (v.PageStrips)
+        {
+#>
+@@@FILE src/<#= Project.PagesFolder #>/<#= CatalogHomeExtrasReact.StripsName #>.tsx@@@
+<#= CatalogHomeExtrasReact.Strips(v, apiVar, apiFile, Project.ApiFolder) #>
+@@@FILE src/<#= Project.PagesFolder #>/__tests__/<#= CatalogHomeExtrasReact.StripsName #>.test.tsx@@@
+<#= CatalogHomeExtrasReact.StripsTest(v, apiVar, apiFile, Project.ApiFolder) #>
+<#
+        }
+        if (v.QuickPanel)
+        {
+#>
+@@@FILE src/<#= Project.PagesFolder #>/<#= CatalogHomeExtrasReact.PanelName #>.tsx@@@
+<#= CatalogHomeExtrasReact.Panel(v, apiVar, apiFile, Project.ApiFolder) #>
+@@@FILE src/<#= Project.PagesFolder #>/__tests__/<#= CatalogHomeExtrasReact.PanelName #>.test.tsx@@@
+<#= CatalogHomeExtrasReact.PanelTest(v, apiVar, apiFile, Project.ApiFolder) #>
+<#
+        }
         if (v.Manufacturers)
         {
 #>

@@ -50,7 +50,7 @@ public static class CatalogScreens
         if (Listed(list))
             lines = list!.Categories ? CatalogCategoryScreens.ReactApi(CatalogListScreens.ReactApi(lines), restPath) : CatalogListScreens.ReactApi(lines);
         lines = Paged(list) ? CatalogPageScreens.ReactApi(lines, restPath) : lines;
-        return Homed(list) ? CatalogHomeScreens.ReactApi(lines, restPath, list!.Home!) : lines;
+        return CatalogAvailabilityScreens.Types(Homed(list) ? CatalogHomeScreens.ReactApi(lines, restPath, list!.Home!) : lines, list);
     }
 
     public static IReadOnlyList<string> ReactHandlers(string apiVar, string? setList = null, bool compare = false, CatalogListControls? list = null)
@@ -58,7 +58,7 @@ public static class CatalogScreens
         IReadOnlyList<string> lines = ReactHandlersBase(apiVar, setList, compare);
         if (Listed(list))
             lines = list!.Categories ? CatalogCategoryScreens.ReactHandlers(CatalogListScreens.ReactHandlers(lines), apiVar) : CatalogListScreens.ReactHandlers(lines);
-        return Paged(list) ? CatalogPageScreens.ReactHandlers(lines, apiVar) : lines;
+        return CatalogAvailabilityScreens.Types(Paged(list) ? CatalogPageScreens.ReactHandlers(lines, apiVar) : lines, list);
     }
 
     public static IReadOnlyList<string> ReactBox(bool compare = false, CatalogListControls? list = null)
@@ -66,7 +66,7 @@ public static class CatalogScreens
         IReadOnlyList<string> lines = ReactBoxBase(compare);
         if (Listed(list))
             lines = list!.Categories ? CatalogCategoryScreens.ReactBox(CatalogListScreens.ReactBox(lines, list)) : CatalogListScreens.ReactBox(lines, list);
-        return Paged(list) ? CatalogPageScreens.ReactBox(lines, list!.View) : lines;
+        return CatalogAvailabilityScreens.ReactBox(Paged(list) ? CatalogPageScreens.ReactBox(lines, list!.View) : lines, list);
     }
 
     public static IReadOnlyList<string> ReactBoxTests(string apiVar, string pageName, bool routed = false, string? gridKey = null, bool compare = false, CatalogListControls? list = null)
@@ -87,7 +87,7 @@ public static class CatalogScreens
         if (Listed(list))
             lines = list!.Categories ? CatalogCategoryScreens.AngularService(CatalogListScreens.AngularService(lines), urlMember) : CatalogListScreens.AngularService(lines);
         lines = Paged(list) ? CatalogPageScreens.AngularService(lines, urlMember) : lines;
-        return Homed(list) ? CatalogHomeScreens.AngularService(lines, urlMember, list!.Home!) : lines;
+        return CatalogAvailabilityScreens.Types(Homed(list) ? CatalogHomeScreens.AngularService(lines, urlMember, list!.Home!) : lines, list);
     }
 
     public static IReadOnlyList<string> AngularBox(bool compare = false, CatalogListControls? list = null)
@@ -95,7 +95,7 @@ public static class CatalogScreens
         IReadOnlyList<string> lines = AngularBoxBase(compare);
         if (Listed(list))
             lines = list!.Categories ? CatalogCategoryScreens.AngularBox(CatalogListScreens.AngularBox(lines, list)) : CatalogListScreens.AngularBox(lines, list);
-        return Paged(list) ? CatalogPageScreens.AngularBox(lines, list!.View) : lines;
+        return CatalogAvailabilityScreens.AngularBox(Paged(list) ? CatalogPageScreens.AngularBox(lines, list!.View) : lines, list);
     }
 
     public static IReadOnlyList<string> AngularHandlers(bool paged = true, bool compare = false, CatalogListControls? list = null)
@@ -103,7 +103,7 @@ public static class CatalogScreens
         IReadOnlyList<string> lines = AngularHandlersBase(paged, compare);
         if (Listed(list))
             lines = list!.Categories ? CatalogCategoryScreens.AngularHandlers(CatalogListScreens.AngularHandlers(lines)) : CatalogListScreens.AngularHandlers(lines);
-        return Paged(list) ? CatalogPageScreens.AngularHandlers(lines, list!.View) : lines;
+        return CatalogAvailabilityScreens.Types(Paged(list) ? CatalogPageScreens.AngularHandlers(lines, list!.View) : lines, list);
     }
 
     public static string AngularBoxTest(string keyProp, bool compare = false, CatalogListControls? list = null) =>
@@ -131,7 +131,7 @@ public static class CatalogScreens
         IReadOnlyList<string> lines = BlazorHandlersBase(client, keyType, named, compare);
         if (Listed(list))
             lines = list!.Categories ? CatalogCategoryScreens.BlazorHandlers(CatalogListScreens.BlazorHandlers(lines)) : CatalogListScreens.BlazorHandlers(lines);
-        return Paged(list) ? CatalogPageScreens.BlazorHandlers(lines, client, compare, list!.View) : lines;
+        return CatalogAvailabilityScreens.BlazorHandlers(Paged(list) ? CatalogPageScreens.BlazorHandlers(lines, client, compare, list!.View) : lines, list);
     }
 
     public static string BlazorBoxTest(string row, bool compare = false, CatalogListControls? list = null, string route = "") =>
@@ -761,11 +761,13 @@ public static class CatalogScreens
 
     /// <summary> The members of the Uno list's view model: the keyword, the facets and the answer, read through the API client. </summary>
     /// <param name="entity"> The type of one row of the list. </param>
+    private static string Availed(string text, CatalogDesktopOptions options, Func<string, string> labels) => options.List is { Availability: true } ? labels(text) : text;
+
     public static string UnoMembers(string entity, string keyType, CatalogDesktopOptions? options = null)
     {
         bool more = options is { Any: true };
         string text = (more ? CatalogDesktopScreens.State(DesktopState(), options!) : DesktopState()) + UnoBody(entity, keyType);
-        return more ? CatalogDesktopScreens.Uno(text, options!) : text;
+        return more ? Availed(CatalogDesktopScreens.Uno(text, options!), options!, CatalogAvailabilityScreens.JsonText) : text;
     }
 
     private static string UnoBody(string entity, string keyType) => $$"""
@@ -807,7 +809,7 @@ public static class CatalogScreens
     {
         bool more = options is { Any: true };
         string text = (more ? CatalogDesktopScreens.State(DesktopState(), options!) : DesktopState()) + CatalogWriter.Engine(s, contextType) + WinUI3Body(s, context, entity);
-        return more ? CatalogDesktopScreens.WinUI3(text, s, context, contextType, options!) : text;
+        return more ? Availed(CatalogDesktopScreens.WinUI3(text, s, context, contextType, options!), options!, CatalogAvailabilityScreens.EngineText) : text;
     }
 
     private static string WinUI3Body(CatalogShape s, string context, string entity) => $$"""

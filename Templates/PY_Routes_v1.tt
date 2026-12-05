@@ -326,7 +326,7 @@
     // a foreign key may only name a row the caller can see (a tenant's or an owner's)
     var foreignDatabase = CodeGenNew.Core.References.ForeignRowWords.Applies(Project) && !log ? RatePlan.Remembered(Project) : null;
     var foreignRows = foreignDatabase is null ? new List<CodeGenNew.Core.References.ForeignRow>() : CodeGenNew.Core.References.ForeignRowPlan.For(Model, Project, foreignDatabase).ToList();
-    Line("from fastapi import " + string.Join(", ", new[] { "APIRouter", "Depends" }.Concat(search || priceNames is not null || effNames is not null || contentNames is not null || rateNames is not null || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null || payNames?.HasRoute == true || stockNames is not null || catalogNames is not null || suggestNames is not null || shippingNames is not null || packNames is not null ? ["Query"] : []).Concat(log && payNames?.Kind != PythonPaymentWriter.Kind.Ledger ? [] : ["Response"])));
+    Line("from fastapi import " + string.Join(", ", new[] { "APIRouter", "Depends" }.Concat(search || priceNames is not null || effNames is not null || contentNames is not null || rateNames is not null || taxNames?.Document is not null || allowNames?.Document is not null || totalsNames is not null || payNames?.HasRoute == true || stockNames is not null || catalogNames is not null || suggestNames is not null || shippingNames is not null || packNames is not null ? ["Query"] : []).Concat(log && payNames?.Kind != PythonPaymentWriter.Kind.Ledger ? [] : ["Response"]).Concat(catalogNames?.Availability?.Branch == true ? ["Request"] : [])));
     if (shippingNames is not null || packUnitNames is not null)
         Line("from fastapi.responses import HTMLResponse");
     if (makerRedirect)
@@ -380,6 +380,8 @@
         Line("from app.gates import " + string.Join(", ", gateNames.OrderBy(n => n, StringComparer.Ordinal)));
     }
     Line(stockSweep ? "from app.db import SessionLocal, get_session" : "from app.db import get_session");
+    if (catalogNames?.Availability?.Branch == true)
+        Line("from app.routes.tenancy import availability_on");
     if (tenanted)
     {
         var tenancyNames = tenantTable

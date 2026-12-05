@@ -571,7 +571,7 @@ public static class RustCartWriter
             ("§UNITFIELDS", units is null ? "" : "    unit: Option<String>,\n    #[serde(rename = \"unitQuantity\")]\n    unit_quantity: Option<f64>,\n    #[serde(rename = \"packPrice\")]\n    pack_price: Option<f64>,\n"),
             ("§UNITBODY", units is null ? "" : "    unit: Option<String>,\n"),
             ("§HELDFIELD", project.QuickOrderChoices ? "\n    #[serde(skip_serializing_if = \"Option::is_none\")]\n    choices: Option<Vec<Choice>>," : ""),
-            ("§NOTEFIELD", s.Note is null ? "" : "    note: Option<String>,\n"),
+            ("§NOTEFIELD", (s.Note is null ? "" : "    note: Option<String>,\n") + (s.Availability ? "    #[serde(skip_serializing_if = \"Option::is_none\")]\n    availability: Option<String>,\n" : "")),
             ("§NOTEBODY", s.Note is null ? "" : "\n#[derive(Deserialize)]\nstruct CartLineNote {\n    note: Option<String>,\n}\n"),
             ("§PRODUCT", custom is null ? "i64" : "Option<i64>"), ("§CUSTOMFIELD", custom is null ? "" : "    custom: Option<CartCustomLine>,\n")));
         if (custom is not null)
@@ -868,13 +868,13 @@ public static class RustCartWriter
         string Optional(ColumnModel? column) => column is null ? $"CAST(NULL AS {text})" : $"CAST(l.{Q(column)} AS {text})";
         string customSelect = custom is null ? "" : $", CAST(l.{Q(s.ItemKey)} AS {big}), {Optional(custom.Name)}, {Optional(custom.Maker)}, {Optional(custom.Note)}, {Optional(custom.Image)}";
         string select = $"SELECT CAST(l.{Q(s.ItemProduct)} AS {big}), {number}, {description}, CAST(l.{Q(s.Quantity)} AS {real}), CAST(l.{Q(s.UnitPrice)} AS {real}), {available}{unitSelect}{customSelect} FROM {item.Table} l {(custom is null ? "INNER" : "LEFT")} JOIN {product.Table} p ON p.{Q(s.ProductKey)} = l.{Q(s.ItemProduct)}{unitJoin} WHERE l.{Q(s.ItemCart)} = ";
-        string noteInit = s.Note is null ? "" : ", note: None";
+        string noteInit = (s.Note is null ? "" : ", note: None") + (s.Availability ? ", availability: None" : "");
         L($"    let mut builder = {Start(select)};");
         L($"    builder.push_bind(cart.id){Push($" ORDER BY l.{Q(s.ItemKey)}")};");
         if (custom is not null)
         {
             L("    let rows = builder.build_query_as::<(Option<i64>, String, String, f64, f64, Option<i64>, i64, Option<String>, Option<String>, Option<String>, Option<String>)>().fetch_all(pool).await?;");
-            L(s.Note is null ? "    let lines: Vec<CartLine> = rows" : "    let mut lines: Vec<CartLine> = rows");
+            L(s.Note is null && !s.Availability ? "    let lines: Vec<CartLine> = rows" : "    let mut lines: Vec<CartLine> = rows");
             L("        .into_iter()");
             L("        .map(|(product, number, description, quantity, unit_price, available, line, name, manufacturer, note, image)| {");
             L("            let name = name.unwrap_or_default();");
@@ -885,18 +885,25 @@ public static class RustCartWriter
         else if (units is null)
         {
             L("    let rows = builder.build_query_as::<(i64, String, String, f64, f64, Option<i64>)>().fetch_all(pool).await?;");
-            L(s.Note is null ? "    let lines: Vec<CartLine> = rows" : "    let mut lines: Vec<CartLine> = rows");
+            L(s.Note is null && !s.Availability ? "    let lines: Vec<CartLine> = rows" : "    let mut lines: Vec<CartLine> = rows");
             L("        .into_iter()");
             L("        .map(|(product, number, description, quantity, unit_price, available)| CartLine { product, number, description, quantity, unit_price, line_total: money(quantity * unit_price), available" + noteInit + " })");
         }
         else
         {
             L("    let rows = builder.build_query_as::<(i64, String, String, f64, f64, Option<i64>, Option<String>, Option<f64>, Option<f64>)>().fetch_all(pool).await?;");
-            L(s.Note is null ? "    let lines: Vec<CartLine> = rows" : "    let mut lines: Vec<CartLine> = rows");
+            L(s.Note is null && !s.Availability ? "    let lines: Vec<CartLine> = rows" : "    let mut lines: Vec<CartLine> = rows");
             L("        .into_iter()");
             L("        .map(|(product, number, description, quantity, unit_price, available, unit, unit_quantity, pack_price)| CartLine { product, number, description, quantity, unit_price, line_total: money(quantity * unit_price), available, unit, unit_quantity, pack_price" + noteInit + " })");
         }
         L("        .collect();");
+        if (s.Availability)
+        {
+            L($"    let sentences = crate::routes::{product.Module}::catalog_availability(pool, &lines.iter().filter_map(|line| {(custom is null ? "Some(line.product)" : "line.product")}).collect::<Vec<i64>>()).await?;");
+            L("    for line in &mut lines {");
+            L($"        line.availability = {(custom is null ? "sentences.get(&line.product)" : "line.product.and_then(|held| sentences.get(&held))")}.cloned();");
+            L("    }");
+        }
         if (s.Note is { } noteColumn)
         {
             // the note of each line, read apart so the line queries stay as they are

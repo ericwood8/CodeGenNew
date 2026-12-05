@@ -83,6 +83,21 @@ public sealed class DashboardPlan
     /// <summary> What is wrong with the project's measures (a table or column that does not exist). </summary>
     public IReadOnlyList<string> Problems { get; }
 
+    /// <summary> The ids of the cards of every table's strip; none when <c>DashboardStrip</c> is off. </summary>
+    public HashSet<string> StripIds(ProjectSettings project) =>
+        project.DashboardStrip ? StripTables.SelectMany(StripOf).Select(w => w.Id).ToHashSet() : [];
+
+    /// <summary> The ids of the widgets of the dashboard page. </summary>
+    public HashSet<string> PageIds => Widgets.Select(w => w.Id).ToHashSet();
+
+    /// <summary> Every widget a stack writes: the page's, then the cards of the strips that are not on the page. </summary>
+    public List<DashboardWidget> WithStrips(ProjectSettings project)
+    {
+        var strip = StripIds(project);
+        var page = PageIds;
+        return Widgets.Concat(Candidates.Where(w => strip.Contains(w.Id) && !page.Contains(w.Id))).ToList();
+    }
+
     /// <summary> The cards for one table's own screen: its count, money, ratio and status widgets, best first. </summary>
     public IReadOnlyList<DashboardWidget> StripOf(string table) => Candidates
         .Where(w => w.IsCard && w.Kind != DashboardWidgetKind.ChildCount && w.Table.EqualsIgnoreCase(table))

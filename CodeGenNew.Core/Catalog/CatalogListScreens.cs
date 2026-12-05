@@ -1,7 +1,7 @@
 namespace CodeGenNew.Core.Catalog;
 
 /// <summary> Which sorts the catalog box offers: the key order ("Most relevant") and the name, and the catalog number and the manufacturer when the product table has them. </summary>
-public sealed record CatalogListControls(bool Name, bool Code, bool Maker, bool Categories = false, bool Controls = true, bool Page = false, CatalogViewPlan? View = null, CatalogHome? Home = null);
+public sealed record CatalogListControls(bool Name, bool Code, bool Maker, bool Categories = false, bool Controls = true, bool Page = false, CatalogViewPlan? View = null, CatalogHome? Home = null, bool Availability = false);
 
 /// <summary> What <c>FacetListControls</c> adds to the catalog box of a product list: a Sort by choice and a page size of 25 or 50, sent to <c>GET narrow</c> as <c>sort=</c> and <c>pageSize=</c>, and in each facet a search box
 /// and a Show all button, sent to <c>GET facets</c> as <c>facetSearch=Name:text</c> and <c>all=Name</c>.
@@ -21,7 +21,7 @@ public static class CatalogListScreens
     public static readonly string[] Sizes = ["25", "50"];
 
     public static CatalogListControls? For(CatalogShape? shape) =>
-        shape is { Controls: true } ? new CatalogListControls(shape.Title is not null, shape.Code is not null, shape.Maker is not null, shape.Category is not null) : null;
+        shape is { Controls: true } ? new CatalogListControls(shape.Title is not null, shape.Code is not null, shape.Maker is not null, shape.Category is not null, Availability: shape.Availability) : null;
 
     private static string Options(CatalogListControls list, string open, string close) =>
         open + RelevanceCaption + close

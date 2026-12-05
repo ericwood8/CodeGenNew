@@ -203,7 +203,12 @@ export function QuickOrderPage() {
                 <td>{line.number}</td>
                 <td>{line.description}</td>
                 <td>{line.quantity}</td>
+«NOAVAIL
                 <td>{line.available ?? '§QCALL'}</td>
+»NOAVAIL
+«AVAIL
+                <td>{line.availability ?? '§QCALL'}</td>
+»AVAIL
               </tr>
             ))}
           </tbody>

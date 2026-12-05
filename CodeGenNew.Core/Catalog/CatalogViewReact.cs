@@ -36,6 +36,10 @@ public static class CatalogViewReact
             o.Add("import { AddToCartButton } from './AddToCartBar';");
             o.Add($"import {{ rememberQuantity, rememberedQuantity }} from '../{apiFolder}/shoppingCartApi';");
         }
+        if (plan.Picks)
+            o.Add("import { HighlightedPicks } from './HighlightedPicks';");
+        if (plan.PageStrips)
+            o.Add($"import {{ {CatalogHomeExtrasReact.StripsName} }} from './{CatalogHomeExtrasReact.StripsName}';");
         o.Add("");
         o.Add($"type ViewAnswer = {Answer};");
         o.Add("");
@@ -143,6 +147,10 @@ public static class CatalogViewReact
         o.Add("          </ul>");
         o.Add("        </section>");
         o.Add("      )}");
+        if (plan.Picks)
+            o.Add("      <HighlightedPicks />");
+        if (plan.PageStrips)
+            o.Add($"      <{CatalogHomeExtrasReact.StripsName} />");
         o.Add("    </section>");
         o.Add("  );");
         o.Add("}");

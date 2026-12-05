@@ -107,7 +107,12 @@ public static class CartQuickBlazor
                     <td>@line.Number</td>
                     <td>@line.Description</td>
                     <td>@line.Quantity</td>
+«NOAVAIL
                     <td>@(line.Available?.ToString() ?? "§QCALL")</td>
+»NOAVAIL
+«AVAIL
+                    <td>@(line.Availability ?? "§QCALL")</td>
+»AVAIL
                 </tr>
             }
         </tbody>
@@ -163,6 +168,16 @@ public static class CartQuickBlazor
 
     /// <summary> Forgets the list (the tests start empty). </summary>
     public static void Clear() => rows = [];
+
+«PANEL
+    /// <summary> The lines on the list, for the quick order panel of the home page. </summary>
+    public static IReadOnlyList<(int Id, string Number, string Quantity)> Pending() => rows.Select(r => (r.Id, r.Number, r.Quantity)).ToList();
+
+    /// <summary> One more line on the list, from the quick order panel of the home page. </summary>
+    public static void Add(string number, string quantity) => rows.Add(new QuickRow { Id = rows.Count == 0 ? 1 : rows.Max(r => r.Id) + 1, Number = number, Quantity = quantity });
+
+    public static void Remove(int id) => rows = rows.Where(r => r.Id != id).ToList();
+»PANEL
 
     private void Append(IEnumerable<(string Number, string Quantity)> found)
     {

@@ -31,7 +31,7 @@ public sealed record CatalogCategory(TableModel Table, ColumnModel Key, ColumnMo
 public sealed record CatalogPage(ColumnModel? Upc, ColumnModel? Picture, CatalogCategory? Trail, CatalogDocuments? Documents = null);
 
 public sealed record CatalogShape(TableModel Product, ColumnModel Key, TableModel Attributes, ColumnModel AttributeKey, ColumnModel AttributeProduct, ColumnModel AttributeName, ColumnModel AttributeValue,
-    IReadOnlyList<ColumnModel> SearchColumns, ColumnModel? Title, ColumnModel? Code, ColumnModel? Detail, ColumnModel? AttributeNumber, bool FullText, bool Compare = false, bool Controls = false, ColumnModel? Maker = null, CatalogCategory? Category = null, Stock.StockShape? Stock = null, Suggest.SuggestShape? Suggest = null, CatalogPage? Page = null, CatalogHome? Home = null);
+    IReadOnlyList<ColumnModel> SearchColumns, ColumnModel? Title, ColumnModel? Code, ColumnModel? Detail, ColumnModel? AttributeNumber, bool FullText, bool Compare = false, bool Controls = false, ColumnModel? Maker = null, CatalogCategory? Category = null, Stock.StockShape? Stock = null, Suggest.SuggestShape? Suggest = null, CatalogPage? Page = null, CatalogHome? Home = null, bool Availability = false, ColumnModel? Lead = null, ColumnModel? Minimum = null, bool ShowQuantity = false, AvailabilityBranch? Branch = null);
 
 public static class CatalogPlan
 {
@@ -161,12 +161,22 @@ public static class CatalogPlan
             problem = $"FacetTables: {product.TableName} is limited to an owner or a tenant, which the facet routes do not read yet.";
             return null;
         }
+        if (project.AvailabilityBadges && (!project.FacetListControls || (Stock.StockPlan.ForItemTable(product, project, database) is null && CatalogAvailability.LeadColumn(product) is null)))
+        {
+            problem = $"AvailabilityBadges: needs FacetListControls and a product table that is the item table of StockTables or has a {string.Join(", ", CatalogAvailability.LeadColumns)} whole number column ({product.TableName} has neither).";
+            return null;
+        }
+        if (project.AvailabilityBadges && project.AvailabilityBranchColumn is { } switchName && CatalogAvailability.BranchOf(database, project) is null)
+        {
+            problem = $"AvailabilityBranchColumn: needs TenantTable, TenantHostColumn and a true/false column named {switchName} in the tenant table.";
+            return null;
+        }
         var text = product.Columns.Where(c => c.IsStringColumn && !c.IsPrimaryKey && c.CharacterLength is > 0 and <= 400 && !c.IsCredentialColumn).ToList();
         var title = FindText(product, TitleColumns, 0, text) ?? text.FirstOrDefault();
         var code = FindText(product, CodeColumns, 0, text);
         var detail = text.FirstOrDefault(c => c != title && c != code && c.CharacterLength >= 20);
         var maker = Maker(product, project, database, text);
-        return new CatalogShape(product, key, attributes, attributeKey, productColumn, name, value, text.Take(8).ToList(), title, code, detail, number, project.FacetFullText, project.FacetCompare, project.FacetListControls, maker, project.FacetListControls ? Category(product, project, database, key) : null, project.FacetListControls ? Stock.StockPlan.ForItemTable(product, project, database) : null, Suggest.SuggestPlan.For(product, project, database), project.ProductPage ? new CatalogPage(FindText(product, UpcColumns, 0, text), FindText(product, Suggest.SuggestPlan.PictureColumns, 0, text), Category(product, project, database, key), CatalogDocumentPlan.For(product, project, database)) : null, CatalogHomePlan.For(product, project, database, key, project.FacetListControls ? Category(product, project, database, key) : null, maker, text));
+        return new CatalogShape(product, key, attributes, attributeKey, productColumn, name, value, text.Take(8).ToList(), title, code, detail, number, project.FacetFullText, project.FacetCompare, project.FacetListControls, maker, project.FacetListControls ? Category(product, project, database, key) : null, project.FacetListControls ? Stock.StockPlan.ForItemTable(product, project, database) : null, Suggest.SuggestPlan.For(product, project, database), project.ProductPage ? new CatalogPage(FindText(product, UpcColumns, 0, text), FindText(product, Suggest.SuggestPlan.PictureColumns, 0, text), Category(product, project, database, key), CatalogDocumentPlan.For(product, project, database)) : null, CatalogHomePlan.For(product, project, database, key, project.FacetListControls ? Category(product, project, database, key) : null, maker, text), project.AvailabilityBadges, CatalogAvailability.LeadColumn(product), CatalogAvailability.MinimumColumn(product), project.AvailabilityShowQuantity, project.AvailabilityBadges ? CatalogAvailability.BranchOf(database, project) : null);
     }
 
     private static CatalogCategory? Category(TableModel product, ProjectSettings project, DatabaseModel database, ColumnModel productKey)

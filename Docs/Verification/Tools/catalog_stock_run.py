@@ -18,7 +18,8 @@ from live_party_run import TOOLS
 from order_quantity_run import play
 
 NAME = "StockShop"
-SETTINGS = ["FacetTables=ProductAttribute", "StockTables=StockLevel:ItemId:OnHand:Reserved:StockLedger:StockReservation:ReorderLevel", "FacetListControls=true", "AccessMode=Ef"]
+SETTINGS = ["FacetTables=ProductAttribute", "StockTables=StockLevel:ItemId:OnHand:Reserved:StockLedger:StockReservation:ReorderLevel", "FacetListControls=true", "AvailabilityBadges=true", "StorefrontHome=true", "FeaturedColumn=IsFeatured", "HomeStrips=Featured Picks:IsFeatured,Lead Items:IsFeatured", "AccessMode=Ef"]
+QUANTITY = False
 ROUTE = "/api/products"
 
 
@@ -59,6 +60,18 @@ def checks(stack, base):
     check("the chosen name is not listed twice", sum(1 for g in chosen["facets"] if g["name"] == "Stock Indicator") == 1)
     check("a state that does not exist keeps nothing", ids(filter="Stock Indicator:Plenty")[1] == [])
     check("the keyword and the state work together", ids(q="wire c", filter="Stock Indicator:Low stock")[1] == [3])
+    rows = {item["id"]: item for item in client.get(f"{ROUTE}/narrow", params={"pageSize": 200}).json()["items"]}
+    in_stock = ["50 in stock", "5 in stock"] if QUANTITY else ["In stock"] * 2
+    check("a product with stock is in stock, whatever its lead time", [rows[i]["availability"] for i in (1, 3)] == in_stock, rows)
+    check("stock that does not cover the order minimum is not in stock", rows[2]["availability"] == "Call for Availability", rows[2])
+    check("nothing available but a lead time says the days", rows[4]["availability"] == "5 days lead time", rows[4])
+    check("nothing available and no lead time says to call", rows[5]["availability"] == "Call for Availability", rows[5])
+    check("a row has no separate quantity", all(set(item) <= {"id", "title", "code", "detail", "availability"} for item in rows.values()), rows[1])
+    home = client.get(f"{ROUTE}/featured")
+    tiles = {tile["title"]: tile for tile in home.json()["products"]} if home.status_code == 200 else {}
+    named = home.json().get("strips", []) if home.status_code == 200 else []
+    check("the named strips come in order, each with the same sentences", [x["name"] for x in named] == ["Featured Picks", "Lead Items"] and all({t["title"]: t.get("availability") for t in x["products"]} == {"Wire A": in_stock[0], "Wire D": "5 days lead time"} for x in named), named)
+    check("the home strip gives each tile the same sentence", {k: v.get("availability") for k, v in tiles.items()} == {"Wire A": in_stock[0], "Wire D": "5 days lead time"}, home.text[:300])
     return failures
 
 
@@ -69,14 +82,17 @@ def main():
     parser.add_argument("--python", default=sys.executable)
     parser.add_argument("--dir", default=str(Path(tempfile.gettempdir()) / "catalog_stock_run"))
     parser.add_argument("--no-generate", action="store_true")
+    parser.add_argument("--quantity", action="store_true", help="AvailabilityShowQuantity=true: the sentence holds the quantity (50 in stock)")
     args = parser.parse_args()
+    global QUANTITY
+    QUANTITY = args.quantity
     work = Path(args.dir)
     database = work / f"{NAME}.db"
     stacks = [s.strip() for s in args.stack.split(",") if s.strip()]
     schema = (TOOLS / "Schemas" / "catalog_stock.sql").read_text(encoding="utf-8")
     if not args.no_generate:
         command = [sys.executable, str(TOOLS / "new_scratch_project.py"), NAME, "--schema", "catalog_stock", "--stack", ",".join(stacks), "--dir", str(work), "--build-cli"]
-        for setting in SETTINGS:
+        for setting in SETTINGS + (["AvailabilityShowQuantity=true"] if QUANTITY else []):
             command += ["--set", setting]
         result = subprocess.run(command, capture_output=True, text=True)
         print((result.stdout.strip().splitlines() or [""])[-1])

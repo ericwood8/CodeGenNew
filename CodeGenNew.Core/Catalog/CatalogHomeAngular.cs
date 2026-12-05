@@ -13,7 +13,7 @@ public static class CatalogHomeAngular
     public const string HomeClass = "StorefrontHomeComponent";
     public const string ManufacturersClass = "StorefrontManufacturersComponent";
 
-    private static string TileAddress(CatalogHomeView v)
+    internal static string TileAddress(CatalogHomeView v)
     {
         if (v.View is { } view)
         {
@@ -108,20 +108,24 @@ describe('{{{MenuClass}}}', () => {
         var strips = new List<string>();
         if (h.FeaturedCategory is not null)
             strips.Add($"  <section *ngIf=\"answer.categories.length > 0\" aria-label=\"{CatalogHomeView.CategoriesLabel}\"><h2>{CatalogHomeView.CategoriesLabel}</h2><ul class=\"strip\"><li *ngFor=\"let category of answer.categories\"><a [href]=\"'{v.ListAddress}?category=' + category.id\">{{{{ category.name }}}}</a></li></ul></section>");
-        if (h.FeaturedProduct is not null)
-            strips.Add($"  <section *ngIf=\"answer.products.length > 0\" aria-label=\"{CatalogHomeView.FeaturedLabel}\"><h2>{CatalogHomeView.FeaturedLabel}</h2><ul class=\"strip\"><li *ngFor=\"let tile of answer.products\"><ng-container *ngIf=\"safeLink(tile.picture)\"><img [src]=\"safeLink(tile.picture)\" [alt]=\"tile.title ?? ''\" width=\"64\" /></ng-container><a [href]=\"address(tile)\">{{{{ tile.title ?? tile.code }}}}</a><span *ngIf=\"tile.maker\"> {{{{ tile.maker }}}}</span></li></ul></section>");
-        if (h.Popular is not null)
-            strips.Add($"  <section *ngIf=\"answer.popular.length > 0\" aria-label=\"{CatalogHomeView.PopularLabel}\"><h2>{CatalogHomeView.PopularLabel}</h2><ul class=\"strip\"><li *ngFor=\"let tile of answer.popular\"><ng-container *ngIf=\"safeLink(tile.picture)\"><img [src]=\"safeLink(tile.picture)\" [alt]=\"tile.title ?? ''\" width=\"64\" /></ng-container><a [href]=\"address(tile)\">{{{{ tile.title ?? tile.code }}}}</a><span *ngIf=\"tile.maker\"> {{{{ tile.maker }}}}</span></li></ul></section>");
-        string manufacturers = v.Manufacturers ? $"  <p><a href=\"/{CatalogHomeView.ManufacturersPath}\">{CatalogHomeView.ManufacturersLabel}</a></p>\n" : "";
-        return Header(HomeClass, HomeStem, "", service, file, servicesPath) + $$$"""
-type Featured = {{{CatalogHomeView.FeaturedAnswer}}};
-type Tile = {{{CatalogHomeView.Tile}}};
-
+        if (h.HasNamed)
+            strips.Add("  <section *ngFor=\"let strip of answer.strips\" [attr.aria-label]=\"strip.name\"><h2>{{ strip.name }}</h2><ul class=\"strip\"><li *ngFor=\"let tile of strip.products\"><ng-container *ngIf=\"safeLink(tile.picture)\"><img [src]=\"safeLink(tile.picture)\" [alt]=\"tile.title ?? ''\" width=\"64\" /></ng-container><a [href]=\"address(tile)\">{{ tile.title ?? tile.code }}</a><span *ngIf=\"tile.maker\"> {{ tile.maker }}</span>" + (v.Availability ? "<span *ngIf=\"tile.availability\"> ({{ tile.availability }})</span>" : "") + "</li></ul></section>");
+        if (h.FeaturedProduct is not null && !h.HasNamed)
+            strips.Add($"  <section *ngIf=\"answer.products.length > 0\" aria-label=\"{CatalogHomeView.FeaturedLabel}\"><h2>{CatalogHomeView.FeaturedLabel}</h2><ul class=\"strip\"><li *ngFor=\"let tile of answer.products\"><ng-container *ngIf=\"safeLink(tile.picture)\"><img [src]=\"safeLink(tile.picture)\" [alt]=\"tile.title ?? ''\" width=\"64\" /></ng-container><a [href]=\"address(tile)\">{{{{ tile.title ?? tile.code }}}}</a><span *ngIf=\"tile.maker\"> {{{{ tile.maker }}}}</span>{(v.Availability ? "<span *ngIf=\"tile.availability\"> ({{ tile.availability }})</span>" : "")}</li></ul></section>");
+        if (h.Popular is not null && !h.HasNamed)
+            strips.Add($"  <section *ngIf=\"answer.popular.length > 0\" aria-label=\"{CatalogHomeView.PopularLabel}\"><h2>{CatalogHomeView.PopularLabel}</h2><ul class=\"strip\"><li *ngFor=\"let tile of answer.popular\"><ng-container *ngIf=\"safeLink(tile.picture)\"><img [src]=\"safeLink(tile.picture)\" [alt]=\"tile.title ?? ''\" width=\"64\" /></ng-container><a [href]=\"address(tile)\">{{{{ tile.title ?? tile.code }}}}</a><span *ngIf=\"tile.maker\"> {{{{ tile.maker }}}}</span>{(v.Availability ? "<span *ngIf=\"tile.availability\"> ({{ tile.availability }})</span>" : "")}</li></ul></section>");
+        if (v.Carousel)
+            strips = strips.Select(strip => CatalogHomeExtrasAngular.Carousel(strip, CatalogHomeExtrasAngular.LabelOf(strip))).ToList();
+        string manufacturers = (v.QuickPanel ? $"  <app-{CatalogHomeExtrasAngular.PanelStem}></app-{CatalogHomeExtrasAngular.PanelStem}>\n" : "") + (v.Manufacturers ? $"  <p><a href=\"/{CatalogHomeView.ManufacturersPath}\">{CatalogHomeView.ManufacturersLabel}</a></p>\n" : "");
+        return Header(HomeClass, HomeStem, v.QuickPanel ? CatalogHomeExtrasAngular.Import(CatalogHomeExtrasAngular.PanelClass, CatalogHomeExtrasAngular.PanelStem) + "\n" : "", service, file, servicesPath) + $$$"""
+type Featured = {{{CatalogHomeView.FeaturedOf(v.Availability, h.HasNamed)}}};
+type Tile = {{{CatalogHomeView.TileOf(v.Availability)}}};
+{{{(v.Carousel ? CatalogHomeExtrasAngular.WindowLine : "")}}}
 @Component({
   selector: 'app-{{{HomeStem}}}',
   changeDetection: ChangeDetectionStrategy.Default,   // plain properties change inside subscribe callbacks
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule{{{(v.QuickPanel ? ", " + CatalogHomeExtrasAngular.PanelClass : "")}}}],
   template: `
 <section aria-label="{{{CatalogHomeView.HomeLabel}}}">
   <h1>{{{CatalogHomeView.HomeLabel}}}</h1>
@@ -151,7 +155,7 @@ export class {{{HomeClass}}} implements OnInit {
   address(tile: Tile): string {
     return {{{TileAddress(v)}}};
   }
-}
+{{{(v.Carousel ? CatalogHomeExtrasAngular.CarouselMembers : "")}}}}
 
 """;
     }
@@ -162,34 +166,34 @@ export class {{{HomeClass}}} implements OnInit {
         var checks = new List<string>();
         if (h.FeaturedCategory is not null)
             checks.Add($"    expect(root.querySelector('a[href=\"{v.ListAddress}?category=2\"]')).not.toBeNull();");
-        if (h.FeaturedProduct is not null)
-            checks.Add($"    expect(root.querySelector('[aria-label=\"{CatalogHomeView.FeaturedLabel}\"]')!.textContent).toContain('Romex 12-2');");
-        if (h.Popular is not null)
+        if (h.FeaturedProduct is not null || h.HasNamed)
+            checks.Add($"    expect(root.querySelector('[aria-label=\"{v.FirstStripLabel}\"]')!.textContent).toContain('Romex 12-2');");
+        if (h.Popular is not null && !h.HasNamed)
             checks.Add($"    expect(root.querySelector('[aria-label=\"{CatalogHomeView.PopularLabel}\"]')!.textContent).toContain('EMT 3/4');");
         string address = v.View is { ByNumber: true } view ? $"/{view.Route}/{CatalogViewPlan.Segment}/Southwire/NM-B-12%2F2" : v.View is { } plain ? $"/{plain.Route}/{CatalogViewPlan.Segment}/2" : $"{v.ListAddress}?find=NM-B-12%2F2";
-        if (h.FeaturedProduct is not null)
+        if (h.FeaturedProduct is not null || h.HasNamed)
             checks.Add($"    expect(root.querySelector('a[href=\"{address}\"]')).not.toBeNull();");
         return $$$"""
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';{{{(v.QuickPanel ? "\nimport { provideRouter } from '@angular/router';" : "")}}}
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { {{{HomeClass}}} } from './{{{HomeStem}}}.component';
 
 describe('{{{HomeClass}}}', () => {
   it('shows the strips and links each tile to its product', async () => {
-    await TestBed.configureTestingModule({ imports: [{{{HomeClass}}}], providers: [provideHttpClient(), provideHttpClientTesting()] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [{{{HomeClass}}}], providers: [provideHttpClient(), provideHttpClientTesting(){{{(v.QuickPanel ? ", provideRouter([])" : "")}}}] }).compileComponents();
     const fixture = TestBed.createComponent({{{HomeClass}}});
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    http.expectOne((r) => r.url.endsWith('/{{{CatalogHomeWords.FeaturedRoute}}}')).flush({{{CatalogHomeView.TestFeatured}}});
+    http.expectOne((r) => r.url.endsWith('/{{{CatalogHomeWords.FeaturedRoute}}}')).flush({{{v.TestFeaturedOf()}}});
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
 {{{string.Join("\n", checks)}}}
   });
 
   it('says so when the home cannot be read', async () => {
-    await TestBed.configureTestingModule({ imports: [{{{HomeClass}}}], providers: [provideHttpClient(), provideHttpClientTesting()] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [{{{HomeClass}}}], providers: [provideHttpClient(), provideHttpClientTesting(){{{(v.QuickPanel ? ", provideRouter([])" : "")}}}] }).compileComponents();
     const fixture = TestBed.createComponent({{{HomeClass}}});
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();

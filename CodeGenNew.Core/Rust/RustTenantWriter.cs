@@ -46,6 +46,8 @@ public static class RustTenantWriter
 
         if (host is not null)
             o.Append(FillAll(HostLookup, ("§HOST_SQL", Raw($"SELECT {Q(key)} FROM {tenants} WHERE LOWER({Q(host)}) = {di.Placeholder(1)}")), ("§HOST_TYPE", TenantWords.HostType), ("§HOST_TEXT", TenantWords.Host)));
+        if (host is not null && Catalog.CatalogAvailability.BranchOf(database, project) is { } branch)
+            o.Append("\nconst BRANCH_SWITCH: &str = " + Raw($"SELECT {Q(branch.Switch)} FROM {tenants} WHERE {Q(key)} = {di.Placeholder(1)}") + ";\n\n/// Whether the branch the host name names shows the availability sentence: its tenant row has the switch on. A host that names no branch shows it.\npub async fn availability_on(pool: &Pool, headers: &HeaderMap) -> ApiResult<bool> {\n    let Some(branch) = host_tenant(pool, headers.get(header::HOST).and_then(|value| value.to_str().ok())).await? else {\n        return Ok(true);\n    };\n    let shown = sqlx::query_scalar::<_, Option<bool>>(BRANCH_SWITCH).bind(branch).fetch_optional(pool).await?;\n    Ok(shown.flatten() != Some(false))\n}\n");
         string hostArg = host is null ? "_host" : "host";
 
         if (active is null)

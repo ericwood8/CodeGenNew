@@ -27,6 +27,27 @@
 <#= CatalogHomeBlazor.HomeTest(v, ns) #>
 <#
         }
+        if (v.Picks)
+        {
+#>
+@@@FILE <#= CatalogHomeExtrasBlazor.PicksClass #>Tests.cs@@@
+<#= CatalogHomeExtrasBlazor.PicksTest(v, ns) #>
+<#
+        }
+        if (v.PageStrips)
+        {
+#>
+@@@FILE <#= CatalogHomeExtrasBlazor.StripsClass #>Tests.cs@@@
+<#= CatalogHomeExtrasBlazor.StripsTest(v, ns) #>
+<#
+        }
+        if (v.QuickPanel)
+        {
+#>
+@@@FILE <#= CatalogHomeExtrasBlazor.PanelClass #>Tests.cs@@@
+<#= CatalogHomeExtrasBlazor.PanelTest(ns, v) #>
+<#
+        }
         if (v.Manufacturers)
         {
 #>

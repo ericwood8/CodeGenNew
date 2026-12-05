@@ -20,7 +20,7 @@ public static class CartBlazorCode
         foreach (var (name, keep) in new[]
         {
             ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("ORDERS", plan.HasOrders), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
-            ("VISITORS", plan.HasVisitors), ("NOCUSTOM", !plan.HasCustom), ("CUSTOM", plan.HasCustom), ("NONOTE", !plan.HasNote), ("NOTE", plan.HasNote), ("ACTIONS", plan.HasActions), ("SAVE", plan.HasSave), ("EXCEL", plan.HasExcel),
+            ("VISITORS", plan.HasVisitors), ("NOCUSTOM", !plan.HasCustom), ("CUSTOM", plan.HasCustom), ("NONOTE", !plan.HasNote), ("NOTE", plan.HasNote), ("PICKS", plan.HasPicks), ("STRIPS", plan.HasPageStrips), ("COMPONENTS", plan.HasPicks || plan.HasPageStrips), ("PANEL", plan.HasPanel),("NOAVAIL", !plan.HasAvailability), ("AVAIL", plan.HasAvailability), ("ACTIONS", plan.HasActions), ("SAVE", plan.HasSave), ("EXCEL", plan.HasExcel),
         })
             text = Block(text, name, keep);
         return TemplateText.FillAll(text, [
@@ -34,7 +34,7 @@ public static class CartBlazorCode
             ("§COUNTLINES", CartScreens.CountLines), ("§COUNTQUANTITY", CartScreens.CountQuantity), ("§CARTPATH", CartScreens.Path), ("§COUNTKEY", CartScreens.CountKey), ("§HEADERCART", CartScreens.HeaderCart)]);
     }
 
-    public static string Client(CartScreenPlan plan, string ns) => Fill(ClientText.Replace("§CHOICERECORD", plan.HasChoiceTypes ? "public record ShoppingChoice(int Product, string Number, string Description, string? Manufacturer);\n\n" : "").Replace("§CHOICEFIELD", plan.HasChoiceTypes ? ", List<ShoppingChoice>? Choices = null" : "").Replace("§NOTEFIELD", plan.HasNote ? ", string? Note = null" : ""), plan, ns);
+    public static string Client(CartScreenPlan plan, string ns) => Fill(ClientText.Replace("§CHOICERECORD", plan.HasChoiceTypes ? "public record ShoppingChoice(int Product, string Number, string Description, string? Manufacturer);\n\n" : "").Replace("§CHOICEFIELD", plan.HasChoiceTypes ? ", List<ShoppingChoice>? Choices = null" : "").Replace("§NOTEFIELD", (plan.HasNote ? ", string? Note = null" : "") + (plan.HasAvailability ? ", string? Availability = null" : "")), plan, ns);
 
     public static string Page(CartScreenPlan plan, string ns) => Fill(PageText.Replace("line.Product", plan.HasCustom ? "line.Product!.Value" : "line.Product").Replace("line.Product!.Value ?? -(", "line.Product ?? -(").Replace("§LINES", (plan.HasActions ? "Sorted(" : "") + (plan.HasCustom ? "cart.Lines.Where(l => l.Product is not null)" : "cart.Lines") + (plan.HasActions ? ")" : "")).Replace("§NOTELINES", plan.HasCustom ? "next.Lines.Where(l => l.Product is not null)" : "next.Lines").Replace("§NOTEKEY", plan.HasCustom ? "held.Product!.Value" : "held.Product"), plan, ns);
 
@@ -453,6 +453,9 @@ public class ShoppingCartClient(HttpClient http)
     private const string PageText = """"
 @page "/shopping-cart"
 @using §NS.Services
+«COMPONENTS
+@using §NS.Components
+»COMPONENTS
 @inject ShoppingCartClient Client
 «VISITORS
 @inject Microsoft.JSInterop.IJSRuntime Js
@@ -526,7 +529,12 @@ public class ShoppingCartClient(HttpClient http)
 »UNITS
                         <td>@line.UnitPrice.ToString("N2")</td>
                         <td>@line.LineTotal.ToString("N2")</td>
+«NOAVAIL
                         <td>@line.Available</td>
+»NOAVAIL
+«AVAIL
+                        <td>@line.Availability</td>
+»AVAIL
 «NOTE
                         <td>
                             <input type="text" aria-label="§NOTEWORD @line.Number" value="@(notes.GetValueOrDefault(line.Product) ?? string.Empty)" @onchange="e => notes[line.Product] = e.Value?.ToString() ?? string.Empty" />
@@ -631,6 +639,12 @@ public class ShoppingCartClient(HttpClient http)
     <button type="button" class="checkout" disabled="@(cart.Lines.Count == 0)" @onclick="CheckoutAsync">§CHECKOUT</button>
 »ORDERS
 }
+«PICKS
+<HighlightedPicks />
+»PICKS
+«STRIPS
+<PageStrips />
+»STRIPS
 
 @code {
     private string search = "", number = "", text = "", message = "";

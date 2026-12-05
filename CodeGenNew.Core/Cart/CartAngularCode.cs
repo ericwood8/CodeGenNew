@@ -22,7 +22,7 @@ public static class CartAngularCode
         foreach (var (name, keep) in new[]
         {
             ("NOEXCEL", !plan.HasExcel), ("NOACTIONS", !plan.HasActions), ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("NOVISITORS", !plan.HasVisitors), ("ORDERS", plan.HasOrders), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
-            ("VISITORS", plan.HasVisitors), ("NOCUSTOM", !plan.HasCustom), ("CUSTOM", plan.HasCustom), ("NONOTE", !plan.HasNote), ("NOTE", plan.HasNote), ("ACTIONS", plan.HasActions), ("SAVE", plan.HasSave), ("EXCEL", plan.HasExcel),
+            ("VISITORS", plan.HasVisitors), ("NOCUSTOM", !plan.HasCustom), ("CUSTOM", plan.HasCustom), ("NONOTE", !plan.HasNote), ("NOTE", plan.HasNote), ("PICKS", plan.HasPicks), ("NOAVAIL", !plan.HasAvailability), ("AVAIL", plan.HasAvailability), ("ACTIONS", plan.HasActions), ("SAVE", plan.HasSave), ("EXCEL", plan.HasExcel),
         })
             text = Block(text, name, keep);
         return TemplateText.FillAll(text, [
@@ -106,9 +106,9 @@ describe('CartBadgeComponent', () => {
 });
 """;
 
-    public static string Component(CartScreenPlan plan, string servicesPath) => Fill(ComponentText.Replace("§CARTLINEIMPORT", plan.HasCustom || plan.HasActions ? "import { CartLine } from '§SERVICES/shopping-cart.service';\n" : "").Replace("§SHOWNLINES", plan.HasActions ? "this.shownLines" : "this.cart!.lines"), plan, ("§SERVICES", servicesPath));
+    public static string Component(CartScreenPlan plan, string servicesPath) => Fill(ComponentText.Replace("§CARTLINEIMPORT", plan.HasCustom || plan.HasActions ? "import { CartLine } from '§SERVICES/shopping-cart.service';\n" : "").Replace("§SHOWNLINES", plan.HasActions ? "this.shownLines" : "this.cart!.lines").Replace("§PICKSIMPORT", (plan.HasPicks ? Catalog.CatalogHomeExtrasAngular.Import(Catalog.CatalogHomeExtrasAngular.PicksClass, Catalog.CatalogHomeExtrasAngular.PicksStem) + "\n" : "") + (plan.HasPageStrips ? Catalog.CatalogHomeExtrasAngular.Import(Catalog.CatalogHomeExtrasAngular.StripsClass, Catalog.CatalogHomeExtrasAngular.StripsStem) + "\n" : "")).Replace("§PICKSCOMPONENT", (plan.HasPicks ? ", " + Catalog.CatalogHomeExtrasAngular.PicksClass : "") + (plan.HasPageStrips ? ", " + Catalog.CatalogHomeExtrasAngular.StripsClass : "")), plan, ("§SERVICES", servicesPath));
 
-    public static string Html(CartScreenPlan plan) => Fill(HtmlText.Replace("§SHOWN", plan.HasActions ? "shownLines" : "cart.lines"), plan);
+    public static string Html(CartScreenPlan plan) => Fill(HtmlText.Replace("§SHOWN", plan.HasActions ? "shownLines" : "cart.lines"), plan) + (plan.HasPicks ? $"<app-{Catalog.CatalogHomeExtrasAngular.PicksStem}></app-{Catalog.CatalogHomeExtrasAngular.PicksStem}>\n" : "") + (plan.HasPageStrips ? $"<app-{Catalog.CatalogHomeExtrasAngular.StripsStem}></app-{Catalog.CatalogHomeExtrasAngular.StripsStem}>\n" : "");
 
     public static string Bar(CartScreenPlan plan, string servicesPath) => Fill(BarText, plan, ("§SERVICES", servicesPath));
 
@@ -226,6 +226,9 @@ export interface CartLine {
   unitPrice: number;
   lineTotal: number;
   available: number | null;
+«AVAIL
+  availability?: string | null;
+»AVAIL
 «NOTE
   note?: string | null;
 »NOTE
@@ -449,7 +452,7 @@ import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
-§CARTLINEIMPORT«NOVISITORS
+§PICKSIMPORT§CARTLINEIMPORT«NOVISITORS
 import { Cart, CartChoices, CartResult, CartUnmatched, ShoppingCartService, cartProblem, rememberCustomer, rememberedCustomer } from '§SERVICES/shopping-cart.service';
 »NOVISITORS
 «VISITORS
@@ -460,7 +463,7 @@ import { Cart, CartChoices, CartResult, CartUnmatched, ShoppingCartService, cart
   selector: 'app-shopping-cart',
   changeDetection: ChangeDetectionStrategy.Default,   // plain properties change inside subscribe callbacks
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule§PICKSCOMPONENT],
   templateUrl: './shopping-cart.component.html',
   styles: ':host { display: block; padding: 0 24px 24px; }'
 })
@@ -740,7 +743,12 @@ export class ShoppingCartComponent implements OnInit {
 »UNITS
         <td>{{ line.unitPrice | number: '1.2-2' }}</td>
         <td>{{ line.lineTotal | number: '1.2-2' }}</td>
+«NOAVAIL
         <td>{{ line.available }}</td>
+»NOAVAIL
+«AVAIL
+        <td>{{ line.availability }}</td>
+»AVAIL
 «NOTE
         <td>
           <input type="text" [attr.aria-label]="'§NOTEWORD ' + line.number" [(ngModel)]="notes[line.product]" />

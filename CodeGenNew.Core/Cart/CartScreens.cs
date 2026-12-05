@@ -16,10 +16,22 @@ public sealed record CartScreenPlan(CartShape Shape, string Route, string BuyerR
     public bool HasVisitors { get; init; }
     /// <summary> <c>QuickOrderPage</c>: the quick order page is generated. </summary>
     public bool HasQuickPage { get; init; }
+    /// <summary> <c>HomeQuickOrder</c>: the quick order page lets the home page's panel add to its list. </summary>
+    public bool HasPanel { get; init; }
     /// <summary> <c>QuickOrderCustomLines</c>: a cart line may have no product. </summary>
     public bool HasCustom => Shape.Custom is not null;
     /// <summary> <c>CartItemNoteColumn</c>: a cart line has a note the buyer writes. </summary>
     public bool HasNote => Shape.Note is not null;
+    /// <summary> <c>AvailabilityBadges</c>: a cart line has the availability sentence of the catalog. </summary>
+    public bool HasAvailability => Shape.Availability;
+    /// <summary> <c>HighlightedPicks</c>: the cart page has a strip of the featured products. </summary>
+    public bool HasPicks => Shape.Picks;
+
+    /// <summary> <c>PageStrips</c>: the cart page ends with the named strips of the home. </summary>
+    public bool HasPageStrips => Shape.PageStrips;
+
+    /// <summary> <c>HomeCarousel</c>: the Highlighted Picks show a few products at a time. </summary>
+    public bool HasCarousel => Shape.Carousel;
     /// <summary> The answer of a quick order may carry candidates (<c>QuickOrderChoices</c>), which the quick order page shows. </summary>
     public bool HasChoiceTypes { get; init; }
     /// <summary> <c>CartLineActions</c>: Remove All, the cart count, the product sort and the notice with View Cart. </summary>
@@ -107,7 +119,7 @@ public static class CartScreens
     /// <summary> The plan of the cart screen; null when the project has no cart or the cart cannot be served. </summary>
     public static CartScreenPlan? For(DatabaseModel database, ProjectSettings project) =>
         CartPlan.For(database, project) is { } shape
-            ? new CartScreenPlan(shape, ApiRequests.Route(shape.Cart), ApiRequests.Route(shape.BuyerTable), CustomerWord(shape)) { HasVisitors = project.WantsVisitorShop && shape.Session is not null, HasQuickPage = project.QuickOrderPage, HasActions = project.CartLineActions, HasSave = project.CartSaveForLater && shape.Lists is not null, HasExcel = project.QuickOrderExcel, UploadBytes = project.QuickOrderUploadBytes, HasChoiceTypes = project.QuickOrderChoices || project.QuickOrderPage }
+            ? new CartScreenPlan(shape, ApiRequests.Route(shape.Cart), ApiRequests.Route(shape.BuyerTable), CustomerWord(shape)) { HasVisitors = project.WantsVisitorShop && shape.Session is not null, HasQuickPage = project.QuickOrderPage, HasPanel = project.HomeQuickOrder, HasActions = project.CartLineActions, HasSave = project.CartSaveForLater && shape.Lists is not null, HasExcel = project.QuickOrderExcel, UploadBytes = project.QuickOrderUploadBytes, HasChoiceTypes = project.QuickOrderChoices || project.QuickOrderPage }
             : null;
 
     /// <summary> Whether the app header shows the cart link with its count: a cart with <c>CartLineActions</c>. Needs the database of the run (<see cref="Remember"/>). </summary>

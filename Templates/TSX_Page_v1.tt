@@ -53,8 +53,7 @@
     }
     else if (keyColumn is null || keyType is null)
     {
-        Error($"TSX_Page needs a table with a single int, uniqueidentifier or text primary key (the routes take the id as {{id:int}}, {{id:guid}} or {{id}}), but [{Model.SchemaName}].[{Model.TableName}] has "
-              + (Model.PrimaryKeyColumns.Count == 0 ? "none." : Model.PrimaryKeyColumns.Count > 1 ? "a composite primary key." : $"a {keyColumn.SqlTypeDeclaration} primary key."));
+        Error(KeyProblem.Text("TSX_Page", Model, keyColumn, KeyProblem.Reader.Routes));
     }
     else
     {

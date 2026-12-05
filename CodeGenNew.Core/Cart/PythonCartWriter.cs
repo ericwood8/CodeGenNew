@@ -142,6 +142,8 @@ public static class PythonCartWriter
             L($"from app.routes.{orderLine!.Module} import fill_snapshot");
         if (priceTable is not null)
             L($"from app.routes.{priceTable.Module} import find_price");
+        if (s.Availability)
+            L($"from app.routes.{product.Module} import catalog_availability");
         if (holds is not null)
             L($"from app.routes.{ledgerTable!.Module} import {(s.Settles ? "close_hold, expire_holds" : "expire_holds")}");
         L("from app.support import ApiError");
@@ -579,6 +581,8 @@ public static class PythonCartWriter
         L($"    lines = session.scalars(select({item.Class}).where({item.Class}.{I(s.ItemCart)} == cart.{C(s.Key)}).order_by({item.Class}.{I(s.ItemKey)})).all()");
         L(custom is null ? $"    ids = [line.{I(s.ItemProduct)} for line in lines]" : $"    ids = [line.{I(s.ItemProduct)} for line in lines if line.{I(s.ItemProduct)} is not None]");
         L($"    products = {{row.{P(s.ProductKey)}: row for row in session.scalars(select({product.Class}).where({product.Class}.{P(s.ProductKey)}.in_(ids)))}}");
+        if (s.Availability)
+            L("    sentences = catalog_availability(session, ids)");
         if (s.Stock is { } stock)
         {
             if (stock.Place is null)
@@ -607,7 +611,7 @@ public static class PythonCartWriter
         }
         L($"        row = products.get(line.{I(s.ItemProduct)})");
         L($"        views.append({{\"product\": line.{I(s.ItemProduct)}, \"number\": (\"\" if row is None else {number}), \"description\": (\"\" if row is None else {description}),");
-        L($"                      \"quantity\": quantity, \"unitPrice\": price, \"lineTotal\": quantity * price, \"available\": {(s.Stock is null ? "None" : $"stock.get(line.{I(s.ItemProduct)})")}{UnitView()}{(custom is null ? "" : ", \"custom\": None")}{(s.Note is null ? "" : $", \"note\": line.{I(s.Note)}")}}})");
+        L($"                      \"quantity\": quantity, \"unitPrice\": price, \"lineTotal\": quantity * price, \"available\": {(s.Stock is null ? "None" : $"stock.get(line.{I(s.ItemProduct)})")}{UnitView()}{(custom is null ? "" : ", \"custom\": None")}{(s.Note is null ? "" : $", \"note\": line.{I(s.Note)}")}{(s.Availability ? $", \"availability\": sentences.get(line.{I(s.ItemProduct)})" : "")}}})");
         L($"    return {{\"id\": cart.{C(s.Key)}, \"customer\": cart.{C(s.Buyer)}, \"status\": (cart.{C(s.Status)} or \"\").strip(), \"currency\": {(s.Currency is null ? "None" : $"(cart.{C(s.Currency)} or \"\").strip()")},");
         L("            \"total\": sum((line[\"lineTotal\"] for line in views), Decimal(0)), \"lines\": views}");
         L();
