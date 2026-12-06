@@ -13,7 +13,9 @@
     {
 #>
 @@@FILE Components/<#= QuoteRequestScreens.BlazorClass #>.razor@@@
-<#= QuoteRequestScreens.BlazorComponent(plan.Path) #>
+<#= QuoteRequestScreens.BlazorComponent(plan.Path, plan.Bot, plan.SiteKey) #>
+@@@FILE Pages/<#= QuoteRequestScreens.BlazorPage #>.razor@@@
+<#= QuoteRequestScreens.BlazorPageText(BlazorNames.Namespace(Project)) #>
 <#
     }
 #>

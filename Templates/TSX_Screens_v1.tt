@@ -104,7 +104,16 @@
         if (screens.Any(HasBar))
             Line($"import {{ AddToCartBar }} from './{pagesFolder}/AddToCartBar';");
     }
+    bool contacting = ContactPlan.For(Database, Project) is not null;   // BranchTables, SupportMessageTable: the Contact Us page
+    bool applying = AccessRequestPlan.For(Database, Project) is not null;   // AccessRequestTables: the Request Access page
+    bool quoting = CodeGenNew.Core.Quoting.QuoteRequestPlan.For(Project) is not null;   // QuoteRequestTable: the page a link to a product's quote request opens (no menu entry)
     bool tracking = OrderTrackPlan.For(Database, Project) is not null;   // OrderTrackEmail: the guest Track Order page
+    if (contacting)
+        Line($"import {{ {ContactScreens.ReactPageName} }} from './{pagesFolder}/{ContactScreens.ReactPageName}';");
+    if (applying)
+        Line($"import {{ {AccessRequestScreens.ReactPageName} }} from './{pagesFolder}/{AccessRequestScreens.ReactPageName}';");
+    if (quoting)
+        Line($"import {{ {CodeGenNew.Core.Quoting.QuoteRequestScreens.ReactPageName} }} from './{pagesFolder}/{CodeGenNew.Core.Quoting.QuoteRequestScreens.ReactPageName}';");
     if (tracking)
         Line($"import {{ {OrderTrackScreens.ReactPageName} }} from './{pagesFolder}/{OrderTrackScreens.ReactPageName}';");
     Line();
@@ -130,6 +139,10 @@
         Line($"  {{ path: '{CartScreens.Path}', label: '{CartScreens.Title}', element: <ShoppingCartPage /> }},");
     if (cart is { HasQuickPage: true })
         Line($"  {{ path: '{CartScreens.QuickPath}', label: '{CartScreens.QuickTitle}', element: <QuickOrderPage /> }},");
+    if (contacting)
+        Line($"  {{ path: '{ContactScreens.Path}', label: '{ContactScreens.Title}', element: <{ContactScreens.ReactPageName} /> }},");
+    if (applying)
+        Line($"  {{ path: '{AccessRequestScreens.Path}', label: '{AccessRequestScreens.Title}', element: <{AccessRequestScreens.ReactPageName} /> }},");
     if (tracking)
         Line($"  {{ path: '{OrderTrackScreens.Path}', label: '{OrderTrackScreens.Title}', element: <{OrderTrackScreens.ReactPageName} /> }},");
     foreach (var t in screens)
@@ -168,7 +181,7 @@
     Line($"  {{ path: '{AboutScreens.Route}', label: '{AboutScreens.Title}', element: <AboutPage /> }},");
     Line("];");
     // ManufacturerNumberTables: <screen>/by/<manufacturer code>/<catalog number> opens the screen on that product; the shell routes these without a menu entry
-    if (Project.ManufacturerNumberTables.Length > 0 || viewPlans.Count > 0)
+    if (Project.ManufacturerNumberTables.Length > 0 || viewPlans.Count > 0 || quoting)
     {
         Line();
         Line("export const addressRoutes: { path: string; element: ReactNode; roles?: readonly string[] }[] = [");
@@ -176,6 +189,8 @@
             Line($"  {{ path: '{ScreenNames.Route(t.TableName)}/{ManufacturerNumberScreens.AddressSegment}/:manufacturer/*', element: {(Replaced(t) ? ODataElement(t) : Element(t))}{RolesOf(t)} }},");
         foreach (var view in viewPlans)
             Line($"  {{ path: '{view.Route}/{CatalogViewPlan.Segment}/{(view.ByNumber ? ":manufacturer/*" : ":id")}', element: <{CatalogViewReact.PageName(view)} />{RolesOf(view.Table)} }},");
+        if (quoting)
+            Line($"  {{ path: '{CodeGenNew.Core.Quoting.QuoteRequestScreens.LinkPath}', element: <{CodeGenNew.Core.Quoting.QuoteRequestScreens.ReactPageName} /> }},");
         Line("];");
     }
     Line($"@@@FILE {pagesFolder}/AboutPage.tsx@@@");

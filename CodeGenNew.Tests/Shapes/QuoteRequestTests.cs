@@ -98,6 +98,14 @@ public class QuoteRequestTests
     }
 
     [TestMethod]
+    public void An_inbound_table_with_few_columns_still_has_the_search_its_list_and_tests_read()
+    {
+        var table = Shop().Tables[2];
+        Assert.IsTrue(table.HasSearchApi(Project()));
+        Assert.IsTrue(table.HasSearchApi(Project(form: false)));
+    }
+
+    [TestMethod]
     public void The_templates_are_in_the_plan_only_with_the_setting_and_the_product_page()
     {
         string[] names = ["TSX_QuoteRequest", "TS_QuoteRequest", "BLZ_QuoteRequest", "BLZ_QuoteRequestTest"];

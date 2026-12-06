@@ -111,7 +111,8 @@ public class TableModel
     /// <summary> The same rule for a table with a uniqueidentifier or text key (<see cref="HasKeyedCrudApi"/>); only the stacks listed in <see cref="KeyType.StackHandlesEveryKey"/> use it. </summary>
     public bool HasKeyedSearchApi(ProjectSettings project) => HasKeyedCrudApi(project) && NeedsSearch(project);
 
-    private bool NeedsSearch(ProjectSettings project) => !LookupShape.LooksLikeLookup || project.Screens.Contains(TableName, StringComparer.OrdinalIgnoreCase);
+    /// <summary> A log table (a queue, inbound, ledger or archive table is one too) is a read-only list read a page at a time, so it has a search endpoint even when its few columns look like a lookup table. </summary>
+    private bool NeedsSearch(ProjectSettings project) => !LookupShape.LooksLikeLookup || project.Screens.Contains(TableName, StringComparer.OrdinalIgnoreCase) || LogTablePlan.IsListed(TableName, project);
 
     public PrimaryKeyShape PrimaryKeyShape =>
         PrimaryKeyColumns.Count == 0 ? PrimaryKeyShape.None :

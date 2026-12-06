@@ -54,6 +54,18 @@ import { LoginPage } from './<#= Project.PagesFolder #>/LoginPage';
 <# if (Project.WantsVisitorShop) { #>
 import { ShopPage } from './<#= Project.PagesFolder #>/ShopPage';
 <# } #>
+<# if (Project.AccessRequestTables.Length > 0 && Project.CartTable.Length > 0) { #>
+import { RequestAccessPage } from './<#= Project.PagesFolder #>/RequestAccessPage';
+<# } #>
+<# if (CodeGenNew.Core.Cart.ContactPlan.IsListed(Project)) { #>
+import { ContactPage } from './<#= Project.PagesFolder #>/ContactPage';
+<# } #>
+<# if (Project.PasswordResetTable.Length > 0) { #>
+import { ForgotPasswordPage } from './<#= Project.PagesFolder #>/ForgotPasswordPage';
+<# } #>
+<# if (CodeGenNew.Core.Quoting.QuoteRequestPlan.For(Project) is not null) { #>
+import { RequestQuotePage } from './<#= Project.PagesFolder #>/RequestQuotePage';
+<# } #>
 <# if (Project.OrderTrackEmail.Length > 0 && Project.CartTable.Length > 0) { #>
 import { TrackOrderPage } from './<#= Project.PagesFolder #>/TrackOrderPage';
 <# } #>
@@ -150,6 +162,18 @@ export function App() {
           <Route path="/login" element={<LoginPage />} />
 <# if (Project.WantsVisitorShop) { #>
           <Route path="/shop" element={auth.isLoggedIn ? <Navigate to="/shopping-cart" replace /> : <ShopPage />} />
+<# } #>
+<# if (Project.AccessRequestTables.Length > 0 && Project.CartTable.Length > 0) { #>
+          <Route path="/request-access" element={<RequestAccessPage />} />
+<# } #>
+<# if (CodeGenNew.Core.Cart.ContactPlan.IsListed(Project)) { #>
+          <Route path="/contact" element={<ContactPage />} />
+<# } #>
+<# if (Project.PasswordResetTable.Length > 0) { #>
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+<# } #>
+<# if (CodeGenNew.Core.Quoting.QuoteRequestPlan.For(Project) is not null) { #>
+          <Route path="/request-quote" element={<RequestQuotePage />} />
 <# } #>
 <# if (Project.OrderTrackEmail.Length > 0 && Project.CartTable.Length > 0) { #>
           <Route path="/track-order" element={<TrackOrderPage />} />

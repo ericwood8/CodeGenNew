@@ -52,7 +52,7 @@ public static class RustQuoteWriter
             ("§KEYT", n.Quote.Key.BaseType), ("§LKEYT", n.Line.Key.BaseType),
             ("§RULE_TYPE", Text(QuoteWords.RuleType)), ("§RULE_TITLE", Text(QuoteWords.RuleTitle)),
             ("§W_FROZEN", Text(QuoteWords.Frozen)), ("§W_BYACTION", Text(QuoteWords.StatusByAction)), ("§W_NOTOPEN", Text(QuoteWords.NotOpen)), ("§W_EXPIRED", Text(QuoteWords.Expired)),
-            ("§W_NOLINES", Text(QuoteWords.NoLines)), ("§W_REQUESTCLOSED", Text(QuoteWords.RequestClosed)), ("§W_NOTREVISABLE", Text(QuoteWords.NotRevisable)),
+            ("§W_NOLINES", Text(QuoteWords.NoLines)), ("§W_NOCUSTOMER", Text(QuoteWords.NoCustomer)), ("§W_REQUESTCLOSED", Text(QuoteWords.RequestClosed)), ("§W_NOTREVISABLE", Text(QuoteWords.NotRevisable)),
             ("§DRAFT", QuotePlan.Draft), ("§SUBMITTED", QuotePlan.Submitted), ("§ACCEPTED", QuotePlan.Accepted), ("§REJECTED", QuotePlan.Rejected), ("§EXPIRED", QuotePlan.Expired), ("§SUPERSEDED", QuotePlan.Superseded),
         };
         return TemplateText.FillAll(text.Replace("\r\n", "\n"), [.. more, .. tokens]);
@@ -278,6 +278,7 @@ async fn check_quote_line(pool: &Pool, id: Option<§LKEYT>, quote: Option<§KEYT
         lineBuilder.Append("        builder.push_bind(item);\n");
         lineBuilder.Append("        builder.build().execute(&mut *tx).await?;\n");
 
+        string partyGuard = s.PartyOptional ? "    if head.1.is_none() {\n        return Err(quote_rule(§W_NOCUSTOMER));\n    }\n" : "";
         string valid = s.ValidUntil is null ? "" : $$"""
     if head.3.as_deref().is_some_and(|valid| valid.get(..10).unwrap_or(valid) < today.to_string().as_str()) {
         return Err(quote_rule(§W_EXPIRED));
@@ -323,13 +324,13 @@ async fn accept_quote(State(pool): State<Pool>, Path(id): Path<§KEYT>) -> ApiRe
     let mut tx = pool.begin().await?;
     let mut builder = sqlx::QueryBuilder::<Db>::new(r#"SELECT CAST(§Q_STATUS AS §TXT), CAST(§Q_PARTY AS §BIG), CAST({{(s.Currency is null ? "NULL" : C(s.Currency))}} AS §TXT){{validSelect}}{{requestSelect}} FROM §QUOTE WHERE §Q_KEY = "#);
     builder.push_bind(id);
-    let Some(head) = builder.build_query_as::<(String, i64, Option<String>, Option<String>{{requestType}})>().fetch_optional(&mut *tx).await? else {
+    let Some(head) = builder.build_query_as::<(String, Option<i64>, Option<String>, Option<String>{{requestType}})>().fetch_optional(&mut *tx).await? else {
         return Err(ApiError::NotFound);
     };
     if !matches!(quote_word(&head.0).as_str(), "§DRAFT" | "§SUBMITTED") {
         return Err(quote_rule(§W_NOTOPEN));
     }
-{{valid}}
+{{partyGuard}}{{valid}}
 {{requestCheck}}    let mut builder = sqlx::QueryBuilder::<Db>::new(r#"{{lineSql}}"#);
     builder.push_bind(id);
     builder.push(r#"{{lineOrder}}"#);

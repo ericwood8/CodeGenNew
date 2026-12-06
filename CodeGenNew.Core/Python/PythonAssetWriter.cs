@@ -262,17 +262,22 @@ def add_routes(spec: AssetSpec) -> None:
     @router.get(f"{spec.route}/{{id}}/download")
     def download(id: int, session: Session = Depends(get_session)):
         """Streams the file as a download; 404 for a missing row, and a problem when the store has no file for the row."""
-        row = session.get(spec.row, id)
-        if row is None:
-            raise ApiError(404, "Not found.")
-        key = getattr(row, spec.storage_key)
-        opened = None if key.startswith(UNATTACHED) or not is_safe_key(key) else store.open(key)
-        if opened is None:
-            raise ApiError(404, "File missing", problem_type="§MISSING_TYPE", detail=FILE_MISSING)
-        name = getattr(row, spec.file_name)
-        fallback = "".join(c if c.isascii() and c.isprintable() and c not in '"\\' else "_" for c in name)
-        headers = {"Content-Disposition": f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(name)}", "X-Content-Type-Options": "nosniff"}
-        return StreamingResponse(stream(opened), media_type=getattr(row, spec.mime) or OCTET_STREAM, headers=headers)
+        return send_file(spec, session, id)
+
+
+def send_file(spec: AssetSpec, session: Session, id: int):
+    """The file of a row as a download; 404 for a missing row, and a problem when the store has no file for the row. Also used by the public credit application route."""
+    row = session.get(spec.row, id)
+    if row is None:
+        raise ApiError(404, "Not found.")
+    key = getattr(row, spec.storage_key)
+    opened = None if key.startswith(UNATTACHED) or not is_safe_key(key) else store.open(key)
+    if opened is None:
+        raise ApiError(404, "File missing", problem_type="§MISSING_TYPE", detail=FILE_MISSING)
+    name = getattr(row, spec.file_name)
+    fallback = "".join(c if c.isascii() and c.isprintable() and c not in '"\\' else "_" for c in name)
+    headers = {"Content-Disposition": f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(name)}", "X-Content-Type-Options": "nosniff"}
+    return StreamingResponse(stream(opened), media_type=getattr(row, spec.mime) or OCTET_STREAM, headers=headers)
 
 
 for _spec in SPECS:

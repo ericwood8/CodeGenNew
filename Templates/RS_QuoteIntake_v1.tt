@@ -1,0 +1,22 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Quoting" #>
+<#
+    // ==========================================================================================
+    // Generates: src/routes/quote_request_routes.rs   (whole-database; the output folder is the Rust API's folder; written only for a project with QuoteRequestTable naming a quote table)
+    // Request a Quote: POST quote-request writes a quote with the status requested and its line.
+    // ==========================================================================================
+
+    var problems = QuoteIntakePlan.Problems(Database, Project);
+    if (problems.Count > 0)
+    {
+        Error(string.Join(" | ", problems));
+    }
+    else if (QuoteIntakePlan.For(Database, Project) is { } intake)
+    {
+        Write("@@@FILE src/routes/" + RustQuoteIntake.Module + ".rs@@@\n" + RustQuoteIntake.File(intake, Database, Project));
+    }
+#>

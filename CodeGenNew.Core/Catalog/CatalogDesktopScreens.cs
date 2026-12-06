@@ -4,7 +4,8 @@ namespace CodeGenNew.Core.Catalog;
 /// a Compare button, and in the "Narrow by" menu a Show all and a search for each facet. The Stock Indicator is a facet like the others and needs nothing. The page size is the grid's own, and the address is not shared (a desktop list has none). </summary>
 /// <param name="Cart"> The product table has the add to cart button: the Details flyout then has a quantity box and Add to cart. </param>
 /// <param name="CartService"> The code that makes the cart service of the screen, set by the template that knows its stack. </param>
-public sealed record CatalogDesktopOptions(bool Compare, CatalogListControls? List, bool Suggest, bool Page = false, bool Cart = false, string? CartService = null)
+/// <param name="QuoteService"> The code that makes the Request a Quote service of the screen (<c>QuoteRequestTable</c>), set by the template that knows its stack and set only when the stack has one: the Details flyout then has a Request a Quote button. </param>
+public sealed record CatalogDesktopOptions(bool Compare, CatalogListControls? List, bool Suggest, bool Page = false, bool Cart = false, string? CartService = null, string? QuoteService = null)
 {
     public bool Any => Compare || List is not null || Suggest || Page;
 
@@ -49,6 +50,8 @@ public static class CatalogDesktopScreens
         panel.Children.Add(addToCart);
 
 """;
+
+    private static string QuoteControls(CatalogDesktopOptions o) => o is not { Page: true, QuoteService: { } service } ? "" : Quoting.QuoteRequestDesktop.Controls(service);
 
     private static string Flat(string text) => text.Replace("\r\n", "\n");
 
@@ -227,7 +230,7 @@ public static class CatalogDesktopScreens
             panel.Children.Add(open);
         }
         panel.Children.Add(result);
-{{CartControls(o)}}        flyout.ShowAt((FrameworkElement)sender);
+{{CartControls(o)}}{{QuoteControls(o)}}        flyout.ShowAt((FrameworkElement)sender);
     }
 
 """);

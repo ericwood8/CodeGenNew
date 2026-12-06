@@ -37,7 +37,7 @@ public static class DatabaseShapeDetector
         {
             foreach (var s in TableShapeDetector.Of(table, project))
                 yield return new(table.TableName, s);
-            foreach (var s in new[] { Polymorphic(table, database, project), Quotes(table, database, project), OrderTrack(table, database, project), Requests(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Cart(table, database, project), SavedList(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Shipments(table, database, project), Packing(table, database, project), Lots(table, database, project), Identifiers(table, database, project), PackLevels(table, database, project), Relations(table, database, project), Classifications(table, database, project), Facets(table, database, project), ProductDocuments(table, database, project), PopularLines(table, database, project), FeaturedFlag(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
+            foreach (var s in new[] { Polymorphic(table, database, project), Quotes(table, database, project), OrderTrack(table, database, project), QuoteRequest(table, database, project), Requests(table, database, project), Snapshot(table, database, project), Archive(table, database, project), Party(table, database, project), ManufacturerNumber(table, database, project), OrderRules(table, database, project), Cart(table, database, project), SavedList(table, database, project), Rate(table, database, project), PriceList(table, database, project), BankAccount(table, database, project), Installments(table, database, project), PaymentMeans(table, database, project), Ledger(table, database, project), Stock(table, database, project), Shipments(table, database, project), Packing(table, database, project), Lots(table, database, project), Identifiers(table, database, project), PackLevels(table, database, project), Relations(table, database, project), Classifications(table, database, project), Facets(table, database, project), ProductDocuments(table, database, project), PopularLines(table, database, project), FeaturedFlag(table, database, project), TaxLine(table, database, project), Allowance(table, database, project),
                 Approval(table, database, project), RateDocument(table, database, project), DocumentTotals(table, database, project) })
                 if (s is not null)
                     yield return new(table.TableName, s);
@@ -197,6 +197,16 @@ public static class DatabaseShapeDetector
         var problems = Core.Cart.CartPlan.Problems(database, listed).Where(p => !p.EndsWith("AccessMode=Ef.", StringComparison.Ordinal)).ToList();
         string why = $"{table.TableName} and {table.TableName}Item look like a cart (name the order tables too as CartOrderTable and CartOrderLineTable for checkout and reorder)";
         return new ShapeSuggestion("Shopping cart", "CartTable", table.TableName, problems.Count == 0, problems.Count == 0 ? why : $"{why}, but {problems[0]}");
+    }
+
+    /// <summary> The seller quote table (<c>QuoteTables</c>) that has a text column for an email: a visitor can ask for a quote on the product page, and the request is written as a quote with the status requested and no customer. </summary>
+    private static ShapeSuggestion? QuoteRequest(TableModel table, DatabaseModel database, ProjectSettings project)
+    {
+        if (project.QuoteRequestTable.Length > 0 || !Core.Quoting.QuotePlan.Entries(project).Any(e => !e.Buyer && e.Quote.EqualsIgnoreCase(table.TableName)) || !Core.Quoting.QuoteIntakePlan.HasEmail(table))
+            return null;
+        var problems = Core.Quoting.QuoteRequestPlan.Problems(project.WithOverrides([new("QuoteRequestTable", table.TableName)]), database);
+        string why = $"{table.TableName} has an email column, so a visitor can ask for a quote on the product page: the request is written as a quote with the status requested and no customer (POST quote-request and a Request a Quote form)";
+        return new ShapeSuggestion("Request a Quote", "QuoteRequestTable", table.TableName, problems.Count == 0, problems.Count == 0 ? why : $"{why}, but {problems[0]}");
     }
 
     private static readonly string[] OrderTrackEmailNames = ["Email", "EmailAddress", "BillingEmailAddress", "ContactEmail", "PrimaryEmail"];

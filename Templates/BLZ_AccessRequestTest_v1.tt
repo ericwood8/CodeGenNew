@@ -1,0 +1,19 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Cart" #>
+<#
+    // ==========================================================================================
+    // Generates: RequestAccessTests.cs   (the output folder is the Blazor page test project)   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with AccessRequestTables and BlazorTests.
+    // ==========================================================================================
+    if (AccessRequestPlan.For(Database, Project) is not null)
+    {
+#>
+@@@FILE <#= AccessRequestScreens.BlazorPage #>Tests.cs@@@
+<#= AccessRequestScreens.BlazorTestText(BlazorNames.Namespace(Project), AccessRequestPlan.For(Database, Project)!) #>
+<#
+    }
+#>

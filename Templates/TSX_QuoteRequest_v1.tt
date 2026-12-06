@@ -15,9 +15,13 @@
 @@@FILE src/<#= Project.ApiFolder #>/<#= QuoteRequestScreens.ReactApiName #>.ts@@@
 <#= QuoteRequestScreens.ReactApi(plan.Path) #>
 @@@FILE src/<#= Project.PagesFolder #>/<#= QuoteRequestScreens.ReactName #>.tsx@@@
-<#= QuoteRequestScreens.ReactComponent(Project.ApiFolder) #>
+<#= QuoteRequestScreens.ReactComponent(Project.ApiFolder, plan.Bot, plan.SiteKey) #>
 @@@FILE src/<#= Project.PagesFolder #>/__tests__/<#= QuoteRequestScreens.ReactName #>.test.tsx@@@
-<#= QuoteRequestScreens.ReactTest(Project.ApiFolder) #>
+<#= QuoteRequestScreens.ReactTest(Project.ApiFolder, plan.Bot) #>
+@@@FILE src/<#= Project.PagesFolder #>/<#= QuoteRequestScreens.ReactPageName #>.tsx@@@
+<#= QuoteRequestScreens.ReactPage() #>
+@@@FILE src/<#= Project.PagesFolder #>/__tests__/<#= QuoteRequestScreens.ReactPageName #>.test.tsx@@@
+<#= QuoteRequestScreens.ReactPageTest() #>
 <#
     }
 #>

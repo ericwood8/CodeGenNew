@@ -1,0 +1,21 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Cart" #>
+<#
+    // ==========================================================================================
+    // Generates: the Request Access component and its spec   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with AccessRequestTables.
+    // ==========================================================================================
+    if (AccessRequestPlan.For(Database, Project) is not null)
+    {
+#>
+@@@FILE src/app/<#= Project.ComponentsFolder #>/<#= AccessRequestScreens.AngularStem #>/<#= AccessRequestScreens.AngularStem #>.component.ts@@@
+<#= AccessRequestScreens.AngularComponent(AccessRequestPlan.For(Database, Project)!) #>
+@@@FILE src/app/<#= Project.ComponentsFolder #>/<#= AccessRequestScreens.AngularStem #>/<#= AccessRequestScreens.AngularStem #>.component.spec.ts@@@
+<#= AccessRequestScreens.AngularSpec(AccessRequestPlan.For(Database, Project)!) #>
+<#
+    }
+#>

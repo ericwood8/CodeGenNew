@@ -1,0 +1,33 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Quoting" #>
+<#
+    // ==========================================================================================
+    // PROJECT SETTINGS - the lines to change to use this template in your own project (namespaces, names).
+    // Everything below this block describes and implements the template itself.
+    // ==========================================================================================
+    string contextType = "MyAppContext";
+    string[] usings = { };   // namespaces the generated file must "using" (the context's)
+    // A project settings file (Projects\<ProjectName>.config, chosen with the project CLI parameter or in the app) overrides the values above.
+    contextType = Project.ContextName ?? contextType;
+    usings = Project.Usings ?? usings;
+    // ==========================================================================================
+
+    // ==========================================================================================
+    // Generates: QuoteRequestRoutes.cs   (see OutputName in API_Contact_v1.tt.config)
+    // Request a Quote (QuoteRequestTable naming a quote table): POST quote-request writes a quote with the status requested and its line. Open to anyone, limited per address.
+    // ==========================================================================================
+
+    var problems = QuoteIntakePlan.Problems(Database, Project);
+    if (problems.Count > 0)
+    {
+        Error(string.Join(" | ", problems));
+    }
+    else if (QuoteIntakePlan.For(Database, Project) is { } intake)
+    {
+        Write(QuoteIntakeWriter.File(intake, Project, contextType, usings));
+    }
+#>

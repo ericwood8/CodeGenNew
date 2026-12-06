@@ -1,0 +1,11 @@
+# Contact Us in every web front end: python matrix_check.py ContactShop --settings-file Matrix/contact.settings --frontend
+@schema=contact
+@stack=api,python,rust,blazor,react
+BranchTables=Branch
+SupportMessageTable=SupportMessage
+AccessMode=Ef
+ApiTests=true
+BlazorTests=true
+PythonTests=true
+RustTests=true
+ReactTests=true

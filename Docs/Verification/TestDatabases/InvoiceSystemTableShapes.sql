@@ -1708,16 +1708,20 @@ GO
 IF OBJECT_ID('dbo.SalesQuote', 'U') IS NULL
 CREATE TABLE dbo.SalesQuote (
     SalesQuoteId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SalesQuote PRIMARY KEY,
-    CustomerId INT NOT NULL CONSTRAINT FK_SalesQuote_Customer REFERENCES dbo.Customer (CustomerId),
+    CustomerId INT NULL CONSTRAINT FK_SalesQuote_Customer REFERENCES dbo.Customer (CustomerId),
     PreviousSalesQuoteId INT NULL CONSTRAINT FK_SalesQuote_Previous REFERENCES dbo.SalesQuote (SalesQuoteId),
     RevisionNo INT NOT NULL CONSTRAINT DF_SalesQuote_Revision DEFAULT 1 CONSTRAINT CK_SalesQuote_Revision CHECK (RevisionNo > 0),
-    Status VARCHAR(12) NOT NULL CONSTRAINT DF_SalesQuote_Status DEFAULT 'draft' CONSTRAINT CK_SalesQuote_Status CHECK (Status IN ('draft', 'submitted', 'accepted', 'rejected', 'expired', 'superseded')),
+    Status VARCHAR(12) NOT NULL CONSTRAINT DF_SalesQuote_Status DEFAULT 'draft' CONSTRAINT CK_SalesQuote_Status CHECK (Status IN ('draft', 'submitted', 'accepted', 'rejected', 'expired', 'superseded', 'requested')),
     CurrencyCode CHAR(3) NOT NULL CONSTRAINT DF_SalesQuote_Currency DEFAULT 'USD',
     QuotedOn DATE NOT NULL CONSTRAINT DF_SalesQuote_QuotedOn DEFAULT GETDATE(),
     ValidUntil DATE NULL,
     AcceptedOn DATE NULL,
     SalesOrderId INT NULL CONSTRAINT FK_SalesQuote_Order REFERENCES dbo.SalesOrder (SalesOrderId),
     Notes VARCHAR(500) NULL,
+    ContactName VARCHAR(80) NULL,
+    ContactEmail VARCHAR(120) NULL,
+    Company VARCHAR(80) NULL,
+    Phone VARCHAR(30) NULL,
     CONSTRAINT CK_SalesQuote_Accepted CHECK ((Status = 'accepted' AND AcceptedOn IS NOT NULL) OR (Status <> 'accepted' AND AcceptedOn IS NULL))
 );
 GO
@@ -1788,4 +1792,28 @@ CREATE TABLE dbo.ProductOrderLine (
     Quantity INT NOT NULL CONSTRAINT CK_ProductOrderLine_Quantity CHECK (Quantity > 0),
     SoldOn DATE NOT NULL CONSTRAINT DF_ProductOrderLine_SoldOn DEFAULT CAST(GETDATE() AS DATE)
 );
+GO
+
+-- 52. Request a Quote (QuoteRequestTable=SalesQuote): a visitor asks for a quote on the product page and the request is written as a quote with the status requested and no customer (a person chooses the customer later), with the contact values the
+-- form posts. The customer of a quote may be NULL, the status may be requested, and the quote keeps the contact name, email, company and phone. Accepting a quote with no customer is refused. For a database made before this entry.
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.SalesQuote') AND name = 'CustomerId' AND is_nullable = 0)
+    ALTER TABLE dbo.SalesQuote ALTER COLUMN CustomerId INT NULL;
+GO
+IF COL_LENGTH('dbo.SalesQuote', 'ContactName') IS NULL
+    ALTER TABLE dbo.SalesQuote ADD ContactName VARCHAR(80) NULL;
+GO
+IF COL_LENGTH('dbo.SalesQuote', 'ContactEmail') IS NULL
+    ALTER TABLE dbo.SalesQuote ADD ContactEmail VARCHAR(120) NULL;
+GO
+IF COL_LENGTH('dbo.SalesQuote', 'Company') IS NULL
+    ALTER TABLE dbo.SalesQuote ADD Company VARCHAR(80) NULL;
+GO
+IF COL_LENGTH('dbo.SalesQuote', 'Phone') IS NULL
+    ALTER TABLE dbo.SalesQuote ADD Phone VARCHAR(30) NULL;
+GO
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID('dbo.SalesQuote') AND name = 'CK_SalesQuote_Status' AND definition NOT LIKE '%requested%')
+BEGIN
+    ALTER TABLE dbo.SalesQuote DROP CONSTRAINT CK_SalesQuote_Status;
+    ALTER TABLE dbo.SalesQuote ADD CONSTRAINT CK_SalesQuote_Status CHECK (Status IN ('draft', 'submitted', 'accepted', 'rejected', 'expired', 'superseded', 'requested'));
+END
 GO

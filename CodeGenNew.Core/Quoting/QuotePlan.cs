@@ -17,6 +17,7 @@ public static class QuoteWords
     public const string Expired = "The validity date of the quote has passed.";
     public const string NoLines = "A quote with no lines cannot be accepted.";
     public const string RequestClosed = "The request for quotation is already closed or cancelled.";
+    public const string NoCustomer = "Choose a customer for the quote before it is accepted.";
     public const string NotRevisable = "An accepted or superseded quote cannot be revised.";
     public const string Missing = "The quote does not exist.";
     public const string RequestMissing = "The request for quotation does not exist.";
@@ -43,6 +44,7 @@ public static class QuotePlan
     public const string Rejected = "rejected";
     public const string Expired = "expired";
     public const string Superseded = "superseded";
+    public const string Requested = "requested";
     public const string RequestSent = "sent";
     public const string RequestClosed = "closed";
     public const string RequestCancelled = "cancelled";
@@ -184,7 +186,7 @@ public static class QuotePlan
             problem = $"{setting}: {lead}: {header.TableName} needs a RevisionNo (a whole number that cannot be NULL) and a Status (text that cannot be NULL) ({syntax}).";
             return null;
         }
-        if (status.CharacterLength is > 0 and var length && new[] { Draft, Submitted, Accepted, Rejected, Expired, Superseded }.Max(w => w.Length) > length)
+        if (status.CharacterLength is > 0 and var length && new[] { Draft, Submitted, Accepted, Rejected, Expired, Superseded, Requested }.Max(w => w.Length) > length)
         {
             problem = $"{setting}: {lead}: {header.TableName}.{status.Name} is too short for {Superseded}.";
             return null;
@@ -192,14 +194,14 @@ public static class QuotePlan
 
         // the party the quote is for: the one key to a table that is not the request, the order or the quote itself
         var parties = header.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && !f.ReferencedTable.EqualsIgnoreCase(header.TableName) && !f.ReferencedTable.EqualsIgnoreCase(orderTable.TableName)
-                && !(requestTable is not null && f.ReferencedTable.EqualsIgnoreCase(requestTable.TableName)) && header.FindColumn(f.ReferencingColumns[0]) is { IsIntegerColumn: true, IsNullable: false }
+                && !(requestTable is not null && f.ReferencedTable.EqualsIgnoreCase(requestTable.TableName)) && header.FindColumn(f.ReferencingColumns[0]) is { IsIntegerColumn: true } partyColumn && (entry.Buyer ? !partyColumn.IsNullable : true)
                 && Find(f.ReferencedTable) is { } target && CartPlan.SingleKey(target) is not null)
             .Select(f => (Column: header.FindColumn(f.ReferencingColumns[0])!, Table: Find(f.ReferencedTable)!)).ToList();
         var named2 = parties.Where(p => PartyWords.Any(w => p.Column.Name.ContainsIgnoreCase(w))).ToList();
         var party = named2.Count == 1 ? named2[0] : parties.Count == 1 ? parties[0] : default;
         if (party.Column is null)
         {
-            problem = $"{setting}: {lead}: {header.TableName} needs one key to the {(entry.Buyer ? "supplier" : "customer")} table that cannot be NULL ({syntax}).";
+            problem = $"{setting}: {lead}: {header.TableName} needs one key to the {(entry.Buyer ? "supplier table that cannot be NULL" : "customer table")} ({syntax}).";
             return null;
         }
 

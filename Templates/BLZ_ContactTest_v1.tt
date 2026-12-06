@@ -1,0 +1,19 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Cart" #>
+<#
+    // ==========================================================================================
+    // Generates: ContactTests.cs   (the output folder is the Blazor page test project)   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with BranchTables or SupportMessageTable and BlazorTests.
+    // ==========================================================================================
+    if (ContactPlan.For(Database, Project) is not null)
+    {
+#>
+@@@FILE <#= ContactScreens.BlazorPage #>Tests.cs@@@
+<#= ContactScreens.BlazorTestText(BlazorNames.Namespace(Project)) #>
+<#
+    }
+#>

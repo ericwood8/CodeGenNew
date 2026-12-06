@@ -13,9 +13,13 @@
     {
 #>
 @@@FILE src/app/<#= Project.ComponentsFolder #>/<#= QuoteRequestScreens.AngularStem #>/<#= QuoteRequestScreens.AngularStem #>.component.ts@@@
-<#= QuoteRequestScreens.AngularComponent(plan.Path) #>
+<#= QuoteRequestScreens.AngularComponent(plan.Path, plan.Bot, plan.SiteKey) #>
 @@@FILE src/app/<#= Project.ComponentsFolder #>/<#= QuoteRequestScreens.AngularStem #>/<#= QuoteRequestScreens.AngularStem #>.component.spec.ts@@@
-<#= QuoteRequestScreens.AngularSpec(plan.Path) #>
+<#= QuoteRequestScreens.AngularSpec(plan.Path, plan.Bot) #>
+@@@FILE src/app/<#= Project.ComponentsFolder #>/<#= QuoteRequestScreens.AngularPageStem #>/<#= QuoteRequestScreens.AngularPageStem #>.component.ts@@@
+<#= QuoteRequestScreens.AngularPage() #>
+@@@FILE src/app/<#= Project.ComponentsFolder #>/<#= QuoteRequestScreens.AngularPageStem #>/<#= QuoteRequestScreens.AngularPageStem #>.component.spec.ts@@@
+<#= QuoteRequestScreens.AngularPageSpec() #>
 <#
     }
 #>

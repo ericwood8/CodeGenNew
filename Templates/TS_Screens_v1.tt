@@ -8,6 +8,7 @@
 <#@ import namespace="CodeGenNew.Core.Approval" #>
 <#@ import namespace="CodeGenNew.Core.Junction" #>
 <#@ import namespace="CodeGenNew.Core.Catalog" #>
+<#@ import namespace="CodeGenNew.Core.Quoting" #>
 <#
     // ==========================================================================================
     // PROJECT SETTINGS - the lines to change to use this template in your own project (folders).
@@ -92,7 +93,19 @@
         Line($"import {{ {CatalogHomeAngular.HomeClass} }} from './{componentsFolder}/{CatalogHomeAngular.HomeStem}/{CatalogHomeAngular.HomeStem}.component';");
     if (home is { Manufacturers: true })
         Line($"import {{ {CatalogHomeAngular.ManufacturersClass} }} from './{componentsFolder}/{CatalogHomeAngular.ManufacturersStem}/{CatalogHomeAngular.ManufacturersStem}.component';");
+    bool forgetting = Project.Auth && CodeGenNew.Core.Reset.PasswordResetPlan.For(Database, Project) is not null;   // PasswordResetTable: the Forgot Password page
+    bool contacting = ContactPlan.For(Database, Project) is not null;   // BranchTables, SupportMessageTable: the Contact Us page
+    bool applying = AccessRequestPlan.For(Database, Project) is not null;   // AccessRequestTables: the Request Access page
+    bool quoting = CodeGenNew.Core.Quoting.QuoteRequestPlan.For(Project) is not null;   // QuoteRequestTable: the page a link to a product's quote request opens
     bool tracking = OrderTrackPlan.For(Database, Project) is not null;   // OrderTrackEmail: the guest Track Order page
+    if (contacting)
+        Line($"import {{ {ContactScreens.AngularClass} }} from './{componentsFolder}/{ContactScreens.AngularStem}/{ContactScreens.AngularStem}.component';");
+    if (forgetting)
+        Line($"import {{ {CodeGenNew.Core.Reset.PasswordResetScreens.AngularClass} }} from './{componentsFolder}/{CodeGenNew.Core.Reset.PasswordResetScreens.AngularStem}/{CodeGenNew.Core.Reset.PasswordResetScreens.AngularStem}.component';");
+    if (applying)
+        Line($"import {{ {AccessRequestScreens.AngularClass} }} from './{componentsFolder}/{AccessRequestScreens.AngularStem}/{AccessRequestScreens.AngularStem}.component';");
+    if (quoting)
+        Line($"import {{ {QuoteRequestScreens.AngularPageClass} }} from './{componentsFolder}/{QuoteRequestScreens.AngularPageStem}/{QuoteRequestScreens.AngularPageStem}.component';");
     if (tracking)
         Line($"import {{ {OrderTrackScreens.AngularClass} }} from './{componentsFolder}/{OrderTrackScreens.AngularStem}/{OrderTrackScreens.AngularStem}.component';");
     foreach (var t in junctions)
@@ -138,6 +151,10 @@
         Line($"  {{ path: '{CartScreens.Path}', label: '{CartScreens.Title}', component: ShoppingCartComponent }},");
     if (cart is { HasQuickPage: true })
         Line($"  {{ path: '{CartScreens.QuickPath}', label: '{CartScreens.QuickTitle}', component: QuickOrderComponent }},");
+    if (contacting)
+        Line($"  {{ path: '{ContactScreens.Path}', label: '{ContactScreens.Title}', component: {ContactScreens.AngularClass} }},");
+    if (applying)
+        Line($"  {{ path: '{AccessRequestScreens.Path}', label: '{AccessRequestScreens.Title}', component: {AccessRequestScreens.AngularClass} }},");
     if (tracking)
         Line($"  {{ path: '{OrderTrackScreens.Path}', label: '{OrderTrackScreens.Title}', component: {OrderTrackScreens.AngularClass} }},");
     foreach (var t in screens)
@@ -195,6 +212,14 @@
     Line("export const routes: Routes = [");
     if (auth)
         Line("  { path: 'login', component: LoginComponent },");
+    if (contacting)
+        Line($"  {{ path: '{ContactScreens.Path}', component: {ContactScreens.AngularClass} }},   // no sign-in: Contact Us (BranchTables, SupportMessageTable)");
+    if (forgetting)
+        Line($"  {{ path: '{CodeGenNew.Core.Reset.PasswordResetScreens.Path}', component: {CodeGenNew.Core.Reset.PasswordResetScreens.AngularClass} }},   // no sign-in: forgotten user name or password (PasswordResetTable)");
+    if (applying)
+        Line($"  {{ path: '{AccessRequestScreens.Path}', component: {AccessRequestScreens.AngularClass} }},   // no sign-in: a person asks for access (AccessRequestTables)");
+    if (quoting)
+        Line($"  {{ path: '{QuoteRequestScreens.LinkPath}', component: {QuoteRequestScreens.AngularPageClass} }},   // no sign-in: a link to a product's quote request (QuoteRequestTable)");
     if (tracking)
         Line($"  {{ path: '{OrderTrackScreens.Path}', component: {OrderTrackScreens.AngularClass} }},   // no sign-in: a guest tracks an order (OrderTrackEmail)");
     if (cart is { HasVisitors: true })

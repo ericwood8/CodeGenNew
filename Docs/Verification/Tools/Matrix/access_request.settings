@@ -1,0 +1,22 @@
+# the Request Access page and the credit application link in every web front end: python matrix_check.py AccessShop --settings-file Matrix/access_request.settings --frontend
+# (the schema is the one access_request_run.py builds: order_track.sql plus a user, password reset, asset and applicant table)
+@schema=access_request
+@stack=api,python,rust,blazor,react
+CartTable=ShopCart
+CartOrderTable=ShopOrder
+CartOrderLineTable=ShopOrderLine
+AccessMode=Ef
+ApiAuth=true
+UserTable=ShopUser
+UserNameColumn=Login
+UserAdminColumn=IsAdministrator
+CartUserBuyerColumn=ShopBuyerId
+TokenTables=PasswordReset
+AssetTables=ShopAsset
+AccessRequestTables=AccessApplicant
+CreditApplicationAsset=ShopAsset:1
+ApiTests=true
+BlazorTests=true
+PythonTests=true
+RustTests=true
+ReactTests=true

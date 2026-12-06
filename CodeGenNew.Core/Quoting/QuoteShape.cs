@@ -9,4 +9,7 @@ public sealed record QuoteShape(bool Buyer, TableModel Table, ColumnModel Key, C
 {
     /// <summary> Which side of the trade the entry is. </summary>
     public string Side => Buyer ? "buyer" : "seller";
+
+    /// <summary> The customer of a seller quote may be left empty, as it is on a request a visitor made, until a person chooses one. </summary>
+    public bool PartyOptional => Party.IsNullable;
 }

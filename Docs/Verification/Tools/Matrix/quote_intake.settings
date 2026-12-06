@@ -1,0 +1,17 @@
+# the Request a Quote form written into a quote table (a quote with the status requested and no customer) with the quote routes, on every stack: python matrix_check.py QuoteIntake --settings-file Matrix/quote_intake.settings --frontend  (the stack list names React and Angular, so the matrix runs twice)
+@schema=quote_intake
+@stack=api,python,rust,blazor,winui3,uno,react,angular
+AccessMode=Ef
+FacetTables=ProductAttribute
+TreeTables=Category:ParentId
+ProductPage=true
+QuoteTables=SalesQuote:SalesQuoteLine:SalesOrder:SalesOrderLine
+QuoteRequestTable=SalesQuote
+QuoteRequestBotCheck=turnstile
+QuoteRequestBotSiteKey=1x00000000000000000000AA
+ApiTests=true
+PythonTests=true
+RustTests=true
+ReactTests=true
+DesktopTests=true
+BlazorTests=true

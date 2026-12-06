@@ -1,0 +1,39 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Quoting" #>
+<#
+    // ==========================================================================================
+    // PROJECT SETTINGS - the lines to change to use this template in your own project (namespaces, names).
+    // Everything below this block describes and implements the template itself.
+    // ==========================================================================================
+    string viewNamespace = "MyApp.Desktop.Views";
+    string contextType = "MyAppContext";
+    string[] usings = { };   // namespaces the generated files must "using" (the context's)
+    string viewsFolder = "Views";   // under the WinUI3 project root (where -o points)
+    // A project settings file (Projects\<ProjectName>.config, chosen with the project CLI parameter or in the app) overrides the values above.
+    viewNamespace = Project.ViewNamespace ?? viewNamespace;
+    contextType = Project.ContextName ?? contextType;
+    usings = Project.Usings ?? usings;
+    viewsFolder = Project.ViewsFolder ?? viewsFolder;
+    // ==========================================================================================
+
+    // ==========================================================================================
+    // Generates: <ViewsFolder>/QuoteRequestContract.cs, QuoteRequestService.cs and QuoteRequestDialog.cs   (the template writes its own paths with @@@FILE markers)
+    // The Request a Quote button of the Details flyout of the desktop app (QuoteRequestTable naming a quote table): the quote is written through the database context with the checks of the API route.
+    // ==========================================================================================
+    if (QuoteRequestDesktop.For(Database, Project, "WinUI3") is { } plan)
+    {
+        string extra = string.Concat(usings.Select(u => "using " + u + ";\n"));
+#>
+@@@FILE <#= viewsFolder #>/QuoteRequestContract.cs@@@
+<#= QuoteRequestDesktop.Contract(viewNamespace, extra) #>
+@@@FILE <#= viewsFolder #>/QuoteRequestService.cs@@@
+<#= QuoteRequestDesktop.Service(plan, viewNamespace, contextType, extra) #>
+@@@FILE <#= viewsFolder #>/QuoteRequestDialog.cs@@@
+<#= QuoteRequestDesktop.Dialog(viewNamespace, "") #>
+<#
+    }
+#>

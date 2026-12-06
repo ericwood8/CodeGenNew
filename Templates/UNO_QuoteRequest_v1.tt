@@ -1,0 +1,26 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Quoting" #>
+<#
+    // ==========================================================================================
+    // Generates: Services/QuoteRequestContract.cs, Services/QuoteRequestClient.cs and Views/QuoteRequestDialog.cs   (the template writes its own paths with @@@FILE markers)
+    // The Request a Quote button of the Details flyout of the desktop app (QuoteRequestTable): the form is sent to the API. A project with a bot check gets none, since a desktop window has no box to draw it in.
+    // ==========================================================================================
+    if (QuoteRequestDesktop.For(Database, Project, "Uno") is { } plan)
+    {
+        string servicesNamespace = UnoNames.ServicesNamespace(Project);
+        string viewNamespace = Project.ViewNamespace ?? Project.AppNamespace + ".Views";
+        string servicesUsing = "using " + servicesNamespace + ";\n";
+#>
+@@@FILE Services/QuoteRequestContract.cs@@@
+<#= QuoteRequestDesktop.Contract(servicesNamespace, "") #>
+@@@FILE Services/QuoteRequestClient.cs@@@
+<#= QuoteRequestDesktop.Client(plan, servicesNamespace, "") #>
+@@@FILE Views/QuoteRequestDialog.cs@@@
+<#= QuoteRequestDesktop.Dialog(viewNamespace, servicesUsing) #>
+<#
+    }
+#>

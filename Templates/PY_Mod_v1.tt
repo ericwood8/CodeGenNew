@@ -44,6 +44,12 @@
     modules = modules.OrderBy(m => junctionModules.Contains(m) ? 0 : 1).ToList();
     if (CartPlan.For(Database, Project) is not null)
         modules.Insert(0, PythonCartWriter.Module);   // /choices comes before a cart's /{id}
+    bool contacts = CodeGenNew.Core.Cart.ContactPlan.For(Database, Project) is not null;
+    if (contacts)
+        modules.Insert(0, CodeGenNew.Core.Cart.PythonContact.Module);
+    bool intakes = CodeGenNew.Core.Quoting.QuoteIntakePlan.For(Database, Project) is not null;
+    if (intakes)
+        modules.Insert(0, CodeGenNew.Core.Quoting.PythonQuoteIntake.Module);
     // the CSV routes (PY_Csv) come first: a table's /{id} route would otherwise read export.csv as a key
     if (Project.ApiCsv)
         modules.Insert(0, "csv_files");
@@ -74,6 +80,9 @@
     // and the token routes (PY_Token)
     if (Project.ApiAuth && Database.Tables.Any(t => TableShapes.For(t, Project).Token is not null))
         modules.Insert(0, "tokens");
+    // and the forgotten user name and password routes (PY_PasswordReset)
+    if (Project.ApiAuth && CodeGenNew.Core.Reset.PasswordResetPlan.For(Database, Project) is not null)
+        modules.Insert(0, CodeGenNew.Core.Reset.PythonPasswordReset.Module);
     // and the usage ledger routes (PY_Usage)
     if (Project.ApiAuth && Database.Tables.Any(t => TableShapes.For(t, Project).Usage is not null))
         modules.Insert(0, "usage");
@@ -103,7 +112,14 @@
     if (Project.ApiAuth && CartPlan.For(Database, Project) is { Session: not null })
         contentModules.Add(PythonCartWriter.Module);   // the routes an anonymous cart is used through
     bool tracks = Project.ApiAuth && CodeGenNew.Core.Cart.OrderTrackPlan.For(Database, Project) is not null;
-    if (contentModules.Count > 0 || tracks)
+    if (Project.ApiAuth && CodeGenNew.Core.Reset.PasswordResetPlan.For(Database, Project) is not null)
+        contentModules.Add(CodeGenNew.Core.Reset.PythonPasswordReset.Module);   // forgot, remind and reset: no sign-in
+    bool applies = Project.ApiAuth && (CodeGenNew.Core.Cart.AccessRequestPlan.For(Database, Project) is not null || CodeGenNew.Core.Cart.AccessRequestPlan.CreditFor(Database, Project) is not null);
+    if (contacts && Project.ApiAuth)
+        contentModules.Add(CodeGenNew.Core.Cart.PythonContact.Module);
+    if (intakes && Project.ApiAuth)
+        contentModules.Add(CodeGenNew.Core.Quoting.PythonQuoteIntake.Module);
+    if (contentModules.Count > 0 || tracks || applies)
     {
         Line();
         Line("# Routes main.py includes without the sign-in check (public reads, anonymous carts).");
@@ -112,6 +128,8 @@
             Line($"    {module}.public_router,");
         if (tracks)
             Line($"    {PythonCartWriter.Module}.track_router,");
+        if (applies)
+            Line($"    {PythonCartWriter.Module}.{CodeGenNew.Core.Cart.PythonAccessRequest.Router},");
         Line("]");
     }
     if (Project.WantsSchedule)

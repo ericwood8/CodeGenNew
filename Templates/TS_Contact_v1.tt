@@ -1,0 +1,21 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Cart" #>
+<#
+    // ==========================================================================================
+    // Generates: the Contact Us component and its spec   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with BranchTables or SupportMessageTable.
+    // ==========================================================================================
+    if (ContactPlan.For(Database, Project) is not null)
+    {
+#>
+@@@FILE src/app/<#= Project.ComponentsFolder #>/<#= ContactScreens.AngularStem #>/<#= ContactScreens.AngularStem #>.component.ts@@@
+<#= ContactScreens.AngularComponent() #>
+@@@FILE src/app/<#= Project.ComponentsFolder #>/<#= ContactScreens.AngularStem #>/<#= ContactScreens.AngularStem #>.component.spec.ts@@@
+<#= ContactScreens.AngularSpec() #>
+<#
+    }
+#>

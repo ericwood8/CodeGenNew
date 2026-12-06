@@ -1,6 +1,7 @@
 <#@ template language="C#" #>
 <#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Reset" #>
 <#
     // ==========================================================================================
     // Generates: src/api/auth.ts, src/pages/LoginPage.tsx, src/components/RequireAuth.tsx, src/components/auth.css and their tests   (no table, no database: an essentials group, not ticked by default; Auth=true in the project turns it on)
@@ -248,7 +249,7 @@ describe('auth', () => {
 });
 @@@FILE src/<#= pagesFolder #>/LoginPage.tsx@@@
 import { useActionState, <# if (tenants || people) { #>useEffect, <# } #>useState } from 'react';
-import { <# if (Project.WantsVisitorShop) { #>Link, <# } #>useNavigate } from 'react-router-dom';
+import { <# if (Project.WantsVisitorShop || Project.PasswordResetTable.Length > 0) { #>Link, <# } #>useNavigate } from 'react-router-dom';
 import { <# if (people) { #>createFirstPerson, firstPersonOpen, <# } #>LoginError, <# if (tenants) { #>signInTenants, <# } #>useAuth } from '../<#= apiFolder #>/auth';
 import { SubmitButton } from '../<#= componentsFolder #>/SubmitButton';
 import '../<#= componentsFolder #>/auth.css';
@@ -367,6 +368,9 @@ export function LoginPage() {
         {message && <p className="error" role="alert">{message}</p>}
 <# if (Project.WantsVisitorShop) { #>
         <p><Link to="/shop">Browse products without signing in</Link></p>
+<# } #>
+<# if (Project.PasswordResetTable.Length > 0) { #>
+        <p><Link to="/forgot-password"><#= PasswordResetScreens.LinkText #></Link></p>
 <# } #>
         <SubmitButton disabled={!userName || !password}><# if (people) { #>{first ? '<#= UserScreenWords.FirstPersonButton #>' : 'Sign in'}<# } else { #>Sign in<# } #></SubmitButton>
       </form>

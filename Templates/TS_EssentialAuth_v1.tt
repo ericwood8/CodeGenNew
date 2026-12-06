@@ -1,6 +1,7 @@
 <#@ template language="C#" #>
 <#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Reset" #>
 <#
     // ==========================================================================================
     // Generates: the sign-in of an Angular app   (no table, no database: an essentials group, not ticked by default; Auth=true in the project turns it on)
@@ -39,6 +40,8 @@
 " : "";
     string browse = Project.WantsVisitorShop ? @"  <p><a href=""shop"">Browse products without signing in</a></p>
 " : "";
+    string forgot = Project.PasswordResetTable.Length > 0 ? @"  <p><a href=""forgot-password"">" + PasswordResetScreens.LinkText + @"</a></p>
+" : "";
     string loginHtml = Project.AdaptAngularHtml(@"<div class=""login-container"">
   <h1>" + title + @"</h1>
 " + hint + @"  <form (ngSubmit)=""signIn()"" #loginForm=""ngForm"">
@@ -50,7 +53,7 @@
       <label for=""password"">Password</label>
       <input id=""password"" name=""password"" type=""password"" [(ngModel)]=""password"" autocomplete=""current-password"" required>
     </div>
-" + confirmBox + tenantBox + browse + @"    <p class=""error"" role=""alert"" *ngIf=""message"">{{ message }}</p>
+" + confirmBox + tenantBox + browse + forgot + @"    <p class=""error"" role=""alert"" *ngIf=""message"">{{ message }}</p>
     <button type=""submit"" class=""btn"" [disabled]=""busy || !loginForm.form.valid"">" + button + @"</button>
   </form>
 </div>

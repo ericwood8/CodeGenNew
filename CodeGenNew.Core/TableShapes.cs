@@ -198,6 +198,9 @@ public sealed class TableShapes
     /// <summary> The table as the order table a guest tracks (<c>OrderTrackEmail</c>). </summary>
     public OrderTrackedShape? OrderTracked => Shape<OrderTrackedShape>();
 
+    /// <summary> The table as the seller quote table the Request a Quote form writes to (<c>QuoteRequestTable</c> naming a table of <c>QuoteTables</c>): a quote with the status requested and no customer. </summary>
+    public QuoteIntakeShape? QuoteIntake => Shape<QuoteIntakeShape>();
+
     /// <summary> The table as the customer table whose email a guest gives to track an order (<c>OrderTrackEmail</c>). </summary>
     public OrderTrackCustomerShape? OrderTrackCustomer => Shape<OrderTrackCustomerShape>();
 
@@ -249,7 +252,7 @@ public sealed class TableShapes
     private static readonly Type[] Known = [typeof(SoftDeleteShape), typeof(QueueShape), typeof(InboundShape), typeof(TokenShape), typeof(UsageShape), typeof(LogShape), typeof(TreeShape), typeof(ContentShape), typeof(AssetShape), typeof(EffectiveShape), typeof(DefaultRowShape), typeof(ExtensionShape), typeof(TaxLineShape), typeof(NameActiveShape), typeof(TenantOwnedShape), typeof(JunctionShape), typeof(UserTableShape), typeof(OwnerLinkShape), typeof(OwnerColumnShape), typeof(TenantTableShape),
         typeof(RateShape), typeof(ShipmentShape), typeof(PackingShape), typeof(PackingContentShape), typeof(LotShape), typeof(LotSerialShape), typeof(IdentifierShape), typeof(RelationShape), typeof(ClassifyShape), typeof(UnitShape), typeof(QuoteShape), typeof(QuoteLineShape), typeof(RfqShape), typeof(PriceListShape), typeof(PriceListHeadShape), typeof(SingleRowShape), typeof(TemporalShape), typeof(KeySequenceShape),
         typeof(BankAccountShape), typeof(InstallmentShape), typeof(DueDateShape), typeof(LedgerShape), typeof(StockShape), typeof(StockLedgerTableShape)];
-    private static readonly Type[] NeedDatabase = [typeof(TenantMembershipShape), typeof(ApprovalTableShape), typeof(ApprovalSideShape), typeof(SnapshotShape), typeof(RateDocumentShape), typeof(PartyRootShape), typeof(PartyIdentifierShape), typeof(ManufacturerNumberShape), typeof(ManufacturerNumberListShape), typeof(OrderQuantityShape), typeof(OrderRuleProductShape), typeof(CartTableShape), typeof(SavedListTableShape), typeof(CatalogProductShape), typeof(CatalogAttributeShape), typeof(CatalogCategoryShape), typeof(CatalogDocumentShape), typeof(CatalogPopularShape), typeof(OrderTrackedShape), typeof(OrderTrackCustomerShape),
+    private static readonly Type[] NeedDatabase = [typeof(QuoteIntakeShape), typeof(TenantMembershipShape), typeof(ApprovalTableShape), typeof(ApprovalSideShape), typeof(SnapshotShape), typeof(RateDocumentShape), typeof(PartyRootShape), typeof(PartyIdentifierShape), typeof(ManufacturerNumberShape), typeof(ManufacturerNumberListShape), typeof(OrderQuantityShape), typeof(OrderRuleProductShape), typeof(CartTableShape), typeof(SavedListTableShape), typeof(CatalogProductShape), typeof(CatalogAttributeShape), typeof(CatalogCategoryShape), typeof(CatalogDocumentShape), typeof(CatalogPopularShape), typeof(OrderTrackedShape), typeof(OrderTrackCustomerShape),
         typeof(LinkShape), typeof(LinkedShape), typeof(ArchiveShape), typeof(PartitionShape), typeof(TaxCategoryShape), typeof(PermissionTableShape), typeof(FeatureTableShape), typeof(SubscriptionShape), typeof(SubscriptionPlanShape),
         typeof(PlanLimitShape)];
 
@@ -355,6 +358,8 @@ public sealed class TableShapes
             return Catalog.CatalogPlan.Entries(_project).Select(e => Catalog.CatalogPlan.Resolve(e, _project, database, out _)).FirstOrDefault(c => c?.Page?.Documents is { } docs && IsThis(docs.Table)) is { } documented ? new CatalogDocumentShape(documented) : null;
         if (shape == typeof(CatalogPopularShape))
             return Catalog.CatalogPlan.Entries(_project).Select(e => Catalog.CatalogPlan.Resolve(e, _project, database, out _)).FirstOrDefault(c => c?.Home?.Popular is { } popular && IsThis(popular.Table)) is { } popularFor ? new CatalogPopularShape(popularFor) : null;
+        if (shape == typeof(QuoteIntakeShape))
+            return Quoting.QuoteIntakePlan.For(database, _project) is { } intake && IsThis(intake.Quote.Table) ? intake : null;
         if (shape == typeof(OrderTrackCustomerShape))
             return Cart.OrderTrackPlan.For(database, _project) is { } trackCustomer && IsThis(trackCustomer.BuyerTable) ? new OrderTrackCustomerShape(trackCustomer) : null;
         if (shape == typeof(OrderTrackedShape))

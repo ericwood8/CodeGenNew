@@ -39,6 +39,12 @@
         routeModules.Add("dashboard");
     if (CartPlan.For(Database, Project) is not null)
         routeModules.Add(RustCartWriter.Module);
+    bool contacts = CodeGenNew.Core.Cart.ContactPlan.For(Database, Project) is not null;
+    if (contacts)
+        routeModules.Add(CodeGenNew.Core.Cart.RustContact.Module);
+    bool intakes = CodeGenNew.Core.Quoting.QuoteIntakePlan.For(Database, Project) is not null;
+    if (intakes)
+        routeModules.Add(CodeGenNew.Core.Quoting.RustQuoteIntake.Module);
     routeModules = routeModules.OrderBy(m => m, StringComparer.Ordinal).ToList();
     if (Project.ApiCsv)
         routeModules.Add("csv_files");
@@ -61,6 +67,9 @@
     // and the token routes (RS_Token)
     if (Project.ApiAuth && Database.Tables.Any(t => TableShapes.For(t, Project).Token is not null))
         routeModules.Add("tokens");
+    // and the forgotten user name and password routes (RS_PasswordReset); main.rs merges its public routes after the sign-in check
+    if (Project.ApiAuth && CodeGenNew.Core.Reset.PasswordResetPlan.For(Database, Project) is not null)
+        routeModules.Add(CodeGenNew.Core.Reset.RustPasswordReset.Module);
     // and the usage ledger routes (RS_Usage)
     if (Project.ApiAuth && Database.Tables.Any(t => TableShapes.For(t, Project).Usage is not null))
         routeModules.Add("usage");
@@ -95,7 +104,10 @@
     if (Project.ApiAuth && CartPlan.For(Database, Project) is { Session: not null })
         contentModules.Add(RustCartWriter.Module);   // the routes an anonymous cart is used through
     bool tracks = Project.ApiAuth && CodeGenNew.Core.Cart.OrderTrackPlan.For(Database, Project) is not null;
-    if (contentModules.Count > 0 || tracks)
+    if (Project.ApiAuth && CodeGenNew.Core.Reset.PasswordResetPlan.For(Database, Project) is not null)
+        contentModules.Add(CodeGenNew.Core.Reset.RustPasswordReset.Module);   // forgot, remind and reset: no sign-in
+    bool applies = Project.ApiAuth && (CodeGenNew.Core.Cart.AccessRequestPlan.For(Database, Project) is not null || CodeGenNew.Core.Cart.AccessRequestPlan.CreditFor(Database, Project) is not null);
+    if (contentModules.Count > 0 || tracks || applies || ((contacts || intakes) && Project.ApiAuth))
     {
         Line();
         Line("/// Routes merged after the sign-in check (public reads, anonymous carts, order lookups).");
@@ -106,6 +118,12 @@
             Line($"        .merge({m}::public_router({(pooled && m == RustCartWriter.Module ? "pool" : "")}))");
         if (tracks)
             Line($"        .merge({RustCartWriter.Module}::{CodeGenNew.Core.Cart.RustOrderTrack.Router}())");
+        if (contacts && Project.ApiAuth)
+            Line($"        .merge({CodeGenNew.Core.Cart.RustContact.Module}::public_router())");
+        if (intakes && Project.ApiAuth)
+            Line($"        .merge({CodeGenNew.Core.Quoting.RustQuoteIntake.Module}::public_router())");
+        if (applies)
+            Line($"        .merge({RustCartWriter.Module}::{CodeGenNew.Core.Cart.RustAccessRequest.Router}())");
         Line("}");
     }
     if (Project.WantsSchedule)

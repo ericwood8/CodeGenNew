@@ -249,6 +249,11 @@
         L("    private ApprovalsClient? _approvals;");
         L("    public ApprovalsClient Approvals => _approvals ??= new(http);");
     }
+    if (CodeGenNew.Core.Quoting.QuoteRequestDesktop.For(Database, Project, "Uno") != null)
+    {
+        L("    private QuoteRequestClient? _quoteRequests;");
+        L("    public QuoteRequestClient QuoteRequests => _quoteRequests ??= new(http);");
+    }
     if (home != null)
     {
         L("    private StorefrontHomeClient? _storefrontHome;");

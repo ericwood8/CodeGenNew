@@ -1,6 +1,7 @@
 <#@ template language="C#" #>
 <#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Reset" #>
 <#
     // ==========================================================================================
     // Generates: Services/AuthSession.cs, Pages/Login.razor and Components/RedirectToStart.razor   (written once and kept; a replacing run refreshes them; Auth=true ticks the group)
@@ -190,6 +191,9 @@ public class AuthHandler : DelegatingHandler
 <# } #>
 <# if (Project.WantsVisitorShop) { #>
 <p><a href="shop">Browse products without signing in</a></p>
+<# } #>
+<# if (Project.PasswordResetTable.Length > 0) { #>
+<p><a href="<#= PasswordResetScreens.Path #>"><#= PasswordResetScreens.LinkText #></a></p>
 <# } #>
 <form class="login" @onsubmit="SignInAsync">
     @if (message is not null)

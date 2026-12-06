@@ -1,0 +1,21 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#
+    // ==========================================================================================
+    // Generates: src/routes/contact_routes.rs   (whole-database; the output folder is the Rust API's folder; written only for a project with BranchTables or SupportMessageTable)
+    // Contact Us: GET contact answers the branches, POST contact writes a support message.
+    // ==========================================================================================
+
+    var problems = CodeGenNew.Core.Cart.ContactPlan.Problems(Database, Project);
+    if (problems.Count > 0)
+    {
+        Error(string.Join(" | ", problems));
+    }
+    else if (CodeGenNew.Core.Cart.ContactPlan.For(Database, Project) is { } contact)
+    {
+        Write("@@@FILE src/routes/" + CodeGenNew.Core.Cart.RustContact.Module + ".rs@@@\n" + CodeGenNew.Core.Cart.RustContact.File(contact, Database, Project));
+    }
+#>

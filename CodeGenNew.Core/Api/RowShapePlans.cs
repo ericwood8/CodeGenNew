@@ -349,6 +349,9 @@ public static class RowShapePlan
         problems.AddRange(PriceColumnPlan.Problems(database, project));
         problems.AddRange(PaymentPlan.Problems(database, project));
         problems.AddRange(Cart.OrderTrackPlan.Problems(database, project));
+        problems.AddRange(Cart.AccessRequestPlan.Problems(database, project));
+        problems.AddRange(Reset.PasswordResetPlan.Problems(database, project));
+        problems.AddRange(Cart.ContactPlan.Problems(database, project));
         problems.AddRange(Quoting.QuoteRequestPlan.Problems(project, database));
         problems.AddRange(LedgerPlan.Problems(database, project));
         problems.AddRange(StockPlan.Problems(database, project));

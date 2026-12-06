@@ -13,7 +13,7 @@
     {
 #>
 @@@FILE <#= QuoteRequestScreens.BlazorClass #>Tests.cs@@@
-<#= QuoteRequestScreens.BlazorTest(BlazorNames.Namespace(Project), plan.Path) #>
+<#= QuoteRequestScreens.BlazorTest(BlazorNames.Namespace(Project), plan.Path, plan.Bot) #>
 <#
     }
 #>

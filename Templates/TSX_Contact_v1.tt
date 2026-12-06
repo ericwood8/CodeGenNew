@@ -1,0 +1,23 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Cart" #>
+<#
+    // ==========================================================================================
+    // Generates: the Contact Us page, its api module and its test   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with BranchTables or SupportMessageTable.
+    // ==========================================================================================
+    if (ContactPlan.For(Database, Project) is not null)
+    {
+#>
+@@@FILE src/<#= Project.ApiFolder #>/<#= ContactScreens.ReactApiName #>.ts@@@
+<#= ContactScreens.ReactApi() #>
+@@@FILE src/<#= Project.PagesFolder #>/<#= ContactScreens.ReactPageName #>.tsx@@@
+<#= ContactScreens.ReactPage(Project.ApiFolder) #>
+@@@FILE src/<#= Project.PagesFolder #>/__tests__/<#= ContactScreens.ReactPageName #>.test.tsx@@@
+<#= ContactScreens.ReactTest(Project.ApiFolder) #>
+<#
+    }
+#>

@@ -98,6 +98,11 @@
         Line();
         Line("        TokenApi.Register(app);");
     }
+    if (CodeGenNew.Core.Reset.PasswordResetPlan.For(Database, Project) is not null)
+    {
+        Line();
+        Line("        PasswordResetApi.Register(app);");
+    }
     if (Project.ApiAuth && Database.Tables.Any(t => TableShapes.For(t, Project).Usage is not null))
     {
         Line();
@@ -129,6 +134,16 @@
     {
         Line();
         Line("        CartRoutes.Register(app);");
+    }
+    if (ContactPlan.For(Database, Project) is not null)
+    {
+        Line();
+        Line("        ContactRoutes.Register(app);");
+    }
+    if (CodeGenNew.Core.Quoting.QuoteIntakePlan.For(Database, Project) is not null)
+    {
+        Line();
+        Line("        QuoteRequestRoutes.Register(app);");
     }
     if (Project.Dashboard)
     {

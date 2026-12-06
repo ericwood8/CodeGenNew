@@ -31,12 +31,14 @@ public static class QuoteRequestWords
 }
 
 /// <summary> Request a Quote (<c>QuoteRequestTable</c>): the table is an inbound table with a collect route, and the product page of the front ends posts the visitor's request to it. </summary>
-public sealed record QuoteFormShape(string Table, string Path);
+public sealed record QuoteFormShape(string Table, string Path, bool Intake, BotWidget? Bot, string SiteKey);
 
 public static class QuoteRequestPlan
 {
     public static QuoteFormShape? For(ProjectSettings project) =>
-        project.QuoteRequestTable.Length == 0 || Problems(project, null).Count > 0 ? null : new QuoteFormShape(project.QuoteRequestTable, PathOf(project.QuoteRequestTable));
+        project.QuoteRequestTable.Length == 0 || Problems(project, null).Count > 0 ? null
+            : QuoteIntakePlan.Names(project) ? new QuoteFormShape(project.QuoteRequestTable, QuoteIntakeWords.Path, true, BotWidgets.Of(project.QuoteRequestBotCheck), project.QuoteRequestBotSiteKey)
+            : new QuoteFormShape(project.QuoteRequestTable, PathOf(project.QuoteRequestTable), false, null, "");
 
     /// <summary> The address a request is posted to: the collect route of the inbound table. </summary>
     public static string PathOf(string table) => ApiRequests.Route(table) + "/collect";
@@ -48,6 +50,14 @@ public static class QuoteRequestPlan
             return [];
         if (database is not null && !database.Tables.Any(t => t.TableName.EqualsIgnoreCase(table)))
             return [$"QuoteRequestTable: {table} is not a table of the database."];
+        if (QuoteIntakePlan.Names(project))
+        {
+            if (!project.ProductPage)
+                return ["QuoteRequestTable needs ProductPage: the form is a part of the product page."];
+            if (project.QuoteRequestBotCheck.Length > 0 && (BotWidgets.Of(project.QuoteRequestBotCheck) is null || project.QuoteRequestBotSiteKey.Length == 0))
+                return [$"QuoteRequestBotCheck: {project.QuoteRequestBotCheck} is not one of {BotWidgets.Names}, or QuoteRequestBotSiteKey is empty."];
+            return database is null ? [] : QuoteIntakePlan.Problems(database, project);
+        }
         if (!InboundPlan.IsListed(table, project) || !project.InboundClientTables.Any(t => t.EqualsIgnoreCase(table)))
             return [$"QuoteRequestTable: {table} must be in InboundTables and in InboundClientTables, since the form posts to its collect route."];
         if (!project.ProductPage)

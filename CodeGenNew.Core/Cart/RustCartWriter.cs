@@ -17,6 +17,8 @@ public static class RustCartWriter
         var o = s.Orders;
         var lists = s.Lists;
         var track = OrderTrackPlan.For(database, project);
+        var asking = AccessRequestPlan.For(database, project);
+        var credit = AccessRequestPlan.CreditFor(database, project);
         var di = DialectInfo.For(database.Dialect);
         var cart = RustTable.Of(s.Cart, project);
         var item = RustTable.Of(s.Item, project);
@@ -508,6 +510,11 @@ public static class RustCartWriter
         L($"        .route(\"{route}/{CartWords.ChoicesRoute}\", get(choices))");
         if (track is not null && !project.ApiAuth)
             L($"        .merge({RustOrderTrack.Router}())");
+        if (credit is not null && !project.ApiAuth)
+            L($"        .merge({RustAccessRequest.Router}())");
+        if (asking is not null)
+            foreach (string adminRoute in RustAccessRequest.AdminRoutes(asking, admin))
+                L(adminRoute);
         if (!(guests && project.ApiAuth))
             foreach (string visited in visitors)
                 L(visited);
@@ -1531,6 +1538,8 @@ public static class RustCartWriter
         // every tenant of a row comes from the caller, who for a visitor has the host name's
         if (track is not null)
             b.Append(RustOrderTrack.Code(track, database, project));
+        if (asking is not null || credit is not null)
+            b.Append(RustAccessRequest.Code(asking, credit, database, project));
         return byHost ? b.ToString().Replace("caller.user()?.tenant_id", "caller.tenant()?") : b.ToString();
 
         // the Excel template to fill in and the workbook that comes back

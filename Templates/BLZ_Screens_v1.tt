@@ -175,6 +175,12 @@
         L("        services.AddScoped<ShoppingCartClient>();");
     if (OrderTrackPlan.For(Database, Project) is not null)
         L("        services.AddScoped<OrderTrackClient>();");
+    if (AccessRequestPlan.For(Database, Project) is not null)
+        L("        services.AddScoped<AccessRequestClient>();");
+    if (ContactPlan.For(Database, Project) is not null)
+        L("        services.AddScoped<ContactClient>();");
+    if (Project.Auth && CodeGenNew.Core.Reset.PasswordResetPlan.For(Database, Project) is not null)
+        L("        services.AddScoped<PasswordResetClient>();");
     L("        return services;");
     L("    }");
     L("}");

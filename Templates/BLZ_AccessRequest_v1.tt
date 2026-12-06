@@ -1,0 +1,21 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Cart" #>
+<#
+    // ==========================================================================================
+    // Generates: Pages/RequestAccess.razor and Services/AccessRequestClient.cs   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with AccessRequestTables.
+    // ==========================================================================================
+    if (AccessRequestPlan.For(Database, Project) is not null)
+    {
+#>
+@@@FILE Pages/<#= AccessRequestScreens.BlazorPage #>.razor@@@
+<#= AccessRequestScreens.BlazorPageText(BlazorNames.Namespace(Project), AccessRequestPlan.For(Database, Project)!) #>
+@@@FILE Services/<#= AccessRequestScreens.BlazorClient #>.cs@@@
+<#= AccessRequestScreens.BlazorClientText(BlazorNames.Namespace(Project), AccessRequestPlan.For(Database, Project)!) #>
+<#
+    }
+#>

@@ -86,7 +86,7 @@ async fn upload_§MODULE(State(pool): State<Pool>, mut multipart: Multipart) -> 
     Ok(created(format!("{}/{}", §ROUTE, id), row))
 }
 
-async fn download_§MODULE(State(pool): State<Pool>, Path(id): Path<§KT>) -> ApiResult<Response> {
+pub async fn download_§MODULE(State(pool): State<Pool>, Path(id): Path<§KT>) -> ApiResult<Response> {
     let Some((key, name, mime)) = sqlx::query_as::<_, (String, String, Option<String>)>(FILE_§UPPER).bind(id).fetch_optional(&pool).await? else {
         return Err(ApiError::NotFound);
     };

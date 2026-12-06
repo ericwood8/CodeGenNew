@@ -26,6 +26,8 @@ public static class PythonCartWriter
         bool guests = s.Session is not null;
         var person = s.Person;
         var track = OrderTrackPlan.For(database, project);
+        var asking = AccessRequestPlan.For(database, project);
+        var credit = AccessRequestPlan.CreditFor(database, project);
         bool owned = s.Owner is not null || o?.Owner is not null || lists?.Owner is not null || s.ProductOwner is not null || prices_ is { Owner: not null } or { ListOwner: not null }
             || s.OwnerThrough is not null || o?.Through is not null || lists?.Through is not null || s.ProductThrough is not null;
         bool tenanted = s.Tenanted || s.ProductTenant is not null || s.BuyerTenant is not null || prices_ is { IsLimited: true };
@@ -72,6 +74,7 @@ public static class PythonCartWriter
 
         if (track is not null)
             models.AddRange(PythonOrderTrack.Models(track, project));
+        models.AddRange(PythonAccessRequest.Models(asking, credit, project));
 
         // the checks a saved line goes through, as the tables' own routes run them
         bool itemRule = OrderQuantityPlan.IsLineTable(s.Item.TableName, project);
@@ -150,6 +153,8 @@ public static class PythonCartWriter
         if (track is not null)
             foreach (string line in PythonOrderTrack.Imports(track, project))
                 L(line);
+        foreach (string line in PythonAccessRequest.Imports(asking, credit, project))
+            L(line);
         if (access is not null)
             foreach (string line in PythonPriceAccess.Imports(access, project))
                 L(line);
@@ -1208,6 +1213,8 @@ public static class PythonCartWriter
         }
         if (track is not null)
             b.Append(PythonOrderTrack.Code(track, project));
+        if (asking is not null || credit is not null)
+            b.Append(PythonAccessRequest.Code(asking, credit, project));
         if (archive is not null)
             Archive();
         if (s.Settles)

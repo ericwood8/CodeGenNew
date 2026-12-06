@@ -72,7 +72,7 @@ public static class RustTokenWriter
             string spentJson = $"json!({{ {string.Join(", ", spentParts)} }})";
             string reuse = familyField is null ? "" :
                 $"        if expiry > now {{\n{(familyField.IsOption ? "            if let Some(family) = family {\n" : "            {\n")}" +
-                $"                sqlx::query({RustTable.Raw(familySql)}){revokeBind}.bind(family).bind(now).execute(&pool).await?;\n            }}\n        }}\n";
+                $"                sqlx::query({RustTable.Raw(familySql)}){revokeBind}.bind(family).bind(now).execute(pool).await?;\n            }}\n        }}\n";
             string personRoutes = t.Person is null ? "" : $"        .route(\"{main.Route}/revoke-person/{{person_id}}\", post(revoke_person_{main.Module}))\n";
             string personHandlers = t.Person is null ? "" : FillAll(PersonText, ("§M", main.Module), ("§PT", personField!.BaseType), ("§SQL_PERSON", RustTable.Raw(personSql)), ("§ENDBIND", revokeBind));
             string listQuery = t.Person is null ? "" : $"\n#[derive(Deserialize)]\nstruct ListQuery{main.Struct} {{\n    #[serde(rename = \"personId\")]\n    person_id: Option<{personField!.BaseType}>,\n}}\n";
@@ -135,7 +135,7 @@ struct TokenSpend {
     token: Option<String>,
 }
 
-fn token_hash(token: &str) -> String {
+pub fn token_hash(token: &str) -> String {
     Sha256::digest(token.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
@@ -147,7 +147,7 @@ fn administrator_only(user: &CurrentUser) -> ApiResult<()> {
     }
 }
 
-fn not_valid() -> ApiError {
+pub fn not_valid() -> ApiError {
     ApiError::Problem(§BADREQUEST, PROBLEM_NOT_VALID, §W_SPENDTITLE, Some(§W_SPENDDETAIL))
 }
 
@@ -194,21 +194,25 @@ async fn list_§M(State(pool): State<Pool>, Extension(user): Extension<CurrentUs
     Ok(Json(rows.iter().map(|row| describe_§M(row, now)).collect::<Result<Vec<_>, _>>()?))
 }
 
-/// One UPDATE of the row that is still active: 400 when the token is not known, was used or revoked, or has expired. With a family column, a token that was used before ends its family.
 async fn spend_§M(State(pool): State<Pool>, body: axum::body::Bytes) -> ApiResult<Json<Value>> {
     let Some(token) = parse_spend(&body)?.token.filter(|t| !t.is_empty()) else {
         return Err(not_valid());
     };
-    let digest = token_hash(&token);
+    Ok(Json(spend_row_§M(&pool, &token).await?))
+}
+
+/// One UPDATE of the row that is still active: 400 when the token is not known, was used or revoked, or has expired. With a family column, a token that was used before ends its family.
+pub async fn spend_row_§M(pool: &Pool, token: &str) -> ApiResult<Value> {
+    let digest = token_hash(token);
     let upper = digest.to_uppercase();
-    let found = sqlx::query(§SQL_FOUND).bind(digest.as_str()).bind(upper.as_str()).fetch_optional(&pool).await?.ok_or_else(not_valid)?;
+    let found = sqlx::query(§SQL_FOUND).bind(digest.as_str()).bind(upper.as_str()).fetch_optional(pool).await?.ok_or_else(not_valid)?;
     let id: §KT = found.try_get(0)?;
 §SPENTPERSON§SPENTFAMILY    let now = chrono::Local::now().naive_local();
-    let changed = sqlx::query(§SQL_SPEND)§SPENDBIND.bind(id).bind(now).execute(&pool).await?.rows_affected();
+    let changed = sqlx::query(§SQL_SPEND)§SPENDBIND.bind(id).bind(now).execute(pool).await?.rows_affected();
     if changed != 1 {
 §REUSE        return Err(not_valid());
     }
-    Ok(Json(§SPENTJSON))
+    Ok(§SPENTJSON)
 }
 
 async fn revoke_§M(State(pool): State<Pool>, Extension(user): Extension<CurrentUser>, Path(id): Path<§KT>) -> ApiResult<Json<Value>> {

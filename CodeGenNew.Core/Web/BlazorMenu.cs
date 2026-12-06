@@ -48,6 +48,10 @@ public static class BlazorMenu
             entries.Add(new BlazorMenuEntry(Cart.CartScreens.QuickPath, Cart.CartScreens.QuickTitle, []));
         if (Cart.OrderTrackPlan.For(database, project) is not null)
             entries.Add(new BlazorMenuEntry(Cart.OrderTrackScreens.Path, Cart.OrderTrackScreens.Title, []));
+        if (Cart.AccessRequestPlan.For(database, project) is not null)
+            entries.Add(new BlazorMenuEntry(Cart.AccessRequestScreens.Path, Cart.AccessRequestScreens.Title, []));
+        if (Cart.ContactPlan.For(database, project) is not null)
+            entries.Add(new BlazorMenuEntry(Cart.ContactScreens.Path, Cart.ContactScreens.Title, []));
         // administrators say who works in the tenant (BLZ_People)
         if (project.Auth && PeoplePlan.For(database, project) is { HasMembers: true })
             entries.Add(new BlazorMenuEntry("members", MemberWords.Menu, [project.AuthAdminRole]));

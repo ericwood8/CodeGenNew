@@ -57,7 +57,7 @@ public static class PythonQuoteWriter
             ("§ROUTE", n.Quote.Route),
             ("§RULE_TYPE", Text(QuoteWords.RuleType)), ("§RULE_TITLE", Text(QuoteWords.RuleTitle)),
             ("§W_FROZEN", Text(QuoteWords.Frozen)), ("§W_BYACTION", Text(QuoteWords.StatusByAction)), ("§W_NOTOPEN", Text(QuoteWords.NotOpen)), ("§W_EXPIRED", Text(QuoteWords.Expired)),
-            ("§W_NOLINES", Text(QuoteWords.NoLines)), ("§W_REQUESTCLOSED", Text(QuoteWords.RequestClosed)), ("§W_NOTREVISABLE", Text(QuoteWords.NotRevisable)),
+            ("§W_NOLINES", Text(QuoteWords.NoLines)), ("§W_NOCUSTOMER", Text(QuoteWords.NoCustomer)), ("§W_REQUESTCLOSED", Text(QuoteWords.RequestClosed)), ("§W_NOTREVISABLE", Text(QuoteWords.NotRevisable)),
             ("§DRAFT", Text(QuotePlan.Draft)), ("§SUBMITTED", Text(QuotePlan.Submitted)), ("§ACCEPTED", Text(QuotePlan.Accepted)), ("§REJECTED", Text(QuotePlan.Rejected)), ("§EXPIRED", Text(QuotePlan.Expired)), ("§SUPERSEDED", Text(QuotePlan.Superseded)),
         };
         return TemplateText.FillAll(text.Replace("\r\n", "\n"), [.. tokens]);
@@ -176,6 +176,7 @@ def quote_lines(session, id):
         raise quote_rule(§W_EXPIRED)
 
 """;
+        string partyGuard = s.PartyOptional ? "    if head.§Q_PARTY is None:\n        raise quote_rule(§W_NOCUSTOMER)\n" : "";
         string acceptedStamp = s.AcceptedOn is null ? "" : $", {Q(s.AcceptedOn)}=QuoteDate.today()";
         string requestCheck = s.Request is null ? "" : $$"""
     if head.{{Q(s.Request.Link)}} is not None and quote_word(session.scalar(select({{n.Request!.Class}}.{{n.Request.FieldOf(s.Request.Status).Name}}).where({{n.Request.Class}}.{{n.Request.FieldOf(s.Request.Key).Name}} == head.{{Q(s.Request.Link)}}))) in ({{Text(QuotePlan.RequestClosed)}}, {{Text(QuotePlan.RequestCancelled)}}):
@@ -211,7 +212,7 @@ def accept_quote(id: int, session: Session = Depends(get_session){{userParameter
         raise ApiError(404, "Not found.")
     if quote_word(head.§Q_STATUS) not in (§DRAFT, §SUBMITTED):
         raise quote_rule(§W_NOTOPEN)
-{{valid}}{{requestCheck}}    rows = quote_lines(session, id)
+{{partyGuard}}{{valid}}{{requestCheck}}    rows = quote_lines(session, id)
     if not rows:
         raise quote_rule(§W_NOLINES)
     # only a quote that is still open is taken, so two accepts make one order

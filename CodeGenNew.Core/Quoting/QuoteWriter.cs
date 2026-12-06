@@ -80,6 +80,8 @@ public static class Quoting
 
         await context.Set<{{quote}}>().Where(x => x.{{N(s.Key)}} == id).ExecuteUpdateAsync(u => u.SetProperty(x => x.{{N(s.OrderLink)}}, order.{{N(s.Order.Key)}}), cancellationToken);
 """;
+        string partyGuard = s.PartyOptional ? $"        if (head.Party is null)\n            throw new QuoteRuleException({Quoted(QuoteWords.NoCustomer)});\n" : "";
+        string partyValue = s.PartyOptional ? ".Value" : "";
         string requestCheck = s.Request is null ? "" : $$"""
         if (head.Request is { } asked && Word(await context.Set<{{s.Request.Table.TableName}}>().AsNoTracking().Where(x => x.{{N(s.Request.Key)}} == asked).Select(x => x.{{N(s.Request.Status)}}).FirstOrDefaultAsync(cancellationToken)) is "{{QuotePlan.RequestClosed}}" or "{{QuotePlan.RequestCancelled}}")
             throw new QuoteRuleException({{Quoted(QuoteWords.RequestClosed)}});
@@ -153,7 +155,7 @@ public static class {{ClassOf(s)}}
             return null;
         if (!Open(Word(head.Status)))
             throw new QuoteRuleException({{Quoted(QuoteWords.NotOpen)}});
-        if (head.Valid is { } valid && valid.Date < DateTime.Today)
+{{partyGuard}}        if (head.Valid is { } valid && valid.Date < DateTime.Today)
             throw new QuoteRuleException({{Quoted(QuoteWords.Expired)}});
 {{requestCheck}}{{lineSelect}}        if (lines.Count == 0)
             throw new QuoteRuleException({{Quoted(QuoteWords.NoLines)}});
@@ -163,7 +165,7 @@ public static class {{ClassOf(s)}}
         if (taken == 0)
             throw new QuoteRuleException({{Quoted(QuoteWords.NotOpen)}});
 {{copyLoad}}        decimal total = lines.Sum(x => x.Quantity * x.Price);
-        var order = new {{order}} { {{N(s.Order.Party)}} = head.Party{{orderStatusSet}}{{orderCurrencySet}}{{orderTotalSet}}{{orderPlacedSet}} };
+        var order = new {{order}} { {{N(s.Order.Party)}} = head.Party{{partyValue}}{{orderStatusSet}}{{orderCurrencySet}}{{orderTotalSet}}{{orderPlacedSet}} };
         context.Set<{{order}}>().Add(order);
         await context.SaveChangesAsync(cancellationToken);
         foreach (var line in lines)
