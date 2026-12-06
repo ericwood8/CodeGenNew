@@ -460,7 +460,7 @@ public class TemplateRenderingTests
         Expect.Contains(xaml, "xmlns:views=\"using:MyApp.Desktop.Views\"");
         // Pagination bar is boxed in the same shaded Border as the Add New/Refresh and search bars
         // (2026-09-27 grid/toolbar styling) -- the Border immediately wraps <views:PaginationBar.
-        Expect.Contains(xaml, "<Border Grid.Row=\"1\" Background=\"{ThemeResource SolidBackgroundFillColorSecondaryBrush}\"\n                    BorderBrush=\"{ThemeResource ControlStrokeColorSecondaryBrush}\" BorderThickness=\"1\" CornerRadius=\"4\" Padding=\"8\">\n                <views:PaginationBar");
+        Expect.Contains(xaml, "<Border Grid.Row=\"1\" Background=\"{ThemeResource SolidBackgroundFillColorSecondaryBrush}\"\n                    BorderBrush=\"{ThemeResource ControlStrokeColorSecondaryBrush}\" BorderThickness=\"1\" CornerRadius=\"4\" Padding=\"8\" Visibility=\"{x:Bind ViewModel.ShowBar, Mode=OneWay}\">\n                <views:PaginationBar");
         Expect.DoesNotContain(xaml, "<local:PaginationBar");
         Expect.Contains(xaml, "PageLabel=\"{x:Bind ViewModel.PageLabel, Mode=OneWay}\"");
         Expect.Contains(xaml, "PreviousClicked=\"OnPreviousClick\"");

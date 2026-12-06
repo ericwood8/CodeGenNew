@@ -47,7 +47,7 @@ public static class ProjectSettingGroups
         new("Tests", "This tab has the generated test projects: the API integration tests, the Blazor page tests, the Rust crate tests and the Python API tests.",
             ["ApiTests", "ApiTestContainers", "ApiTestSchema", "BlazorTests", "DesktopTests", "RustTests", "PythonTests"]),
         new("Sign-in", "This tab has the API sign-in, the owned tables and claim names, and the user table the people sign in against.",
-            ["ApiAuth", "OwnedTables", "OwnerColumn", "OwnedChildren", "AuthRoleClaim", "AuthOwnerClaim", "AuthAdminRole", "UserTable", "UserNameColumn", "PasswordHashColumn", "UserOwnerColumn", "UserRoleColumn", "UserAdminColumn", "UserRoleWhenTrue", "UserRoleWhenFalse", "ChangeGates", "GuardedColumns", "RowApprovals", "ApproverTable"]),
+            ["ApiAuth", "OwnedTables", "OwnerColumn", "OwnedChildren", "AuthRoleClaim", "AuthOwnerClaim", "AuthAdminRole", "UserTable", "UserNameColumn", "PasswordHashColumn", "UserOwnerColumn", "UserRoleColumn", "UserAdminColumn", "UserRoleWhenTrue", "UserRoleWhenFalse", "ChangeGates", "GuardedColumns", "FlagStamps", "RowApprovals", "ApproverTable"]),
         new("Password reset", "This tab has the forgotten user name and password flow: the token table of the reset codes, the email column of the user table, the queue table the messages are written to, how long a code lasts and how many requests one address may make.",
             ["PasswordResetTable", "PasswordResetEmail", "PasswordResetQueue", "PasswordResetMinutes", "PasswordResetPerMinute"]),
         new("Roles", "This tab has the roles that may read and the roles that may write, for every table and for single tables.",

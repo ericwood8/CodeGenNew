@@ -49,7 +49,7 @@
     if (Project.ApiCsv)
         routeModules.Add("csv_files");
     // the gates (RS_Gates) answer GET <route>/guards and hold the checks the tables' routes call
-    if (Project.ApiAuth && (Project.ChangeGates is not null || Project.GuardedColumns is not null))
+    if (Project.ApiAuth && (Project.ChangeGates is not null || Project.GuardedColumns is not null || Project.FlagStamps.Length > 0))
         routeModules.Add("gates");
     // the approval routes (RS_Approvals) are one route file for the whole database
     // the queue routes (RS_Queue) too; axum prefers their fixed paths (stats, claim) to a table's /{id}

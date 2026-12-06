@@ -107,20 +107,20 @@ public sealed record ColumnGuard(TableModel Table, ColumnModel Column, TableMode
 }
 
 /// <summary> One check of a table's gates and guards, in the order the API runs them: every guard first (it may stamp the row), then every gate. </summary>
-public sealed record GateCheck(ColumnGuard? Guard, ChangeGate? Gate);
+public sealed record GateCheck(ColumnGuard? Guard, ChangeGate? Gate, FlagStamp? Stamp = null);
 
 /// <summary> The gates and guards of one table, and the checks they make. </summary>
-public sealed record GatedTable(TableModel Table, IReadOnlyList<ChangeGate> Gates, IReadOnlyList<ColumnGuard> Guards)
+public sealed record GatedTable(TableModel Table, IReadOnlyList<ChangeGate> Gates, IReadOnlyList<ColumnGuard> Guards, IReadOnlyList<FlagStamp>? Stamps = null)
 {
     /// <summary> The guards, then the gates: the order every emitter writes the checks in. </summary>
-    public IReadOnlyList<GateCheck> Checks => [.. Guards.Select(g => new GateCheck(g, null)), .. Gates.Select(g => new GateCheck(null, g))];
+    public IReadOnlyList<GateCheck> Checks => [.. Guards.Select(g => new GateCheck(g, null)), .. (Stamps ?? []).Select(s => new GateCheck(null, null, s)), .. Gates.Select(g => new GateCheck(null, g))];
 }
 
 /// <summary> A guarded column as a screen sees it: the column, its JSON name (the key of the guards answer), the sentence shown instead of the control and the columns the server stamps (shown as text). </summary>
 public sealed record GuardHint(string Column, string Json, string Note, IReadOnlyList<string> Stamps);
 
 /// <summary> The gates and guards a project names (<c>ChangeGates</c>, <c>GuardedColumns</c>), checked against the schema. A rule that does not fit is a sentence in <see cref="Problems"/>, never a half-built rule. </summary>
-public sealed partial record GatePlan(IReadOnlyList<ChangeGate> Gates, IReadOnlyList<ColumnGuard> Guards, IReadOnlyList<string> Problems)
+public sealed partial record GatePlan(IReadOnlyList<ChangeGate> Gates, IReadOnlyList<ColumnGuard> Guards, IReadOnlyList<string> Problems, IReadOnlyList<FlagStamp>? Stamps = null)
 {
     /// <summary> Splits a setting into its rules (separated by <c>|</c>) without reading the schema. </summary>
     public static IReadOnlyList<string> RulesOf(string? setting) => setting is null ? [] : SplitOutsideQuotes(setting, '|').Where(r => r.Length > 0).ToList();
@@ -138,7 +138,7 @@ public sealed partial record GatePlan(IReadOnlyList<ChangeGate> Gates, IReadOnly
 
     /// <summary> The same, for a table known only by name. </summary>
     public static bool HasRules(ProjectSettings project, string table) =>
-        project.ApiAuth && RulesOf(project.ChangeGates).Concat(RulesOf(project.GuardedColumns)).Any(rule => TableOf(rule) is { } name && name.EqualsIgnoreCase(table));
+        project.ApiAuth && (RulesOf(project.ChangeGates).Concat(RulesOf(project.GuardedColumns)).Any(rule => TableOf(rule) is { } name && name.EqualsIgnoreCase(table)) || FlagStamps.Names(project, table));
 
     /// <summary> The guarded columns of <paramref name="table"/> as a screen needs them, read from the settings alone: the column, the sentence shown in place of the control, and the columns the server stamps.
     /// A rule that does not name a column of the table is left out (API_Gates reports it). </summary>
@@ -176,12 +176,12 @@ public sealed partial record GatePlan(IReadOnlyList<ChangeGate> Gates, IReadOnly
             : $"Only people with {words} can change this.";
     }
 
-    public bool ForTable(TableModel table) => Gates.Any(g => g.Table == table) || Guards.Any(g => g.Table == table);
+    public bool ForTable(TableModel table) => Gates.Any(g => g.Table == table) || Guards.Any(g => g.Table == table) || (Stamps ?? []).Any(s => s.Table == table);
 
     /// <summary> The tables that have a gate or a guard, by name, each with its rules: the list every emitter loops over. </summary>
-    public IReadOnlyList<GatedTable> Tables => Gates.Select(g => g.Table).Concat(Guards.Select(g => g.Table)).Distinct()
+    public IReadOnlyList<GatedTable> Tables => Gates.Select(g => g.Table).Concat(Guards.Select(g => g.Table)).Concat((Stamps ?? []).Select(s => s.Table)).Distinct()
         .OrderBy(t => t.TableName, StringComparer.OrdinalIgnoreCase)
-        .Select(t => new GatedTable(t, Gates.Where(g => g.Table == t).ToList(), Guards.Where(g => g.Table == t).ToList())).ToList();
+        .Select(t => new GatedTable(t, Gates.Where(g => g.Table == t).ToList(), Guards.Where(g => g.Table == t).ToList(), (Stamps ?? []).Where(s => s.Table == t).ToList())).ToList();
 
     /// <summary> The tables the checks read without gating them: the parents a condition reads and the user tables the guards look callers up in. </summary>
     public IReadOnlyList<TableModel> HolderTables => Gates.SelectMany(g => g.ParentTerms).Select(t => t.Table).Concat(Guards.Select(g => g.UserTable))
@@ -198,10 +198,12 @@ public sealed partial record GatePlan(IReadOnlyList<ChangeGate> Gates, IReadOnly
         var guards = new List<ColumnGuard>();
         var problems = new List<string>();
         var rules = RulesOf(project.ChangeGates).Select(r => (Setting: "ChangeGates", Rule: r)).Concat(RulesOf(project.GuardedColumns).Select(r => (Setting: "GuardedColumns", Rule: r))).ToList();
+        var stamps = project.ApiAuth ? database.Tables.SelectMany(t => FlagStamps.For(t, project)).ToList() : [];
+        problems.AddRange(FlagStamps.Problems(database, project));
         if (rules.Count == 0)
-            return new GatePlan(gates, guards, problems);
+            return new GatePlan(gates, guards, problems, stamps);
         if (!project.ApiAuth)
-            return new GatePlan(gates, guards, ["ChangeGates and GuardedColumns need ApiAuth=true: a rule about who may change a value needs to know who is asking."]);
+            return new GatePlan(gates, guards, ["ChangeGates and GuardedColumns need ApiAuth=true: a rule about who may change a value needs to know who is asking."], stamps);
 
         var apiTables = database.AspNetApiTables(project);
         foreach (var (setting, rule) in rules)
@@ -233,7 +235,7 @@ public sealed partial record GatePlan(IReadOnlyList<ChangeGate> Gates, IReadOnly
             problems.Add($"ChangeGates names {duplicate.Key.Table.TableName}.{duplicate.Key.Column.Name} more than once.");
         foreach (var duplicate in guards.GroupBy(g => (g.Table, g.Column)).Where(g => g.Count() > 1))
             problems.Add($"GuardedColumns names {duplicate.Key.Table.TableName}.{duplicate.Key.Column.Name} more than once.");
-        return new GatePlan(gates, guards, problems);
+        return new GatePlan(gates, guards, problems, stamps);
     }
 
     // ChangeGates: SalesInvoice.InvoiceStatusId; to 2,3,4,5,6; exempt @override_status; when Customer.CustomerStatusId=2; unless Customer.IgnoreBadStatus=1; start 1; message "Customer is in bad standing."

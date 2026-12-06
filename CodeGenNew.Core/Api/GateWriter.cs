@@ -146,6 +146,21 @@ public static class GateWriter
         return o.Append('"').ToString();
     }
 
+    /// <summary> The statements that stamp <paramref name="row"/> (a variable name) as ticked now by the caller: the date, and the name cut to the column. </summary>
+    private static IEnumerable<string> StampSetLines(FlagStamp stamp, string row, GateFlavor flavor)
+    {
+        if (stamp.On is { } on)
+            yield return $"{row}.{on.CSharpName()} = {(on.CSharpBase() == "DateTimeOffset" ? "DateTimeOffset.Now" : "DateTime.Now")};";
+        if (stamp.By is { } by)
+        {
+            string name = "stampName" + by.CSharpName();
+            yield return $"string? {name} = {flavor.CallerName};";
+            yield return by.CharacterLength > 0
+                ? $"{row}.{by.CSharpName()} = {name} is {{ Length: > {by.CharacterLength} }} ? {name}[..{by.CharacterLength}] : {name};"
+                : $"{row}.{by.CSharpName()} = {name};";
+        }
+    }
+
     private static void Table(StringBuilder sb, GatedTable gated, DatabaseModel database, string contextType, ProjectSettings project, GateFlavor flavor)
     {
         void Line(string text = "") => sb.Append(text).Append('\n');
@@ -169,6 +184,39 @@ public static class GateWriter
             {
                 Line($"        if (await Gate{checkedGate.Column.CSharpName()}Async(context{flavor.CallerArgument}, row, isNew) is {{ }} refused{checkedGate.Column.CSharpName()})");
                 Line($"            return refused{checkedGate.Column.CSharpName()};");
+                continue;
+            }
+            if (check.Stamp is { } stamp)
+            {
+                // a yes/no column that records who ticked it and when: ticking writes the date and the caller's name, unticking clears them, and a box that stays ticked keeps what was stored
+                string flag = stamp.Flag.CSharpName();
+                var stampMembers = new List<string> { flag };
+                stampMembers.AddRange(stamp.Columns.Select(c => c.CSharpName()));
+                string storedStamp = "stored" + (++block);
+                Line($"        // flag stamp {entity}.{flag}: {stamp.Description}");
+                Line("        {");
+                Line($"            var {storedStamp} = isNew ? null : await context.Set<{entity}>().AsNoTracking().Where(r => r.{key.CSharpName()} == row.{key.CSharpName()})");
+                Line($"                .Select(r => new {{ {string.Join(", ", stampMembers.Select(m => "r." + m))} }}).FirstOrDefaultAsync();");
+                Line($"            if (row.{flag} == true)");
+                Line("            {");
+                Line($"                if ({storedStamp}?.{flag} == true)");
+                Line("                {");
+                foreach (var kept in stamp.Columns)
+                    Line($"                    row.{kept.CSharpName()} = {storedStamp}.{kept.CSharpName()};");
+                Line("                }");
+                Line("                else");
+                Line("                {");
+                foreach (var line in StampSetLines(stamp, "row", flavor))
+                    Line("                    " + line);
+                Line("                }");
+                Line("            }");
+                Line("            else");
+                Line("            {");
+                foreach (var cleared in stamp.Columns)
+                    Line($"                row.{cleared.CSharpName()} = null;");
+                Line("            }");
+                Line("        }");
+                Line();
                 continue;
             }
             var guard = check.Guard!;
@@ -328,6 +376,15 @@ public static class GateWriter
                     Line($"            copy.{emptyOn.CSharpName()} = default!;");
                 Line("        }");
             }
+        }
+        foreach (var stamp in gated.Stamps ?? [])
+        {
+            // the copy is a new row: when the box is ticked it is stamped now, by the person who cloned
+            Line($"        if (copy.{stamp.Flag.CSharpName()} == true)");
+            Line("        {");
+            foreach (var line in StampSetLines(stamp, "copy", flavor))
+                Line("            " + line);
+            Line("        }");
         }
         Line("        await context.SaveChangesAsync();");
         foreach (var gate in gates)

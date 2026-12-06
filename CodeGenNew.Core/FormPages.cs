@@ -22,12 +22,14 @@ public static class FormPages
     public static bool IsAudit(ColumnModel c) => !c.IsLongTextColumn && (c.IsAuditColumn || c.IsSystemStampColumn);
 
     /// <param name="columns"> The columns the form shows, in the order they should appear. </param>
-    public static List<FormPage> For(IReadOnlyList<ColumnModel> columns)
+    /// <param name="stamps"> More columns the server writes (the date and the name of a flag stamp): they go on the Audit tab with the audit columns. </param>
+    public static List<FormPage> For(IReadOnlyList<ColumnModel> columns, IReadOnlyCollection<ColumnModel>? stamps = null)
     {
+        bool Audit(ColumnModel c) => IsAudit(c) || (stamps?.Contains(c) ?? false);
         var notes = columns.Where(c => c.IsLongTextColumn).ToList();
-        var audit = columns.Where(IsAudit).ToList();
-        var billingShipping = columns.Where(c => !c.IsLongTextColumn && !IsAudit(c) && IsBillingOrShipping(c)).ToList();
-        var main = columns.Where(c => !c.IsLongTextColumn && !IsAudit(c) && !IsBillingOrShipping(c)).ToList();
+        var audit = columns.Where(c => !c.IsLongTextColumn && Audit(c)).ToList();
+        var billingShipping = columns.Where(c => !c.IsLongTextColumn && !Audit(c) && IsBillingOrShipping(c)).ToList();
+        var main = columns.Where(c => !c.IsLongTextColumn && !Audit(c) && !IsBillingOrShipping(c)).ToList();
         if (main.Count == 0 || (billingShipping.Count == 0 && notes.Count == 0 && audit.Count == 0))
             return [new FormPage("", columns.ToList())];
         return new[] { new FormPage(MainHeader, main), new FormPage(BillingShippingHeader, billingShipping), new FormPage(NotesHeader, notes), new FormPage(AuditHeader, audit) }

@@ -25,6 +25,17 @@ Several rules of one setting are separated by `|`; the parts of a rule by `;`. B
 - `stampBy` and `stampOn` name columns the server fills with the caller's name and the time when the value changes. A stamp sent in a body is replaced by the stored one, so it cannot be forged; a row from before the stamp columns existed keeps them empty and the screens say "not recorded".
 - `GET <route>/guards` answers `{ "ignoreBadStatus": true }`: which guarded columns the caller may change. It needs a token like every route.
 
+## A flag stamp: who ticked a yes/no column, and when
+
+```
+FlagStamps=CustomerMonthlySummary
+```
+
+- No rule text: the columns are found by their names. For a yes/no column such as `IsReviewed` the words of the name without `is` or `has` (`Reviewed`) start the names of the stamp, in camel case or with underscores: a nullable date or date and time (`ReviewedOnDate`, `ReviewedAt`, `approved_at`) and a nullable text column (`ReviewedBy`). Either one is enough (`IsClosed` with only `ClosedOnDate`). `Table.IsFlag` names one flag of a table.
+- A box that is ticked now and was not stored ticked gets the date and the caller's name (cut to the column); a box that stays ticked keeps the stored values, so a body cannot change them; an unticked box has both cleared. The stamp is written in the same `CheckAsync` as the guards, so the ASP.NET, Python and Rust APIs and the WinUI3 app do the same.
+- A cloned row with the box ticked is stamped by the person who cloned it.
+- The forms show the date and the name as read-only text on the Audit tab (the tab of the created and modified columns); the grids show them too.
+
 ## Where else a row is made
 
 - **Clone** (`POST <route>/{id}/clone`): `CrudApi` calls `AfterCloneAsync` after the copy is made. The copy starts as a new row does (the gated column at its `start`; the guarded column reset, or stamped with the caller when the caller may change it), and a gate that holds a new row removes the copy and answers the problem.

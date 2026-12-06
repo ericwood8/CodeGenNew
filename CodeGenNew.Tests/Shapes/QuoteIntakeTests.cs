@@ -57,7 +57,7 @@ public class QuoteIntakeTests
         Assert.IsTrue(quote.PartyOptional);
         var required = Shop(optionalCustomer: false);
         Assert.IsFalse(Core.Quoting.QuotePlan.ForQuote(required.Tables[4], Project(), required)!.PartyOptional);
-        Assert.AreEqual("requested", Core.Quoting.QuotePlan.Requested);
+        Assert.Contains("= \"requested\"", Flat(Core.Quoting.QuoteIntakeWriter.Save(Intake(), "http", "body")), "a request is saved with the status requested");
     }
 
     [TestMethod]

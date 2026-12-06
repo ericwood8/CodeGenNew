@@ -76,7 +76,7 @@
         var searchKeys = (odata ? [] : form.SearchKeys).Select(k => (k.Parent, k.ParamName, Field: "filter" + Ident(k.Column.Name), k.Label)).ToList();
 
         var shown = form.Columns;
-        var formPages = FormPages.For(shown);   // Main, Billing & Shipping, Notes and Audit tabs, as on the other front ends; one untitled page keeps a narrow table plain
+        var formPages = form.Pages;   // Main, Billing & Shipping, Notes and Audit tabs, as on the other front ends; one untitled page keeps a narrow table plain
         bool tabbed = formPages.Count > 1 || formPages[0].Header != "";
 
         var parents = form.Parents;

@@ -23,9 +23,9 @@
     {
         Error(string.Join(" | ", plan.Problems));
     }
-    else if (plan.Gates.Count == 0 && plan.Guards.Count == 0)
+    else if (plan.Gates.Count == 0 && plan.Guards.Count == 0 && (plan.Stamps ?? []).Count == 0)
     {
-        Error("PY_Gates found no rule: name one in ChangeGates or GuardedColumns.");
+        Error("PY_Gates found no rule: name one in ChangeGates, GuardedColumns or FlagStamps.");
     }
     else
     {
@@ -159,6 +159,24 @@
                     Line($"    gate_{module}_{Attr(table, checkedGate.Column)}(session, row, current)");
                     continue;
                 }
+                if (check.Stamp is { } stamp)
+                {
+                    // a yes/no column that records who ticked it and when: ticking writes the date and the caller's name, unticking clears them, and a box that stays ticked keeps what was stored
+                    Line($"    # flag stamp {entity}.{stamp.Flag.Name}: {stamp.Description}");
+                    Line($"    if row.{Attr(table, stamp.Flag)}:");
+                    Line($"        if current is not None and current.{Attr(table, stamp.Flag)}:");
+                    foreach (var kept in stamp.Columns)
+                        Line($"            row.{Attr(table, kept)} = current.{Attr(table, kept)}");
+                    Line("        else:");
+                    if (stamp.On is { } stampOn)
+                        Line($"            row.{Attr(table, stampOn)} = {Now(table, stampOn)}");
+                    if (stamp.By is { } stampBy)
+                        Line($"            row.{Attr(table, stampBy)} = {(stampBy.CharacterLength > 0 ? $"(user.name or None) and user.name[:{stampBy.CharacterLength}]" : "user.name or None")}");
+                    Line("    else:");
+                    foreach (var cleared in stamp.Columns)
+                        Line($"        row.{Attr(table, cleared)} = None");
+                    continue;
+                }
                 var guard = check.Guard!;
                 string column = Attr(table, guard.Column);
                 string defaultTest = PythonTable.NotDefault(guard.Column, "row." + column);
@@ -217,6 +235,15 @@
                     if (guard.StampOn is { } emptyOn)
                         Line($"        copy.{Attr(table, emptyOn)} = None");
                 }
+            }
+            foreach (var stamp in gated.Stamps ?? [])
+            {
+                // the copy is a new row: when the box is ticked it is stamped now, by the person who cloned
+                Line($"    if copy.{Attr(table, stamp.Flag)}:");
+                if (stamp.On is { } cloneOn)
+                    Line($"        copy.{Attr(table, cloneOn)} = {Now(table, cloneOn)}");
+                if (stamp.By is { } cloneBy)
+                    Line($"        copy.{Attr(table, cloneBy)} = {(cloneBy.CharacterLength > 0 ? $"(user.name or None) and user.name[:{cloneBy.CharacterLength}]" : "user.name or None")}");
             }
             Line("    session.commit()");
             if (gates.Count > 0)

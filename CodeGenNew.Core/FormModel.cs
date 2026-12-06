@@ -47,7 +47,9 @@ public sealed class FormModel
         Title = ScreenNames.Label(table.TableName);
         Variable = TemplateHelpers.LowerFirst(BaseName);
         Stem = ScreenNames.Stem(table.TableName);
-        Pages = FormPages.For(Columns);
+        // the date and the name of a flag stamp (FlagStamps) are written by the server: the form shows them as text on the Audit tab
+        _flagStamps = FlagStamps.Columns(table, project).Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Pages = FormPages.For(Columns, Columns.Where(IsFlagStamp).ToList());
         GridColumns = Core.GridColumns.For(Columns, project.MaxGridColumns);
         SortableColumns = GridColumns.Where(SearchSort.IsSortable).ToList();
         SearchKeys = _project.ListSearchProtocol ? [] : table.SearchKeyColumns
@@ -229,6 +231,11 @@ public sealed class FormModel
 
     /// <summary> The guard of this column, or null when it is not guarded. </summary>
     public GuardHint? GuardOf(ColumnModel column) => Guards.FirstOrDefault(g => g.Column.EqualsIgnoreCase(column.Name));
+
+    private readonly HashSet<string> _flagStamps;
+
+    /// <summary> A column the server stamps for a yes/no column that records who ticked it and when (FlagStamps): shown as text on the Audit tab, never edited. </summary>
+    public bool IsFlagStamp(ColumnModel column) => _flagStamps.Contains(column.Name);
 
     /// <summary> A column the server stamps for a guard (who changed the guarded column, and when): shown as text, never edited. </summary>
     public bool IsGuardStamp(ColumnModel column) => Guards.Any(g => g.Stamps.Any(s => s.EqualsIgnoreCase(column.Name)));

@@ -115,7 +115,7 @@ public class PagedGridTests
         Expect.Contains(files, "public string PageLabel => !HasLoaded ? \"\" : TotalRows == 0 ? \"Nothing found.\" : $\"Page {PageNumber} of {TotalPages} ({TotalRows} rows)\";");
         // the bar (written once by the Controls group) and the page that uses it
         string bar = string.Join("\n", (await WinUI3ControlsTests.Files()).Values);
-        Expect.Contains(bar, "<ComboBox x:Name=\"PageSizeBox\" Width=\"80\" AutomationProperties.Name=\"Rows per page\" SelectionChanged=\"OnPageSizeSelected\" />");
+        Expect.Contains(bar, "<ComboBox x:Name=\"PageSizeBox\" Width=\"80\" AutomationProperties.Name=\"Rows per page\" SelectionChanged=\"OnPageSizeSelected\" Visibility=\"{x:Bind ShowPaging, Mode=OneWay}\" />");
         Expect.Contains(bar, "public event EventHandler<int>? PageSizeChanged;");
         Expect.Contains(files, "PageSizeChanged=\"OnPageSizeChanged\"");
         Expect.Contains(files, "private async void OnPageSizeChanged(object? sender, int size) => await ViewModel.ChangePageSizeAsync(size);");

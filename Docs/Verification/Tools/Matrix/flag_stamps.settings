@@ -1,0 +1,9 @@
+@schema=flag_stamps
+@stack=api,python,rust,blazor,winui3,uno
+ApiAuth=true
+Auth=true
+UserTable=Employee
+UserNameColumn=Login
+PasswordHashColumn=PasswordHash
+UserAdminColumn=IsAdministrator
+FlagStamps=Review
