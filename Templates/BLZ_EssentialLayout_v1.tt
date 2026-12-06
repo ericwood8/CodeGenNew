@@ -122,6 +122,8 @@ button:not(.hamburger, .sort, .sort-header, [role='tab'], [role='menuitem'], th 
 .editor { position: fixed; inset: 5vh 0 auto 0; margin: 0 auto; width: min(920px, 94vw); max-height: 90vh; overflow: auto; box-sizing: border-box; padding: 8px 24px 24px;
   border: 1px solid #8886; border-radius: 8px; background: Canvas; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45); }
 .editor .field { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+/* a minimum and its maximum (and the other pairs that belong together) share a line */
+<#= FormLayout.LineCss #>
 .editor label { font-weight: 600; }
 .editor dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 16px; }
 .editor dt { font-weight: 600; }

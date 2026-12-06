@@ -104,17 +104,24 @@ public class DashboardClient(HttpClient http)
         </section>
         break;
     default:
-        <section class="dash-card @Span" aria-label="@Widget.Title">
-            <h3>@Title()</h3>
-            <dl>
-                @foreach (var p in Widget.Points)
-                {
-                    <div>
-                        <dt>@p.Label</dt>
-                        <dd>@Format(p.Value)</dd>
-                    </div>
-                }
-            </dl>
+        <section class="dash-card @CardClass" aria-label="@Widget.Title">
+            @if (OneLine)
+            {
+                <h3>@Title(): <span class="<#= DashboardWire.CountClass #>">@Format(Widget.Points[0].Value)</span></h3>
+            }
+            else
+            {
+                <h3>@Title()</h3>
+                <dl>
+                    @foreach (var p in Widget.Points)
+                    {
+                        <div>
+                            <dt>@p.Label</dt>
+                            <dd>@Format(p.Value)</dd>
+                        </div>
+                    }
+                </dl>
+            }
         </section>
         break;
 }
@@ -123,6 +130,11 @@ public class DashboardClient(HttpClient http)
     [Parameter, EditorRequired] public DashboardWidgetData Widget { get; set; } = default!;
 
     private const string CurrencySymbol = "<#= symbol #>";
+
+    // a count whose label repeats the title: the title, a colon and the number on one line
+    private bool OneLine => <#= DashboardWire.OneLineCSharp("Widget") #>;
+
+    private string CardClass => (OneLine ? "<#= DashboardWire.OneLineClass #> " : "") + Span;
 
     private RenderFragment Title() => Widget.Route.Length == 0
         ? (builder => builder.AddContent(0, Widget.Title))

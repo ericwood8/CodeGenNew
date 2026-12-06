@@ -410,8 +410,9 @@
 <# } #>
             <!-- Pagination -->
             <Border Grid.Row="<#= totalColumns.Count > 0 ? 2 : 1 #>" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"
-                    BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}" BorderThickness="1" CornerRadius="4" Padding="8">
+                    BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}" BorderThickness="1" CornerRadius="4" Padding="8" Visibility="{x:Bind ViewModel.ShowBar, Mode=OneWay}">
                 <views:PaginationBar
+                    ShowPaging="{x:Bind ViewModel.ShowPaging, Mode=OneWay}"
                     PageLabel="{x:Bind ViewModel.PageLabel, Mode=OneWay}"
                     CanGoPrevious="{x:Bind ViewModel.CanGoPrevious, Mode=OneWay}"
                     CanGoNext="{x:Bind ViewModel.CanGoNext, Mode=OneWay}"
@@ -876,6 +877,8 @@ public partial class <#= stemName #>ListViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(CanGoPrevious))]
     [NotifyPropertyChangedFor(nameof(CanGoNext))]
     [NotifyPropertyChangedFor(nameof(PageLabel))]
+    [NotifyPropertyChangedFor(nameof(ShowPaging))]
+    [NotifyPropertyChangedFor(nameof(ShowBar))]
     [ObservableProperty]
     private int _totalPages = 1;
 
@@ -902,11 +905,13 @@ public partial class <#= stemName #>ListViewModel : ViewModelBase
     public bool CanGoPrevious => PageNumber > 1;
     public bool CanGoNext => PageNumber < TotalPages;
     [NotifyPropertyChangedFor(nameof(PageLabel))]
+    [NotifyPropertyChangedFor(nameof(ShowBar))]
     [ObservableProperty]
     private int _totalRows;
 
     // false until the first page has been read, so "Nothing found." is not shown while waiting
     [NotifyPropertyChangedFor(nameof(PageLabel))]
+    [NotifyPropertyChangedFor(nameof(ShowBar))]
     [ObservableProperty]
     private bool _hasLoaded;
 
@@ -931,6 +936,12 @@ public partial class <#= stemName #>ListViewModel : ViewModelBase
         }
 #>
     public string PageLabel => !HasLoaded ? "" : TotalRows == 0 ? "Nothing found." : $"Page {PageNumber} of {TotalPages} ({TotalRows} rows)";
+
+    /// <summary> Previous, Next and the Rows per page box are shown only when the rows do not fit on one page. </summary>
+    public bool <#= PagingRule.DesktopProperty #> => <#= PagingRule.DesktopCondition #>;
+
+    /// <summary> The bar under the grid: with paging, or alone when the list is empty (it says "Nothing found."). </summary>
+    public bool <#= PagingRule.DesktopBarProperty #> => <#= PagingRule.DesktopBarCondition #>;
 <#
         foreach (var f in searchFields)
         {

@@ -538,6 +538,8 @@
         L();
         if (!nameActive)
         {
+        L("@if (" + PagingRule.PagesCondition + ")");   // one page holds every row: no Previous, Next or Rows per page
+        L("{");
         L("<div class=\"paging\">");
         L("    <button type=\"button\" disabled=\"@(pageNumber <= 1)\" @onclick=\"() => LoadAsync(pageNumber - 1)\">Previous</button>");
         L("    <span>Page @pageNumber of @totalPages</span>");
@@ -552,6 +554,7 @@
         L("        }");
         L("    </select>");
         L("</label>");
+        L("}");
         }
         L(nameActive ? "@if (loaded && VisibleRows.Count == 0)" : "@if (loaded && items.Count == 0)");
         L("{");
@@ -628,7 +631,8 @@
         {
         if (tabbed)
             L($"            <div role=\"tabpanel\" hidden=\"@(editTab != {pageIndex})\">");
-        foreach (var c in formPages[pageIndex].Columns)
+        var pagePairs = FormLayout.Pairs(form, formPages[pageIndex].Columns);   // a minimum and its maximum share a line
+        foreach (var c in FormLayout.Together(formPages[pageIndex].Columns, pagePairs))
         {
             string id = form.FieldId(c);
             string label = c.Label;
@@ -724,7 +728,11 @@
                 string flagText = CSharpText.Escape(fieldFlag);
                 fieldHtml = $"@if (Features.Enabled(\"{flagText}\")) {{ {fieldHtml} }}";
             }
+            if (pagePairs.Any(p => p.Low == c))
+                L("            <div class=\"" + FormLayout.LineClass + "\">");
             L($"            {fieldHtml}");
+            if (pagePairs.Any(p => p.High == c))
+                L("            </div>");
         }
         if (tabbed)
             L("            </div>");

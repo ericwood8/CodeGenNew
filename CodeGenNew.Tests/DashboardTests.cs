@@ -285,6 +285,58 @@ public class DashboardTests
     }
 
     [TestMethod]
+    public void A_card_whose_only_number_repeats_its_title_is_one_line_with_the_title_a_colon_and_the_number()
+    {
+        Assert.IsTrue(DashboardWire.IsOneLineCard("Tenants", ["Tenants"]));
+        Assert.IsFalse(DashboardWire.IsOneLineCard("Customer Balance", ["Sum"]), "a label that says something else is kept");
+        Assert.IsFalse(DashboardWire.IsOneLineCard("Orders", ["Orders", "Lines"]), "several numbers keep their labels");
+        Assert.IsFalse(DashboardWire.IsOneLineCard("Orders", []));
+
+        string css = DashboardWire.Css("", true, n => ".span" + n);
+        StringAssert.Contains(css, ".dash-card.dash-one h3 { margin: 0; }");
+        StringAssert.Contains(css, ".dash-count { font-size: 1.25rem; }");
+
+        string desktop = Core.Desktop.DesktopDashboardCode.WidgetViews("Shop.Views", "Shop.Data", "WinUI3_Screens", "DashboardData");
+        StringAssert.Contains(desktop, "if (IsCard(widget) && widget.Points.Count == 1 && widget.Points[0].Label == widget.Title)");
+        StringAssert.Contains(desktop, "private static UIElement OneLineOf(DashboardWidgetData widget, Action<string>? navigate)");
+        StringAssert.Contains(desktop, "new TextBlock { Text = \":\"");
+    }
+
+    [TestMethod]
+    public async Task The_web_front_ends_draw_the_one_line_card_beside_the_four_line_card()
+    {
+        var customer = Sample.Table("Customer",
+        [
+            Sample.Column("CustomerId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1),
+            Sample.Column("CustomerName", SqlDbType.VarChar, characters: 50, ordinal: 2)
+        ]);
+        var database = new DatabaseModel { DatabaseName = "Shop", SchemaName = "dbo", Tables = [customer] };
+        var project = ProjectSettings.FromValues(new Dictionary<string, string> { ["ProjectName"] = "Shop", ["Dashboard"] = "true", ["DashboardStrip"] = "true" });
+
+        async Task<string> Render(string template)
+        {
+            var result = await Repo.Cache.RunAsync(Repo.Template(template), database, project);
+            Assert.IsTrue(result.Success, string.Join(" | ", result.Errors));
+            return result.GeneratedText!.ReplaceLineEndings("\n");
+        }
+
+        string react = await Render("TSX_Dashboard_v1.tt");
+        StringAssert.Contains(react, "const oneLine = widget.points.length === 1 && widget.points[0].label === widget.title;");
+        StringAssert.Contains(react, "<span className=\"dash-count\">{format(points[0].value)}</span></h3>");
+        StringAssert.Contains(react, "<dt>{p.label}</dt>");
+
+        string angular = await Render("TS_Dashboard_v1.tt");
+        StringAssert.Contains(angular, "return widget.points.length === 1 && widget.points[0].label === widget.title;");
+        StringAssert.Contains(angular, "[class.dash-one]=\"oneLine\"");
+        StringAssert.Contains(angular, "<span class=\"dash-count\">{{ widget.isMoney ?");
+        StringAssert.Contains(angular, "<dl *ngIf=\"!oneLine\">");
+
+        string blazor = await Render("BLZ_Dashboard_v1.tt");
+        StringAssert.Contains(blazor, "private bool OneLine => Widget.Points.Count == 1 && Widget.Points[0].Label == Widget.Title;");
+        StringAssert.Contains(blazor, "<h3>@Title(): <span class=\"dash-count\">@Format(Widget.Points[0].Value)</span></h3>");
+    }
+
+    [TestMethod]
     public void A_measure_is_read_from_its_text()
     {
         Assert.AreEqual(new DashboardMeasure("Invoice", "TotalAmount", "sum", null, null), DashboardPlan.ParseMeasure("Invoice.TotalAmount:sum"));

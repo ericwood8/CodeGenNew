@@ -839,7 +839,7 @@
         T("  return (");
         T("    <div className=\"rail\">");
         T($"      <h1>{SingleRowPlan.Heading(title, oneRow)}</h1>");
-        if (!oneRow) T("      " + Gate("<button type=\"button\" onClick={add}>Add New</button>"));
+        if (!oneRow && !catalogBox) T("      " + Gate("<button type=\"button\" onClick={add}>Add New</button>"));   // a catalog page puts it on the row of the Find products button
         if (TableShapes.For(Model, Project).Asset is not null)
         {
             T($"      <input ref={{uploadInput}} type=\"file\" accept=\"{AssetScreens.Accept(Project)}\" hidden onChange={{(e) => {{ void upload(e.target.files?.[0]); e.target.value = ''; }}}} />");
@@ -908,7 +908,7 @@
         if (priceNames is { } priceBox)
             foreach (string line in PriceScreens.ReactBox(priceBox)) T(line);
         if (catalogBox)
-            foreach (string line in CatalogScreens.ReactBox(Project.FacetCompare, CatalogScreens.Controls(Model, Project))) T(line);
+            foreach (string line in CatalogScreens.ReactBox(Project.FacetCompare, CatalogScreens.Controls(Model, Project), Gate("<button type=\"button\" onClick={add}>Add New</button>"))) T(line);
         if (catalogBox && CatalogScreens.ListStrips(Model, Project))
             T($"      <{CodeGenNew.Core.Catalog.CatalogHomeExtrasReact.StripsName} />");
         if (suggestBox)
@@ -1030,6 +1030,8 @@
         T();
         if (!nameActive)
         {
+        T("      {" + PagingRule.PagesCondition + " && (");   // one page holds every row: no Previous, Next or Rows per page
+        T("        <>");
         T("      <PaginationBar");
         T("        page={page}");
         T("        totalPages={totalPages}");
@@ -1042,8 +1044,12 @@
         T("          {pageSizeChoices.map((size) => <option key={size} value={size}>{size}</option>)}");
         T("        </select>");
         T("      </label>");
+        T("        </>");
+        T("      )}");
         }
         T($"      {{loaded && {(nameActive ? "visibleRows" : "shownRows")}.length === 0 && <p className=\"no-rows\">Nothing found.</p>}}");
+        if (catalogBox)
+            foreach (string line in CatalogScreens.ReactRecentlyViewed(CatalogScreens.Controls(Model, Project))) T(line);   // under the Rows per page box, not in the Narrow by section
         }
         T();
         // The add/edit form is a modal <dialog> (native, no library): it opens over the page, wherever the grid is scrolled to, and Escape cancels it.
@@ -1116,11 +1122,13 @@
         for (int pageIndex = 0; pageIndex < formPages.Count; pageIndex++)
         {
         if (tabbed) T($"            <div role=\"tabpanel\" data-tab=\"{pageIndex}\" hidden={{tab !== {pageIndex}}}>");
-        foreach (var c in formPages[pageIndex].Columns)
+        var pagePairs = FormLayout.Pairs(form, formPages[pageIndex].Columns);   // a minimum and its maximum share a line
+        foreach (var c in FormLayout.Together(formPages[pageIndex].Columns, pagePairs))
         {
             string id = form.FieldId(c);
             string prop = JsonNames.Camel(c.Name);
             var formColumn = form.Field(c);
+            bool pairLow = pagePairs.Any(p => p.Low == c), pairHigh = pagePairs.Any(p => p.High == c);
             if (formColumn.IsSystemStampField)
             {
                 // who made the row and when it changed: the system writes it, so it is text, shown once the row exists
@@ -1150,6 +1158,8 @@
                 T($"            {{featureFlag{form.FeatureIndex(fieldFlag)} && (");
                 T("              <>");
             }
+            if (pairLow) T("            <div className=\"" + FormLayout.LineClass + "\">");
+            if (pairLow || pairHigh) T("            <div>");
             T("            <label htmlFor=\"" + id + "\">" + c.Label + RequiredMark.Jsx(form.IsMarked(c)) + "</label>");
             // a guarded column is a control only for a person who may change it (the guards answer); everyone else sees its value as text and why
             var guard = form.GuardOf(c);
@@ -1336,6 +1346,8 @@
                 T("              </>");
                 T("            )}");
             }
+            if (pairLow || pairHigh) T("            </div>");
+            if (pairHigh) T("            </div>");
             if (fieldFlag is not null)
             {
                 T("              </>");

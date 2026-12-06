@@ -23,6 +23,21 @@ public static class DashboardWire
     /// <summary> The kinds drawn as a card (a row of numbers); every other kind is a panel. </summary>
     public static IReadOnlyList<string> CardKinds { get; } = Enum.GetValues<DashboardWidgetKind>().Where(IsCard).Select(KindName).ToList();
 
+    /// <summary> A card whose only number carries the card's own title (the count of a table: the title is the table's plural and so is the label) is drawn on one line, the title in bold, a colon and the number,
+    /// instead of the title with the same words again over the number. A card with several numbers, or a label that says something else, keeps its title and its labelled numbers. </summary>
+    public static bool IsOneLineCard(string title, IReadOnlyList<string> labels) => labels.Count == 1 && string.Equals(labels[0], title, StringComparison.Ordinal);
+
+    /// <summary> <see cref="IsOneLineCard"/> over a widget variable of a TypeScript front end. </summary>
+    public static string OneLineTypeScript(string widget) => $"{widget}.points.length === 1 && {widget}.points[0].label === {widget}.title";
+
+    /// <summary> <see cref="IsOneLineCard"/> over a <c>DashboardWidgetData</c> variable of a C# front end. </summary>
+    public static string OneLineCSharp(string widget) => $"{widget}.Points.Count == 1 && {widget}.Points[0].Label == {widget}.Title";
+
+    /// <summary> The class of a one line card, and of its number. </summary>
+    public const string OneLineClass = "dash-one";
+
+    public const string CountClass = "dash-count";
+
     /// <summary> The kinds drawn as a list of bars. </summary>
     public static IReadOnlyList<string> BarKinds { get; } = [KindName(DashboardWidgetKind.TopBy), KindName(DashboardWidgetKind.Breakdown)];
 
@@ -139,6 +154,8 @@ public static class DashboardWire
             ".dash-card dl { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; }",
             ".dash-card dt { font-size: 0.85rem; opacity: 0.8; }",
             ".dash-card dd { margin: 0 0 4px; font-size: 1.6rem; font-weight: 700; }",
+            $".dash-card.{OneLineClass} h3 {{ margin: 0; }}",
+            $".{CountClass} {{ font-size: 1.25rem; }}",
             ".dash-bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: fit-content(" + DashboardPanelSize.LabelCap + "ch) 1fr auto; align-items: center; gap: 6px 8px; }",
             ".dash-bars li { display: contents; }",
             ".dash-track { display: block; height: 10px; border-radius: 5px; background: #8883; }",

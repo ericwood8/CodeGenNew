@@ -99,6 +99,8 @@ public class CatalogPageTests
             StringAssert.Contains(react, "openPage(item.id)");
             StringAssert.Contains(react, "aria-label=\"Product page\"");
             StringAssert.Contains(react, "Recently Viewed");
+            Assert.IsFalse(string.Join("\n", CatalogScreens.ReactBox(compare, list)).Contains("aria-label=\"Recently Viewed\""), "the strip is not part of the Narrow by section");
+            StringAssert.Contains(string.Join("\n", CatalogScreens.ReactRecentlyViewed(list)), "aria-label=\"Recently Viewed\"");
             string angular = string.Join("\n", CatalogScreens.AngularServiceLines("apiUrl", compare, list).Concat(CatalogScreens.AngularBox(compare, list)).Concat(CatalogScreens.AngularHandlers(true, compare, list))) + CatalogScreens.AngularBoxTest("productId", compare, list);
             StringAssert.Contains(angular, "openPage(item.id)");
             StringAssert.Contains(angular, "breadcrumb()");
@@ -131,6 +133,34 @@ public class CatalogPageTests
         string test = text[start..text.IndexOf("\n  });", start, StringComparison.Ordinal)];
         Expect.Contains(test, "render(<MemoryRouter><ProductPage /></MemoryRouter>);");
         Expect.DoesNotContain(test, "render(<ProductPage />);");
+    }
+
+    [TestMethod]
+    public async Task The_react_catalog_page_has_Add_New_on_the_row_of_the_Find_products_button()
+    {
+        var database = Shop();
+        var project = Project();
+        RatePlan.Remember(database, project);
+
+        var result = await Repo.Cache.RunAsync(Repo.Template("TSX_Page_v1.tt"), database.Tables[1], project);
+        Assert.IsTrue(result.Success, string.Join(" | ", result.Errors));
+        string text = result.GeneratedText!.ReplaceLineEndings("\n");
+
+        Assert.AreEqual(1, text.Split("onClick={add}>Add New</button>").Length - 1, "one Add New button, not one in the heading as well");
+        int section = text.IndexOf("<section aria-label=\"Narrow by\">", StringComparison.Ordinal);
+        int add = text.IndexOf("onClick={add}>Add New</button>", StringComparison.Ordinal);
+        int clear = text.IndexOf("onClick={clearFacets}>Clear filters</button>", StringComparison.Ordinal);
+        Assert.IsGreaterThan(clear, add, "after Clear filters");
+        Assert.IsLessThan(text.IndexOf("</section>", section, StringComparison.Ordinal), add, "inside the Narrow by section");
+
+        int viewed = text.IndexOf("<section aria-label=\"Recently Viewed\">", StringComparison.Ordinal);
+        Assert.IsGreaterThan(text.IndexOf("</section>", section, StringComparison.Ordinal), viewed, "Recently Viewed is outside the Narrow by section");
+        Assert.IsGreaterThan(text.IndexOf("Rows per page", StringComparison.Ordinal), viewed, "Recently Viewed comes after the Rows per page box");
+
+        var plain = await Repo.Cache.RunAsync(Repo.Template("TSX_Page_v1.tt"), database.Tables[0], project);
+        Assert.IsTrue(plain.Success, string.Join(" | ", plain.Errors));
+        string heading = plain.GeneratedText!.ReplaceLineEndings("\n");
+        Assert.IsLessThan(heading.IndexOf("<div>", heading.IndexOf("<h1>", StringComparison.Ordinal), StringComparison.Ordinal), heading.IndexOf("Add New</button>", StringComparison.Ordinal), "a table with no catalog keeps Add New under its heading");
     }
 
     [TestMethod]

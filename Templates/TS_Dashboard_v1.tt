@@ -59,9 +59,10 @@
     <li *ngFor=""let r of widget.rows""><span>{{ r.label }}</span><span>{{ r.detail }}</span></li>
   </ul>
 </section>
-<section class=""dash-card"" *ngIf=""layout === 'card'"" [attr.aria-label]=""widget.title"">
-  <h3><a [routerLink]=""link"">{{ widget.title }}</a></h3>
-  <dl>
+<section class=""dash-card"" [class." + DashboardWire.OneLineClass + @"]=""oneLine"" *ngIf=""layout === 'card'"" [attr.aria-label]=""widget.title"">
+  <h3 *ngIf=""oneLine""><a [routerLink]=""link"">{{ widget.title }}</a>: <span class=""" + DashboardWire.CountClass + @""">{{ widget.isMoney ? (widget.points[0].value | currency:'" + Project.CurrencyCode + @"') : (widget.points[0].value | number:'1.0-2') }}</span></h3>
+  <h3 *ngIf=""!oneLine""><a [routerLink]=""link"">{{ widget.title }}</a></h3>
+  <dl *ngIf=""!oneLine"">
     <div *ngFor=""let p of widget.points"">
       <dt>{{ p.label }}</dt>
       <dd>{{ widget.isMoney ? (p.value | currency:'" + Project.CurrencyCode + @"') : (p.value | number:'1.0-2') }}</dd>
@@ -128,6 +129,12 @@ const moneyFormat = new Intl.NumberFormat(undefined, { style: 'currency', curren
 })
 export class DashboardWidgetComponent {
   @Input({ required: true }) widget!: DashboardWidgetData;
+
+  // a count whose label repeats the title: the title, a colon and the number on one line
+  get oneLine(): boolean {
+    const widget = this.widget;
+    return <#= DashboardWire.OneLineTypeScript("widget") #>;
+  }
 
   get layout(): 'bars' | 'trend' | 'recent' | 'card' {
     switch (this.widget.kind) {

@@ -43,6 +43,8 @@ button:not(.hamburger, .sort, .sort-header, [role='tab'], [role='menuitem'], th 
 .form-container { margin-top: 16px; max-width: 640px; }
 .form-group { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
 .form-group label { font-weight: 600; }
+/* a minimum and its maximum (and the other pairs that belong together) share a line */
+<#= FormLayout.LineCss #>
 .form-group input[type='text'], .form-group input[type='number'], .form-group input[type='date'], .form-group select, .form-group textarea {
   width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit;
 }

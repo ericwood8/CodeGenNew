@@ -8,6 +8,7 @@ public static class DesktopDashboardCode
     public static string WidgetViews(string viewNamespace, string dataNamespace, string screensTemplate, string dataSource) => Template
         .Replace("§VIEW§", viewNamespace).Replace("§DATA§", dataNamespace).Replace("§SCREENS§", screensTemplate).Replace("§SOURCE§", dataSource)
         .Replace("§CARDS§", DashboardWire.CardKindsCSharp)
+        .Replace("§ONELINE§", DashboardWire.OneLineCSharp("widget"))
         .Replace("§SIZE§", DashboardPanelSize.CSharp("internal", ""))
         .Replace("§COLW§", DashboardPanelSize.DesktopColumnWidth.ToString())
         .Replace("§SW§", DashboardWire.SparkWidth.ToString())
@@ -89,22 +90,27 @@ internal static class DashboardWidgetViews
     public static UIElement Build(DashboardWidgetData widget, Action<string>? navigate)
     {
         var body = new StackPanel { Spacing = 6 };
-        body.Children.Add(TitleOf(widget, navigate));
-        switch (widget.Kind)
+        if (IsCard(widget) && §ONELINE§)
+            body.Children.Add(OneLineOf(widget, navigate));
+        else
         {
-            case "topBy":
-            case "breakdown":
-                AddBars(body, widget);
-                break;
-            case "trend":
-                AddTrend(body, widget);
-                break;
-            case "recent":
-                AddRecent(body, widget);
-                break;
-            default:
-                AddCard(body, widget);
-                break;
+            body.Children.Add(TitleOf(widget, navigate));
+            switch (widget.Kind)
+            {
+                case "topBy":
+                case "breakdown":
+                    AddBars(body, widget);
+                    break;
+                case "trend":
+                    AddTrend(body, widget);
+                    break;
+                case "recent":
+                    AddRecent(body, widget);
+                    break;
+                default:
+                    AddCard(body, widget);
+                    break;
+            }
         }
 
         return new Border
@@ -129,6 +135,19 @@ internal static class DashboardWidgetViews
         var link = new HyperlinkButton { Content = widget.Title, Padding = new Thickness(0), FontWeight = FontWeights.SemiBold };
         link.Click += (_, _) => navigate(widget.Table);
         return link;
+    }
+
+    // a count whose label repeats the title: the title, a colon and the number on one line
+    private static UIElement OneLineOf(DashboardWidgetData widget, Action<string>? navigate)
+    {
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        var title = TitleOf(widget, navigate);
+        if (title is FrameworkElement titleBox)
+            titleBox.VerticalAlignment = VerticalAlignment.Center;
+        line.Children.Add(title);
+        line.Children.Add(new TextBlock { Text = ":", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        line.Children.Add(new TextBlock { Text = Format(widget.Points[0].Value, widget.IsMoney), FontSize = 20, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        return line;
     }
 
     private static void AddCard(StackPanel body, DashboardWidgetData widget)

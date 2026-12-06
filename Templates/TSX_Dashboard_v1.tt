@@ -118,20 +118,29 @@ export function DashboardWidgetView({ widget }: { widget: DashboardWidgetData })
           )}
         </section>
       );
-    default:
+    default: {
+      // a count whose label repeats the title: the title, a colon and the number on one line
+      const oneLine = <#= DashboardWire.OneLineTypeScript("widget") #>;
       return (
-        <section className={`dash-card ${span}`} aria-label={widget.title}>
-          <Title widget={widget} />
-          <dl>
-            {points.map((p) => (
-              <div key={p.label}>
-                <dt>{p.label}</dt>
-                <dd>{format(p.value)}</dd>
-              </div>
-            ))}
-          </dl>
+        <section className={`dash-card ${oneLine ? '<#= DashboardWire.OneLineClass #> ' : ''}${span}`} aria-label={widget.title}>
+          {oneLine ? (
+            <h3>{widget.route ? <Link to={`/${widget.route}`}>{widget.title}</Link> : widget.title}: <span className="<#= DashboardWire.CountClass #>">{format(points[0].value)}</span></h3>
+          ) : (
+            <>
+              <Title widget={widget} />
+              <dl>
+                {points.map((p) => (
+                  <div key={p.label}>
+                    <dt>{p.label}</dt>
+                    <dd>{format(p.value)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
         </section>
       );
+    }
   }
 }
 

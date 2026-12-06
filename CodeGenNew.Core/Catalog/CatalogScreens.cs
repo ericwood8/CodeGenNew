@@ -64,13 +64,17 @@ public static class CatalogScreens
         return CatalogAvailabilityScreens.Types(Paged(list) ? CatalogPageScreens.ReactHandlers(lines, apiVar) : lines, list);
     }
 
-    public static IReadOnlyList<string> ReactBox(bool compare = false, CatalogListControls? list = null)
+    /// <param name="addNew"> The Add New button (with its write-role gate) when it sits on the row of the Find products button, null when the page's heading holds it. </param>
+    public static IReadOnlyList<string> ReactBox(bool compare = false, CatalogListControls? list = null, string? addNew = null)
     {
-        IReadOnlyList<string> lines = ReactBoxBase(compare);
+        IReadOnlyList<string> lines = ReactBoxBase(compare, addNew);
         if (Listed(list))
             lines = list!.Categories ? CatalogCategoryScreens.ReactBox(CatalogListScreens.ReactBox(lines, list)) : CatalogListScreens.ReactBox(lines, list);
         return CatalogAvailabilityScreens.ReactBox(Paged(list) ? CatalogPageScreens.ReactBox(lines, list!.View) : lines, list);
     }
+
+    /// <summary> The Recently Viewed strip of the product page setting, for the page to write after its Rows per page box; empty without the page. </summary>
+    public static IReadOnlyList<string> ReactRecentlyViewed(CatalogListControls? list) => Paged(list) ? CatalogPageScreens.ReactRecentlyViewed() : Array.Empty<string>();
 
     public static IReadOnlyList<string> ReactBoxTests(string apiVar, string pageName, bool routed = false, string? gridKey = null, bool compare = false, CatalogListControls? list = null)
     {
@@ -188,7 +192,7 @@ public static class CatalogScreens
         .. compare ? CatalogCompareScreens.ReactHandlers(apiVar) : Array.Empty<string>(),
     ];
 
-    private static IReadOnlyList<string> ReactBoxBase(bool compare = false) =>
+    private static IReadOnlyList<string> ReactBoxBase(bool compare = false, string? addNew = null) =>
     [
         "",
         $"      <section aria-label=\"{BoxLabel}\">",
@@ -196,6 +200,7 @@ public static class CatalogScreens
         $"        <button type=\"button\" onClick={{findProducts}}>{FindCaption}</button>",
         $"        <button type=\"button\" onClick={{findProducts}}>{ApplyCaption}</button>",
         $"        <button type=\"button\" onClick={{clearFacets}}>{ClearCaption}</button>",
+        .. addNew is null ? Array.Empty<string>() : [$"        {addNew}"],
         "        {facetText && <span role=\"alert\">{facetText}</span>}",
         "        {facetData && (",
         "          <div>",

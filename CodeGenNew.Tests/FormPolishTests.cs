@@ -192,6 +192,7 @@ public class FormPolishTests
         Expect.Contains(angular, "position: sticky; top: 0; align-self: start; box-sizing: border-box; height: 100vh; overflow-y: auto; }");
         foreach (string css in new[] { react, angular, blazor })
             Expect.Contains(css, ".rail a { flex-shrink: 0;");
+        Expect.Contains(react, ".rail > button { align-self: flex-start; }");
     }
 
     [TestMethod]

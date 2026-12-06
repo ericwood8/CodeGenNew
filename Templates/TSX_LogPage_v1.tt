@@ -295,6 +295,8 @@
         T("      </table>");
         T("      </GridMenu>");
         T();
+        T("      {" + PagingRule.PagesCondition + " && (");   // one page holds every row: no Previous, Next or Rows per page
+        T("        <>");
         T("      <PaginationBar");
         T("        page={page}");
         T("        totalPages={totalPages}");
@@ -307,6 +309,8 @@
         T("          {pageSizeChoices.map((size) => <option key={size} value={size}>{size}</option>)}");
         T("        </select>");
         T("      </label>");
+        T("        </>");
+        T("      )}");
         T($"      {{loaded && {listName}.length === 0 && <p className=\"no-rows\">Nothing found.</p>}}");
         T();
         T("      {viewing && (");

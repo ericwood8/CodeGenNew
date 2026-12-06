@@ -104,17 +104,22 @@ public static class CatalogPageScreens
             "            )}",
             $"            <button type=\"button\" onClick={{() => setProductPage(null)}}>{CloseCaption}</button>",
             "          </article>",
-            "        )}",
-            "        {recentlyViewed.length > 0 && (",
-            $"          <section aria-label=\"{RecentlyViewedLabel}\">",
-            $"            <h4>{RecentlyViewedLabel}</h4>",
-            "            <ul>",
-            "              {recentlyViewed.map((entry) => <li key={entry.id}><button type=\"button\" onClick={() => openPage(entry.id)}>{entry.label}</button></li>)}",
-            "            </ul>",
-            "          </section>",
             "        )}");
         return view is null ? page : Link(page, "setProductPage(null)", $"            <a href={{{ReactAddress(view)}}}>{OpenCaption}</a>{{' '}}");
     }
+
+    /// <summary> The Recently Viewed strip, written under the paging bar and the Rows per page box of the page, not inside the Narrow by section. </summary>
+    public static IReadOnlyList<string> ReactRecentlyViewed() =>
+    [
+        "      {recentlyViewed.length > 0 && (",
+        $"        <section aria-label=\"{RecentlyViewedLabel}\">",
+        $"          <h4>{RecentlyViewedLabel}</h4>",
+        "          <ul>",
+        "            {recentlyViewed.map((entry) => <li key={entry.id}><button type=\"button\" onClick={() => openPage(entry.id)}>{entry.label}</button></li>)}",
+        "          </ul>",
+        "        </section>",
+        "      )}",
+    ];
 
     public static IReadOnlyList<string> ReactTests(IReadOnlyList<string> lines, string apiVar, string pageName, bool routed, string? gridKey) =>
     [
