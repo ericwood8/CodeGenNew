@@ -9,7 +9,7 @@ namespace CodeGenNew.Core.Catalog;
 /// <summary> The price the page shows (<c>PriceListTables</c> and <c>BaseCurrency</c>): the price table's own api module, service and client, the name of its price and the text shown when there is none to show. </summary>
 public sealed record PriceView(string ApiVar, string ApiFile, string ServiceClass, string ServiceFile, string ClientType, string PriceJson, string PriceCs, string Currency, string Text);
 
-public sealed record CatalogViewPlan(TableModel Table, string Route, string KeyJson, string? MakerJson, string? NumberJson, bool Cart, bool Documents, string KeyCs = "", string? MakerCs = null, string? NumberCs = null, PriceView? Price = null, bool Picks = false, bool PageStrips = false)
+public sealed record CatalogViewPlan(TableModel Table, string Route, string KeyJson, string? MakerJson, string? NumberJson, bool Cart, bool Documents, string KeyCs = "", string? MakerCs = null, string? NumberCs = null, PriceView? Price = null, bool Picks = false, bool PageStrips = false, string? QuotePath = null)
 {
     public const string Segment = "p";
     public const string Title = "Product page";
@@ -26,7 +26,7 @@ public sealed record CatalogViewPlan(TableModel Table, string Route, string KeyJ
         var number = ManufacturerNumberPlan.For(table, project);
         return new CatalogViewPlan(table, ScreenNames.Route(table.TableName), JsonNames.Camel(shape.Key.Name), number is null ? null : JsonNames.Camel(number.Maker.Name), number is null ? null : JsonNames.Camel(number.Number.Name),
             global::CodeGenNew.Core.Cart.CartScreens.RowButton(project, table.TableName) is { IsList: false }, page.Documents is not null,
-            shape.Key.CSharpName(), number?.Maker.CSharpName(), number?.Number.CSharpName(), PriceOf(table, project), shape.Home is { Picks: true }, shape.Home is { PageStrips: true });
+            shape.Key.CSharpName(), number?.Maker.CSharpName(), number?.Number.CSharpName(), PriceOf(table, project), shape.Home is { Picks: true }, shape.Home is { PageStrips: true }, Quoting.QuoteRequestPlan.For(project)?.Path);
     }
 
     private static PriceView? PriceOf(TableModel product, ProjectSettings project)

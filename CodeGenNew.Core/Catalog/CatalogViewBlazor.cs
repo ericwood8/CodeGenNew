@@ -1,4 +1,5 @@
 using CodeGenNew.Core.Naming;
+using CodeGenNew.Core.Quoting;
 
 namespace CodeGenNew.Core.Catalog;
 
@@ -16,7 +17,7 @@ public static class CatalogViewBlazor
         o.Add($"@page \"/{plan.Route}/{CatalogViewPlan.Segment}/{{Key}}\"");
         o.Add($"@using {ns}.Models");
         o.Add($"@using {ns}.Services");
-        if (plan.Cart || plan.Picks || plan.PageStrips)
+        if (plan.Cart || plan.Picks || plan.PageStrips || plan.QuotePath is not null)
             o.Add($"@using {ns}.Components");
         o.Add("@using System.Text.Json");
         if (auth)
@@ -57,6 +58,8 @@ public static class CatalogViewBlazor
         }
         if (plan.Price is not null)
             o.Add($"            <p role=\"status\" aria-label=\"{CatalogViewReact.PriceLabel}\">@Price</p>");
+        if (plan.QuotePath is not null)
+            o.Add($"            <{QuoteRequestScreens.BlazorClass} @key=\"QuoteKey\" Product=\"@QuoteText\" ProductKey=\"@QuoteKey\" />");
         o.Add("            @if (Documents.Count > 0)");
         o.Add("            {");
         o.Add($"                <section aria-label=\"{CatalogViewReact.DocumentsLabel}\">");
@@ -102,6 +105,11 @@ public static class CatalogViewBlazor
         o.Add("    private List<ViewDocument> Documents = [];");
         o.Add("    private List<ViewSpec> Specs = [];");
         o.Add("    private bool Shown;");
+        if (plan.QuotePath is not null)
+        {
+            o.Add("    private string QuoteKey = \"\";");
+            o.Add("    private string QuoteText => string.Join(\" - \", new[] { Code, Title }.Where(p => !string.IsNullOrEmpty(p)));");
+        }
         if (plan.Price is not null)
             o.Add("    private string Price = \"\";");
         if (plan.Cart)
@@ -174,6 +182,8 @@ public static class CatalogViewBlazor
         o.Add("            Specs = answer.GetProperty(\"attributes\").EnumerateArray().Select(a => new ViewSpec(a.GetProperty(\"name\").GetString() ?? \"\", string.Join(\", \", a.GetProperty(\"values\").EnumerateArray().Select(v => v.GetString())))).ToList();");
         if (plan.Cart)
             o.Add("            ProductKey = product.GetProperty(\"id\").GetInt32();");
+        if (plan.QuotePath is not null)
+            o.Add("            QuoteKey = product.GetProperty(\"id\").ToString();");
         o.Add("            Shown = true;");
         o.Add("            Message = null;");
         if (plan.Price is not null)
@@ -212,6 +222,7 @@ public static class CatalogViewBlazor
         const string parameters = "p => p.Add(x => x.Key, \"1\")";
         string priceAnswer = plan.Price is { } price ? "\n        Api.Answer(\"/" + global::CodeGenNew.Core.Price.PriceScreens.RouteName + "\", \"{ \\\"" + price.PriceJson + "\\\": 4.5 }\");" : "";
         string priceCheck = plan.Price is { } shown ? "\n        page.WaitForAssertion(() => StringAssert.Contains(page.Markup, \"4.5 " + shown.Currency + "\"));" : "";
+        string quoteCheck = plan.QuotePath is not null ? "\n        StringAssert.Contains(page.Markup, \"" + QuoteRequestWords.Title + "\");" : "";
         return $$"""
 using Bunit;
 using {{ns}}.Pages;
@@ -232,7 +243,7 @@ public class {{page}}Tests : PageTestContext
         StringAssert.Contains(page.Markup, "{{CatalogPageScreens.TestTrail}}");
         StringAssert.Contains(page.Markup, "Spec Sheet: Data sheet");
         Assert.AreEqual(1, page.FindAll("a").Count(a => a.GetAttribute("href") is { } h && h.StartsWith("https://")), "only the safe link is a link");
-        StringAssert.Contains(page.Markup, "{{CatalogPageScreens.RecentlyViewedLabel}}");{{priceCheck}}
+        StringAssert.Contains(page.Markup, "{{CatalogPageScreens.RecentlyViewedLabel}}");{{priceCheck}}{{quoteCheck}}
     }
 }
 

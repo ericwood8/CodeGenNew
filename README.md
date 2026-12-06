@@ -329,8 +329,10 @@ Angular, React, Blazor, Uno and WinUI3 code: models, services, screens and dashb
 | `BLZ` | `BLZ_ProductView`, `BLZ_ProductViewTest` | Blazor own screen of a product (`ProductPage`), as `TSX_ProductView`, with a bUnit test (`BlazorTests=true`). |
 | `BLZ` | `BLZ_StorefrontHome`, `BLZ_StorefrontHomeTest` | Blazor Products menu, home and manufacturers page (`StorefrontHome`), with bUnit tests (`BlazorTests=true`). |
 | `BLZ` | `BLZ_OrderTrack`, `BLZ_OrderTrackTest` | Blazor guest Track Order page and its client (`OrderTrackEmail`), with a bUnit test (`BlazorTests=true`). |
+| `BLZ` | `BLZ_QuoteRequest`, `BLZ_QuoteRequestTest` | Blazor Request a Quote form of the product page (`QuoteRequestTable`), with a bUnit test (`BlazorTests=true`). |
 | `TSX` | `TSX_StorefrontHome` | React Products menu, home page and manufacturers page (`StorefrontHome`). |
 | `TSX` | `TSX_OrderTrack` | React guest Track Order page, api module and test (`OrderTrackEmail`). |
+| `TSX` | `TSX_QuoteRequest` | React Request a Quote form of the product page, api module and test (`QuoteRequestTable`). |
 | `BLZ` | `BLZ_ODataClient` | `Services/TableODataClient.cs` for each table the project serves as OData: a short class on `ODataClient` (`BLZ_EssentialOData`) with entity set, key, search boxes, header sorts and REST route a clone goes through (opt in with `OData=true`). |
 | `BLZ` | `BLZ_Junction` | `Pages/TableJunctionPage.razor` and `Services/TableJunctionClient.cs` for a many-to-many junction table - a routed page (`/table-links`) that picks a row of the anchor table and moves rows of the other table between an Available and a Selected list over the junction routes; each move is saved at once. |
 | `BLZ` | `BLZ_ODataPage` | `BLZ_Page` run as its OData form (`Base`/`Variant` in its config): `Pages/TableODataPage.razor`, same page over table's OData client with several-column sort (Shift-click) and filter row; `ODataScreens=Replace` gives it REST page's route. |
@@ -354,6 +356,7 @@ Angular, React, Blazor, Uno and WinUI3 code: models, services, screens and dashb
 | `TS` | `TS_ProductView` | Angular own screen of a product (`ProductPage`), as `TSX_ProductView`, and its spec. |
 | `TS` | `TS_StorefrontHome` | Angular Products menu, home and manufacturers page (`StorefrontHome`), with specs. |
 | `TS` | `TS_OrderTrack` | Angular guest Track Order component and spec (`OrderTrackEmail`). |
+| `TS` | `TS_QuoteRequest` | Angular Request a Quote component of the product page and spec (`QuoteRequestTable`). |
 | `TS` | `TS_Model` | `models/table.ts` — Angular interface matching JSON the API really sends. |
 | `TS` | `TS_Validators` | `validators/table.validators.ts` - Angular `Validators` schema states for each field (required, length, allowed values, ranges, email, phone, URL), keyed by property name. |
 | `TS` | `TS_Service` | `services/table.service.ts` — `HttpClient` wrapper with same table method names. |

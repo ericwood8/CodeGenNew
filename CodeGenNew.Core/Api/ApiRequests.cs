@@ -11,7 +11,9 @@ public sealed record ApiRequest(string Name, string Method, string Path, string?
 public static class ApiRequests
 {
     /// <summary> The route of a table's API: <c>/api/customers</c>. </summary>
-    public static string Route(TableModel table) => "/api/" + table.TableName.Pluralize().ToLowerInvariant();
+    public static string Route(TableModel table) => Route(table.TableName);
+
+    public static string Route(string tableName) => "/api/" + tableName.Pluralize().ToLowerInvariant();
 
     /// <summary> The variable that holds the key in a request file: <c>id</c> for a whole-number key, and <c>countryId</c> (the table's name) for a guid or text key, so one collection that holds
     /// tables with different kinds of key can give each its own example. </summary>

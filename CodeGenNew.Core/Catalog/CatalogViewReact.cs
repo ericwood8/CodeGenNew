@@ -1,5 +1,6 @@
 using CodeGenNew.Core.Manufacturer;
 using CodeGenNew.Core.Naming;
+using CodeGenNew.Core.Quoting;
 
 namespace CodeGenNew.Core.Catalog;
 
@@ -36,6 +37,8 @@ public static class CatalogViewReact
             o.Add("import { AddToCartButton } from './AddToCartBar';");
             o.Add($"import {{ rememberQuantity, rememberedQuantity }} from '../{apiFolder}/shoppingCartApi';");
         }
+        if (plan.QuotePath is not null)
+            o.Add($"import {{ {QuoteRequestScreens.ReactName} }} from './{QuoteRequestScreens.ReactName}';");
         if (plan.Picks)
             o.Add("import { HighlightedPicks } from './HighlightedPicks';");
         if (plan.PageStrips)
@@ -122,6 +125,8 @@ public static class CatalogViewReact
             o.Add($"            <AddToCartButton product={{Number(answer.product.id)}} />");
             o.Add("          </p>");
         }
+        if (plan.QuotePath is not null)
+            o.Add($"          <{QuoteRequestScreens.ReactName} key={{String(answer.product.id)}} product={{[answer.product.code, answer.product.title].filter(Boolean).join(' - ')}} productKey={{answer.product.id}} />");
         o.Add("          {answer.documents.length > 0 && (");
         o.Add($"            <section aria-label=\"{DocumentsLabel}\">");
         o.Add($"              <h3>{DocumentsHeading}</h3>");
@@ -192,6 +197,8 @@ public static class CatalogViewReact
         o.Add($"    expect(screen.getByLabelText('{CatalogPageScreens.RecentlyViewedLabel}')).toBeInTheDocument();");
         if (plan.Cart)
             o.Add($"    expect(screen.getByLabelText('{QuantityLabel}')).toBeInTheDocument();");
+        if (plan.QuotePath is not null)
+            o.Add($"    expect(screen.getByRole('button', {{ name: '{QuoteRequestWords.Title}' }})).toBeInTheDocument();");
         if (plan.Price is { } shown)
             o.Add($"    expect(await screen.findByText('4.5 {shown.Currency}')).toBeInTheDocument();");
         o.Add("  });");

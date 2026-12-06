@@ -1,0 +1,19 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Quoting" #>
+<#
+    // ==========================================================================================
+    // Generates: Components/RequestQuote.razor, the Request a Quote form of the product page   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with QuoteRequestTable and ProductPage.
+    // ==========================================================================================
+    if (QuoteRequestPlan.For(Project) is { } plan)
+    {
+#>
+@@@FILE Components/<#= QuoteRequestScreens.BlazorClass #>.razor@@@
+<#= QuoteRequestScreens.BlazorComponent(plan.Path) #>
+<#
+    }
+#>

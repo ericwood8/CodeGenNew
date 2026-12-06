@@ -1,0 +1,21 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Quoting" #>
+<#
+    // ==========================================================================================
+    // Generates: the Request a Quote component of the product page and its spec   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with QuoteRequestTable and ProductPage.
+    // ==========================================================================================
+    if (QuoteRequestPlan.For(Project) is { } plan)
+    {
+#>
+@@@FILE src/app/<#= Project.ComponentsFolder #>/<#= QuoteRequestScreens.AngularStem #>/<#= QuoteRequestScreens.AngularStem #>.component.ts@@@
+<#= QuoteRequestScreens.AngularComponent(plan.Path) #>
+@@@FILE src/app/<#= Project.ComponentsFolder #>/<#= QuoteRequestScreens.AngularStem #>/<#= QuoteRequestScreens.AngularStem #>.component.spec.ts@@@
+<#= QuoteRequestScreens.AngularSpec(plan.Path) #>
+<#
+    }
+#>

@@ -158,6 +158,7 @@ public static class ProjectSettingsHints
         ["StorefrontHome"] = "with FacetTables: GET categories/menu (the top categories with their children), GET manufacturers (by letter) and GET featured (the strips), and in the web front ends a Products menu, a home page and a manufacturers page",
         ["FeaturedColumn"] = "with StorefrontHome: the yes or no column that marks a featured product and a featured category (IsFeatured)",
         ["OrderTrackEmail"] = "with CartTable: the email column of the customer table; GET order-track?number=&email= answers the status, lines and shipments of an order to a guest who knows both (Email)",
+        ["QuoteRequestTable"] = "with ProductPage: an inbound table that is also an InboundClientTables table; the product page of React, Angular and Blazor gets a Request a Quote form that posts to its collect route (QuoteRequest)",
         ["OrderTrackNumber"] = "with OrderTrackEmail: the order table column a guest types as the order number (the order key by default)",
         ["HomeStrips"] = "with StorefrontHome: named strips of the home page (Best Sellers:BestSeller,Most Popular:PopularFrom); a source is a yes or no column of the product table or the word PopularFrom; drawn in this order in place of the two fixed strips",
         ["HomeCarousel"] = "with StorefrontHome: the strips of the home page and the Highlighted Picks show four tiles at a time with Previous and Next buttons",

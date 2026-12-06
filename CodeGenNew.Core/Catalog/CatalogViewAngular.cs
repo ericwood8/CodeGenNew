@@ -1,5 +1,6 @@
 using CodeGenNew.Core.Manufacturer;
 using CodeGenNew.Core.Naming;
+using CodeGenNew.Core.Quoting;
 using CodeGenNew.Core.Web;
 
 namespace CodeGenNew.Core.Catalog;
@@ -30,6 +31,8 @@ public static class CatalogViewAngular
             o.Add("import { AddToCartButtonComponent } from '../add-to-cart-bar/add-to-cart-button.component';");
             o.Add($"import {{ rememberQuantity, rememberedQuantity }} from '{servicesPath}/shopping-cart.service';");
         }
+        if (plan.QuotePath is not null)
+            o.Add(CatalogHomeExtrasAngular.Import(QuoteRequestScreens.AngularClass, QuoteRequestScreens.AngularStem));
         if (plan.Picks)
             o.Add(CatalogHomeExtrasAngular.Import(CatalogHomeExtrasAngular.PicksClass, CatalogHomeExtrasAngular.PicksStem));
         if (plan.PageStrips)
@@ -45,7 +48,7 @@ public static class CatalogViewAngular
         o.Add($"  selector: 'app-{Stem(plan)}',");
         o.Add("  changeDetection: ChangeDetectionStrategy.Default,   // plain properties change inside subscribe callbacks");
         o.Add("  standalone: true,");
-        o.Add("  imports: [CommonModule" + (plan.Cart ? ", FormsModule, AddToCartButtonComponent" : "") + (plan.Picks ? ", " + CatalogHomeExtrasAngular.PicksClass : "") + (plan.PageStrips ? ", " + CatalogHomeExtrasAngular.StripsClass : "") + "],");
+        o.Add("  imports: [CommonModule" + (plan.Cart ? ", FormsModule, AddToCartButtonComponent" : "") + (plan.QuotePath is not null ? ", " + QuoteRequestScreens.AngularClass : "") + (plan.Picks ? ", " + CatalogHomeExtrasAngular.PicksClass : "") + (plan.PageStrips ? ", " + CatalogHomeExtrasAngular.StripsClass : "") + "],");
         o.Add("  template: `");
         o.Add($"<section aria-label=\"{CatalogPageScreens.PageLabel}\">");
         o.Add("  <p role=\"alert\" *ngIf=\"message\">{{ message }}</p>");
@@ -68,6 +71,8 @@ public static class CatalogViewAngular
             o.Add("      <app-add-to-cart-button [product]=\"numberOf(answer.product.id)\"></app-add-to-cart-button>");
             o.Add("    </p>");
         }
+        if (plan.QuotePath is not null)
+            o.Add($"    <app-{QuoteRequestScreens.AngularStem} [product]=\"productText()\" [productKey]=\"answer.product.id\"></app-{QuoteRequestScreens.AngularStem}>");
         o.Add($"    <section *ngIf=\"answer.documents.length > 0\" aria-label=\"{CatalogViewReact.DocumentsLabel}\">");
         o.Add($"      <h3>{CatalogViewReact.DocumentsHeading}</h3>");
         o.Add("      <ul>");
@@ -159,6 +164,13 @@ public static class CatalogViewAngular
         o.Add("    return url && /^(https?:\\/\\/|\\/)/i.test(url) ? url : null;");
         o.Add("  }");
         o.Add("");
+        if (plan.QuotePath is not null)
+        {
+            o.Add("  productText(): string {");
+            o.Add("    return [this.answer?.product.code, this.answer?.product.title].filter(Boolean).join(' - ');");
+            o.Add("  }");
+            o.Add("");
+        }
         o.Add("  documentText(document: { kind: string | null; name: string | null }): string {");
         o.Add("    return [document.kind, document.name].filter(Boolean).join(': ');");
         o.Add("  }");
@@ -216,6 +228,8 @@ public static class CatalogViewAngular
         o.Add("    expect(fixture.componentInstance.safeLink('javascript:alert(1)')).toBeNull();");
         o.Add("    expect(fixture.nativeElement.querySelectorAll('a').length).toBe(1);");
         o.Add($"    expect(text).toContain('{CatalogPageScreens.RecentlyViewedLabel}');");
+        if (plan.QuotePath is not null)
+            o.Add($"    expect(text).toContain('{QuoteRequestWords.Title}');");
         o.Add("  });");
         o.Add("});");
         return string.Join("\n", o) + "\n";

@@ -1,0 +1,18 @@
+# the Request a Quote form of the product page of React, Angular and Blazor, posting to the collect route of an inbound table: python matrix_check.py QuoteForm --settings-file Matrix/storefront_quote.settings --frontend  (the stack list names React and Angular, so the matrix runs twice)
+@schema=storefront_quote
+@stack=api,python,rust,blazor,react,angular
+AccessMode=Ef
+FacetTables=ProductAttribute
+TreeTables=Category:ParentId
+ProductPage=true
+BaseCurrency=USD
+PriceListTables=PriceListItem:PriceListId:ProductId:MinQuantity:Price:PriceList:CurrencyCode:ValidFrom:ValidTo
+ProductDocuments=ProductDocument
+InboundTables=QuoteRequest
+InboundClientTables=QuoteRequest
+QuoteRequestTable=QuoteRequest
+ApiTests=true
+PythonTests=true
+RustTests=true
+ReactTests=true
+BlazorTests=true

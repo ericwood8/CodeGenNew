@@ -1,0 +1,23 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Quoting" #>
+<#
+    // ==========================================================================================
+    // Generates: the Request a Quote form of the product page, its api module and its test   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with QuoteRequestTable and ProductPage.
+    // ==========================================================================================
+    if (QuoteRequestPlan.For(Project) is { } plan)
+    {
+#>
+@@@FILE src/<#= Project.ApiFolder #>/<#= QuoteRequestScreens.ReactApiName #>.ts@@@
+<#= QuoteRequestScreens.ReactApi(plan.Path) #>
+@@@FILE src/<#= Project.PagesFolder #>/<#= QuoteRequestScreens.ReactName #>.tsx@@@
+<#= QuoteRequestScreens.ReactComponent(Project.ApiFolder) #>
+@@@FILE src/<#= Project.PagesFolder #>/__tests__/<#= QuoteRequestScreens.ReactName #>.test.tsx@@@
+<#= QuoteRequestScreens.ReactTest(Project.ApiFolder) #>
+<#
+    }
+#>

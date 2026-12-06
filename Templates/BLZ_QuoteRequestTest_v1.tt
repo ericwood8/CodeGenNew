@@ -1,0 +1,19 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Quoting" #>
+<#
+    // ==========================================================================================
+    // Generates: RequestQuoteTests.cs   (the output folder is the Blazor page test project)   (the template writes its own paths with @@@FILE markers)
+    // Written only for a project with QuoteRequestTable, ProductPage and BlazorTests.
+    // ==========================================================================================
+    if (QuoteRequestPlan.For(Project) is { } plan)
+    {
+#>
+@@@FILE <#= QuoteRequestScreens.BlazorClass #>Tests.cs@@@
+<#= QuoteRequestScreens.BlazorTest(BlazorNames.Namespace(Project), plan.Path) #>
+<#
+    }
+#>
