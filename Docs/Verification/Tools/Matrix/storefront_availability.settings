@@ -1,6 +1,6 @@
-# the availability sentence on the product rows, the home strips and the cart and quick order lines of every stack, with a lead time, an order minimum and the stock tables (the live API checks are catalog_stock_run.py): python matrix_check.py StoreAvail --settings-file Matrix/storefront_availability.settings --frontend  (React and Angular share a folder: one at a time, with @stack=api,react or api,angular)
+# the availability sentence on the product rows, the home strips and the cart and quick order lines of every stack, with a lead time, an order minimum and the stock tables (the live API checks are catalog_stock_run.py): python matrix_check.py StoreAvail --settings-file Matrix/storefront_availability.settings --frontend  (the stack list names React and Angular, so the matrix runs twice)
 @schema=storefront_availability
-@stack=api,python,rust,blazor,uno,winui3,react
+@stack=api,python,rust,blazor,uno,winui3,react,angular
 AccessMode=Ef
 FacetTables=ProductAttribute
 TreeTables=Category:ParentId

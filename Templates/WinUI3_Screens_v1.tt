@@ -53,6 +53,8 @@
     // the administrator sees the sessions and tokens of TokenTables (WinUI3_Tokens)
     var tokenPages = TokenDesktopCode.DesktopPages(Database, Project);
     var usagePages = UsageScreens.DesktopPages(Database, Project);   // the administrator sees the usage of the tenant (WinUI3_Usage)
+    var home = CodeGenNew.Core.Catalog.CatalogHomeDesktop.For(Database, Project, "WinUI3");   // StorefrontHome: the home page of the shop (WinUI3_StorefrontHome)
+    const string homeItem = "        NavView.MenuItems.Add(new NavigationViewItem { Content = \"Home\", Tag = \"StorefrontHome\" });";
     var cart = CartScreens.For(Database, Project);   // CartTable: the shopping cart page, and the add to cart bar above the product list (WinUI3_Cart)
     bool HasBar(TableModel t) => cart != null && cart.ProductTable.EqualsIgnoreCase(t.TableName) && !SingleRowPlan.Applies(t, Project, "WinUI3");
     const string cartItem = "        NavView.MenuItems.Add(new NavigationViewItem { Content = \"Shopping Cart\", Tag = \"ShoppingCart\" });";
@@ -98,6 +100,14 @@
         Line(features ? "            if ((roles is null || DesktopSession.HasRole(roles)) && (feature is null || DesktopFeatures.Enabled(feature)))" : "            if (roles is null || DesktopSession.HasRole(roles))");
         Line("                NavView.MenuItems.Add(new NavigationViewItem { Content = label, Tag = tag });");
         Line("        }");
+        if (home != null)
+        {
+            Line(homeItem);
+            if (home.HasMenu)
+                Line("        NavView.MenuItems.Add(new NavigationViewItem { Content = \""+CodeGenNew.Core.Catalog.CatalogHomeDesktop.CategoriesLabel + "\", Tag = \"" + CodeGenNew.Core.Catalog.CatalogHomeDesktop.CategoriesTag + "\" });");
+            if (home.HasMakers)
+                Line("        NavView.MenuItems.Add(new NavigationViewItem { Content = \"" + CodeGenNew.Core.Catalog.CatalogHomeDesktop.MakersLabel + "\", Tag = \"" + CodeGenNew.Core.Catalog.CatalogHomeDesktop.MakersTag + "\" });");
+        }
         if (cart != null)
             Line(cartItem);
         if (members)
@@ -127,6 +137,14 @@
             Line($"        NavView.MenuItems.Add(new NavigationViewItem {{ Content = \"{JunctionPlan.Label(t.TableName)}\", Tag = \"{t.TableName}Links\" }});");
         if (approvals)
             Line($"        NavView.MenuItems.Add(new NavigationViewItem {{ Content = \"{ApprovalWords.Title}\", Tag = \"Approvals\" }});");
+        if (home != null)
+        {
+            Line(homeItem);
+            if (home.HasMenu)
+                Line("        NavView.MenuItems.Add(new NavigationViewItem { Content = \""+CodeGenNew.Core.Catalog.CatalogHomeDesktop.CategoriesLabel + "\", Tag = \"" + CodeGenNew.Core.Catalog.CatalogHomeDesktop.CategoriesTag + "\" });");
+            if (home.HasMakers)
+                Line("        NavView.MenuItems.Add(new NavigationViewItem { Content = \"" + CodeGenNew.Core.Catalog.CatalogHomeDesktop.MakersLabel + "\", Tag = \"" + CodeGenNew.Core.Catalog.CatalogHomeDesktop.MakersTag + "\" });");
+        }
         if (cart != null)
             Line(cartItem);
         if (members)
@@ -198,8 +216,17 @@
         Line($"            \"{t.TableName}Links\" => new {DesktopJunctionPage.PageName(t.TableName)}(_context),");
     if (approvals)
         Line("            \"Approvals\" => new ApprovalsPage(new ApprovalService(_context), ApprovalService.Tables),");
+    if (home != null)
+    {
+        string homeArgs = "(new StorefrontHomeService(_context)" + (home.HasCart ? ", new ShoppingCartService(_context)" : "") + "),";
+        Line("            \"StorefrontHome\" => new StorefrontHomePage" + homeArgs);
+        if (home.HasMenu)
+            Line("            \"" + CodeGenNew.Core.Catalog.CatalogHomeDesktop.CategoriesTag + "\" => new " + CodeGenNew.Core.Catalog.CatalogHomeDesktop.CategoriesPageName + homeArgs);
+        if (home.HasMakers)
+            Line("            \"" + CodeGenNew.Core.Catalog.CatalogHomeDesktop.MakersTag + "\" => new " + CodeGenNew.Core.Catalog.CatalogHomeDesktop.MakersPageName + homeArgs);
+    }
     if (cart != null)
-        Line("            \"ShoppingCart\" => new ShoppingCartPage(new ShoppingCartService(_context)),");
+        Line("            \"ShoppingCart\" => new ShoppingCartPage(new ShoppingCartService(_context)" + (cart.HasPageStrips ? ", new StorefrontHomeService(_context)" : "") + "),");
     if (members)
         Line($"            \"Members\" => new {DesktopMembersCode.PageName}(_context),");
     if (subscription)

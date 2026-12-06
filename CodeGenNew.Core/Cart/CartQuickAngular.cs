@@ -4,7 +4,7 @@ namespace CodeGenNew.Core.Cart;
 public static class CartQuickAngular
 {
     public static string Component(CartScreenPlan plan, string servicesPath) =>
-        CartAngularCode.Fill(CartQuickReact.Words(ComponentText), plan, ("§SERVICES", servicesPath));
+        CartAngularCode.Fill(CartQuickReact.Words(ComponentText), plan, ("§SERVICES", servicesPath), ("§STRIPSCOMPONENT", plan.HasPageStrips ? ", PageStripsComponent" : ""));
 
     public static string Spec(CartScreenPlan plan, string servicesPath) =>
         CartAngularCode.Fill(CartQuickReact.Words(SpecText), plan, ("§SERVICES", servicesPath));
@@ -14,6 +14,9 @@ import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+«STRIPS
+import { PageStripsComponent } from '../page-strips/page-strips.component';
+»STRIPS
 import { Cart, CartChoice, ShoppingCartService, cartProblem, rememberCustomer, rememberedCustomer } from '§SERVICES/shopping-cart.service';
 
 export interface QuickRow { id: number; number: string; quantity: string; reason?: string; choices?: CartChoice[] }
@@ -32,7 +35,7 @@ export function parseQuickLines(text: string): { number: string; quantity: strin
   selector: 'app-quick-order',
   changeDetection: ChangeDetectionStrategy.Default,   // plain properties change inside subscribe callbacks
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink§STRIPSCOMPONENT],
   styles: ':host { display: block; padding: 0 24px 24px; }',
   template: `
 <h2>§QTITLE</h2>
@@ -107,6 +110,9 @@ export function parseQuickLines(text: string): { number: string; quantity: strin
     </tr>
   </tbody>
 </table>
+«STRIPS
+<app-page-strips></app-page-strips>
+»STRIPS
 `
 })
 export class QuickOrderComponent implements OnInit {

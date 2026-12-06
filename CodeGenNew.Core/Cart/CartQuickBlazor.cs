@@ -12,6 +12,9 @@ public static class CartQuickBlazor
 @using System.Globalization
 @using System.Text.RegularExpressions
 @using §NS.Services
+«STRIPS
+@using §NS.Components
+»STRIPS
 @inject ShoppingCartClient Client
 «EXCEL
 @inject Microsoft.JSInterop.IJSRuntime Js
@@ -118,6 +121,9 @@ public static class CartQuickBlazor
         </tbody>
     </table>
 }
+«STRIPS
+<PageStrips />
+»STRIPS
 
 @code {
     private sealed class QuickRow

@@ -341,6 +341,7 @@ public partial class ProjectSettings
             if (ApiTests && FacetTables.Length > 0) yield return "API_TestCatalog";
             if (ProductPage && FacetTables.Length > 0) { yield return "TSX_ProductView"; yield return "TS_ProductView"; yield return "BLZ_ProductView"; if (BlazorTests) yield return "BLZ_ProductViewTest"; }
             if (StorefrontHome && FacetTables.Length > 0) { yield return "TSX_StorefrontHome"; yield return "TS_StorefrontHome"; yield return "BLZ_StorefrontHome"; if (BlazorTests) yield return "BLZ_StorefrontHomeTest"; }
+            if (StorefrontHome && FacetTables.Length > 0) { yield return "WinUI3_StorefrontHome"; yield return "UNO_StorefrontHome"; }
             if (OrderTrackEmail.Length > 0 && CartTable.Length > 0) { yield return "TSX_OrderTrack"; yield return "TS_OrderTrack"; yield return "BLZ_OrderTrack"; if (BlazorTests) yield return "BLZ_OrderTrackTest"; }
             if (ApiTests && ShipmentTables.Length > 0) yield return "API_TestShipment";
             if (ApiAuth && ApiTests && ContentPlan.ApprovalTables(this).Count > 0) yield return "API_TestContentApprovals";

@@ -1,0 +1,43 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Catalog" #>
+<#
+    // ==========================================================================================
+    // Generates: Services/StorefrontHomeContract.cs, Services/StorefrontHomeClient.cs and Views/StorefrontHomePage.cs   (the template writes its own paths with @@@FILE markers)
+    // The home page of the desktop app (StorefrontHome): the strips of the product table, Add to cart on each product, the carousel and the quick order panel.
+    // ==========================================================================================
+    if (CatalogHomeDesktop.For(Database, Project, "Uno") is { } plan)
+    {
+        string servicesNamespace = UnoNames.ServicesNamespace(Project);
+        string viewNamespace = Project.ViewNamespace ?? Project.AppNamespace + ".Views";
+#>
+@@@FILE Services/StorefrontHomeContract.cs@@@
+<#= CatalogHomeDesktop.Contract(plan, servicesNamespace) #>
+@@@FILE Services/StorefrontHomeClient.cs@@@
+<#= CatalogHomeDesktop.Client(plan, servicesNamespace) #>
+@@@FILE Views/StorefrontTileRow.cs@@@
+<#= CatalogHomeDesktop.TileRow(plan, viewNamespace, "using " + servicesNamespace + ";\n") #>
+<#
+        if (plan.HasMenu)
+        {
+#>
+@@@FILE Views/StorefrontCategoriesPage.cs@@@
+<#= CatalogHomeDesktop.CategoriesPage(plan, viewNamespace, "using " + servicesNamespace + ";\n") #>
+<#
+        }
+        if (plan.HasMakers)
+        {
+#>
+@@@FILE Views/StorefrontMakersPage.cs@@@
+<#= CatalogHomeDesktop.MakersPage(plan, viewNamespace, "using " + servicesNamespace + ";\n") #>
+<#
+        }
+#>
+@@@FILE Views/StorefrontHomePage.cs@@@
+<#= CatalogHomeDesktop.Page(plan, viewNamespace, "using " + servicesNamespace + ";\n") #>
+<#
+    }
+#>

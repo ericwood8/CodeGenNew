@@ -13,6 +13,23 @@ public static class TemplateText
         return text;
     }
 
+    /// <summary> Keeps or drops each <c>«NAME ... »NAME</c> block of the text (each marker alone on its line), whatever line ends the source has. A kept block loses its two marker lines and keeps its inside. </summary>
+    public static string Blocks(string text, params (string Name, bool Keep)[] blocks)
+    {
+        text = text.Replace("\r\n", "\n");
+        foreach (var (name, keep) in blocks)
+        {
+            string open = "«" + name + "\n", close = "»" + name + "\n";
+            while (text.IndexOf(open, StringComparison.Ordinal) is var from and >= 0)
+            {
+                int to = text.IndexOf(close, from, StringComparison.Ordinal);
+                string inside = text[(from + open.Length)..to];
+                text = text[..from] + (keep ? inside : "") + text[(to + close.Length)..];
+            }
+        }
+        return text;
+    }
+
     /// <summary> <see cref="Fill"/> for the last call on a text: it throws when a token is still there, so a token that nobody fills is found when the text is made and not when the generated code is built. </summary>
     public static string FillAll(string text, params (string Token, string Value)[] values)
     {

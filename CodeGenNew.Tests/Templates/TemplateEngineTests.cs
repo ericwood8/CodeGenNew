@@ -412,7 +412,7 @@ public class TemplateCatalogTests
         Assert.AreEqual(39, groups["API"]);
         Assert.AreEqual(27, groups["CS"]);
         Assert.AreEqual(32, groups["TS"]);
-        Assert.AreEqual(28, groups["WinUI3"]);
+        Assert.AreEqual(29, groups["WinUI3"]);
         Assert.AreEqual(2, groups["FS"]);
         Assert.AreEqual(5, groups["MD"]);
         Assert.AreEqual(31, groups["TSX"]);

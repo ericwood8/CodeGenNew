@@ -36,6 +36,15 @@
         .ToList();
     // CartTable: the shopping cart page, and the add to cart bar above the product list (UNO_Cart)
     var cart = CartScreens.For(Database, Project);
+    var home = CodeGenNew.Core.Catalog.CatalogHomeDesktop.For(Database, Project, "Uno");   // StorefrontHome: the home page of the shop (UNO_StorefrontHome)
+    if (home != null)
+    {
+        menu.Add((Tag: CodeGenNew.Core.Catalog.CatalogHomeDesktop.Tag, Label: CodeGenNew.Core.Catalog.CatalogHomeView.HomeLabel, Roles: (IReadOnlyList<string>)new string[0], Feature: (string?)null));
+        if (home.HasMenu)
+            menu.Add((Tag: CodeGenNew.Core.Catalog.CatalogHomeDesktop.CategoriesTag, Label: CodeGenNew.Core.Catalog.CatalogHomeDesktop.CategoriesLabel, Roles: (IReadOnlyList<string>)new string[0], Feature: (string?)null));
+        if (home.HasMakers)
+            menu.Add((Tag: CodeGenNew.Core.Catalog.CatalogHomeDesktop.MakersTag, Label: CodeGenNew.Core.Catalog.CatalogHomeDesktop.MakersLabel, Roles: (IReadOnlyList<string>)new string[0], Feature: (string?)null));
+    }
     bool HasBar(TableModel t) => cart != null && cart.ProductTable.EqualsIgnoreCase(t.TableName) && !SingleRowPlan.Applies(t, Project, "Uno");
     if (cart != null)
         menu.Add((Tag: "ShoppingCart", Label: CartScreens.Title, Roles: (IReadOnlyList<string>)new string[0], Feature: (string?)null));
@@ -168,8 +177,17 @@
         L("            \"Dashboard\" => new DashboardPage(_api.Dashboard, GoTo),");
     if (approvals)
         L("            \"Approvals\" => new ApprovalsPage(_api.Approvals, ApprovalsClient.Tables),");
+    if (home != null)
+    {
+        string homeArgs = "(_api.StorefrontHome" + (home.HasCart ? ", _api.ShoppingCart" : "") + "),";
+        L("            \"" + CodeGenNew.Core.Catalog.CatalogHomeDesktop.Tag + "\" => new " + CodeGenNew.Core.Catalog.CatalogHomeDesktop.PageName + homeArgs);
+        if (home.HasMenu)
+            L("            \"" + CodeGenNew.Core.Catalog.CatalogHomeDesktop.CategoriesTag + "\" => new " + CodeGenNew.Core.Catalog.CatalogHomeDesktop.CategoriesPageName + homeArgs);
+        if (home.HasMakers)
+            L("            \"" + CodeGenNew.Core.Catalog.CatalogHomeDesktop.MakersTag + "\" => new " + CodeGenNew.Core.Catalog.CatalogHomeDesktop.MakersPageName + homeArgs);
+    }
     if (cart != null)
-        L("            \"ShoppingCart\" => new ShoppingCartPage(_api.ShoppingCart),");
+        L("            \"ShoppingCart\" => new ShoppingCartPage(_api.ShoppingCart" + (cart.HasPageStrips ? ", _api.StorefrontHome" : "") + "),");
     foreach (var t in screens)
         L(HasBar(t) ? $"            \"{t.TableName}\" => WithCartBar(new {t.TableName}ListPage(_api)),"
             : SingleRowPlan.Applies(t, Project, "Uno")
@@ -230,6 +248,11 @@
     {
         L("    private ApprovalsClient? _approvals;");
         L("    public ApprovalsClient Approvals => _approvals ??= new(http);");
+    }
+    if (home != null)
+    {
+        L("    private StorefrontHomeClient? _storefrontHome;");
+        L("    public StorefrontHomeClient StorefrontHome => _storefrontHome ??= new(http);");
     }
     if (cart != null)
     {

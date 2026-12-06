@@ -54,6 +54,13 @@ public class HomeExtrasTests
         return database;
     }
 
+    private static DatabaseModel ShopWithMaker()
+    {
+        var database = ShopWithLead();
+        database.Tables[1].Columns.Add(Sample.Column("Manufacturer", SqlDbType.VarChar, nullable: true, characters: 40, ordinal: 8));
+        return database;
+    }
+
     private static ProjectSettings Strips(bool strips = true, bool availability = true, bool carousel = false) => ProjectSettings.FromValues(new Dictionary<string, string>
     {
         ["ProjectName"] = "Shop", ["AccessMode"] = "Ef", ["FacetTables"] = "ItemAttribute", ["FacetListControls"] = "true", ["ProductPage"] = "true", ["StorefrontHome"] = "true", ["FeaturedColumn"] = "IsFeatured",
@@ -95,6 +102,28 @@ public class HomeExtrasTests
         Assert.Contains("<PageStrips />", Flat(CatalogViewBlazor.Page(on.View!, "Shop", false, [])));
         Assert.Contains("Move(strip, 1)", CatalogHomeExtrasBlazor.Strips(moving, "Shop"));
 
+        var stripsPlan = CartScreens.For(ShopWithLead(), Strips())!;
+        var noStripsPlan = CartScreens.For(ShopWithLead(), Strips(false))!;
+        Assert.Contains("<PageStrips />", CartQuickReact.Page(stripsPlan, "api"));
+        Assert.Contains("<app-page-strips></app-page-strips>", CartQuickAngular.Component(stripsPlan, "../../services"));
+        Assert.Contains("imports: [CommonModule, FormsModule, RouterLink, PageStripsComponent]", CartQuickAngular.Component(stripsPlan, "../../services"));
+        string quickBlazor = Flat(CartQuickBlazor.Page(stripsPlan, "Shop"));
+        Assert.Contains("<PageStrips />", quickBlazor);
+        Assert.Contains("@using Shop.Components", quickBlazor);
+        Assert.IsFalse((CartQuickReact.Page(noStripsPlan, "api") + CartQuickAngular.Component(noStripsPlan, "../../services") + CartQuickBlazor.Page(noStripsPlan, "Shop")).Contains("PageStrips"), "off, the quick order page is as before");
+        var listBase = ShopWithLead();
+        var withStrips = Strips();
+        RatePlan.Remember(listBase, withStrips);
+        Assert.IsTrue(CatalogScreens.ListStrips(listBase.Tables[1], withStrips));
+        var withoutStrips = Strips(false);
+        RatePlan.Remember(listBase, withoutStrips);
+        Assert.IsFalse(CatalogScreens.ListStrips(listBase.Tables[1], withoutStrips));
+        string desktop = Flat(CartDesktopCode.Page(stripsPlan, "Shop", ""));
+        Assert.Contains("public ShoppingCartPage(IShoppingCart service, IStorefrontHome home)", desktop);
+        Assert.Contains("private async Task ShowStripsAsync()", desktop);
+        Assert.Contains("AddOneAsync(tile.Product)", desktop);
+        Assert.IsFalse(Flat(CartDesktopCode.Page(noStripsPlan, "Shop", "")).Contains("IStorefrontHome"), "off, the desktop cart is as before");
+
         string plain = Flat(CartReactCode.Page(CartScreens.For(ShopWithLead(), Strips(false))!, "api") + CatalogViewReact.Page(off.View!, "itemApi", "itemApi", "api")
             + CartAngularCode.Html(CartScreens.For(ShopWithLead(), Strips(false))!) + CartBlazorCode.Page(CartScreens.For(ShopWithLead(), Strips(false))!, "Shop") + CatalogViewBlazor.Page(off.View!, "Shop", false, []));
         Assert.IsFalse(plain.Contains("PageStrips") || plain.Contains("page-strips"), "off, the pages are as before");
@@ -129,6 +158,54 @@ public class HomeExtrasTests
         string plain = Flat(CartDesktopCode.Contract(offPlan, "Shop") + CartDesktopCode.Page(offPlan, "Shop", "using Shop.Services;") + CartDesktopCode.UnoService(offPlan, "Shop", "Shop.ViewModels")
             + CartDesktopCode.WinUI3Service(ShopWithLead(), Project(false, false, false), "Shop", "ShopContext", [], "Shop.ViewModels"));
         Assert.IsFalse(plain.Contains("ShoppingPick") || plain.Contains("PicksAsync") || plain.Contains("_pickList"), "off, the desktop cart is as before");
+    }
+
+    [TestMethod]
+    public void The_desktop_apps_have_a_home_page_with_strips_add_buttons_the_carousel_and_the_panel()
+    {
+        var plan = CatalogHomeDesktop.For(ShopWithMaker(), Strips(carousel: true), "WinUI3")!;
+        Assert.IsTrue(plan.HasCart && plan.HasPanel);
+        string page = Flat(CatalogHomeDesktop.Page(plan, "Shop", ""));
+        Assert.Contains("public StorefrontHomePage(IStorefrontHome home, IShoppingCart cart)", page);
+        Assert.Contains("strip.Tiles.Skip(start).Take(4)", page);
+        Assert.Contains("private StackPanel PanelView()", page);
+        Assert.Contains("new QuickOrderPanel(_cart, cart, _ => { })", page);
+        string reads = Flat(CatalogHomeDesktop.Reads(plan, "Shop", "ShopContext", ["Shop.Data"]));
+        Assert.Contains("public static class StorefrontHomeReads", reads);
+        Assert.Contains("StripsCoreAsync(ShopContext context)", reads);
+        Assert.Contains("AvailabilityByKeyAsync", reads);
+        Assert.Contains("ManufacturersCoreAsync(ShopContext context", reads);
+        Assert.Contains("MakerTilesAsync(ShopContext context", reads);
+        Assert.IsTrue(plan.HasMakers && !plan.HasMenu, "the sample has no category tree");
+        string makers = Flat(CatalogHomeDesktop.MakersPage(plan, "Shop", ""));
+        Assert.Contains("public sealed class StorefrontMakersPage : UserControl", makers);
+        Assert.Contains("MakerProductsAsync(name)", makers);
+        Assert.Contains("MakersAsync(string? q, string? letter)", CatalogHomeDesktop.Contract(plan, "Shop"));
+        Assert.Contains("StorefrontHomeReads.StripsCoreAsync(context)", CatalogHomeDesktop.Service(plan, "Shop", "ShopContext"));
+        Assert.Contains("t.Availability", CatalogHomeDesktop.Service(plan, "Shop", "ShopContext"));
+        string client = Flat(CatalogHomeDesktop.Client(plan, "Shop"));
+        Assert.Contains("GetAsync(\"/api/items/featured\")", client);
+        Assert.Contains("answer.GetProperty(\"strips\")", client);
+
+        Assert.IsTrue(plan.HasDetails);
+        string tileRow = Flat(CatalogHomeDesktop.TileRow(plan, "Shop", ""));
+        Assert.Contains("parts.Add(Act(\"Details\"", tileRow);
+        Assert.Contains("ShoppingRows.AddProductAsync(root, cart, tile.Product)", tileRow);
+        Assert.Contains("StorefrontTileRow.Of(tile, XamlRoot, _home, _cart)", page);
+        Assert.Contains("DetailsAsync(int product)", Flat(CatalogHomeDesktop.Contract(plan, "Shop")));
+        Assert.Contains("PageCoreAsync(ShopContext context", reads);
+        Assert.Contains("view.Attributes.Select(a => new StorefrontAttribute", CatalogHomeDesktop.Service(plan, "Shop", "ShopContext"));
+        Assert.Contains("/api/items/", client);
+        Assert.Contains("/page", client);
+        var fixedStrips = CatalogHomeDesktop.For(ShopWithLead(), Project(carousel: false, picks: false, panel: false), "Uno")!;
+        Assert.IsFalse(fixedStrips.HasPanel);
+        string plain = Flat(CatalogHomeDesktop.Page(fixedStrips, "Shop", "") + CatalogHomeDesktop.Service(fixedStrips, "Shop", "ShopContext") + CatalogHomeDesktop.Client(fixedStrips, "Shop"));
+        Assert.Contains("FeaturedCoreAsync(context)", plain);
+        Assert.Contains("answer.GetProperty(\"popular\")", plain);
+        Assert.IsFalse(plain.Contains("PanelView") || plain.Contains("_starts"), "without the panel and the carousel the page is plain");
+
+        var off = ProjectSettings.FromValues(new Dictionary<string, string> { ["ProjectName"] = "Shop", ["AccessMode"] = "Ef", ["FacetTables"] = "ItemAttribute" });
+        Assert.IsNull(CatalogHomeDesktop.For(ShopWithLead(), off, "WinUI3"));
     }
 
     [TestMethod]

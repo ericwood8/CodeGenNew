@@ -26,7 +26,7 @@ public static class CartDesktopCode
         {
             ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("ORDERS", plan.HasOrders), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
             ("NOCHOICES", !plan.HasChoiceTypes), ("CHOICES", plan.HasChoiceTypes), ("QUICK", plan.HasQuickPage), ("NOTE", plan.HasNote), ("ACTIONS", plan.HasActions), ("SAVE", plan.HasSave),
-            ("PICKS", plan.HasPicks), ("CAROUSEL", plan.HasCarousel), ("NOCAROUSEL", !plan.HasCarousel),
+            ("PICKS", plan.HasPicks), ("STRIPS", plan.HasPageStrips), ("ADDONE", plan.HasPicks || plan.HasPageStrips), ("CAROUSEL", plan.HasCarousel), ("NOCAROUSEL", !plan.HasCarousel),
         })
             text = Block(text, name, keep);
         return text;
@@ -39,7 +39,7 @@ public static class CartDesktopCode
         ("§LIST", CartScreens.SavedList), ("§CHECKOUT", CartScreens.Checkout), ("§TOTAL", CartScreens.Total), ("§EMPTY", CartScreens.Empty), ("§AVAILABLE", CartScreens.Available), ("§PRICE", CartScreens.UnitPrice),
         ("§NOTEWORD", CartScreens.NoteWord), ("§NOTESAVE", CartScreens.NoteSave), ("§REMOVEALL", CartScreens.RemoveAll), ("§SAVELATER", CartScreens.SaveLater),
         ("§SORTBY", CartScreens.SortBy), ("§SORTADDED", CartScreens.SortAdded), ("§SORTPRODUCT", CartScreens.SortProduct), ("§COUNTLINES", CartScreens.CountLines), ("§COUNTQUANTITY", CartScreens.CountQuantity), ("§NOTEFIELD", (plan.HasNote ? ", string? Note = null" : "") + (plan.HasAvailability ? ", string? Availability = null" : "")), ("§SHOWAVAILABLE", plan.HasAvailability ? "(line.Availability is { } says ? $\"  " + CartScreens.Available + " {says}\" : \"\")" : "(line.Available is { } on ? $\"  " + CartScreens.Available + " {on}\" : \"\")"), ("§SHOWQUICK", plan.HasAvailability ? "(line.Availability ?? \"" + CartScreens.QuickCall + "\")" : "(line.Available is { } on ? on.ToString(CultureInfo.CurrentCulture) : \"" + CartScreens.QuickCall + "\")"),
-        ("§PICKSTITLE", Catalog.CatalogHomeView.PicksLabel), ("§PREVIOUS", Catalog.CatalogHomeView.PreviousWord), ("§NEXT", Catalog.CatalogHomeView.NextWord), ("§WINDOW", Catalog.CatalogHomeView.CarouselWindow.ToString()),
+        ("§HOMEPARAM", plan.HasPageStrips ? ", IStorefrontHome home" : ""), ("§PICKSTITLE", Catalog.CatalogHomeView.PicksLabel), ("§PREVIOUS", Catalog.CatalogHomeView.PreviousWord), ("§NEXT", Catalog.CatalogHomeView.NextWord), ("§WINDOW", Catalog.CatalogHomeView.CarouselWindow.ToString()),
         ("§FEATURED", Api.ApiRequests.Route(plan.Shape.Product) + "/" + Catalog.CatalogHomeWords.FeaturedRoute),
         ("§BUYERS", plan.BuyerRoute), ("§ROUTE", plan.Route)]);
 
@@ -285,10 +285,21 @@ public sealed class ShoppingCartPage : UserControl
     private int _pickStart;
 »CAROUSEL
 »PICKS
+«STRIPS
+    private readonly IStorefrontHome _home;
+    private readonly StackPanel _stripPanel = new() { Spacing = 4 };
+    private List<StorefrontStrip> _stripList = [];
+«CAROUSEL
+    private readonly Dictionary<string, int> _stripStarts = new();
+»CAROUSEL
+»STRIPS
 
-    public ShoppingCartPage(IShoppingCart service)
+    public ShoppingCartPage(IShoppingCart service§HOMEPARAM)
     {
         _service = service;
+«STRIPS
+        _home = home;
+»STRIPS
         var page = new StackPanel { Spacing = 12, Padding = new Thickness(16) };
         page.Children.Add(new TextBlock { Text = "§TITLE", Style = (Style)Application.Current.Resources["TitleTextBlockStyle"] });
         page.Children.Add(ShoppingControls.Row(_search, _customer));
@@ -332,6 +343,9 @@ public sealed class ShoppingCartPage : UserControl
         _body.Children.Add(new TextBlock { Text = "§PICKSTITLE", Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
         _body.Children.Add(_picks);
 »PICKS
+«STRIPS
+        _body.Children.Add(_stripPanel);
+»STRIPS
         page.Children.Add(_body);
         Content = new ScrollViewer { Content = page };
 
@@ -387,6 +401,9 @@ public sealed class ShoppingCartPage : UserControl
 «PICKS
             await ShowPicksAsync();
 »PICKS
+«STRIPS
+            await ShowStripsAsync();
+»STRIPS
             var choices = await _service.ChoicesAsync(customer);
 «ORDERS
             ShoppingControls.Fill(_order, choices.Orders.Select(o => (o.Id, o.Id + (o.PlacedOn is { } on ? " " + on.ToString("d", CultureInfo.CurrentCulture) : "") + (o.Total is { } total ? " " + ShoppingControls.Money(total) : ""))));
@@ -497,20 +514,68 @@ public sealed class ShoppingCartPage : UserControl
             string text = $"{pick.Number}  {pick.Description}" + (pick.Availability is { } says ? $"  ({says})" : "");
             _picks.Children.Add(ShoppingControls.Row(
                 new TextBlock { Text = text, Width = 420, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center }.Named(text),
-                ShoppingControls.Action("§ADD", () => ActAsync(async c =>
-                {
-                    var held = c.Lines.FirstOrDefault(l => l.Product == pick.Product);
-«NOUNITS
-                    Show(await _service.SetAsync(c.Id, pick.Product, (held?.Quantity ?? 0) + 1));
-»NOUNITS
-«UNITS
-                    Show(await _service.SetAsync(c.Id, pick.Product, (held is null ? 0 : held.Unit is null ? held.Quantity : held.UnitQuantity ?? held.Quantity) + 1, held?.Unit));
-»UNITS
-                }), "§ADD " + pick.Number)));
+                ShoppingControls.Action("§ADD", () => AddOneAsync(pick.Product), "§ADD " + pick.Number)));
         }
     }
 
 »PICKS
+«ADDONE
+    // one more of a product: a line already in the cart keeps its unit
+    private Task AddOneAsync(int product) => ActAsync(async c =>
+    {
+        var held = c.Lines.FirstOrDefault(l => l.Product == product);
+«NOUNITS
+        Show(await _service.SetAsync(c.Id, product, (held?.Quantity ?? 0) + 1));
+»NOUNITS
+«UNITS
+        Show(await _service.SetAsync(c.Id, product, (held is null ? 0 : held.Unit is null ? held.Quantity : held.UnitQuantity ?? held.Quantity) + 1, held?.Unit));
+»UNITS
+    });
+
+»ADDONE
+«STRIPS
+    private async Task ShowStripsAsync()
+    {
+        try
+        {
+            _stripList = (await _home.StripsAsync()).Where(s => s.Tiles.Count > 0).ToList();
+        }
+        catch (Exception ex) when (ex is ShoppingCartException or System.Net.Http.HttpRequestException)
+        {
+            _stripList = [];
+        }
+        ShowStrips();
+    }
+
+    private void ShowStrips()
+    {
+        _stripPanel.Children.Clear();
+        foreach (var strip in _stripList)
+        {
+            _stripPanel.Children.Add(new TextBlock { Text = strip.Name, Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
+«CAROUSEL
+            int start = _stripStarts.GetValueOrDefault(strip.Name);
+            var shown = strip.Tiles.Skip(start).Take(§WINDOW).ToList();
+            var previous = ShoppingControls.Action("§PREVIOUS", () => { _stripStarts[strip.Name] = Math.Max(0, start - §WINDOW); ShowStrips(); return Task.CompletedTask; }, "§PREVIOUS " + strip.Name);
+            previous.IsEnabled = start > 0;
+            var next = ShoppingControls.Action("§NEXT", () => { _stripStarts[strip.Name] = start + §WINDOW; ShowStrips(); return Task.CompletedTask; }, "§NEXT " + strip.Name);
+            next.IsEnabled = start + §WINDOW < strip.Tiles.Count;
+            _stripPanel.Children.Add(ShoppingControls.Row(previous, next));
+»CAROUSEL
+«NOCAROUSEL
+            var shown = strip.Tiles;
+»NOCAROUSEL
+            foreach (var tile in shown)
+            {
+                string text = $"{tile.Code}  {tile.Title}" + (string.IsNullOrEmpty(tile.Maker) ? "" : $"  {tile.Maker}") + (tile.Availability is { } says ? $"  ({says})" : "");
+                _stripPanel.Children.Add(ShoppingControls.Row(
+                    new TextBlock { Text = text, Width = 420, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center }.Named(text),
+                    ShoppingControls.Action("§ADD", () => AddOneAsync(tile.Product), "§ADD " + tile.Code)));
+            }
+        }
+    }
+
+»STRIPS
     private Task AddNumberAsync() => ActAsync(async cart =>
     {
 «NOUNITS

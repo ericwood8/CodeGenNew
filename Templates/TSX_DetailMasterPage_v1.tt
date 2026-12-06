@@ -176,6 +176,7 @@
         T($"import {{ SubmitButton }} from '../{componentsFolder}/SubmitButton';");
         T($"import {{ firstBroken, snapshotOf, type StoredValues }} from '../{componentsFolder}/storedValues';");
         if (CartScreens.RowButton(Project, Model.TableName) is { } rowImport) T($"import {{ {(rowImport.IsList ? "AddListToCartButton" : "AddToCartButton")} }} from './AddToCartBar';");
+        if (!nameActive && CatalogScreens.ListStrips(Model, Project)) T($"import {{ {CodeGenNew.Core.Catalog.CatalogHomeExtrasReact.StripsName} }} from './{CodeGenNew.Core.Catalog.CatalogHomeExtrasReact.StripsName}';");
         T(ManufacturerNumberScreens.HasBox(Model, Project) ? "import { useNavigate, useParams, useSearchParams } from 'react-router-dom';" : "import { useNavigate, useSearchParams } from 'react-router-dom';");
         T($"import type {{ {baseName} }} from '../{modelsFolder}/{stem}';");
         T($"import {{ {apiVar} }} from '../{apiFolder}/{apiFile}';");
@@ -1090,6 +1091,8 @@
             foreach (string line in PartyScreens.ReactBox()) T(line);
         if (catalogBox)
             foreach (string line in CatalogScreens.ReactBox(Project.FacetCompare, CatalogScreens.Controls(Model, Project))) T(line);
+        if (catalogBox && CatalogScreens.ListStrips(Model, Project))
+            T($"      <{CodeGenNew.Core.Catalog.CatalogHomeExtrasReact.StripsName} />");
         if (suggestBox)
             foreach (string line in SuggestScreens.ReactBox()) T(line);
         if (chooseColumns)

@@ -24,6 +24,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { cartProblem, rememberCustomer, rememberedCustomer, shoppingCartApi } from '../§API/shoppingCartApi';
 import type { Cart, CartChoice } from '../§API/shoppingCartApi';
+«STRIPS
+import { PageStrips } from './PageStrips';
+»STRIPS
 
 interface QuickRow { id: number; number: string; quantity: string; reason?: string; choices?: CartChoice[] }
 
@@ -214,6 +217,9 @@ export function QuickOrderPage() {
           </tbody>
         </table>
       )}
+«STRIPS
+      <PageStrips />
+»STRIPS
     </section>
   );
 }

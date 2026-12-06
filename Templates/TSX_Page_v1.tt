@@ -144,6 +144,7 @@
         T($"import {{ ApiError }} from '../{apiFolder}/client';");
         if (approvalSegment is not null) T("import { ApprovalPanel } from './ApprovalPanel';");
         if (CartScreens.RowButton(Project, Model.TableName) is { } rowButton) T($"import {{ {(rowButton.IsList ? "AddListToCartButton" : "AddToCartButton")} }} from './AddToCartBar';");
+        if (!oneRow && CatalogScreens.ListStrips(Model, Project)) T($"import {{ {CodeGenNew.Core.Catalog.CatalogHomeExtrasReact.StripsName} }} from './{CodeGenNew.Core.Catalog.CatalogHomeExtrasReact.StripsName}';");
         if (!nameActive && !oneRow) T($"import {{ PaginationBar }} from '../{componentsFolder}/PaginationBar';");
         if (softScreen || validOnScreen) T($"import {{ RowShapeDialog }} from '../{componentsFolder}/RowShapeDialog';");
         if (treeScreen is not null) T(CodeGenNew.Core.Trees.TreeScreens.ReactImport(componentsFolder));
@@ -908,6 +909,8 @@
             foreach (string line in PriceScreens.ReactBox(priceBox)) T(line);
         if (catalogBox)
             foreach (string line in CatalogScreens.ReactBox(Project.FacetCompare, CatalogScreens.Controls(Model, Project))) T(line);
+        if (catalogBox && CatalogScreens.ListStrips(Model, Project))
+            T($"      <{CodeGenNew.Core.Catalog.CatalogHomeExtrasReact.StripsName} />");
         if (suggestBox)
             foreach (string line in SuggestScreens.ReactBox()) T(line);
         if (quoteBar is not null)

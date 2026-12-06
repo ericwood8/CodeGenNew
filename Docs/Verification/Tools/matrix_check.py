@@ -6,6 +6,8 @@ The cells: api (dotnet test of <name>.Api.Tests when it exists, else dotnet buil
 rust (cargo test), winui3 and uno (dotnet build of the app, Windows only), react / angular (npm test, only with --frontend, since it installs packages). A cell whose tool is not on the PATH is a SKIP, not a FAIL.
 Exit code 1 when any cell fails.
 
+A stack list that names both react and angular runs twice (React with the other stacks, then the API with Angular), because the two share a frontend folder.
+
 --settings-file reads KEY=VALUE lines (blank lines and lines that start with # are ignored; @schema=name and @stack=a,b choose the schema and the stacks), so the settings of a feature are kept in a file and the same matrix is run again.
 --container KIND runs the API tests of the generated project over a container (container_run.py: mssql, pg or mysql; needs Docker, --host, --db and --user, the password in PGPASSWORD or MYSQL_PWD),
 one extra cell per kind, which is how a database other than SQLite becomes a cell."""
@@ -146,6 +148,30 @@ def cell_frontend(args):
     return cell
 
 
+def run_each_frontend(args, stacks):
+    """React and Angular share the frontend folder, so a stack list naming both runs twice: everything but Angular first, then the API with Angular, each in its own project."""
+    code = 0
+    runs = [("React", [s for s in args.stack.split(",") if s.strip() != "angular"], True),
+            ("Angular", ["api", "angular"] if "api" in stacks else ["angular"], False)]
+    for suffix, chosen, first in runs:
+        command = [sys.executable, str(Path(__file__).resolve()), args.name + suffix, "--schema", args.schema, "--stack", ",".join(chosen)]
+        for setting in args.set:
+            command += ["--set", setting]
+        if args.frontend:
+            command.append("--frontend")
+        if first:
+            for kind in args.container:
+                command += ["--container", kind]
+            for flag, value in (("--host", args.host), ("--db", args.db), ("--user", args.user)):
+                if value:
+                    command += [flag, value]
+            command += ["--trusted"] if args.trusted else []
+            command += ["--ef"] if args.ef else []
+        print(f"== {suffix}: {','.join(chosen)}", flush=True)
+        code = max(code, subprocess.run(command).returncode)
+    return code
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("name")
@@ -175,8 +201,11 @@ def main():
     if "angular" in {s.strip() for s in args.stack.split(",")} and not any(s.startswith("AngularVersion=") for s in args.set):
         args.set.append("AngularVersion=22")
 
-    out = generate(args)
     stacks = {s.strip() for s in args.stack.split(",")}
+    if {"react", "angular"} <= stacks:
+        sys.exit(run_each_frontend(args, stacks))
+
+    out = generate(args)
     cells = []
     if "api" in stacks:
         cells.append(("api", cell_api))

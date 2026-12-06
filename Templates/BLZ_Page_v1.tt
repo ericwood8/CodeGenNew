@@ -255,7 +255,7 @@
             L(ManufacturerNumberScreens.BlazorAddressDirective(route));
         L($"@using {ns}.Models");
         L($"@using {ns}.Services");
-        if (usesMoneyBox || aheadParents.Count > 0 || Project.ApiAnnotations || childBoxesNeedComponents || Project.DashboardStrip || approvalSegment is not null || softScreen || validOnScreen || treeScreen is not null)
+        if (usesMoneyBox || aheadParents.Count > 0 || Project.ApiAnnotations || childBoxesNeedComponents || Project.DashboardStrip || approvalSegment is not null || softScreen || validOnScreen || treeScreen is not null || (!oneRow && !nameActive && CatalogScreens.ListStrips(Model, Project)))
             L($"@using {ns}.Components");
         if (Project.Auth)
             L(readRoles.Count > 0 ? $"@attribute [Authorize(Roles = \"{string.Join(",", readRoles)}\")]" : "@attribute [Authorize]");
@@ -387,6 +387,8 @@
         bool catalogBox = !oneRow && !nameActive && CatalogScreens.HasBox(Model, Project);   // FacetTables: a keyword, the facets and the page of products that match
         if (catalogBox)
             foreach (string line in CatalogScreens.BlazorBox(Project.FacetCompare, CatalogScreens.Controls(Model, Project))) L(line);
+        if (catalogBox && CatalogScreens.ListStrips(Model, Project))
+            L($"<{CodeGenNew.Core.Catalog.CatalogHomeExtrasBlazor.StripsClass} />");
         bool suggestBox = !oneRow && !nameActive && SuggestScreens.HasBox(Model, Project);   // SuggestTables: a search box that offers products, categories and manufacturers while typing
         if (suggestBox)
             foreach (string line in SuggestScreens.BlazorBox()) L(line);

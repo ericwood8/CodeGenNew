@@ -26,6 +26,9 @@ public static class CatalogScreens
 
     public static bool HasBox(TableModel table, ProjectSettings project) => CatalogPlan.IsProduct(table, project);
 
+    /// <summary> <c>PageStrips</c>: the product list ends with the named strips of the home. </summary>
+    public static bool ListStrips(TableModel table, ProjectSettings project) => HasBox(table, project) && Controls(table, project) is { Home.PageStrips: true };
+
     /// <summary> The sort choice and the page size of the box when <c>FacetListControls</c> is on; null otherwise. </summary>
     public static CatalogListControls? Controls(TableModel table, ProjectSettings project)
     {
