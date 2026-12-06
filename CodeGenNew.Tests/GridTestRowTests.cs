@@ -48,6 +48,24 @@ public class GridTestRowTests
     }
 
     [TestMethod]
+    public void A_guid_key_is_a_quoted_guid_because_the_model_types_it_as_text()
+    {
+        var table = Sample.Table("Inventory",
+        [
+            Sample.Column("Id", SqlDbType.UniqueIdentifier, primaryKey: true, ordinal: 1),
+            Sample.Column("Title", SqlDbType.NVarChar, characters: 40, ordinal: 2)
+        ]);
+        var form = FormModel.For(table, Project());
+
+        var row = GridTestRow.For(form, ChosenGridColumns.For(form))!;
+
+        Expect.Contains(row.Literal, "id: '00000000-0000-0000-0000-000000000001'");
+        Expect.DoesNotContain(row.Literal, "id: 1");
+        Assert.AreEqual("00000000-0000-0000-0000-000000000001", row.KeyText);
+        Expect.Contains(row.Json, "\"id\": \"00000000-0000-0000-0000-000000000001\"");
+    }
+
+    [TestMethod]
     public async Task The_react_page_shows_a_row_and_opens_the_dialog_from_its_Edit_button()
     {
         string test = await Render("TSX_Page_v1.tt");

@@ -19,8 +19,11 @@ body { margin: 0; }
 .hamburger { padding: 4px 10px; margin-bottom: 8px; font-size: 20px; line-height: 1; background: none; border: 1px solid transparent; border-radius: 4px; color: inherit; cursor: pointer; }
 .hamburger:hover { background: #8883; }
 .rail { display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; border-right: 1px solid #8884; }
-.rail a { padding: 8px 10px; border-radius: 4px; color: inherit; text-decoration: none; }
+.rail a { flex-shrink: 0; padding: 8px 10px; border-radius: 4px; color: inherit; text-decoration: none; }
 .rail a.active { background: #8883; font-weight: 600; }
+/* the menu keeps its place while the page scrolls, and a long list of screens scrolls inside it */
+.app > nav.rail { position: sticky; top: 0; align-self: start; box-sizing: border-box; height: 100vh; overflow-y: auto; }
+@media (max-width: 640px) { .app > nav.rail { position: static; height: auto; max-height: 50vh; } }
 main { padding: 16px 24px; }
 table { border-collapse: collapse; width: 100%; }
 /* a phone-width window scrolls a wide table inside the page instead of scrolling the whole page sideways */

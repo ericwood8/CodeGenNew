@@ -178,6 +178,23 @@ public class FormPolishTests
     }
 
     [TestMethod]
+    public async Task The_menu_stays_in_view_and_scrolls_inside_itself_in_the_web_front_ends()
+    {
+        string react = (await RunEssentials("TSX_EssentialStyles_v1.tt"))["index.css"];
+        string angular = (await RunEssentials("TS_EssentialShell_v1.tt"))["app.css"];
+        string blazor = (await RunEssentials("BLZ_EssentialLayout_v1.tt")).Single(f => f.Key.EndsWith(".css")).Value;
+
+        foreach (string css in new[] { react, blazor })
+        {
+            Expect.Contains(css, ".app > nav.rail { position: sticky; top: 0; align-self: start; box-sizing: border-box; height: 100vh; overflow-y: auto; }");
+            Expect.Contains(css, "@media (max-width: 640px) { .app > nav.rail { position: static; height: auto; max-height: 50vh; } }");
+        }
+        Expect.Contains(angular, "position: sticky; top: 0; align-self: start; box-sizing: border-box; height: 100vh; overflow-y: auto; }");
+        foreach (string css in new[] { react, angular, blazor })
+            Expect.Contains(css, ".rail a { flex-shrink: 0;");
+    }
+
+    [TestMethod]
     public async Task The_web_styles_fit_a_phone_width_window()
     {
         const string table = "@media (max-width: 640px) { table { display: block; overflow-x: auto; } }";

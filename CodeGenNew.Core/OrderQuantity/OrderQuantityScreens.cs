@@ -377,18 +377,25 @@ public static class OrderQuantityScreens
 
     private const string SampleWords = "Min 250, multiples of 250";
 
-    public static IReadOnlyList<string> ReactBoxTests(TableModel table, ProjectSettings project, string apiVar, string pageName, string quantityLabel)
+    public static IReadOnlyList<string> ReactBoxTests(TableModel table, ProjectSettings project, string apiVar, string pageName, string quantityLabel, string? writeRole = null)
     {
         var s = Shape(table, project)!;
-        // the other numbers a line must have, so the money boxes of the form have a value to show
-        string others = string.Concat(table.Columns.Where(c => !c.IsPrimaryKey && !c.IsNullable && (c.IsNumericColumn || c.IsMoneyColumn) && !c.Name.EqualsIgnoreCase(s.Link.Name) && !c.Name.EqualsIgnoreCase(s.Shown.Name) && !c.IsIdentity)
-            .Select(c => $", {Json(c)}: 0"));
+        // the other values a line must have, so the grid cells (dates, text) and the money boxes of the form have a value to show
+        string key = Json(s.Key), link = Json(s.Link), shown = Json(s.Shown);
+        var members = new List<string> { $"{key}: 1" };
+        foreach (string member in FormModel.For(table, project).NewRowTypeScript.Where(m => !m.StartsWith(key + ":", StringComparison.Ordinal)))
+            members.Add(member.StartsWith(link + ":", StringComparison.Ordinal) ? $"{link}: 1" : member.StartsWith(shown + ":", StringComparison.Ordinal) ? $"{shown}: 500" : member);
+        if (!members.Any(m => m.StartsWith(link + ":", StringComparison.Ordinal)))
+            members.Add($"{link}: 1");
+        if (!members.Any(m => m.StartsWith(shown + ":", StringComparison.Ordinal)))
+            members.Add($"{shown}: 500");
         return
         [
             "",
             "  it('writes the order rule under the quantity box and steps by it', async () => {",
             "    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };",
-            $"    const line = {{ {Json(s.Key)}: 1, {Json(s.Link)}: 1, {Json(s.Shown)}: 500{others} }};",
+            .. writeRole is null ? Array.Empty<string>() : [$"    setSession({{ token: 'abc', user: {{ name: 'Pat', role: '{writeRole}' }} }});"],
+            $"    const line = {{ {string.Join(", ", members)} }};",
             $"    vi.spyOn({apiVar}, 'getPage').mockResolvedValue({{ items: [line as never], page: 1, pageSize: 20, totalCount: 1, totalPages: 1 }});",
             $"    const asked = vi.spyOn({apiVar}, '{Method}').mockResolvedValue({SampleRule});",
             $"    render(<MemoryRouter><{pageName} /></MemoryRouter>);",

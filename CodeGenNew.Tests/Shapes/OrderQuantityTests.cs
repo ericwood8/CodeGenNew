@@ -167,4 +167,31 @@ public class OrderQuantityTests
         Expect.Contains(RowShapeWriter.File(database, project, "ShopContext", []), "public static async Task<IResult?> CheckOrderCloneAsync(");
         Expect.Contains(OrderQuantityDesktop.CloneLines(project, database.Tables[1], "_context"), "return null;");
     }
+
+    [TestMethod]
+    public void The_react_test_row_holds_every_required_value_and_signs_in_only_where_writing_is_gated()
+    {
+        var line = Sample.Table("SalesOrderLine",
+        [
+            Sample.Column("SalesOrderLineId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1),
+            Sample.Column("ItemId", SqlDbType.Int, ordinal: 2),
+            Sample.Column("Quantity", SqlDbType.Int, ordinal: 3),
+            Sample.Column("AddedOn", SqlDbType.DateTime2, ordinal: 4),
+            Sample.Column("Note", SqlDbType.VarChar, characters: 40, ordinal: 5),
+        ], [Sample.ForeignKey("ItemId", "Item", "ItemId")]);
+        var database = Database(line: line);
+        var project = Project();
+        OrderQuantityPlan.Remember(database, project);
+
+        string gated = string.Join("\n", OrderQuantityScreens.ReactBoxTests(line, project, "salesOrderLineApi", "SalesOrderLinePage", "Quantity", "Manager"));
+        string open = string.Join("\n", OrderQuantityScreens.ReactBoxTests(line, project, "salesOrderLineApi", "SalesOrderLinePage", "Quantity"));
+
+        Expect.Contains(gated, "salesOrderLineId: 1");
+        Expect.Contains(gated, "itemId: 1");
+        Expect.Contains(gated, "quantity: 500");
+        Expect.Contains(gated, "addedOn:");
+        Expect.Contains(gated, "note:");
+        Expect.Contains(gated, "setSession({ token: 'abc', user: { name: 'Pat', role: 'Manager' } });");
+        Expect.DoesNotContain(open, "setSession");
+    }
 }

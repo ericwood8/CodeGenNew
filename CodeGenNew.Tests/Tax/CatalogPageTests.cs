@@ -116,6 +116,24 @@ public class CatalogPageTests
     }
 
     [TestMethod]
+    public async Task The_react_catalog_tests_render_the_page_inside_a_router()
+    {
+        var database = Shop();
+        var project = Project();
+        RatePlan.Remember(database, project);
+
+        var result = await Repo.Cache.RunAsync(Repo.Template("TSX_Page_v1.tt"), database.Tables[1], project);
+        Assert.IsTrue(result.Success, string.Join(" | ", result.Errors));
+        string text = result.GeneratedText!.ReplaceLineEndings("\n");
+
+        int start = text.IndexOf("it('narrows the catalog by facets'", StringComparison.Ordinal);
+        Assert.IsGreaterThan(-1, start);
+        string test = text[start..text.IndexOf("\n  });", start, StringComparison.Ordinal)];
+        Expect.Contains(test, "render(<MemoryRouter><ProductPage /></MemoryRouter>);");
+        Expect.DoesNotContain(test, "render(<ProductPage />);");
+    }
+
+    [TestMethod]
     public void The_own_screen_is_addressed_by_manufacturer_and_number_or_by_key()
     {
         var database = Shop();

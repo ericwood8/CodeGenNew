@@ -143,8 +143,8 @@ export class App {
 @@@FILE src/app/app.html@@@
 <#= html #>@@@FILE src/app/app.css@@@
 .app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
-.rail { display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; border-right: 1px solid #8884; }
-.rail a { padding: 8px 10px; border-radius: 4px; color: inherit; text-decoration: none; }
+.rail { display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; border-right: 1px solid #8884; position: sticky; top: 0; align-self: start; box-sizing: border-box; height: 100vh; overflow-y: auto; }
+.rail a { flex-shrink: 0; padding: 8px 10px; border-radius: 4px; color: inherit; text-decoration: none; }
 .rail a.active { background: #8883; font-weight: 600; }
 .screen { min-width: 0; overflow-x: auto; }
 .app.menu-closed { grid-template-columns: 1fr; }

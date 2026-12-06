@@ -44,13 +44,15 @@ public sealed record GridTestRow(string Literal, string Marker, string KeyText =
         string markedProp = JsonNames.Camel(marked.Column.Name);
         string marker = number ? MarkerNumber : Holds(marked.Column, MarkerText) ? MarkerText : ShortMarkerText;
         string markedValue = number ? marker : $"'{marker}'";
-        var members = new List<string> { form.TextKey ? $"{keyProp}: '{ApiSampleValues.KeyText(form.KeyColumn)}'" : $"{keyProp}: 1" };
+        string keyText = form.TextKey ? ApiSampleValues.KeyText(form.KeyColumn) : form.KeyColumn.IsGuidColumn ? ApiSampleValues.SampleId(form.Table) : "1";
+        bool quotedKey = form.TextKey || form.KeyColumn.IsGuidColumn;
+        var members = new List<string> { quotedKey ? $"{keyProp}: '{keyText}'" : $"{keyProp}: 1" };
         foreach (string member in form.NewRowTypeScript.Where(m => !m.StartsWith(keyProp + ":")))
             members.Add(member.StartsWith(markedProp + ":") ? $"{markedProp}: {markedValue}" : member);
         if (!members.Any(m => m.StartsWith(markedProp + ":")))
             return null;
         var guids = form.Table.Columns.Where(c => c.IsGuidColumn).Select(c => JsonNames.Camel(c.Name)).ToHashSet();
-        return new GridTestRow("{ " + string.Join(", ", members) + " }", marker, form.TextKey ? ApiSampleValues.KeyText(form.KeyColumn) : "1")
+        return new GridTestRow("{ " + string.Join(", ", members) + " }", marker, keyText)
         {
             Json = "{ " + string.Join(", ", members.Select(m => JsonMember(m, guids))) + " }"
         };
