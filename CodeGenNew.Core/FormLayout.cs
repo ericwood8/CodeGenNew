@@ -6,7 +6,7 @@ namespace CodeGenNew.Core;
 public sealed record FormLine(IReadOnlyList<ColumnModel> Columns, ColumnModel? ShownWhen);
 
 /// <summary> How the fields of one form page are put on lines, the same for every stack. Fields that belong together share a line: a first and a last (<c>FirstInvoiceDate</c>, <c>LastInvoiceDate</c>),
-/// a minimum and a maximum (<c>MinimumInvoiceAmount</c>, <c>MaximumInvoiceAmount</c>), the day, month and year of one date, and a column with the one that qualifies it (<c>QuantityUm</c>, <c>QuantityUmRatio</c>).
+/// a minimum and a maximum (<c>MinimumInvoiceAmount</c>, <c>MaximumInvoiceAmount</c>), the sides of a box (<c>LengthCm</c>, <c>WidthCm</c>, <c>HeightCm</c>, or the same in inches or any other unit), the day, month and year of one date, and a column with the one that qualifies it (<c>QuantityUm</c>, <c>QuantityUmRatio</c>).
 /// A check box that a column's name builds on (<c>IsReviewed</c>, <c>ReviewedOnDate</c>, <c>ReviewedBy</c>) shows those columns only while it is ticked. Only the names decide: a pair is never made of two
 /// columns whose names merely look alike but whose words differ (<c>MinimumMargin</c> and <c>MaximumDiscount</c> stay apart). </summary>
 public static class FormLayout
@@ -115,6 +115,8 @@ public static class FormLayout
 
         if (BoundPair(form, c, columns) is { } bounds)
             return bounds;
+        if (DimensionGroup(form, c, columns) is { } sides)
+            return sides;
 
         if (form.Field(c).IsWholeNumberValue && !form.Field(c).IsLookupField && DatePart.Match(c.Name) is { Success: true } mine2)
         {
@@ -169,25 +171,59 @@ public static class FormLayout
         }
     }
 
-    /// <summary> The pairs of one form page that sit on a line together on the web: each is the low column and then the high one (<see cref="BoundPair"/>). The other groupings of <see cref="For"/> (the day, month and year
-    /// of a date, a column with its ratio, the columns a check box shows) are not made on the web. </summary>
-    public static List<(ColumnModel Low, ColumnModel High)> Pairs(FormModel form, IReadOnlyList<ColumnModel> columns)
+    /// <summary> The words that name the sides of a box, in the order they are written on a line. A column whose name holds one of them as a word, and that has neighbours with the same name but another of the words
+    /// (<c>LengthCm</c>, <c>WidthCm</c>, <c>HeightCm</c>; <c>PackageLengthIn</c>, <c>PackageWidthIn</c>), sits on one line with them. What stands around the word, the unit (<c>Cm</c>, <c>In</c>, <c>Inches</c>, <c>Mm</c>)
+    /// included, only has to be the same, so any unit works. </summary>
+    private static readonly string[] Dimensions = ["Length", "Width", "Height", "Depth"];
+
+    /// <summary> The dimension columns that share a line with <paramref name="c"/>, in the order of <see cref="Dimensions"/>, or null when it has no such neighbour. Numbers only. </summary>
+    private static List<ColumnModel>? DimensionGroup(FormModel form, ColumnModel c, IReadOnlyList<ColumnModel> columns)
     {
-        var used = new HashSet<ColumnModel>();
-        var pairs = new List<(ColumnModel, ColumnModel)>();
-        foreach (var column in columns)
+        if (!Plain(form, c) || !IsNumber(form.Field(c)))
+            return null;
+        foreach (string word in Dimensions)
         {
-            if (used.Contains(column) || BoundPair(form, column, columns) is not { } both || used.Contains(both[0]) || used.Contains(both[1]))
-                continue;
-            used.Add(both[0]);
-            used.Add(both[1]);
-            pairs.Add((both[0], both[1]));
+            for (int at = c.Name.IndexOf(word, StringComparison.Ordinal); at >= 0; at = c.Name.IndexOf(word, at + 1, StringComparison.Ordinal))
+            {
+                int end = at + word.Length;
+                if (end < c.Name.Length && char.IsLower(c.Name[end]))
+                    continue;
+                string before = c.Name[..at], after = c.Name[end..];
+                var group = new List<ColumnModel>();
+                foreach (string other in Dimensions)
+                {
+                    var member = other == word ? c : columns.FirstOrDefault(o => o != c && o.Name.EqualsIgnoreCase(before + other + after) && Plain(form, o) && IsNumber(form.Field(o)));
+                    if (member is not null)
+                        group.Add(member);
+                }
+                if (group.Count > 1)
+                    return group;
+            }
         }
-        return pairs;
+        return null;
     }
 
-    /// <summary> The columns in the page's order, each pair's high column moved up beside its low one, so a pair is written as two neighbours. </summary>
-    public static List<ColumnModel> Together(IReadOnlyList<ColumnModel> columns, IReadOnlyList<(ColumnModel Low, ColumnModel High)> pairs)
+    /// <summary> The groups of one form page that sit on a line together on the web, in the order of their first column: a minimum and its maximum (<see cref="BoundPair"/>), or the sides of a box
+    /// (<see cref="DimensionGroup"/>). The other groupings of <see cref="For"/> (the day, month and year of a date, a column with its ratio, the columns a check box shows) are not made on the web. </summary>
+    public static List<List<ColumnModel>> Lines(FormModel form, IReadOnlyList<ColumnModel> columns)
+    {
+        var used = new HashSet<ColumnModel>();
+        var lines = new List<List<ColumnModel>>();
+        foreach (var column in columns)
+        {
+            if (used.Contains(column))
+                continue;
+            var group = BoundPair(form, column, columns) ?? DimensionGroup(form, column, columns);
+            if (group is null || group.Any(used.Contains))
+                continue;
+            used.UnionWith(group);
+            lines.Add(group);
+        }
+        return lines;
+    }
+
+    /// <summary> The columns in the page's order, the rest of each line moved up beside its first column, so a line is written as neighbours. </summary>
+    public static List<ColumnModel> Together(IReadOnlyList<ColumnModel> columns, IReadOnlyList<List<ColumnModel>> lines)
     {
         var result = new List<ColumnModel>();
         var placed = new HashSet<ColumnModel>();
@@ -195,22 +231,17 @@ public static class FormLayout
         {
             if (placed.Contains(column))
                 continue;
-            var pair = pairs.Where(p => p.Low == column || p.High == column).Select(p => ((ColumnModel, ColumnModel)?)p).FirstOrDefault();
-            if (pair is { } both)
+            var line = lines.FirstOrDefault(l => l.Contains(column));
+            foreach (var member in line ?? [column])
             {
-                result.Add(both.Item1);
-                result.Add(both.Item2);
-                placed.Add(both.Item1);
-                placed.Add(both.Item2);
-            }
-            else
-            {
-                result.Add(column);
-                placed.Add(column);
+                result.Add(member);
+                placed.Add(member);
             }
         }
         return result;
     }
+
+    private static bool IsNumber(FormColumn f) => (f.IsMoneyField || f.IsDecimalValue || f.IsWholeNumberValue) && !f.IsLookupField;
 
     /// <summary> A field that may share a line or be hidden by a check box: an ordinary one-line field the system does not write, no guard, no feature flag, not the key. </summary>
     private static bool Plain(FormModel form, ColumnModel c)
@@ -223,7 +254,6 @@ public static class FormLayout
     {
         var x = form.Field(a);
         var y = form.Field(b);
-        bool Number(FormColumn f) => (f.IsMoneyField || f.IsDecimalValue || f.IsWholeNumberValue) && !f.IsLookupField;
-        return (x.IsDateField && y.IsDateField) || (Number(x) && Number(y));
+        return (x.IsDateField && y.IsDateField) || (IsNumber(x) && IsNumber(y));
     }
 }

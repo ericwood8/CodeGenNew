@@ -1267,13 +1267,13 @@
         for (int pageIndex = 0; pageIndex < formPages.Count; pageIndex++)
         {
         if (tabbed) T($"            <div role=\"tabpanel\" data-tab=\"{pageIndex}\" hidden={{tab !== {pageIndex}}}>");
-        var pagePairs = FormLayout.Pairs(form, formPages[pageIndex].Columns);   // a minimum and its maximum share a line
-        foreach (var c in FormLayout.Together(formPages[pageIndex].Columns, pagePairs))
+        var pageLines = FormLayout.Lines(form, formPages[pageIndex].Columns);   // a minimum and its maximum, or the sides of a box, share a line
+        foreach (var c in FormLayout.Together(formPages[pageIndex].Columns, pageLines))
         {
             string id = form.FieldId(c);
             string prop = JsonNames.Camel(c.Name);
             var formColumn = form.Field(c);
-            bool pairLow = pagePairs.Any(p => p.Low == c), pairHigh = pagePairs.Any(p => p.High == c);
+            bool lineFirst = pageLines.Any(l => l[0] == c), lineLast = pageLines.Any(l => l[^1] == c), inLine = pageLines.Any(l => l.Contains(c));
             if (formColumn.IsSystemStampField)
             {
                 // who made the row and when it changed: the system writes it, so it is text, shown once the row exists
@@ -1303,8 +1303,8 @@
                 T($"            {{featureFlag{form.FeatureIndex(fieldFlag)} && (");
                 T("              <>");
             }
-            if (pairLow) T("            <div className=\"" + FormLayout.LineClass + "\">");
-            if (pairLow || pairHigh) T("            <div>");
+            if (lineFirst) T("            <div className=\"" + FormLayout.LineClass + "\">");
+            if (inLine) T("            <div>");
             T("            <label htmlFor=\"" + id + "\">" + c.Label + RequiredMark.Jsx(form.IsMarked(c)) + "</label>");
             // a guarded column is a control only for a person who may change it (the guards answer); everyone else sees its value as text and why
             var guard = form.GuardOf(c);
@@ -1491,8 +1491,8 @@
                 T("              </>");
                 T("            )}");
             }
-            if (pairLow || pairHigh) T("            </div>");
-            if (pairHigh) T("            </div>");
+            if (inLine) T("            </div>");
+            if (lineLast) T("            </div>");
             if (fieldFlag is not null)
             {
                 T("              </>");

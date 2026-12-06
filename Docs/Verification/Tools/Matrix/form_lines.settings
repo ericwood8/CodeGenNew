@@ -1,2 +1,2 @@
-@schema=min_max_pairs
+@schema=form_lines
 @stack=blazor,angular,winui3,uno

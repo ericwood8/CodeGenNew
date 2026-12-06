@@ -34,10 +34,60 @@ public class FormLayoutTests
     {
         var form = FormModel.For(Cargo(), Project());
 
-        var pairs = FormLayout.Pairs(form, form.Columns);
+        var lines = FormLayout.Lines(form, form.Columns);
 
-        CollectionAssert.AreEqual(new[] { "StorageTempMinC+StorageTempMaxC", "SpeedMin+SpeedMax", "MinFico+MaxFico" },
-            pairs.Select(p => p.Low.Name + "+" + p.High.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { "StorageTempMinC+StorageTempMaxC", "SpeedMin+SpeedMax", "MinFico+MaxFico" }, lines.Select(l => string.Join("+", l.Select(c => c.Name))).ToArray());
+    }
+
+    private static TableModel Box(params string[] names) => Sample.Table("Box",
+        new[] { Sample.Column("BoxId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1) }
+            .Concat(names.Select((n, i) => Sample.Column(n, SqlDbType.Decimal, nullable: true, precision: 7, scale: 2, ordinal: i + 2))).ToList());
+
+    private static string LineNames(TableModel table)
+    {
+        var form = FormModel.For(table, Project());
+        return string.Join(" | ", FormLayout.Lines(form, form.Columns).Select(l => string.Join(",", l.Select(c => c.Name))));
+    }
+
+    [TestMethod]
+    [DataRow("LengthCm,WidthCm,HeightCm", "LengthCm,WidthCm,HeightCm")]
+    [DataRow("LengthIn,WidthIn,HeightIn", "LengthIn,WidthIn,HeightIn")]
+    [DataRow("LengthInches,WidthInches,HeightInches", "LengthInches,WidthInches,HeightInches")]
+    [DataRow("HeightMm,LengthMm,WidthMm,DepthMm", "LengthMm,WidthMm,HeightMm,DepthMm")]
+    [DataRow("PackageLengthFt,PackageWidthFt", "PackageLengthFt,PackageWidthFt")]
+    [DataRow("Length,Width,Height", "Length,Width,Height")]
+    public void The_sides_of_a_box_share_a_line_in_the_order_length_width_height_depth_whatever_the_unit(string columns, string expected) =>
+        Assert.AreEqual(expected, LineNames(Box(columns.Split(','))));
+
+    [TestMethod]
+    public void Sides_in_different_units_or_with_different_words_around_them_do_not_share_a_line()
+    {
+        Assert.AreEqual("", LineNames(Box("LengthCm", "WidthIn")));
+        Assert.AreEqual("", LineNames(Box("PackageLengthCm", "ShippingWidthCm")));
+        Assert.AreEqual("", LineNames(Box("LengthCm")));
+        Assert.AreEqual("", LineNames(Box("Lengthy", "Widthy")), "the word must stand alone in the name");
+    }
+
+    [TestMethod]
+    public void Two_boxes_in_one_table_make_two_lines_and_the_rest_of_the_form_keeps_its_order()
+    {
+        var table = Box("LengthCm", "Note", "WidthCm", "HeightCm", "PackageLengthIn", "PackageWidthIn");
+        var form = FormModel.For(table, Project());
+
+        var lines = FormLayout.Lines(form, form.Columns);
+
+        Assert.AreEqual("LengthCm,WidthCm,HeightCm | PackageLengthIn,PackageWidthIn", LineNames(table));
+        Assert.AreEqual("LengthCm,WidthCm,HeightCm,Note,PackageLengthIn,PackageWidthIn", Names(FormLayout.Together(form.Columns, lines)));
+    }
+
+    [TestMethod]
+    public void The_desktop_puts_the_sides_of_a_box_on_one_line_too()
+    {
+        var form = FormModel.For(Box("LengthCm", "WidthCm", "HeightCm"), Project());
+
+        var lines = FormLayout.For(form, form.Columns).Select(l => Names(l.Columns)).ToList();
+
+        CollectionAssert.Contains(lines, "LengthCm,WidthCm,HeightCm");
     }
 
     [TestMethod]
@@ -45,7 +95,7 @@ public class FormLayoutTests
     {
         var form = FormModel.For(Cargo(), Project());
 
-        var paired = FormLayout.Pairs(form, form.Columns).SelectMany(p => new[] { p.Low.Name, p.High.Name }).ToList();
+        var paired = FormLayout.Lines(form, form.Columns).SelectMany(l => l.Select(c => c.Name)).ToList();
 
         CollectionAssert.DoesNotContain(paired, "MinimumMargin");
         CollectionAssert.DoesNotContain(paired, "MaximumDiscount");
@@ -58,7 +108,7 @@ public class FormLayoutTests
     {
         var form = FormModel.For(Cargo(), Project());
 
-        var together = FormLayout.Together(form.Columns, FormLayout.Pairs(form, form.Columns));
+        var together = FormLayout.Together(form.Columns, FormLayout.Lines(form, form.Columns));
 
         Assert.AreEqual("Label,StorageTempMinC,StorageTempMaxC,Note,SpeedMin,SpeedMax,MinFico,MaxFico,MinimumMargin,MaximumDiscount,FirstName,LastName", Names(together));
     }

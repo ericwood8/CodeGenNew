@@ -11,5 +11,11 @@ CREATE TABLE Cargo (
     MinimumMargin DECIMAL(9,2) NULL,
     MaximumDiscount DECIMAL(9,2) NULL,
     ValidFrom DATETIME NULL,
-    ValidTo DATETIME NULL
+    ValidTo DATETIME NULL,
+    LengthCm DECIMAL(7,2) NULL,
+    WidthCm DECIMAL(7,2) NULL,
+    HeightCm DECIMAL(7,2) NULL,
+    PackageHeightIn DECIMAL(7,2) NULL,
+    PackageLengthIn DECIMAL(7,2) NULL,
+    PackageDepthIn DECIMAL(7,2) NULL
 );

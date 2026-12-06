@@ -631,8 +631,8 @@
         {
         if (tabbed)
             L($"            <div role=\"tabpanel\" hidden=\"@(editTab != {pageIndex})\">");
-        var pagePairs = FormLayout.Pairs(form, formPages[pageIndex].Columns);   // a minimum and its maximum share a line
-        foreach (var c in FormLayout.Together(formPages[pageIndex].Columns, pagePairs))
+        var pageLines = FormLayout.Lines(form, formPages[pageIndex].Columns);   // a minimum and its maximum, or the sides of a box, share a line
+        foreach (var c in FormLayout.Together(formPages[pageIndex].Columns, pageLines))
         {
             string id = form.FieldId(c);
             string label = c.Label;
@@ -728,10 +728,10 @@
                 string flagText = CSharpText.Escape(fieldFlag);
                 fieldHtml = $"@if (Features.Enabled(\"{flagText}\")) {{ {fieldHtml} }}";
             }
-            if (pagePairs.Any(p => p.Low == c))
+            if (pageLines.Any(l => l[0] == c))
                 L("            <div class=\"" + FormLayout.LineClass + "\">");
             L($"            {fieldHtml}");
-            if (pagePairs.Any(p => p.High == c))
+            if (pageLines.Any(l => l[^1] == c))
                 L("            </div>");
         }
         if (tabbed)
