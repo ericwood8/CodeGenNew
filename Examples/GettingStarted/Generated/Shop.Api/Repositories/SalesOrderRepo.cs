@@ -23,9 +23,9 @@ public partial class SalesOrderRepo : GenericRepo<SalesOrder>
         return copy.SalesOrderId;
     }
 
-    public async Task<(List<SalesOrder> Items, int TotalCount)> SearchAsync(int pageNumber = 1, int pageSize = 100, string? sortColumn = null, bool sortDescending = false)
+    public async Task<(List<SalesOrder> Items, int TotalCount)> SearchAsync(int pageNumber = 1, int pageSize = 100, string? sortColumn = null, bool sortDescending = false, int? customerId = null, int? productId = null)
     {
-        var query = SalesOrderSearchQuery.Filter(_dbSet);
+        var query = SalesOrderSearchQuery.Filter(_dbSet, customerId, productId);
         int totalCount = await query.CountAsync();
         int size = Math.Clamp(pageSize, 1, 1000);   // 0 or less is an error in the database, a huge page reads the whole table
         var items = await SalesOrderSearchQuery.Sort(query, sortColumn, sortDescending)

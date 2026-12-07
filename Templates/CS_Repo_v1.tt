@@ -117,7 +117,7 @@
                 "    {",
                 "        string candidate = desired;",
                 $"        for (int suffix = 2; await _dbSet.AnyAsync(t => t.{c.Name} == candidate); suffix++)",
-                "            candidate = desired + suffix;",
+                c.CharacterLength > 0 ? $"            candidate = desired[..Math.Clamp({c.CharacterLength} - suffix.ToString().Length, 0, desired.Length)] + suffix;" : "            candidate = desired + suffix;",
                 "        return candidate;",
                 "    }"
             });

@@ -25,6 +25,8 @@ public class SalesOrderSearchApi<T> : BaseApi<T> where T : class
 
     private static async Task<IResult> Search(
         [FromServices] ShopContext context,
+        [FromQuery] int? customerId,
+        [FromQuery] int? productId,
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 100,
         [FromQuery] string? sortBy = null,
@@ -44,7 +46,7 @@ public class SalesOrderSearchApi<T> : BaseApi<T> where T : class
         string? sortColumn = string.IsNullOrWhiteSpace(sortBy) || sortBy.Length > 128 ? null : sortBy.Trim();
         bool sortDescending = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase);
 
-        var query = SalesOrderSearchQuery.Filter(context.Set<SalesOrder>().AsNoTracking());
+        var query = SalesOrderSearchQuery.Filter(context.Set<SalesOrder>().AsNoTracking(), customerId, productId);
         int totalCount = await query.CountAsync();
         var items = await SalesOrderSearchQuery.Sort(query, sortColumn, sortDescending)
             .Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync();

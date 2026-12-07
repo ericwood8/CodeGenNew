@@ -422,6 +422,10 @@
         Line("    }");
     }
     var composite = Database.CompositeKeyTables;
+    // a membership table keyed by the person and the tenant has no navigation, so EF is told the link: a save then removes the membership before the person it points at
+    string membershipLink = people is { } linked && linked.Membership.Table.PrimaryKeyColumns.Count > 1
+        ? $"        modelBuilder.Entity<{linked.Membership.Table.TableName}>().HasOne<{linked.User.Table.TableName}>().WithMany().HasForeignKey(e => e.{linked.Membership.User.CSharpName()}).OnDelete(DeleteBehavior.ClientNoAction);"
+        : "";
     // a column of the entity's base class whose database name differs (NamingStyle): the base class cannot carry [Column], so it is mapped here
     var renamedBaseColumns = contextTables.SelectMany(t => t.BaseClassColumns.Where(c => c.DatabaseName is not null).Select(c => (Table: t, Column: c))).ToList();
     if (Project.EfConfigurations)
@@ -432,6 +436,8 @@
         Line("    protected override void OnModelCreating(ModelBuilder modelBuilder)");
         Line("    {");
         Line($"        modelBuilder.ApplyConfigurationsFromAssembly(typeof({contextType}).Assembly);");
+        if (membershipLink.Length > 0)
+            Line(membershipLink);
         foreach (string filter in filterLines)
             Line(filter);
         Line("        OnModelCreatingPartial(modelBuilder);");
@@ -455,6 +461,8 @@
         Line("    {");
         foreach (var table in composite)
             Line($"        modelBuilder.Entity<{table.TableName}>().HasKey(e => new {{ {string.Join(", ", table.PrimaryKeyColumns.Select(c => "e." + (c.IsCSharpReservedWordName ? "@" : "") + c.Name))} }});");
+        if (membershipLink.Length > 0)
+            Line(membershipLink);
         foreach (var (table, column) in renamedBaseColumns)
             Line($"        modelBuilder.Entity<{table.TableName}>().Property(e => e.{column.Name}).HasColumnName({CSharpText.Quote(column.DatabaseName!)});");
         foreach (var (table, column) in textColumns)

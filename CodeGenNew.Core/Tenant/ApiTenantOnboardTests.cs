@@ -36,7 +36,7 @@ public static class ApiTenantOnboardTests
         L("    {");
         L("        return new JsonObject");
         L("        {");
-        foreach (var c in ApiSampleValues.BodyColumns(userPlan.Table))
+        foreach (var c in ApiSampleValues.BodyColumns(userPlan.Table).Union([userPlan.UserName]))
             L($"            [{ApiSampleValues.Json(JsonNames.Camel(c.Name))}] = {TenantTests.Value(userPlan.Table, c, project)},");
         L("        };");
         L("    }");

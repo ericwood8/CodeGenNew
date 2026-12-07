@@ -55,13 +55,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="MSTest" Version="4.0.2" />
+    <PackageReference Include="MSTest" Version="4.5.3" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
 <#
         if (containers)
         {
 #>
-    <PackageReference Include="<#= containerPackage #>" Version="4.15.0" />
+    <PackageReference Include="<#= containerPackage #>" Version="4.17.0" />
 <#
         }
 #>

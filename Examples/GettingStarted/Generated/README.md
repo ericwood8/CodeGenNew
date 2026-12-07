@@ -1,7 +1,6 @@
 # What the generator wrote for the Getting started shop
 
-`Shop.Api` is the output of the [getting started](../../../Docs/GettingStarted.md) steps for the SQLite shop (`../shop.sqlite.sql`), so a reviewer can judge the generated code without running anything. `Shop.Api.Tests` holds the generated check of the essentials.
-
+`Shop.Api` is the output of the [getting started](../../../Docs/GettingStarted.md) steps for the SQLite shop (`../shop.sqlite.sql`), so a reviewer can judge the generated code without running anything.
 Start with `Shop.Api/Entities/Customer.cs` (the table as a class), `Shop.Api/Apis/CustomerApi.cs` (a few lines on top of `CrudApi.cs`), `Shop.Api/Repositories/CustomerSearchQuery.cs` (the search and the sort) and `Shop.Api/Program.cs`.
 
 It was written with:

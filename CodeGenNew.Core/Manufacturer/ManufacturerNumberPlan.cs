@@ -56,6 +56,10 @@ public static class ManufacturerNumberPlan
     public static ManufacturerNumberShape? For(TableModel table, ProjectSettings project, DatabaseModel database) =>
         Entries(project).FirstOrDefault(e => e.Product.EqualsIgnoreCase(table.TableName)) is { } entry ? Resolve(entry, database, project, out _) : null;
 
+    /// <summary> Whether the entity trims the column (the manufacturer code and catalog number), so that every check of its length counts the trimmed text. </summary>
+    public static bool IsTrimmed(TableModel table, ColumnModel column, ProjectSettings project) =>
+        For(table, project) is { } shape && (column.Name.EqualsIgnoreCase(shape.Maker.Name) || column.Name.EqualsIgnoreCase(shape.Number.Name));
+
     /// <summary> Every reason the setting cannot be served by <paramref name="database"/>. </summary>
     public static List<string> Problems(DatabaseModel database, ProjectSettings project)
     {

@@ -29,7 +29,7 @@ public static class CloneCall
             int chars = Characters(c);
             string value = $"source.{c.Name}";
             string fitted = chars > 3 ? $"{value}.Length > {chars - 3} ? {value}[..{chars - 3}] : {value}" : value;
-            o.Add($"        string? unique{c.Name} = {value} is null ? null : await SuggestUnique{c.Name}({fitted});");
+            o.Add(c.HasChoices ? $"        string? unique{c.Name} = {value};" : $"        string? unique{c.Name} = {value} is null ? null : await SuggestUnique{c.Name}({fitted});");
         }
 
         switch (m.Dialect)

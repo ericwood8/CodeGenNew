@@ -434,3 +434,6 @@ FodyWeavers.xsd
 # --- CodeGenNew ---
 # Whatever the tool generates for a developer's own tables and databases (the default output folder) is not part of the source.
 /Output/*
+
+# files a generated API stores when a verification script runs it here
+Docs/Verification/**/App_Data/

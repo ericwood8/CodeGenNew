@@ -11,13 +11,19 @@ namespace Shop.Api.Apis;
 /// </summary>
 public static partial class ApiProblems
 {
-    private enum Constraint { Unique, ForeignKey, TooLong, Required }
+    private enum Constraint { Unique, ForeignKey, TooLong, Required, Busy }
 
     // The numbers Sqlite raises for a refused write, read from the provider's exception.
     private const int UniqueConstraint = 2067;
     private const int PrimaryKeyConstraint = 1555;
     private const int ForeignKeyConstraint = 787;
     private const int NotNullConstraint = 1299;
+    private const int Busy = 5;
+    private const int BusyRecovery = 261;
+    private const int BusySnapshot = 517;
+    private const int BusyTimeout = 773;
+    private const int Locked = 6;
+    private const int LockedSharedCache = 262;
 
     public static IServiceCollection AddApiProblems(this IServiceCollection services)
     {
@@ -46,6 +52,7 @@ public static partial class ApiProblems
             Constraint.ForeignKey when removing => Problem(StatusCodes.Status409Conflict, "/problems/in-use", "In use", $"The {table} cannot be removed because other rows use it."),
             Constraint.ForeignKey => Problem(StatusCodes.Status400BadRequest, "/problems/related-row-missing", "Related row missing", $"The {table} names a row that does not exist."),
             Constraint.TooLong => Problem(StatusCodes.Status400BadRequest, "/problems/value-too-long", "Value too long", $"A value is too long for the {table}."),
+            Constraint.Busy => Problem(StatusCodes.Status503ServiceUnavailable, "/problems/database-busy", "The database is busy", "Another change held the database at the same moment. Send the request again."),
             Constraint.Required => Problem(StatusCodes.Status400BadRequest, "/problems/value-required", "Value required", $"A required value of the {table} is missing."),
             _ => Problem(StatusCodes.Status500InternalServerError, "/problems/database-refused", "The database refused the change", "The change could not be saved.")
         };
@@ -53,6 +60,9 @@ public static partial class ApiProblems
 
     /// <summary> <see cref="Describe"/> as an answer, for a handler that catches the exception itself. </summary>
     public static IResult ToResult(DbUpdateException error) => Results.Problem(Describe(error));
+
+    /// <summary> Whether SQLite refused for a reason <see cref="Describe"/> can word. A refused commit or the start of a transaction raises the provider's own exception, with no <see cref="DbUpdateException"/> around it. </summary>
+    public static bool IsRefusal(Microsoft.Data.Sqlite.SqliteException error) => ConstraintOf(error) is not null;
 
     private static Constraint? ConstraintOf(Exception? error)
     {
@@ -63,6 +73,7 @@ public static partial class ApiProblems
             UniqueConstraint or PrimaryKeyConstraint => Constraint.Unique,
             ForeignKeyConstraint => Constraint.ForeignKey,
             NotNullConstraint => Constraint.Required,
+            Busy or BusyRecovery or BusySnapshot or BusyTimeout or Locked or LockedSharedCache => Constraint.Busy,
             _ => null
         };
     }
@@ -86,6 +97,7 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, IHostEn
         {
             DbUpdateConcurrencyException => ApiProblems.Problem(StatusCodes.Status409Conflict, "/problems/changed-by-someone-else", "Changed by someone else", "The row was changed or removed since it was read. Load it again."),
             DbUpdateException update => ApiProblems.Describe(update),
+            Microsoft.Data.Sqlite.SqliteException refused when ApiProblems.IsRefusal(refused) => ApiProblems.Describe(new DbUpdateException(refused.Message, refused)),
             // ASP.NET throws this for a body it cannot read when ThrowOnBadRequest is on (Development); in production it answers 400 itself
             BadHttpRequestException unreadable => ApiProblems.Problem(unreadable.StatusCode, "/problems/invalid-request", "Invalid request", "The request could not be read."),
             _ => ApiProblems.Problem(StatusCodes.Status500InternalServerError, "/problems/unexpected", "Something went wrong", environment.IsDevelopment() ? exception.Message : "The server could not finish the request.")
@@ -105,6 +117,8 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, IHostEn
             logger.LogWarning("{Title} on {Path}: {Detail}", problem.Title, http.Request.Path, problem.Detail);
 
         http.Response.StatusCode = problem.Status!.Value;
+        if (problem.Status == StatusCodes.Status503ServiceUnavailable)
+            http.Response.Headers.RetryAfter = "1";
         return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = http, ProblemDetails = problem, Exception = exception });
     }
 }

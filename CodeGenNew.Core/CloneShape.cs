@@ -30,6 +30,9 @@ public static class CloneShape
     public static List<ColumnModel> OverrideColumns(TableModel m) => Copyable(m)
         .Where(c => c.IsInUniqueIndex && !c.IsPrimaryKey && !IsRuleColumn(m, c) && !c.IsLargeTextColumn).ToList();
 
+    /// <summary> The <see cref="OverrideColumns"/> a free value can be made for: a column limited to listed values keeps the source's, since a made up one would be refused. </summary>
+    public static List<ColumnModel> SuggestedColumns(TableModel m) => OverrideColumns(m).Where(c => !c.HasChoices).ToList();
+
     /// <summary> A grid offers Clone for a table with a single database-assigned int key (the new key has to come from the routine), plain-repository shape (no name/active
     /// table), unique values that are all text (the repository suggests a free one: "A100" gives "A1002"), and not listed in the project's <c>NoCloneTables</c>. </summary>
     public static bool CanClone(TableModel m, ProjectSettings project) =>

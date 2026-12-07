@@ -5,8 +5,9 @@ using CodeGenNew.Core.Rate;
 
 namespace CodeGenNew.Core.Api;
 
-/// <summary> A parent a row of the table points at whose delete rule refuses the delete while a row uses it: the parent's own DELETE must answer 400. </summary>
-public sealed record ApiTestUsedParent(ColumnModel Column, ForeignKeyModel Key, string Route);
+/// <summary> A parent a row of the table points at whose delete rule refuses the delete while a row uses it: the parent's own DELETE must answer 400. <c>NewValue</c> is the expression of a row made for this test,
+/// for the user table: the first person may be the only administrator, whose delete is refused for that instead. </summary>
+public sealed record ApiTestUsedParent(ColumnModel Column, ForeignKeyModel Key, string Route, string? NewValue = null);
 
 /// <summary> What the integration test class of one table (<c>API_Test</c>) checks and with which values: the route and the key as it goes into a route, the body of a new row (one value for every column that cannot be NULL;
 /// free text gets a unique ending, a foreign key the key of the first row of the parent's API), the one column the update step changes, the sorts the search offers, whether the table clones, the unique text column,
@@ -15,11 +16,13 @@ public sealed class ApiTestPlan
 {
     private readonly TableModel _model;
     private readonly ProjectSettings _project;
+    private readonly ApiTestData _data;
 
     private ApiTestPlan(TableModel model, ProjectSettings project)
     {
         _model = model;
         _project = project;
+        _data = new ApiTestData(model, project);
         Singular = model.TableName;
         Route = "/api/" + Singular.Pluralize().ToLowerInvariant();
         var key = model.PrimaryKeyColumns[0];
@@ -39,12 +42,15 @@ public sealed class ApiTestPlan
         if (TableShapes.For(model, project).Effective is { } effective && !BodyColumns.Any(c => c.Name.EqualsIgnoreCase(effective.To.Name)))
             BodyColumns = BodyColumns.Append(effective.To).OrderBy(c => c.OrdinalPosition).ToList();
 
+        // a column a CHECK asks a value for, though it may be NULL
+        BodyColumns = BodyColumns.Concat(_data.AlsoSent.Where(c => !BodyColumns.Contains(c))).OrderBy(c => c.OrdinalPosition).ToList();
+
         // BankAccountTables: a new row also sends its IBAN, or its account and routing number (each may allow NULL, but a row needs one of the two forms)
         if (PaymentPlan.BankFor(model, project) is { } bank)
             BodyColumns = BodyColumns.Concat(new[] { bank.Iban, bank.Account, bank.Routing }.OfType<ColumnModel>().Where(c => !BodyColumns.Any(b => b.Name.EqualsIgnoreCase(c.Name)))).OrderBy(c => c.OrdinalPosition).ToList();
 
         // the one column the update step changes: a free text column, else a bit column, else a whole number that has room to go up by one
-        Changed = BodyColumns.FirstOrDefault(c => IsFreeText(c) && c.CharacterLength > 0 && PaymentPlan.BankSample(model, c, project) is null && !RatePlan.IsCurrency(model, c, project) && !RateDocumentPlan.IsCurrency(model, c, project))
+        Changed = BodyColumns.FirstOrDefault(c => IsFreeText(c) && c.CharacterLength > 0 && !_data.AlsoSent.Contains(c) && PaymentPlan.BankSample(model, c, project) is null && !RatePlan.IsCurrency(model, c, project) && !RateDocumentPlan.IsCurrency(model, c, project))
             ?? BodyColumns.FirstOrDefault(c => c.IsBooleanColumn && !c.IsPrimaryKey && !Packing.PackingPlan.IsHazardColumn(model.TableName, c.Name, project) && Units.UnitPlan.For(model, project)?.Base?.Name != c.Name)
             ?? BodyColumns.FirstOrDefault(HasRoomToGrow);
         ChangedJson = Changed is null ? "" : JsonNames.Camel(Changed.Name);
@@ -66,7 +72,8 @@ public sealed class ApiTestPlan
         UsedParents = BodyColumns.Where(c => !c.IsPrimaryKey)
             .Select(c => (Column: c, Key: model.ForeignKeys.FirstOrDefault(f => f.ReferencingColumns.Count == 1 && f.ReferencingColumns[0] == c.Name && f.ReferencedColumns.Count == 1)))
             .Where(x => x.Key is not null && !(project.ApiAuth && project.TenantTable is { } tenantName && tenantName.EqualsIgnoreCase(x.Key.ReferencedTable)) && !RemovesMembership(model, project, x.Key.ReferencedTable) && x.Key.DeleteRule.RefusesInUse() && ParentRoute(x.Column, out string _).Length > 0 && !project.NoApiFor(x.Key.ReferencedTable, x.Key.ReferencedLookupShape))
-            .Take(3).Select(x => new ApiTestUsedParent(x.Column, x.Key!, ParentRoute(x.Column, out string _))).ToList();
+            .Take(3).Select(x => new ApiTestUsedParent(x.Column, x.Key!, ParentRoute(x.Column, out string _),
+                project.UserTable is { } people && people.EqualsIgnoreCase(x.Key!.ReferencedTable) && !_data.NeedsNewParent(x.Column) ? NewParent(x.Column) : null)).ToList();
 
         // limits the validators enforce, for the 400 tests
         LongText = project.ApiValidation ? BodyColumns.FirstOrDefault(c => IsFreeText(c) && c.CharacterLength > 0) : null;
@@ -110,6 +117,12 @@ public sealed class ApiTestPlan
     public bool ScopedToPerson { get; }
     public IReadOnlyList<ApiTestUsedParent> UsedParents { get; }
 
+    /// <summary> True for a table with one row for each tenant: <c>NewBodyAsync</c> skips the test when the caller's tenant has it. </summary>
+    public bool OneRowPerTenant => _data.OneRowPerTenant;
+
+    /// <summary> True when a value of the body calls <c>UnusedParentAsync</c>, which the class then holds. </summary>
+    public bool UsesUnusedParent => BodyColumns.Any(c => _data.NeedsUnusedParent(c) && !_data.NeedsNewParent(c) && ParentRoute(c, out string _).Length > 0);
+
     /// <summary> A free text column the validators limit to its length (with <c>ApiValidation</c>), or null. </summary>
     public ColumnModel? LongText { get; }
 
@@ -122,9 +135,14 @@ public sealed class ApiTestPlan
         project.TenantMembership?.Split(':')[0].Trim().EqualsIgnoreCase(model.TableName) == true && project.UserTable is { } user && user.EqualsIgnoreCase(parent);
 
     /// <summary> A text value that is not a fixed format: it can take a unique ending. </summary>
-    private bool IsFreeText(ColumnModel c) => c.IsStringColumn && !c.HasChoices && !c.IsPrimaryKey && c.Notation is null
+    private bool IsFreeText(ColumnModel c) => c.IsStringColumn && !_data.IsJson(c) && !c.HasChoices && !c.IsPrimaryKey && c.Notation is null
         && !_model.ForeignKeys.Any(f => f.ReferencingColumns.Count == 1 && f.ReferencingColumns[0] == c.Name)
         && !ApiSampleValues.HasFixedFormat(c, _project, _model.TableName);
+
+    // the expression that adds a row to the parent a column points at and takes its key; null when the parent has no API to add one through
+    private string? NewParent(ColumnModel c) => ParentRoute(c, out string key) is { Length: > 0 } route && !_project.NoApiFor(ParentTable(c), _model.ForeignKeys.First(f => f.ReferencingColumns.Count == 1 && f.ReferencingColumns[0] == c.Name).ReferencedLookupShape)
+        ? $"await ApiFixture.{(c.IsStringColumn || c.IsGuidColumn ? "NewParentCodeAsync" : "NewParentKeyAsync")}({ApiSampleValues.Json(route)}, {ApiSampleValues.Json(key)}, {ApiSampleValues.Json(ParentTable(c))})"
+        : null;
 
     /// <summary> The list route of the parent a single-column foreign key points at, and the JSON name of its key; blank when the parent has no list route to take a row from (itself, an enum, a column of another kind). </summary>
     public string ParentRoute(ColumnModel c, out string parentKey)
@@ -162,6 +180,14 @@ public sealed class ApiTestPlan
             long high = Math.Min(range.Max, 2_000_000_000);
             return $"ApiFixture.NewKey({Math.Max(1, high / 2).ToString(CultureInfo.InvariantCulture)}, {high.ToString(CultureInfo.InvariantCulture)})";
         }
+        if (_data.Value(c) is { } special)
+            return special;
+        if (_data.NeedsNewParent(c) && NewParent(c) is { } fresh)
+            return fresh;
+        if (_data.NeedsUnusedParent(c) && ParentRoute(c, out string uniqueKey) is { Length: > 0 } uniqueRoute)
+            return $"await UnusedParentAsync({ApiSampleValues.Json(uniqueRoute)}, {ApiSampleValues.Json(uniqueKey)}, {ApiSampleValues.Json(JsonNames.Camel(c.Name))}, {(NewParent(c) is { } add ? $"async () => JsonValue.Create({add})" : "null")})";
+        if (_data.NeedsOtherRow(c) && ParentRoute(c, out string otherKey) is { Length: > 0 } otherRoute)
+            return $"(await ApiFixture.Client.GetFromJsonAsync<JsonArray>({ApiSampleValues.Json(otherRoute)}))![^1]![{ApiSampleValues.Json(otherKey)}]!.DeepClone()";
         // EffectiveDatedTables: each new row is a one-day period of its own long before real data, so rows of different tests never overlap (the last day is the first day)
         if (TableShapes.For(_model, _project).Effective is { } effective)
         {

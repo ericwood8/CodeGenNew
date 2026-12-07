@@ -16,6 +16,39 @@ public record LookupItem<TKey>(TKey Id, string Name, bool? IsActive = null);
 /// <summary> <see cref="LookupItem{TKey}"/> for a table with an int key, the common case. </summary>
 public record LookupItem(int Id, string Name, bool? IsActive = null) : LookupItem<int>(Id, Name, IsActive);
 
+/// <summary> What a type-ahead asks the lookup list for: <c>?ids=1,2</c> keeps the rows with those keys (the names of the keys a screen shows), <c>?search=text</c> keeps at most <c>take</c> (25 by default)
+/// rows whose text contains the text, in the list's order. Without either the list is whole. </summary>
+public static class LookupFilter
+{
+    private const int DefaultTake = 25;
+    private const int MaxTake = 100;
+    private const int MaxIds = 200;
+
+    /// <summary> How many matches to list: <paramref name="take"/>, between 1 and the most a type-ahead may ask for. </summary>
+    public static int Take(int? take) => Math.Clamp(take ?? DefaultTake, 1, MaxTake);
+
+    /// <summary> The text to look for: trimmed and lower case. </summary>
+    public static string Text(string search) => search.Trim().ToLower();
+
+    /// <summary> The keys of a comma-separated list, the first <c>MaxIds</c> of them; a part that is not a key of the table's type is left out. </summary>
+    public static List<TKey> ParseKeys<TKey>(string ids)
+    {
+        var keys = new List<TKey>();
+        foreach (string part in ids.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(MaxIds))
+        {
+            if (typeof(TKey) == typeof(string))
+                keys.Add((TKey)(object)part);
+            else if (typeof(TKey) == typeof(int) && int.TryParse(part, out int i))
+                keys.Add((TKey)(object)i);
+            else if (typeof(TKey) == typeof(long) && long.TryParse(part, out long l))
+                keys.Add((TKey)(object)l);
+            else if (typeof(TKey) == typeof(Guid) && Guid.TryParse(part, out var g))
+                keys.Add((TKey)(object)g);
+        }
+        return keys;
+    }
+}
+
 /// <summary>
 /// The five endpoints every table's API answers, written once, for a table whose key is a <typeparamref name="TKey"/> (int, long, Guid or string). A class for a table
 /// (API_Crud writes it) says its repository (<see cref="NewRepo"/>), its key (<see cref="Key"/>) and, if the list should come newest first, the date column to order by (<see cref="NewestFirst"/>);
@@ -48,6 +81,9 @@ public abstract class CrudApi<TEntity, TRepo, TKey> : BaseApi<TEntity>
     /// <summary> True for a table that has a clone routine: <c>POST &lt;route&gt;/{id}/clone</c> copies a row and answers with the copy. </summary>
     protected virtual bool CanClone => false;
 
+    /// <summary> True for a table the project lists in LogTables: an insert-only ledger the API only reads, so no create, update, delete or clone route is registered. </summary>
+    protected virtual bool ReadOnly => false;
+
     /// <summary> Copies the row and returns the new key (the repository's <c>CloneAsync</c>); only called when <see cref="CanClone"/> is true. </summary>
     protected virtual Task<TKey> CloneAsync(TRepo repo, TKey id) => throw new NotSupportedException();
 
@@ -56,6 +92,9 @@ public abstract class CrudApi<TEntity, TRepo, TKey> : BaseApi<TEntity>
 
     /// <summary> The rows as lookup items, in the order a drop-down lists them (<c>rows.OrderBy(c =&gt; c.Name).Select(c =&gt; new LookupItem(c.CustomerId, c.Name))</c>); only called when <see cref="CanLookup"/> is true. </summary>
     protected virtual IQueryable<LookupItem<TKey>> LookupQuery(IQueryable<TEntity> rows) => throw new NotSupportedException();
+
+    /// <summary> The text a row's lookup name is made of (<c>c =&gt; c.Name</c>), which <c>GET &lt;route&gt;/lookup?search=text</c> looks in; null: the table cannot be searched, and a search is a 400. </summary>
+    protected virtual Expression<Func<TEntity, string>>? LookupText => null;
 
     /// <summary> True for a table whose rows have a Name (the repository's <c>GetByName</c>): <c>GET &lt;route&gt;/{name}</c> lists the rows whose name starts with the text. Not for a text key: <c>/{id}</c> and <c>/{name}</c> would be the same route. </summary>
     protected virtual bool CanFindByName => false;
@@ -66,6 +105,14 @@ public abstract class CrudApi<TEntity, TRepo, TKey> : BaseApi<TEntity>
     private TKey KeyOf(TEntity row) => (_keyOf ??= Key.Compile())(row);
 
     private static bool SameKey(TKey a, TKey b) => EqualityComparer<TKey>.Default.Equals(a, b);
+
+    /// <summary> Sets the audit columns no caller sets (when a row was created or changed) before it is validated and saved, on a body of the entity as on one built from an input. A table's API overrides it for its create, modified and last-changed dates (API_Crud); a column the database fills in (a default) is left to the database. </summary>
+    protected virtual void Stamp(TEntity row, bool isNew)
+    {
+    }
+
+    /// <summary> The current local time with no kind, the way a date column stores and answers it (a <c>DateTime.Now</c> would be answered with its UTC offset by the call that stamps it). </summary>
+    protected static DateTime LocalNow => DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
 
     public override void Register(WebApplication app)
     {
@@ -90,6 +137,34 @@ public abstract class CrudApi<TEntity, TRepo, TKey> : BaseApi<TEntity>
         .ProducesProblem(404)
         .ProducesProblem(500);
 
+        // Create, update, delete and clone are left out of a table the project lists in LogTables (ReadOnly)
+        if (!ReadOnly)
+            RegisterWrites(app, singular, apiSubDir);
+
+        if (CanLookup)
+        {
+            // Lookup: the key and the display column of every row, or only the rows whose text contains search (at most take, 25 by default) or whose key is in ids; "lookup" is not a name, so it is never the find-by-name route's
+            app.MapGet(apiSubDir + "/lookup", ([FromServices] ShopContext context, [FromQuery] string? search, [FromQuery] string? ids, [FromQuery] int? take) => LookupAsync(context, search, ids, take))
+            .WithName($"Get{plural}Lookup")
+            .WithOpenApi()
+            .Produces<IEnumerable<LookupItem<TKey>>>()
+            .ProducesProblem(500);
+        }
+
+        if (CanFindByName)
+        {
+            // Find by name: a number in that place is an id (the int constraint wins), anything else is the start of a name; "search" is the search route's
+            app.MapGet(apiSubDir + "/{name}", ([FromServices] ShopContext context, string name) => FindByNameRowsAsync(context, name))
+            .WithName($"Get{plural}ByName")
+            .WithOpenApi()
+            .Produces<IEnumerable<TEntity>>()
+            .ProducesProblem(500);
+        }
+    }
+
+    // Create new, update, delete and clone: the routes that change rows
+    private void RegisterWrites(WebApplication app, string singular, string apiSubDir)
+    {
         // Create new
         app.MapPost(apiSubDir, ([FromServices] ShopContext context, [FromBody] TEntity newRow) => CreateAsync(context, newRow))
         .WithName($"Create{singular}")
@@ -110,26 +185,6 @@ public abstract class CrudApi<TEntity, TRepo, TKey> : BaseApi<TEntity>
         .WithOpenApi()
         .ProducesProblem(404)
         .ProducesProblem(500);
-
-        if (CanLookup)
-        {
-            // Lookup: the key and the display column of every row; "lookup" is not a name, so it is never the find-by-name route's
-            app.MapGet(apiSubDir + "/lookup", ([FromServices] ShopContext context) => LookupAsync(context))
-            .WithName($"Get{plural}Lookup")
-            .WithOpenApi()
-            .Produces<IEnumerable<LookupItem<TKey>>>()
-            .ProducesProblem(500);
-        }
-
-        if (CanFindByName)
-        {
-            // Find by name: a number in that place is an id (the int constraint wins), anything else is the start of a name; "search" is the search route's
-            app.MapGet(apiSubDir + "/{name}", ([FromServices] ShopContext context, string name) => FindByNameRowsAsync(context, name))
-            .WithName($"Get{plural}ByName")
-            .WithOpenApi()
-            .Produces<IEnumerable<TEntity>>()
-            .ProducesProblem(500);
-        }
 
         if (CanClone)
         {
@@ -178,6 +233,7 @@ public abstract class CrudApi<TEntity, TRepo, TKey> : BaseApi<TEntity>
 
     private async Task<IResult> CreateAsync(ShopContext context, TEntity newRow)
     {
+        Stamp(newRow, true);
         var repo = NewRepo(context);
         if (KeyOf(newRow) is string chosen)
         {
@@ -196,6 +252,7 @@ public abstract class CrudApi<TEntity, TRepo, TKey> : BaseApi<TEntity>
         if (!SameKey(KeyOf(updatedRow), id))
             return Results.Problem(statusCode: 400, type: "/problems/invalid-id", title: "Invalid id", detail: "The id in the route and the id in the body disagree.");
 
+        Stamp(updatedRow, false);
         var repo = NewRepo(context);
         if (!await repo.ExistsAsync(id))
             return Results.NotFound(); // 404 error if there is no row with that id
@@ -207,16 +264,47 @@ public abstract class CrudApi<TEntity, TRepo, TKey> : BaseApi<TEntity>
     {
         var successNum = await NewRepo(context).DeleteAsync(typeof(TEntity).Name, id);
         if (successNum == 0)
+        {
             return Results.Ok();
+        }
         else if (successNum == -1)
             return Results.NotFound(); // cannot delete because does not exist
         else
             return Results.Problem(statusCode: 400, type: "/problems/in-use", title: "In use", detail: "It cannot be deleted because it is in use."); // every client reads a 400 as "in use"
     }
 
-    private async Task<IResult> LookupAsync(ShopContext context) => Results.Ok(await LookupQuery(context.Set<TEntity>().AsNoTracking()).ToListAsync());
+    private async Task<IResult> LookupAsync(ShopContext context, string? search, string? ids, int? take) =>
+        await NarrowedLookupAsync(context.Set<TEntity>().AsNoTracking(), search, ids, take);
 
     private async Task<IResult> FindByNameRowsAsync(ShopContext context, string name) => Results.Ok(await FindByNameAsync(NewRepo(context), name));
+
+    /// <summary> The lookup list of the rows: all of them, or with <paramref name="ids"/> the rows with those keys, or with <paramref name="search"/> (or <paramref name="take"/>) the first few whose text contains the search. </summary>
+    private async Task<IResult> NarrowedLookupAsync(IQueryable<TEntity> rows, string? search, string? ids, int? take)
+    {
+        bool byIds = !string.IsNullOrWhiteSpace(ids);
+        bool bySearch = !byIds && !string.IsNullOrWhiteSpace(search);
+        if (bySearch && LookupText is null)
+            return Results.Problem(statusCode: 400, type: "/problems/invalid-body", title: "Cannot search", detail: "This lookup list cannot be searched.");
+
+        if (byIds)
+        {
+            var key = Key;
+            var inList = Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), [typeof(TKey)], Expression.Constant(LookupFilter.ParseKeys<TKey>(ids!)), key.Body);
+            rows = rows.Where(Expression.Lambda<Func<TEntity, bool>>(inList, key.Parameters));
+        }
+        else if (bySearch)
+        {
+            var text = LookupText!;
+            var lower = Expression.Call(text.Body, typeof(string).GetMethod(nameof(string.ToLower), Type.EmptyTypes)!);
+            var contains = Expression.Call(lower, typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!, Expression.Constant(LookupFilter.Text(search!)));
+            rows = rows.Where(Expression.Lambda<Func<TEntity, bool>>(contains, text.Parameters));
+        }
+
+        var items = LookupQuery(rows);
+        if (!byIds && (bySearch || take is not null))
+            items = items.Take(LookupFilter.Take(take));
+        return Results.Ok(await items.ToListAsync());
+    }
 
     private async Task<IResult> CloneRowAsync(ShopContext context, TKey id)
     {
@@ -274,7 +362,7 @@ public abstract class NameActiveCrudApi<TEntity, TRepo> : BaseApi<TEntity>
         .Produces<IEnumerable<TEntity>>()
         .ProducesProblem(500);
 
-        app.MapGet(apiSubDir + "/lookup", ([FromServices] ShopContext context) => LookupAsync(context))
+        app.MapGet(apiSubDir + "/lookup", ([FromServices] ShopContext context, [FromQuery] string? search, [FromQuery] string? ids, [FromQuery] int? take) => LookupAsync(context, search, ids, take))
         .WithName($"Get{plural}Lookup")
         .WithOpenApi()
         .Produces<IEnumerable<LookupItem>>()
@@ -321,13 +409,26 @@ public abstract class NameActiveCrudApi<TEntity, TRepo> : BaseApi<TEntity>
 
     private async Task<IResult> GetAllActiveAsync(ShopContext context) => Results.Ok(await NewRepo(context).GetAllActive());
 
-    /// <summary> Every row by name as { id, name, isActive }: only the key, the name and the flag are read. </summary>
-    private async Task<IResult> LookupAsync(ShopContext context)
+    /// <summary> Every row by name as { id, name, isActive }: only the key, the name and the flag are read; <see cref="LookupFilter"/> narrows it for a type-ahead. </summary>
+    private async Task<IResult> LookupAsync(ShopContext context, string? search, string? ids, int? take)
     {
         string keyName = context.Model.FindEntityType(typeof(TEntity))!.FindPrimaryKey()!.Properties[0].Name;
-        var rows = await context.Set<TEntity>().AsNoTracking().OrderBy(c => c.Name)
-            .Select(c => new LookupItem(EF.Property<int>(c, keyName), c.Name, c.IsActive)).ToListAsync();
-        return Results.Ok(rows);
+        IQueryable<TEntity> rows = context.Set<TEntity>().AsNoTracking();
+        bool byIds = !string.IsNullOrWhiteSpace(ids);
+        bool bySearch = !byIds && !string.IsNullOrWhiteSpace(search);
+        if (byIds)
+        {
+            var keys = LookupFilter.ParseKeys<int>(ids!);
+            rows = rows.Where(c => keys.Contains(EF.Property<int>(c, keyName)));
+        }
+        else if (bySearch)
+        {
+            string text = LookupFilter.Text(search!);
+            rows = rows.Where(c => c.Name.ToLower().Contains(text));
+        }
+
+        var items = rows.OrderBy(c => c.Name).Select(c => new LookupItem(EF.Property<int>(c, keyName), c.Name, c.IsActive));
+        return Results.Ok(await (!byIds && (bySearch || take is not null) ? items.Take(LookupFilter.Take(take)) : items).ToListAsync());
     }
 
     private async Task<IResult> GetByIdAsync(ShopContext context, int id)

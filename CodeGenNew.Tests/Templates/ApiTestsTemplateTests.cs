@@ -110,7 +110,7 @@ public class ApiTestsTemplateTests
         Assert.IsTrue(asked.Success, string.Join(" | ", asked.Errors));
         string text = asked.GeneratedText!.ReplaceLineEndings("\n");
 
-        Expect.Contains(text, "<PackageReference Include=\"Testcontainers.MariaDb\" Version=\"4.15.0\" />");
+        Expect.Contains(text, "<PackageReference Include=\"Testcontainers.MariaDb\" Version=\"4.17.0\" />");
         Expect.Contains(text, "new MariaDbBuilder(\"mariadb:10.11\").WithDatabase(\"codegen_test\")");
         Expect.Contains(text, "using Testcontainers.MariaDb;");
         Expect.Contains(text, "private static MariaDbContainer? _container;");
@@ -128,7 +128,7 @@ public class ApiTestsTemplateTests
         string without = plain.GeneratedText!.ReplaceLineEndings("\n"), with = asked.GeneratedText!.ReplaceLineEndings("\n");
 
         Expect.DoesNotContain(without, "Testcontainers");
-        Expect.Contains(with, "<PackageReference Include=\"" + package + "\" Version=\"4.15.0\" />");
+        Expect.Contains(with, "<PackageReference Include=\"" + package + "\" Version=\"4.17.0\" />");
         Expect.Contains(with, "private static " + type + "? _container;");
         Expect.Contains(with, "_container = " + build + ";");
         Expect.Contains(with, "private static readonly string[] SchemaScripts = [\"sql/create.sql\", \"sql/functions\"];");

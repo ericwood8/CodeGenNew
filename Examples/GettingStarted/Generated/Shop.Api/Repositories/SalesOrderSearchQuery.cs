@@ -3,8 +3,12 @@ namespace Shop.Api.Repositories;
 /// <summary> The filter and the sort of the SalesOrder search. </summary>
 public static class SalesOrderSearchQuery
 {
-    public static IQueryable<SalesOrder> Filter(IQueryable<SalesOrder> query)
+    public static IQueryable<SalesOrder> Filter(IQueryable<SalesOrder> query, int? customerId = null, int? productId = null)
     {
+        if (customerId is { } customerIdValue)
+            query = query.Where(t => t.CustomerId == customerIdValue);
+        if (productId is { } productIdValue)
+            query = query.Where(t => t.ProductId == productIdValue);
         return query;
     }
 

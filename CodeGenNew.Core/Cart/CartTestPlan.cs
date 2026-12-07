@@ -85,7 +85,13 @@ public sealed record CartTestPlan(CartShape Shape, string BuyerRoute, string Buy
 
         CartTestSettle? settle = null;
         if (s.Settles && s.Orders is { Status: { } status } orders && !project.NoApiFor(orders.Table.TableName, orders.Table.LookupShape))
-            settle = new CartTestSettle(ApiRequests.Route(orders.Table), JsonNames.Camel(status.Name), s.CommitStatus ?? s.ReleaseStatus!);
+        {
+            // ShipmentTables: the shipped statuses follow from the shipments and cannot be set, so the test releases the stock instead
+            var shipped = Shipping.ShipmentPlan.Statuses(project);
+            bool derived = Shipping.ShipmentPlan.Entries(project).Count > 0 && (shipped.Partly.EqualsIgnoreCase(s.CommitStatus) || shipped.Shipped.EqualsIgnoreCase(s.CommitStatus));
+            if ((derived ? s.ReleaseStatus : s.CommitStatus ?? s.ReleaseStatus) is { } reached)
+                settle = new CartTestSettle(ApiRequests.Route(orders.Table), JsonNames.Camel(status.Name), reached);
+        }
 
         string? ledger = s.HoldsStock ? ApiRequests.Route(s.Stock!.Ledger.Table) : null;
         string? place = null;

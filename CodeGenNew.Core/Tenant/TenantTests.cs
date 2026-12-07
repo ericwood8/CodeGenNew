@@ -23,6 +23,8 @@ public static class TenantTests
         L();
         L("    private static async Task<JsonObject> MakeInTenantAsync(Action<JsonObject>? change = null)");
         L("    {");
+        if (new Api.ApiTestData(table, project).OneRowPerTenant)
+            L("        await RequireFreeTenantAsync();");
         L("        var body = await NewBodyAsync();");
         L("        change?.Invoke(body);");
         L("        using var response = await ApiFixture.Client.PostAsJsonAsync(Route, body);");

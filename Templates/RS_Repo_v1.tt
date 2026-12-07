@@ -445,7 +445,13 @@
             Line("    let mut candidate = desired.to_string();");
             Line("    let mut suffix = 2;");
             Line($"    while sqlx::query_scalar::<_, i64>({constant}).bind(&candidate).fetch_one(pool).await? > 0 {{");
-            Line("        candidate = format!(\"{desired}{suffix}\");");
+            if (f.Column.CharacterLength > 0)
+            {
+                Line($"        let kept: String = desired.chars().take({f.Column.CharacterLength}_usize.saturating_sub(suffix.to_string().len())).collect();");
+                Line("        candidate = format!(\"{kept}{suffix}\");");
+            }
+            else
+                Line("        candidate = format!(\"{desired}{suffix}\");");
             Line("        suffix += 1;");
             Line("    }");
             Line("    Ok(candidate)");

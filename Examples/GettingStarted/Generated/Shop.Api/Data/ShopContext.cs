@@ -14,10 +14,13 @@ public partial class ShopContext : DbContext
 
     public ShopContext()
     {
+        // SQLite: every save is a transaction, so a commit it refuses is an error and not a silently lost write
+        Database.AutoTransactionBehavior = AutoTransactionBehavior.Always;
     }
 
     public ShopContext(DbContextOptions<ShopContext> options) : base(options)
     {
+        Database.AutoTransactionBehavior = AutoTransactionBehavior.Always;
     }
 
     // SQLite stores a decimal as text, a DateTimeOffset and a TimeSpan in forms it can neither order nor compare in SQL (ORDER BY on them fails), so they

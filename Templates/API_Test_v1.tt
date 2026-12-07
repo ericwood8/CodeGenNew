@@ -80,13 +80,53 @@ public class <#= singular #>ApiTests
         }
 #>
     }<#= ruled ? ")" : "" #>;
+<#
+        if (plan.OneRowPerTenant)
+        {
+#>
+
+    // a tenant has one row of this table, so no test can add one to a tenant that has it
+    private static async Task RequireFreeTenantAsync()
+    {
+        if ((await ApiFixture.Client.GetFromJsonAsync<JsonArray>(Route))!.Count > 0)
+            Assert.Inconclusive("The tenant of the tests already has its one row of " + Route + ".");
+    }
+<#
+        }
+        if (plan.UsesUnusedParent)
+        {
+#>
+
+    // a parent no row points at yet, so the unique index takes the new row; else a new parent, else the first one
+    private static async Task<JsonNode> UnusedParentAsync(string route, string key, string column, Func<Task<JsonNode?>>? add)
+    {
+        var used = (await ApiFixture.Client.GetFromJsonAsync<JsonArray>(Route))!.Select(row => row![column]?.ToString()).ToHashSet();
+        var parents = (await ApiFixture.Client.GetFromJsonAsync<JsonArray>(route))!;
+        if (parents.FirstOrDefault(row => !used.Contains(row![key]!.ToString())) is { } free)
+            return free[key]!.DeepClone();
+        try
+        {
+            if (add is not null)
+                return (await add())!;
+        }
+        catch (AssertInconclusiveException) when (parents.Count > 0)
+        {
+            // the parent has no body to add a row with
+        }
+        if (parents.Count == 0)
+            Assert.Inconclusive("There is no row in " + route + " for a foreign key to point at.");
+        return parents[0]![key]!.DeepClone();
+    }
+<#
+        }
+#>
 
     [TestMethod]
     public async Task A_row_can_be_added_read_changed_and_removed()
     {
         ApiFixture.RequireDatabase();
         var client = ApiFixture.Client;
-
+<#= plan.OneRowPerTenant ? "        await RequireFreeTenantAsync();\n" : "" #>
         using var created = await client.PostAsJsonAsync(Route, await NewBodyAsync());
         Assert.AreEqual(HttpStatusCode.Created, created.StatusCode, await created.Content.ReadAsStringAsync());
         var row = (await created.Content.ReadFromJsonAsync<JsonObject>())!;
@@ -344,8 +384,11 @@ public class <#= singular #>ApiTests
     {
         ApiFixture.RequireDatabase();
         var client = ApiFixture.Client;
-
+<#= plan.OneRowPerTenant ? "        await RequireFreeTenantAsync();\n" : "" #>
         var body = await NewBodyAsync();
+<# if (used.NewValue is not null) { #>
+        body[<#= ApiSampleValues.Json(JsonNames.Camel(usedColumn.Name)) #>] = <#= used.NewValue #>;
+<# } #>
         using var created = await client.PostAsJsonAsync(Route, body);
         Assert.AreEqual(HttpStatusCode.Created, created.StatusCode, await created.Content.ReadAsStringAsync());
         <#= keyCs #> id = (await created.Content.ReadFromJsonAsync<JsonObject>())![<#= ApiSampleValues.Json(keyJson) #>]!.GetValue<<#= keyCs #>>();

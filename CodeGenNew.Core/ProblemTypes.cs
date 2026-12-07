@@ -10,6 +10,7 @@ public static class ProblemTypes
     public const string DuplicateValue = Prefix + "duplicate-value";
     public const string InUse = Prefix + "in-use";
     public const string RelatedRowMissing = Prefix + "related-row-missing";
+    public const string RuleBroken = Prefix + "rule-broken";
     public const string ValueTooLong = Prefix + "value-too-long";
     public const string ValueRequired = Prefix + "value-required";
     public const string DatabaseRefused = Prefix + "database-refused";

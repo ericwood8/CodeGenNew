@@ -174,7 +174,8 @@ public static class EntityCode
             // the constructor of the class says the required members are set, which the nullable analysis does not believe for a string or a byte array
             if (initializer.Length == 0)
                 initializer = CSharpText.NotNullInitializer(c);
-            B($"    public {(needsRequired ? "required " : "")}{c.CSharp()} {Id(c)} {{ get; set; }}{initializer}");
+            string setter = Manufacturer.ManufacturerNumberPlan.IsTrimmed(model, c, project) ? $"set => field = value{(c.IsNullable ? "?.Trim()" : "?.Trim()!")};" : "set;";
+            B($"    public {(needsRequired ? "required " : "")}{c.CSharp()} {Id(c)} {{ get; {setter} }}{initializer}");
         }
 
         // ToString on a table that has a plain "Name"

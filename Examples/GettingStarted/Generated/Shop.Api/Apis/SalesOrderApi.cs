@@ -2,7 +2,7 @@ namespace Shop.Api.Apis;
 
 using System.Linq.Expressions;
 
-/// <summary> The API of SalesOrder: the endpoints and their answers are CrudApi's (Apis/CrudApi.cs, the CrudApi essentials group); this class says which repository and key it uses. </summary>
+/// <summary> The API of SalesOrder: the endpoints and their answers are CrudApi's (Apis/CrudApi.cs). To change how this table behaves, override a member of that base here; a normal generator run then keeps your file, unless you choose to overwrite edits. </summary>
 public class SalesOrderApi : CrudApi<SalesOrder, SalesOrderRepo>
 {
     protected override SalesOrderRepo NewRepo(ShopContext context) => new(context);

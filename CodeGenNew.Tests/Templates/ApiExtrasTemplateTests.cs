@@ -309,8 +309,8 @@ public class ApiExtrasTemplateTests
         foreach (string part in new[] { "OpenTelemetry", "AddTelemetry", "Telemetry.cs" })
             Expect.DoesNotContain(without, part);
 
-        Expect.Contains(with, "<PackageReference Include=\"OpenTelemetry.Extensions.Hosting\" Version=\"1.19.1\" />");
-        Expect.Contains(with, "<PackageReference Include=\"OpenTelemetry.Exporter.OpenTelemetryProtocol\" Version=\"1.19.1\" />");
+        Expect.Contains(with, "<PackageReference Include=\"OpenTelemetry.Extensions.Hosting\" Version=\"1.21.0\" />");
+        Expect.Contains(with, "<PackageReference Include=\"OpenTelemetry.Exporter.OpenTelemetryProtocol\" Version=\"1.21.0\" />");
         Expect.Contains(with, "builder.AddTelemetry();\n\nvar app = builder.Build();");
         Expect.Contains(with, "@@@FILE Telemetry.cs@@@");
         Expect.Contains(with, "resource.AddService(\"Acme.Api\")");
@@ -330,8 +330,8 @@ public class ApiExtrasTemplateTests
         foreach (string part in new[] { "FluentValidation", "Bogus", "MapOpenApiDocs", "OpenApiDocs.cs", "ValidationFilter", "AddValidatorsFromAssemblyContaining" })
             Expect.DoesNotContain(without, part);
 
-        Expect.Contains(with, "<PackageReference Include=\"FluentValidation.DependencyInjectionExtensions\" Version=\"12.0.0\" />");
-        Expect.Contains(with, "<PackageReference Include=\"Bogus\" Version=\"35.6.3\" />");
+        Expect.Contains(with, "<PackageReference Include=\"FluentValidation.DependencyInjectionExtensions\" Version=\"12.2.0\" />");
+        Expect.Contains(with, "<PackageReference Include=\"Bogus\" Version=\"35.6.5\" />");
         Expect.Contains(with, "<Content Include=\"openapi.yaml\" CopyToOutputDirectory=\"PreserveNewest\" CopyToPublishDirectory=\"PreserveNewest\" />");
         Expect.Contains(with, "builder.Services.AddValidatorsFromAssemblyContaining<Program>();");
         Expect.Contains(with, "app.RegisterGeneratedApis();\n\n// openapi.yaml (beside the project file) and a Swagger UI page over it at /docs.\napp.MapOpenApiDocs();");

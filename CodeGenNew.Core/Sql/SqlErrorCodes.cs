@@ -33,6 +33,8 @@ public static class ConstraintErrors
         public const int UniqueConstraint = 2627;
         public const int UniqueIndex = 2601;
         public const int ForeignKey = SqlErrorCodes.SqlServerForeignKeyViolation;
+        /// <summary> A broken CHECK raises the number of a FOREIGN KEY; only the message tells them apart, by naming this. </summary>
+        public const string CheckMessageMark = "CHECK constraint";
         public const int StringTruncated = 8152;
         public const int StringTruncatedWithDetail = 2628;
         public const int NullNotAllowed = 515;
@@ -45,6 +47,7 @@ public static class ConstraintErrors
     {
         public const string UniqueViolation = "23505";
         public const string ForeignKeyViolation = "23503";
+        public const string CheckViolation = "23514";
         public const string StringDataRightTruncation = "22001";
         public const string NotNullViolation = "23502";
         public const string SerializationFailure = "40001";
@@ -58,6 +61,8 @@ public static class ConstraintErrors
         public const int RowIsReferenced = SqlErrorCodes.MySqlForeignKeyViolation;
         public const int NoReferencedRow = 1452;
         public const int DataTooLong = 1406;
+        public const int CheckViolation = 3819;
+        public const int MariaDbCheckViolation = 4025;
         public const int ColumnCannotBeNull = 1048;
         public const int LockWaitTimeout = 1205;
         public const int Deadlock = 1213;
@@ -69,6 +74,7 @@ public static class ConstraintErrors
         public const int UniqueConstraint = 2067;
         public const int PrimaryKeyConstraint = 1555;
         public const int ForeignKeyConstraint = 787;
+        public const int CheckConstraint = 275;
         public const int NotNullConstraint = 1299;
         /// <summary> SQLITE_BUSY and SQLITE_LOCKED with their extended forms: another writer holds the database; the request can be sent again. </summary>
         public const int Busy = 5;

@@ -1328,7 +1328,7 @@ public class TemplateRenderingTests
         Expect.Contains(cs, "public async Task<string> SuggestUniqueAccountNumber(string desired)");
         Expect.Contains(cs, "string candidate = desired;");
         Expect.Contains(cs, "for (int suffix = 2; await _dbSet.AnyAsync(t => t.AccountNumber == candidate); suffix++)");
-        Expect.Contains(cs, "candidate = desired + suffix;");
+        Expect.Contains(cs, "candidate = desired[..Math.Clamp(20 - suffix.ToString().Length, 0, desired.Length)] + suffix;");
     }
 
     [TestMethod]
@@ -1625,6 +1625,14 @@ public class TemplateRenderingTests
         var files = GeneratedFiles.Split(await Render("TS_Component_v1.tt", Sample.DuplicateForeignKeyColumn()));
 
         Assert.IsTrue(files.Any(f => f.RelativePath.EndsWith("product.component.ts")));
+    }
+
+    [TestMethod]
+    public async Task A_column_covered_by_two_foreign_keys_to_the_same_parent_does_not_crash_the_model()
+    {
+        var files = GeneratedFiles.Split(await Render("TS_Model_v1.tt", Sample.DuplicateForeignKeyColumn()));
+
+        Assert.IsTrue(files.Any(f => f.RelativePath.EndsWith("product.ts")));
     }
 
     [TestMethod]

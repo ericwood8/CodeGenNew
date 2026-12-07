@@ -242,7 +242,7 @@ public sealed class PythonTable
     private void BuildClone()
     {
         var m = Model;
-        var overrides = CloneShape.OverrideColumns(m);
+        var overrides = CloneShape.SuggestedColumns(m);
         var active = m.HasActiveInactivePair ? m.ActiveColumn : null;
         var inactiveDate = m.HasActiveInactivePair ? m.InactiveDateColumn : null;
         bool activeNegative = active is not null && active.IsInactive;

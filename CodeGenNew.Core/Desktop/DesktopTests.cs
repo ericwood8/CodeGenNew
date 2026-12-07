@@ -206,7 +206,7 @@ public static class TestJson
         L("<Project Sdk=\"Microsoft.NET.Sdk\">");
         L();
         L("  <PropertyGroup>");
-        L($"    <TargetFramework>{(stack == DesktopTestStack.WinUI3 ? "net11.0" : "net11.0")}</TargetFramework>");
+        L("    <TargetFramework>net11.0</TargetFramework>");
         L("    <Nullable>enable</Nullable>");
         L("    <ImplicitUsings>enable</ImplicitUsings>");
         L("    <IsPackable>false</IsPackable>");
@@ -224,8 +224,8 @@ public static class TestJson
         L("  </ItemGroup>");
         L();
         L("  <ItemGroup>");
-        L("    <PackageReference Include=\"MSTest\" Version=\"4.0.2\" />");
-        L("    <PackageReference Include=\"CommunityToolkit.Mvvm\" Version=\"8.4.0\" />");
+        L("    <PackageReference Include=\"MSTest\" Version=\"4.5.3\" />");
+        L("    <PackageReference Include=\"CommunityToolkit.Mvvm\" Version=\"8.4.2\" />");
         if (stack == DesktopTestStack.WinUI3)
         {
             var (package, version) = EfProviderInfo.PackageVersion(project.DatabaseDialect);

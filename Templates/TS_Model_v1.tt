@@ -38,7 +38,8 @@
     {
         string baseName = BaseName(Model.TableName);
         var fkByColumn = Model.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1)
-            .ToDictionary(f => f.ReferencingColumns[0], f => f, StringComparer.OrdinalIgnoreCase);
+            .GroupBy(f => f.ReferencingColumns[0], StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         // navigation properties: one per foreign key whose parent is not an enum/lookup table
         var takenNames = new HashSet<string>(Model.Columns.Select(c => JsonNames.Camel(c.Name)), StringComparer.Ordinal);
