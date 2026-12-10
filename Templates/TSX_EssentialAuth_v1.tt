@@ -127,6 +127,38 @@ export async function signInTenants(): Promise<{ id: number; name: string }[]> {
 }
 
 <# } #>
+/** What the API says about its database: ready, the code of the first problem and, in Development, each check with its sentence. */
+export interface DatabaseState {
+  ready: boolean;
+  problem: string | null;
+  findings: { passed: boolean; message: string }[];
+}
+
+/** The database check of the API (<#= CodeGenNew.Core.Api.DatabaseCheckWriter.Route #>); 'no-api' when the API is not there to answer (the dev server answers 5xx for it), null when the answer is not a check (an older API). */
+export async function databaseState(): Promise<DatabaseState | 'no-api' | null> {
+  try {
+    const response = await fetch(`${API_BASE_URL}<#= CodeGenNew.Core.Api.DatabaseCheckWriter.Route #>`);
+    if (!response.ok) return response.status >= 500 ? 'no-api' : null;
+    const body: unknown = await response.json();
+    return typeof body === 'object' && body !== null && typeof (body as { ready?: unknown }).ready === 'boolean' ? (body as DatabaseState) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The sentences the sign-in page shows for a database state: the problem in plain words, then the details the API gave (Development) or where to find them. */
+export function databaseProblem(state: DatabaseState | 'no-api' | null): string[] {
+  if (state === 'no-api') return ['<#= CodeGenNew.Core.Api.DatabaseCheckWriter.NoApiText #>'];
+  if (state === null || state.ready) return [];
+  const texts: Record<string, string> = {
+<# foreach (var (code, text) in CodeGenNew.Core.Api.DatabaseCheckWriter.ScreenTexts) { #>
+    '<#= code #>': '<#= text #>',
+<# } #>
+  };
+  const details = state.findings.filter((finding) => !finding.passed).map((finding) => finding.message);
+  return [texts[state.problem ?? ''] ?? '<#= CodeGenNew.Core.Api.DatabaseCheckWriter.ScreenTexts[0].Text #>', ...(details.length > 0 ? details : ['<#= CodeGenNew.Core.Api.DatabaseCheckWriter.DetailsText #>'])];
+}
+
 <# if (people) { #>
 /** Whether the user table is empty, so the sign-in offers to create the first administrator; false when the API cannot say. */
 export async function firstPersonOpen(): Promise<boolean> {
@@ -248,9 +280,9 @@ describe('auth', () => {
   });
 });
 @@@FILE src/<#= pagesFolder #>/LoginPage.tsx@@@
-import { useActionState, <# if (tenants || people) { #>useEffect, <# } #>useState } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import { <# if (Project.WantsVisitorShop || Project.PasswordResetTable.Length > 0) { #>Link, <# } #>useNavigate } from 'react-router-dom';
-import { <# if (people) { #>createFirstPerson, firstPersonOpen, <# } #>LoginError, <# if (tenants) { #>signInTenants, <# } #>useAuth } from '../<#= apiFolder #>/auth';
+import { <# if (people) { #>createFirstPerson, <# } #>databaseProblem, databaseState, <# if (people) { #>firstPersonOpen, <# } #>LoginError, <# if (tenants) { #>signInTenants, <# } #>useAuth } from '../<#= apiFolder #>/auth';
 import { SubmitButton } from '../<#= componentsFolder #>/SubmitButton';
 import '../<#= componentsFolder #>/auth.css';
 
@@ -268,6 +300,18 @@ export function LoginPage() {
   const [tenantChoices, setTenantChoices] = useState<{ id: number; name: string }[]>([]);
 <# } #>
   const [message, setMessage] = useState('');
+  const [setup, setSetup] = useState<{ problem: string | null; lines: string[] }>({ problem: null, lines: [] });   // why nobody can sign in here: the database check of the API
+
+  // the database check is read when the page opens and again after a sign-in fails, so the page says why instead of only "not right"
+  const readSetup = async () => {
+    const state = await databaseState();
+    setSetup({ problem: state === 'no-api' ? 'no-api' : state?.problem ?? null, lines: databaseProblem(state) });
+  };
+  useEffect(() => {
+    let current = true;
+    void databaseState().then((state) => { if (current) setSetup({ problem: state === 'no-api' ? 'no-api' : state?.problem ?? null, lines: databaseProblem(state) }); });
+    return () => { current = false; };
+  }, []);
 
 <# if (tenants) { #>
   useEffect(() => {
@@ -328,6 +372,7 @@ export function LoginPage() {
       else if (error instanceof LoginError && error.status === <#= HttpStatus.Forbidden #>) setMessage('<#= TenantWords.SignInRefused #>');
 <# } #>
       else setMessage('Could not sign in right now.');
+      void readSetup();
     }
     return null;
   }, null);
@@ -338,6 +383,11 @@ export function LoginPage() {
 <# if (people) { #>
       {first && <p className="hint"><#= UserScreenWords.FirstPersonHint #></p>}
 <# } #>
+      {setup.lines.length > 0<# if (people) { #> && !(first && setup.problem === '<#= CodeGenNew.Core.Api.DatabaseCheckWriter.NoPeople #>')<# } #> && (
+        <div className="error" role="alert">
+          {setup.lines.map((line) => <p key={line}>{line}</p>)}
+        </div>
+      )}
       <form action={signIn}>
         <div className="form-group">
           <label htmlFor="userName">User name</label>
@@ -456,6 +506,21 @@ describe('LoginPage', () => {
   it('has a general message for anything else', async () => {
     await submit(<#= HttpStatus.InternalServerError #>);
     expect(await screen.findByText('Could not sign in right now.')).toBeInTheDocument();
+  });
+
+  it('says why nobody can sign in when the database check of the API finds a problem', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => Promise.resolve(String(input).endsWith('<#= CodeGenNew.Core.Api.DatabaseCheckWriter.Route #>')
+      ? new Response(JSON.stringify({ ready: false, problem: '<#= CodeGenNew.Core.Api.DatabaseCheckWriter.Unreachable #>', findings: [{ passed: false, message: 'SQL Server could not be reached at OTHERBOX.' }] }), { status: <#= HttpStatus.Ok #> })
+      : new Response('', { status: <#= HttpStatus.NotFound #> })));
+    render(<MemoryRouter initialEntries={['/login']}><LoginPage /></MemoryRouter>);
+    expect(await screen.findByText('<#= CodeGenNew.Core.Api.DatabaseCheckWriter.ScreenTexts[0].Text #>')).toBeInTheDocument();
+    expect(screen.getByText('SQL Server could not be reached at OTHERBOX.')).toBeInTheDocument();
+  });
+
+  it('says the API cannot be reached when the dev server answers for it with an error', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve(new Response('', { status: <#= HttpStatus.InternalServerError #> })));
+    render(<MemoryRouter initialEntries={['/login']}><LoginPage /></MemoryRouter>);
+    expect(await screen.findByText('<#= CodeGenNew.Core.Api.DatabaseCheckWriter.NoApiText #>')).toBeInTheDocument();
   });
 
   it('keeps the button off while the sign-in runs, so it is sent once', async () => {

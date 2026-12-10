@@ -109,8 +109,14 @@ public static class DesktopSignInCode
         string tenantPart = tenantTable is null || tenantKey is null || membership is null ? "" : Fill(FirstMember, ("§TT", tenantTable.TableName), ("§TKEY", tenantKey.CSharpName()),
             ("§ACTIVEJOIN", ActiveWhere(tenantTable.IsActiveColumn)), ("§SOFTWHERE", TenantPlan.DeletedFlagOf(tenantTable) is { } deleted ? $".Where(t => !t.{deleted.CSharpName()})" : ""),
             ("§M", membership.Table.TableName), ("§MUSER", membership.User.CSharpName()), ("§MTENANT", membership.Tenant.CSharpName()),
-            ("§MROLEASSIGN", membership.Role is null ? "" : $", {membership.Role.CSharpName()} = {CSharpText.Quote(project.AuthAdminRole)}"));
-        return FillAll(FirstPerson, ("§CTX", contextType), ("§U", plan.Table.TableName), ("§INIT", first.Initializer("            ")), ("§UKEY", plan.Table.PrimaryKeyColumns[0].CSharpName()),
+            ("§MROLEASSIGN", membership.Role is null ? "" : $", {membership.Role.CSharpName()} = {CSharpText.Quote(project.AuthAdminRole)}"),
+            ("§NEWTENANT", tenantTable is null || tenantKey is null || FirstPersonPlan.ForTenant(tenantTable).Plan is not { } firstTenant ? "" : Fill(NewTenant, ("§TT", tenantTable.TableName),
+                ("§TKEY", tenantKey.CSharpName()), ("§TINIT", firstTenant.Initializer("                ")), ("§TNAME", CSharpText.Quote(FirstTenantName)))));
+        // a person who is there without a password gets the password and the administrator's flags of the new row
+        var adminColumns = new[] { plan.PasswordHash, plan.Admin, plan.Role }.OfType<ColumnModel>().ToList();
+        string grant = string.Concat(first.Values.Where(v => adminColumns.Contains(v.Column)).Select(v => $"            person.{v.Property} = {v.Expression};\n"));
+        return FillAll(FirstPerson, ("§CTX", contextType), ("§U", plan.Table.TableName), ("§INIT", first.Initializer("                ")), ("§UKEY", plan.Table.PrimaryKeyColumns[0].CSharpName()),
+            ("§UNAME", plan.UserName.CSharpName()), ("§UHASH", plan.PasswordHash.CSharpName()), ("§GRANT", grant),
             ("§FIRSTTENANT", tenantPart)).Replace("Hash(password)", hashCall + "(password)");
     }
 
@@ -375,21 +381,29 @@ public static class DesktopSignIn
 
     private const string FirstPerson = """
 
-    /// <summary> Whether the user table has nobody in it, so the sign-in offers to create the first administrator. The query filters are ignored: nobody works in a tenant yet. </summary>
+    /// <summary> Whether nobody can sign in yet: no person of the user table has a password, so the sign-in offers to create the first administrator. The query filters are ignored: nobody works in a tenant yet. </summary>
     public static async Task<bool> NoPeopleAsync(§CTX context, CancellationToken cancellationToken = default) =>
-        !await context.Set<§U>().IgnoreQueryFilters().AnyAsync(cancellationToken);
+        !await context.Set<§U>().IgnoreQueryFilters().AnyAsync(u => u.§UHASH != null && u.§UHASH != "", cancellationToken);
 
-    /// <summary> Adds the first person, the administrator, when the user table is still empty; false when someone was added first. With tenants the person joins the first active tenant as its administrator. </summary>
+    /// <summary> Makes the first administrator while nobody can sign in; false when someone already can. A person of that name who has no password yet is given one, anyone else is a new row.
+    /// With tenants the person joins the first active tenant as its administrator, and when the tenant table is empty a first tenant is made. </summary>
     public static async Task<bool> CreateFirstAsync(§CTX context, string userName, string password, CancellationToken cancellationToken = default)
     {
         if (!await NoPeopleAsync(context, cancellationToken))
             return false;
         string name = userName.Trim();
-        var person = new §U
+        var person = await context.Set<§U>().IgnoreQueryFilters().FirstOrDefaultAsync(u => u.§UNAME == name, cancellationToken);
+        if (person is null)
         {
+            person = new §U
+            {
 §INIT
-        };
-        context.Set<§U>().Add(person);
+            };
+            context.Set<§U>().Add(person);
+        }
+        else
+        {
+§GRANT        }
         await context.SaveChangesAsync(cancellationToken);
 §FIRSTTENANT        return true;
     }
@@ -399,10 +413,29 @@ public static class DesktopSignIn
     private const string FirstMember = """
         var first = await context.Set<§TT>().IgnoreQueryFilters().AsNoTracking()§ACTIVEJOIN§SOFTWHERE
             .OrderBy(t => t.§TKEY).Select(t => (int?)t.§TKEY).FirstOrDefaultAsync(cancellationToken);
-        if (first is { } tenant)
+§NEWTENANT        if (first is { } tenant && !await context.Set<§M>().IgnoreQueryFilters().AnyAsync(m => m.§MUSER == person.§UKEY && m.§MTENANT == tenant, cancellationToken))
         {
             context.Set<§M>().Add(new §M { §MUSER = person.§UKEY, §MTENANT = tenant§MROLEASSIGN });
             await context.SaveChangesAsync(cancellationToken);
+        }
+
+""";
+
+    /// <summary> The name of the tenant made with the first administrator when the database has none. </summary>
+    public const string FirstTenantName = "Main";
+
+    private const string NewTenant = """
+        if (first is null && !await context.Set<§TT>().IgnoreQueryFilters().AnyAsync(cancellationToken))
+        {
+            // no tenant at all yet: the first one is made with the first administrator (tenants that are all switched off are left to an administrator)
+            string tenantName = §TNAME;
+            var made = new §TT
+            {
+§TINIT
+            };
+            context.Set<§TT>().Add(made);
+            await context.SaveChangesAsync(cancellationToken);
+            first = made.§TKEY;
         }
 
 """;

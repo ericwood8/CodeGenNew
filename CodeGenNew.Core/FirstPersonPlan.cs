@@ -40,13 +40,29 @@ public sealed record FirstPersonPlan(IReadOnlyList<FirstPersonValue> Values)
         if (user.Owner is { IsNullable: false } owner && !owner.IsPrimaryKey)
             return (null, $"{table.TableName}.{owner.Name} is required and names the owner, which the first person does not have.");
 
+        return Fill(table, values, "name");
+    }
+
+    /// <summary> The first row of the tenant table, made with the first person when no active tenant exists: its text columns hold <c>tenantName</c> and it is active. Null with the reason when a
+    /// required column cannot be filled. </summary>
+    public static (FirstPersonPlan? Plan, string? Problem) ForTenant(TableModel tenant)
+    {
+        var values = new List<FirstPersonValue>();
+        if (tenant.IsActiveColumn is { } active)
+            values.Add(Value(active, active.IsInactive ? FirstPersonKind.False : FirstPersonKind.True));
+        return Fill(tenant, values, "tenantName");
+    }
+
+    // every other column the database makes the row hold gets a value that fits, or the reason it cannot
+    private static (FirstPersonPlan? Plan, string? Problem) Fill(TableModel table, List<FirstPersonValue> values, string nameVariable)
+    {
         var given = values.Select(v => v.Column.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var c in table.Columns.Where(c => !c.IsNullable && !c.IsPrimaryKey && !c.IsIdentity && !c.IsComputed && c.DatabaseDefaultSql is null && !given.Contains(c.Name)))
         {
             if (table.ForeignKeyByColumn.ContainsKey(c.Name))
-                return (null, $"{table.TableName}.{c.Name} is a required foreign key; the first person cannot be given a value for it.");
+                return (null, $"{table.TableName}.{c.Name} is a required foreign key; the first row cannot be given a value for it.");
             if (c.IsStringColumn)
-                values.Add(Value(c, FirstPersonKind.Name));
+                values.Add(Value(c, FirstPersonKind.Name, nameVariable: nameVariable));
             else if (c.IsBooleanColumn)
                 values.Add(Value(c, FirstPersonKind.False));
             else if (c.IsNumericColumn || c.IsIntegerColumn)
@@ -54,17 +70,18 @@ public sealed record FirstPersonPlan(IReadOnlyList<FirstPersonValue> Values)
             else if (c.CSharpBase() is "DateTime" or "DateTimeOffset")
                 values.Add(Value(c, FirstPersonKind.Now));
             else
-                return (null, $"{table.TableName}.{c.Name} is required; the first person cannot be given a value for a {c.CSharpBase()} column.");
+                return (null, $"{table.TableName}.{c.Name} is required; the first row cannot be given a value for a {c.CSharpBase()} column.");
         }
         return (new FirstPersonPlan(values), null);
     }
 
-    private static FirstPersonValue Value(ColumnModel column, FirstPersonKind kind, string? text = null)
+    private static FirstPersonValue Value(ColumnModel column, FirstPersonKind kind, string? text = null, string nameVariable = "name")
     {
+        string name = nameVariable;
         int? length = kind == FirstPersonKind.Name && column.CharacterLength is > 0 and var l ? l : null;
         string expression = kind switch
         {
-            FirstPersonKind.Name => length is { } n ? $"name.Length > {n} ? name[..{n}] : name" : "name",
+            FirstPersonKind.Name => length is { } n ? $"{name}.Length > {n} ? {name}[..{n}] : {name}" : name,
             FirstPersonKind.Hash => "Hash(password)",
             FirstPersonKind.True => "true",
             FirstPersonKind.False => "false",

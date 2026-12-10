@@ -183,6 +183,28 @@
         sb.Append(firstPerson.TrimStart('\n').Replace("§CTX", contextType));
         Line("}");
     }
+    // what the database check of DatabaseCheck.cs reads (API_EssentialProgram): the people who have a password, and the active tenants
+    var signInTenant = Project.TenantTable is not null ? TenantPlan.TenantTableOf(Database, Project) : null;
+    Line();
+    Line("/// <summary> What the database check reads (DatabaseCheck.cs): how many people have a password and can sign in, and how many tenants are active (null without tenants). </summary>");
+    Line("public static class SignInData");
+    Line("{");
+    Line($"    public static async Task<(int People, int? Tenants)> CountAsync({contextType} context, CancellationToken cancellationToken = default)");
+    Line("    {");
+    Line($"        int people = await context.Set<{entity}>().IgnoreQueryFilters().CountAsync(u => u.{P(plan.PasswordHash)} != null && u.{P(plan.PasswordHash)} != \"\", cancellationToken);");
+    if (signInTenant is not null)
+    {
+        string activeWhere = signInTenant.IsActiveColumn is { } activeColumn ? $".Where(t => {(activeColumn.IsInactive ? "!" : "")}t.{activeColumn.CSharpName()})" : "";
+        string softWhere = TenantPlan.DeletedFlagOf(signInTenant) is { } deleted ? $".Where(t => !t.{deleted.CSharpName()})" : "";
+        Line($"        int? tenants = await context.Set<{signInTenant.TableName}>().IgnoreQueryFilters(){activeWhere}{softWhere}.CountAsync(cancellationToken);");
+    }
+    else
+    {
+        Line("        int? tenants = null;");
+    }
+    Line("        return (people, tenants);");
+    Line("    }");
+    Line("}");
     Line();
     Line("/// <summary> The body of POST /api/auth/first-person: the sign-in name and password of the first administrator. </summary>");
     Line("public record FirstPersonRequest(string UserName, string Password);");

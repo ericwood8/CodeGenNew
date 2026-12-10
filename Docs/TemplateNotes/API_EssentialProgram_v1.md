@@ -1,6 +1,12 @@
 # API_EssentialProgram_v1
 
-The `Program` group of the API essentials: the project file, `Program.cs`, `appsettings.json`, `GlobalUsings.cs` and, by setting, `ProductionProfile.cs`, `Telemetry.cs`, `OpenApiDocs.cs`, `ValidationFilter.cs`, the Dockerfile and `Problems.cs`.
+The `Program` group of the API essentials: the project file, `Program.cs`, `appsettings.json`, `GlobalUsings.cs`, `DatabaseCheck.cs`, `DEPLOYMENT.md` and, by setting, `ProductionProfile.cs`, `Telemetry.cs`, `OpenApiDocs.cs`, `ValidationFilter.cs`, the Dockerfile and `Problems.cs`.
+
+## DatabaseCheck.cs
+
+Says why the database cannot serve the app, for a project moved to a new machine. Before the host is built it reads `appsettings.json` and names a JSON mistake by line (one backslash before an instance name). Once built, `--check-database` after the double hyphen of `dotnet run` prints the check and ends; any other start writes it to the log once the API listens, and `GET /api/health/database` (open, the sentences in Development only) answers it for the sign-in page. SQL Server errors are named by number: the server not reached, a named instance needing SQL Server Browser, a refused login, a missing database, a missing table or routine. With a user table it counts the people who have a password and the active tenants (`SignInData`, API_UserDirectory). The text is `DatabaseCheckWriter` in Core. The generated connection string names `localhost` in place of the computer the project was generated on.
+
+- **Checked:** the React sample against a server that does not exist, a missing named instance, a missing database, a refused SQL login, a database without the tables, a settings file with one backslash, no person with a password and no active tenant; each gave its own sentence, and the sign-in page showed it.
 
 ## Problems.cs
 

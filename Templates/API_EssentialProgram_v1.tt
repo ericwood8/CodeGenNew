@@ -4,7 +4,7 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // Generates: <ProjectName>.Api.csproj, Program.cs, appsettings.json and GlobalUsings.cs   (no table, no database: an essentials group; the output folder is the API project's own folder)
+    // Generates: <ProjectName>.Api.csproj, Program.cs, appsettings.json, DatabaseCheck.cs, DEPLOYMENT.md and GlobalUsings.cs   (no table, no database: an essentials group; the output folder is the API project's own folder)
     // The web API project itself: project file, Program.cs, appsettings.json (never a password) and the global usings the generated classes assume.
     // ApiAuth, ApiProduction, ApiTelemetry and ApiTests each add what they need. Edit Program.cs to add your own services and endpoints.
     // Full notes: Docs/TemplateNotes/API_EssentialProgram_v1.md
@@ -20,14 +20,16 @@
     string providerPackage = packageName +"\" Version=\"" + providerVersion;
     string framework = "net11.0";
     string user = Project.DatabaseUser ?? "";
+    string server = CodeGenNew.Core.Api.DatabaseCheckWriter.PortableServer(Project.DatabaseServer);   // localhost in place of the computer the project was generated on
+    bool signIn = Project.ApiAuth && Project.UserTable is not null;   // DatabaseCheck.cs counts the people who can sign in (SignInData, API_UserDirectory)
     string connection = dialect switch
     {
-        SqlDialect.PostgreSql => $"Host={Project.DatabaseServer};Port=5432;Database={Project.DatabaseName};Username={user}",
-        SqlDialect.MySql => $"Server={Project.DatabaseServer};Port=3306;Database={Project.DatabaseName};User ID={user}",
+        SqlDialect.PostgreSql => $"Host={server};Port=5432;Database={Project.DatabaseName};Username={user}",
+        SqlDialect.MySql => $"Server={server};Port=3306;Database={Project.DatabaseName};User ID={user}",
         SqlDialect.Sqlite => $"Data Source={Project.DatabaseName}",
         _ => user.Length > 0
-            ? $"Server={Project.DatabaseServer};Database={Project.DatabaseName};User Id={user};TrustServerCertificate=True;"
-            : $"Server={Project.DatabaseServer};Database={Project.DatabaseName};Trusted_Connection=True;TrustServerCertificate=True;"
+            ? $"Server={server};Database={Project.DatabaseName};User Id={user};TrustServerCertificate=True;"
+            : $"Server={server};Database={Project.DatabaseName};Trusted_Connection=True;TrustServerCertificate=True;"
     };
     // the front ends that call this API from another origin
     var stacks = Project.Stacks.Where(s => s.EqualsIgnoreCase("React") || s.EqualsIgnoreCase("Angular") || s.EqualsIgnoreCase("Blazor") || s.EqualsIgnoreCase("Uno")).ToList();
@@ -201,6 +203,14 @@ using FluentValidation;
 <#
     }
 #>
+// A settings file that is not valid JSON (one backslash before an instance name) stops the start before any log is written, so DatabaseCheck.cs reads it first and names the line.
+if (DatabaseCheck.SettingsProblem(Directory.GetCurrentDirectory(), Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")) is { } settingsProblem)
+{
+    Console.Error.WriteLine(settingsProblem);
+    Environment.ExitCode = 1;
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // The provider (<#= providerName #>) is chosen in the generated <#= Project.ContextName ?? "AppContext" #>.
@@ -331,6 +341,14 @@ app.MapUserEndpoints();   // TableUserDirectory.cs (API_UserDirectory): the firs
         }
     }
 #>
+// The argument <#= CodeGenNew.Core.Api.DatabaseCheckWriter.Argument #> (after the double hyphen of dotnet run) prints what is wrong with the database (DatabaseCheck.cs) and ends; any other start writes the same check to the log once the API listens.
+if (args.Contains(DatabaseCheck.Argument))
+{
+    Environment.ExitCode = await DatabaseCheck.PrintAsync(app.Services);
+    return;
+}
+DatabaseCheck.LogAtStart(app);
+app.MapDatabaseCheck();   // DatabaseCheck.cs: GET <#= CodeGenNew.Core.Api.DatabaseCheckWriter.Route #>, open, the details in Development only
 
 // Apis/ApiRegistration.cs maps one route group per table and is rewritten by the generator, so map your own endpoints here. The search endpoints need the <Table>_Search / <Table>_SearchCount routines in the database (the sql folder).
 app.RegisterGeneratedApis();
@@ -885,6 +903,10 @@ Dockerfile
 <#
     }
 #>
+@@@FILE DatabaseCheck.cs@@@
+<#= CodeGenNew.Core.Api.DatabaseCheckWriter.Text(apiNamespace, contextName, dialect, signIn, signIn && Project.TenantTable is not null, Project.ApiAuth) #>
+@@@FILE DEPLOYMENT.md@@@
+<#= CodeGenNew.Core.Api.DatabaseCheckWriter.Deployment(projectName, dialect, server, Project.DatabaseName ?? "", Project.ApiPort, Project.ApiAuth) #>
 @@@FILE GlobalUsings.cs@@@
 global using Microsoft.AspNetCore.Mvc;
 global using Microsoft.EntityFrameworkCore;
