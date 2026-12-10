@@ -4,7 +4,7 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // Generates: src/lib.rs, src/main.rs and src/support.rs   (no table, no database: an essentials group; the output folder is the Rust crate's own folder)
+    // Generates: src/lib.rs, src/main.rs, src/support.rs and src/health.rs   (no table, no database: an essentials group; the output folder is the Rust crate's own folder)
     // The application as a library (lib.rs: router, CORS, optional built front end), a small main.rs and the shared support code, so a desktop shell can embed the same router.
     // ==========================================================================================
     var dialect = Project.DatabaseDialect;
@@ -27,6 +27,7 @@ mod auth;
 <#
     }
 #>
+mod health;
 mod models;
 mod repos;
 mod routes;
@@ -132,6 +133,7 @@ pub fn app(pool: Pool, frontend: Option<PathBuf>) -> Router {
 <# if (Project.WantsCartSettle) { #>
     let router = routes::settling(router, pool.clone());   // CartCommitStatus, CartReleaseStatus
 <# } #>
+    let router = router.merge(health::router());   // GET <#= CodeGenNew.Core.Api.DatabaseCheckWriter.Route #>: open, the sign-in pages read it before anyone can sign in
     let mut app = router.with_state(pool);
     if let Some(folder) = frontend {
         let index = folder.join("index.html");
@@ -155,7 +157,15 @@ pub async fn serve(listener: tokio::net::TcpListener, frontend: Option<PathBuf>)
 <#
     }
 #>
-    let pool = support::connect().await?;
+    // the API cannot serve without its database: when it cannot open it, the window says why (health.rs) and the API stops
+    let pool = match support::connect().await {
+        Ok(pool) => pool,
+        Err(error) => {
+            eprintln!("Database check: {}", health::explain(&error).message);
+            return Err(error.into());
+        }
+    };
+    health::log(&pool).await;
 <# if (Project.WantsSchedule) { #>
     routes::start_background(pool.clone());   // UsageRollupHours, StockSweepMinutes, CartSweepMinutes
 <# } #>
@@ -181,6 +191,10 @@ pub async fn serve(listener: tokio::net::TcpListener, frontend: Option<PathBuf>)
 pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     // A .env file next to Cargo.toml is optional; the process environment wins over it.
     dotenvy::dotenv().ok();
+    // the database check (health.rs) prints why the database cannot serve the API, and the program ends
+    if std::env::args().any(|argument| argument == health::ARGUMENT) {
+        std::process::exit(health::print().await);
+    }
 <#
     if (userTable)
     {
@@ -198,6 +212,8 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     println!("listening on http://127.0.0.1:{port}");
     serve(listener, std::env::var_os("FRONTEND_DIR").map(PathBuf::from)).await
 }
+@@@FILE src/health.rs@@@
+<#= CodeGenNew.Core.Rust.RustDatabaseCheck.File(dialect, CodeGenNew.Core.Api.DatabaseCheckWriter.PortableServer(Project.DatabaseServer), Project.DatabaseName ?? "", userTable, userTable && Project.TenantTable is not null) #>
 @@@FILE src/main.rs@@@
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -234,7 +250,7 @@ pub async fn connect() -> Result<Pool, sqlx::Error> {
     let mut options: PgConnectOptions = match std::env::var("DATABASE_URL") {
         Ok(url) => url.parse()?,
         Err(_) => PgConnectOptions::new_without_pgpass()
-            .host(&env_or("PGHOST", "<#= Project.DatabaseServer #>"))
+            .host(&env_or("PGHOST", "<#= CodeGenNew.Core.Api.DatabaseCheckWriter.PortableServer(Project.DatabaseServer) #>"))
             .port(env_or("PGPORT", "5432").parse().unwrap_or(5432))
             .username(&env_or("PGUSER", "<#= user #>"))
             .database(&env_or("PGDATABASE", "<#= Project.DatabaseName #>")),
@@ -263,7 +279,7 @@ pub async fn connect() -> Result<Pool, sqlx::Error> {
     let mut options: MySqlConnectOptions = match std::env::var("DATABASE_URL") {
         Ok(url) => url.parse()?,
         Err(_) => MySqlConnectOptions::new()
-            .host(&env_or("MYSQL_HOST", "<#= Project.DatabaseServer #>"))
+            .host(&env_or("MYSQL_HOST", "<#= CodeGenNew.Core.Api.DatabaseCheckWriter.PortableServer(Project.DatabaseServer) #>"))
             .port(env_or("MYSQL_TCP_PORT", "3306").parse().unwrap_or(3306))
             .username(&env_or("MYSQL_USER", "<#= user #>"))
             .database(&env_or("MYSQL_DATABASE", "<#= Project.DatabaseName #>")),

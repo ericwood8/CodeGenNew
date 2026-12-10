@@ -140,6 +140,8 @@ public class AuthHandler : DelegatingHandler
         return response;
     }
 }
+@@@FILE Services/DatabaseSetup.cs@@@
+<#= CodeGenNew.Core.Api.DatabaseCheckWriter.ClientCs(servicesNamespace) #>
 @@@FILE Views/LoginPage.xaml@@@
 <UserControl
     x:Class="<#= viewNamespace #>.LoginPage"
@@ -152,6 +154,7 @@ public class AuthHandler : DelegatingHandler
 <# if (people) { #>
             <TextBlock x:Name="FirstHint" Text="<#= UserScreenWords.FirstPersonHint #>" Visibility="Collapsed" Style="{ThemeResource CaptionTextBlockStyle}" Opacity="0.7" TextWrapping="Wrap" />
 <# } #>
+            <InfoBar x:Name="Setup" Severity="Warning" IsOpen="False" IsClosable="False" />
             <InfoBar x:Name="Problem" Severity="Error" IsOpen="False" IsClosable="False" />
             <TextBox x:Name="UserNameBox" Header="User name" />
             <PasswordBox x:Name="PasswordBoxField" Header="Password" KeyDown="OnPasswordKeyDown" />
@@ -183,7 +186,6 @@ public sealed partial class LoginPage : UserControl
         _http = http;
         _session = session;
         InitializeComponent();
-<# if (tenants || people) { #>
         Loaded += async (_, _) =>
         {
 <# if (tenants) { #>
@@ -193,8 +195,18 @@ public sealed partial class LoginPage : UserControl
 <# if (people) { #>
             await ShowFirstPersonOfferAsync();
 <# } #>
+            await ShowSetupAsync();
         };
-<# } #>
+    }
+
+    // the database check of the API, read when the page opens and after a sign-in fails, so the page says why instead of only "not right"
+    private async Task ShowSetupAsync()
+    {
+        var (problem, lines) = await DatabaseSetup.ReadAsync(_http);
+        bool show = lines.Count > 0<# if (people) { #> && !(_first && problem == DatabaseSetup.NoPeople)<# } #>;
+        Setup.Title = show ? lines[0] : "";
+        Setup.Message = show ? string.Join(" ", lines.Skip(1)) : "";
+        Setup.IsOpen = show;
     }
 <# if (people) { #>
 
@@ -283,10 +295,12 @@ public sealed partial class LoginPage : UserControl
 <# } #>
                 _ => "Could not sign in right now."
             });
+            await ShowSetupAsync();
         }
         catch (HttpRequestException)
         {
             Show("Could not sign in right now.");
+            await ShowSetupAsync();
         }
         finally
         {

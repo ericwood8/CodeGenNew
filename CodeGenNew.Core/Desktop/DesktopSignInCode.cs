@@ -133,7 +133,8 @@ public static class DesktopSignInCode
             ("§FIRSTSAVE", first ? FirstSave : ""), ("§FIRSTFIELDS", first ? "\n    private bool _first;" : ""),
             ("§TENANTARG", dropdown ? ", (TenantBox.SelectedItem as SignInTenant)?.Id" : ""),
             ("§TENANTLOAD", dropdown ? FillAll(TenantLoad, ("§CTX", contextType)) : ""),
-            ("§LOADED", dropdown || first ? "\n        Loaded += async (_, _) =>\n        {" + (dropdown ? "\n            await LoadTenantsAsync();" : "") + (first ? "\n            await ShowFirstPersonOfferAsync();" : "") + "\n        };" : ""),
+            ("§LOADED", "\n        Loaded += async (_, _) =>\n        {\n            await ShowSetupAsync();" + (dropdown ? "\n            await LoadTenantsAsync();" : "") + (first ? "\n            await ShowFirstPersonOfferAsync();\n            await ShowSetupAsync();" : "") + "\n        };"),
+            ("§FIRSTFLAG", first ? "_first" : "false"), ("§NOPEOPLECODE", Api.DatabaseCheckWriter.NoPeople),
             ("§NOTMEMBER", tenants ? $"                SignInProblem.NotMember => \"{TenantWords.SignInRefused}\",\n" : ""),
             ("§TOOMANY", DesktopSignInWords.TooManyTries), ("§WRONG", DesktopSignInWords.WrongPassword), ("§UNAVAILABLE", DesktopSignInWords.Unavailable));
 
@@ -450,7 +451,7 @@ public static class DesktopSignIn
             using var context = new §CTX();
             TenantBox.ItemsSource = await DesktopSignIn.SignInTenantsAsync(context);
         }
-        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException)
+        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException or System.IO.InvalidDataException)
         {
             TenantBox.ItemsSource = new List<SignInTenant> { new(null, "") };
         }
@@ -467,7 +468,8 @@ public static class DesktopSignIn
     <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
         <StackPanel Width="320" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
             <TextBlock x:Name="TitleText" Text="Sign in" Style="{ThemeResource TitleTextBlockStyle}" />
-§FIRSTBOXES            <InfoBar x:Name="Problem" Severity="Error" IsOpen="False" IsClosable="False" />
+§FIRSTBOXES            <InfoBar x:Name="Setup" Severity="Warning" IsOpen="False" IsClosable="False" />
+            <InfoBar x:Name="Problem" Severity="Error" IsOpen="False" IsClosable="False" />
             <TextBox x:Name="UserNameBox" Header="User name" />
             <PasswordBox x:Name="PasswordBoxField" Header="Password" KeyDown="OnPasswordKeyDown" />
 §CONFIRMBOX§TENANTBOX            <Button x:Name="SignInButton" Content="Sign in" Style="{ThemeResource AccentButtonStyle}" Click="OnSignInClick" />
@@ -519,10 +521,12 @@ public sealed partial class LoginView : UserControl
                 SignInProblem.TooManyTries => "§TOOMANY",
 §NOTMEMBER                _ => "§WRONG"
             });
+            await ShowSetupAsync();
         }
-        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException)
+        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException or System.IO.InvalidDataException)
         {
             Show("§UNAVAILABLE");
+            await ShowSetupAsync();
         }
         finally
         {
@@ -535,6 +539,16 @@ public sealed partial class LoginView : UserControl
         Problem.Message = message;
         Problem.IsOpen = true;
         PasswordBoxField.Password = "";
+    }
+
+    // the database check (DatabaseCheck.cs), run when the view opens and after a sign-in fails, so the view says why instead of only "not right"
+    private async Task ShowSetupAsync()
+    {
+        var report = await DatabaseCheck.RunAsync();
+        string? problem = DatabaseCheck.Problem(report);
+        bool show = problem is not null && !(§FIRSTFLAG && report.Problem == "§NOPEOPLECODE");
+        Setup.Message = show ? problem : "";
+        Setup.IsOpen = show;
     }
 §FIRSTLOAD}
 """;
@@ -560,7 +574,7 @@ public sealed partial class LoginView : UserControl
             if (!await DesktopSignIn.NoPeopleAsync(context))
                 return;
         }
-        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException)
+        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException or System.IO.InvalidDataException)
         {
             return;
         }

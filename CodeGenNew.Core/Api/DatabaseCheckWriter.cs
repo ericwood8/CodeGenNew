@@ -1,3 +1,4 @@
+using CodeGenNew.Core.Tenant;
 namespace CodeGenNew.Core.Api;
 
 /// <summary> <c>DatabaseCheck.cs</c> of the generated API: before the host is built it reads the settings files and names a JSON mistake; once the API runs it opens the database and turns each way that
@@ -31,10 +32,10 @@ public static class DatabaseCheckWriter
     ];
 
     /// <summary> What the sign-in page says when it cannot reach the API at all. </summary>
-    public const string NoApiText = "The sign-in cannot reach the API. Start it (dotnet run in the API folder) and reload this page.";
+    public const string NoApiText = "The sign-in cannot reach the API. Start the API, and if it stops at once, read why in its window; then reload this page.";
 
     /// <summary> Where the page sends a person for the details outside Development. </summary>
-    public const string DetailsText = "The window the API runs in says why, or run dotnet run -- " + Argument + " in the API folder.";
+    public const string DetailsText = "The window the API runs in says why and how to fix it.";
 
     /// <summary> The server a generated connection string names: <c>localhost</c> in place of the name of the computer it was generated on (with a named instance kept), since the project is
     /// often run on another one, where that name points back at the first. </summary>
@@ -123,17 +124,136 @@ The API listens on http://localhost:§PORT.
 
 """;
 
-    /// <summary> The text of the file. <paramref name="signIn"/>: the project has a user table (<c>SignInData</c> in TableUserDirectory.cs counts its people); <paramref name="tenants"/>: it has a tenant table too. </summary>
-    public static string Text(string apiNamespace, string contextType, SqlDialect dialect, bool signIn, bool tenants, bool auth)
+    /// <summary> <c>DatabaseCheck.cs</c> of the ASP.NET API. <paramref name="signIn"/>: the project has a user table (<c>SignInData</c> in TableUserDirectory.cs counts its people); <paramref name="tenants"/>:
+    /// it has a tenant table too. </summary>
+    public static string Text(string apiNamespace, string contextType, SqlDialect dialect, bool signIn, bool tenants, bool auth) =>
+        Body(apiNamespace, contextType, dialect, signIn, tenants, ApiHost.Replace("§ANON", auth ? "\n        .AllowAnonymous()" : ""), "", ApiSettingNote, ApiNoPeople);
+
+    /// <summary> <c>DatabaseCheck.cs</c> of a desktop app that opens the database itself (WinUI3): the same check, which the sign-in view runs when it opens. <paramref name="signInData"/> is the
+    /// <c>SignInData</c> class (<see cref="SignInDataText"/>), written in the same file since the app has no user directory of its own. </summary>
+    public static string DesktopText(string appNamespace, string contextType, SqlDialect dialect, bool tenants, string signInData) =>
+        Body(appNamespace, contextType, dialect, signIn: true, tenants, DesktopHost, "\n" + signInData, DesktopSettingNote, DesktopNoPeople);
+
+    private static string Body(string ns, string contextType, SqlDialect dialect, bool signIn, bool tenants, string host, string extra, string settingNote, string noPeople)
     {
-        string text = Template
-            .Replace("§SQLSERVER", dialect == SqlDialect.SqlServer ? SqlServerExplain : "")
+        string explain = dialect switch
+        {
+            SqlDialect.SqlServer => SqlServerExplain,
+            SqlDialect.PostgreSql => PostgresExplain,
+            SqlDialect.MySql => MySqlExplain,
+            _ => ""
+        };
+        string text = Template.Replace("§HOST", host).Replace("§EXPLAIN", explain).Replace("§EXTRA", extra)
             .Replace("§SIGNIN", signIn ? (tenants ? SignInWithTenants : SignInPeople) : "")
-            .Replace("§ANON", auth ? "\n        .AllowAnonymous()" : "");
-        return text.Replace("§NS", apiNamespace).Replace("§CTX", contextType).Replace("§ARG", Argument).Replace("§ROUTE", Route)
+            .Replace("§SETTINGNOTE", settingNote).Replace("§NOPEOPLETEXT", noPeople);
+        return text.Replace("§NS", ns).Replace("§CTX", contextType).Replace("§ARG", Argument).Replace("§ROUTE", Route)
             .Replace("§UNREACHABLE", Unreachable).Replace("§LOGIN", LoginRefused).Replace("§MISSING", Missing).Replace("§SCHEMA", SchemaMissing)
             .Replace("§NOPEOPLE", NoPeople).Replace("§NOTENANT", NoTenant);
     }
+
+    /// <summary> The <c>SignInData</c> class the check calls: how many people of the user table have a password, and how many tenants are active (null without a tenant table). </summary>
+    public static string SignInDataText(DatabaseModel database, ProjectSettings project, string contextType)
+    {
+        var (plan, _) = UserTable.Resolve(database, project);
+        if (plan is null)
+            return "";
+        var tenant = project.TenantTable is not null ? TenantPlan.TenantTableOf(database, project) : null;
+        string hash = plan.PasswordHash.CSharpName();
+        string tenants = "        int? tenants = null;\n";
+        if (tenant is not null)
+        {
+            string activeWhere = tenant.IsActiveColumn is { } active ? $".Where(t => {(active.IsInactive ? "!" : "")}t.{active.CSharpName()})" : "";
+            string softWhere = TenantPlan.DeletedFlagOf(tenant) is { } deleted ? $".Where(t => !t.{deleted.CSharpName()})" : "";
+            tenants = $"        int? tenants = await context.Set<{tenant.TableName}>().IgnoreQueryFilters(){activeWhere}{softWhere}.CountAsync(cancellationToken);\n";
+        }
+        return "/// <summary> What the database check reads (DatabaseCheck.cs): how many people have a password and can sign in, and how many tenants are active (null without tenants). </summary>\n"
+            + "public static class SignInData\n{\n"
+            + $"    public static async Task<(int People, int? Tenants)> CountAsync({contextType} context, CancellationToken cancellationToken = default)\n    {{\n"
+            + $"        int people = await context.Set<{plan.Table.TableName}>().IgnoreQueryFilters().CountAsync(u => u.{hash} != null && u.{hash} != \"\", cancellationToken);\n"
+            + tenants
+            + "        return (people, tenants);\n    }\n}\n";
+    }
+
+    /// <summary> The TypeScript the React and Angular sign-in pages share: the shape of the check's answer and the sentences a page shows for it (the tenant's only with tenants). </summary>
+    public static string TsProblem(bool tenants) => TsProblemText
+        .Replace("§TEXTS", string.Concat(ScreenTexts.Where(t => tenants || t.Code != NoTenant).Select(t => $"    '{t.Code}': '{t.Text}',\n")))
+        .Replace("§FIRSTTEXT", ScreenTexts[0].Text).Replace("§NOAPITEXT", NoApiText).Replace("§DETAILS", DetailsText).Replace("§ROUTE", Route);
+
+    private const string TsProblemText = """
+/** What the API says about its database (§ROUTE): ready, the code of the first problem and, in Development, each check with its sentence. */
+export interface DatabaseState {
+  ready: boolean;
+  problem: string | null;
+  findings: { passed: boolean; message: string }[];
+}
+
+/** The sentences a sign-in page shows for a database state: the problem in plain words, then the details the API gave (Development) or where to find them. 'no-api': the API did not answer. */
+export function databaseProblem(state: DatabaseState | 'no-api' | null): string[] {
+  if (state === 'no-api') return ['§NOAPITEXT'];
+  if (state === null || state.ready) return [];
+  const texts: Record<string, string> = {
+§TEXTS  };
+  const details = (state.findings ?? []).filter((finding) => !finding.passed).map((finding) => finding.message);
+  return [texts[state.problem ?? ''] ?? '§FIRSTTEXT', ...(details.length > 0 ? details : ['§DETAILS'])];
+}
+""";
+
+    /// <summary> <c>DatabaseSetup.cs</c> of a .NET app that calls the API (Blazor, Uno): reads the check and words it for the sign-in page. </summary>
+    public static string ClientCs(string ns) => ClientCsText.Replace("§NS", ns)
+        .Replace("§TEXTS", string.Concat(ScreenTexts.Select(t => $"        [\"{t.Code}\"] = \"{t.Text}\",\n")))
+        .Replace("§FIRSTTEXT", ScreenTexts[0].Text).Replace("§NOAPITEXT", NoApiText).Replace("§DETAILS", DetailsText).Replace("§ROUTE", Route).Replace("§NOPEOPLE", NoPeople);
+
+    private const string ClientCsText = """
+using System.Net.Http.Json;
+
+namespace §NS;
+
+/// <summary> One check of the API's database: whether it passed, the problem's code, and the sentence (Development only). </summary>
+public sealed record DatabaseFinding(bool Passed, string? Problem, string Message);
+
+/// <summary> What GET §ROUTE answers. </summary>
+public sealed record DatabaseReport(bool Ready, string? Problem, List<DatabaseFinding>? Findings);
+
+/// <summary> Why nobody can sign in, for the sign-in page: the API's database check in plain words. </summary>
+public static class DatabaseSetup
+{
+    /// <summary> The problem's code when nobody has a password: the page then offers the first administrator instead. </summary>
+    public const string NoPeople = "§NOPEOPLE";
+
+    private static readonly Dictionary<string, string> Texts = new()
+    {
+§TEXTS    };
+
+    /// <summary> The problem's code and the sentences to show; empty when the database is ready or the API does not say (an older API). </summary>
+    public static async Task<(string? Problem, IReadOnlyList<string> Lines)> ReadAsync(HttpClient http)
+    {
+        try
+        {
+            using var response = await http.GetAsync("§ROUTE");
+            if (!response.IsSuccessStatusCode)
+                return (int)response.StatusCode >= 500 ? ("no-api", ["§NOAPITEXT"]) : (null, []);
+            var report = await response.Content.ReadFromJsonAsync<DatabaseReport>();
+            if (report is null || report.Ready)
+                return (null, []);
+            var details = (report.Findings ?? []).Where(f => !f.Passed).Select(f => f.Message).ToList();
+            return (report.Problem, [Texts.GetValueOrDefault(report.Problem ?? "", "§FIRSTTEXT"), .. details.Count > 0 ? details : ["§DETAILS"]]);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return ("no-api", ["§NOAPITEXT"]);   // nothing listens where the API should be
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return (null, []);
+        }
+    }
+}
+""";
+
+    private const string ApiSettingNote = " The connection string is ConnectionStrings:DbConnectionString in appsettings.json, or the environment variable ConnectionStrings__DbConnectionString.";
+    private const string DesktopSettingNote = " The connection string is ConnectionStrings:DbConnectionString in appsettings.json, in the folder of the app's .exe.";
+    private const string ApiNoPeople = "Open the sign-in page to make the first administrator, or set a person's password with: dotnet run -- set-password <user name> (the password in the environment variable NEW_PASSWORD).";
+    private const string DesktopNoPeople = "The sign-in offers to make the first administrator when the user table allows it; or ask an administrator to set a password.";
 
     private const string Template = """
 using System.Data.Common;
@@ -144,15 +264,13 @@ namespace §NS;
 /// <summary> One thing the check looked at: whether it passed, the code of a problem a screen can word, and the sentence with the fix. </summary>
 public sealed record DatabaseFinding(bool Passed, string? Problem, string Message);
 
-/// <summary> What GET §ROUTE answers. Outside Development the sentences are left out: they name the server, the database and the account. </summary>
+/// <summary> The result of the check. Outside Development the API leaves the sentences out: they name the server, the database and the account. </summary>
 public sealed record DatabaseReport(bool Ready, string? Problem, IReadOnlyList<DatabaseFinding> Findings);
 
-/// <summary> Says why the database cannot serve the app: the settings file, the connection, the tables and the people who can sign in. Run it with <c>dotnet run -- §ARG</c>; the API also writes it to its log when it starts. </summary>
-public static class DatabaseCheck
+/// <summary> Says why the database cannot serve the app: the settings file, the connection, the tables and the people who can sign in. </summary>
+public static partial class DatabaseCheck
 {
-    public const string Argument = "§ARG";
-
-    /// <summary> A settings file that is not valid JSON stops the host before any log is written, so it is read first: the answer names the file and the line, or is null when the files are valid. </summary>
+    /// <summary> A settings file that is not valid JSON fails before anything else can say why, so it is read first: the answer names the file and the line, or is null when the files are valid. </summary>
     public static string? SettingsProblem(string folder, string? environment)
     {
         foreach (string file in new[] { "appsettings.json", $"appsettings.{environment ?? "Production"}.json" })
@@ -174,27 +292,92 @@ public static class DatabaseCheck
     }
 
     /// <summary> Opens the database and reads what the sign-in needs. </summary>
-    public static async Task<DatabaseReport> RunAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    public static async Task<DatabaseReport> CheckAsync(§CTX context, CancellationToken cancellationToken = default)
     {
-        using var scope = services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<§CTX>();
         var findings = new List<DatabaseFinding>();
-        var target = Target(context.Database.GetConnectionString());
+        ConnectionTarget target;
         try
         {
+            target = Target(context.Database.GetConnectionString());
             await context.Database.OpenConnectionAsync(cancellationToken);
             await context.Database.CloseConnectionAsync();
             findings.Add(new DatabaseFinding(true, null, $"Connected to the database {target.Database} on {target.Server}."));
         }
-        catch (Exception error) when (error is DbException or InvalidOperationException or ArgumentException)
+        catch (Exception error) when (error is DbException or InvalidOperationException or ArgumentException or InvalidDataException)
         {
-            findings.Add(Explain(error, target));
+            findings.Add(Explain(error, Target(SafeConnectionString(context))));
             return Report(findings);
         }
 §SIGNIN        return Report(findings);
     }
+§HOST
+    private static DatabaseReport Report(List<DatabaseFinding> findings) =>
+        new(findings.All(f => f.Passed), findings.FirstOrDefault(f => !f.Passed)?.Problem, findings);
 
-    /// <summary> The check as lines for the command line; the exit code is 1 when the database is not ready. </summary>
+    private static string? SafeConnectionString(§CTX context)
+    {
+        try { return context.Database.GetConnectionString(); }
+        catch (Exception error) when (error is InvalidOperationException or InvalidDataException) { return null; }
+    }
+
+    private sealed record ConnectionTarget(string Server, string Database, string Account, bool ServerIsElsewhere, bool Windows);
+
+    // the server, the database and the account of the connection string, and whether the server named is another computer
+    private static ConnectionTarget Target(string? connection)
+    {
+        var parts = new DbConnectionStringBuilder();
+        try { parts.ConnectionString = connection ?? ""; } catch (ArgumentException) { }
+        string Read(params string[] keys) => keys.Select(k => parts.TryGetValue(k, out var v) ? v?.ToString() : null).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? "";
+        string server = Read("Server", "Data Source", "Host", "Address", "Addr");
+        string port = Read("Port");
+        string database = Read("Database", "Initial Catalog");
+        bool windows = Read("Trusted_Connection", "Integrated Security").Equals("true", StringComparison.OrdinalIgnoreCase)
+            || Read("Trusted_Connection", "Integrated Security").Equals("sspi", StringComparison.OrdinalIgnoreCase);
+        string account = windows ? $"{Environment.UserDomainName}\\{Environment.UserName}" : Read("User Id", "User ID", "Uid", "Username", "User Name");
+        string host = server.Split('\\', ',')[0].Replace("tcp:", "", StringComparison.OrdinalIgnoreCase).Trim();
+        bool elsewhere = host.Length > 0 && !new[] { "localhost", ".", "(local)", "127.0.0.1", "::1", Environment.MachineName }.Contains(host, StringComparer.OrdinalIgnoreCase)
+            && !host.StartsWith("(localdb)", StringComparison.OrdinalIgnoreCase);
+        return new ConnectionTarget(port.Length > 0 ? $"{server}:{port}" : server, database, account, elsewhere, windows);
+    }
+
+    private static string ElsewhereNote(ConnectionTarget target) => target.ServerIsElsewhere
+        ? $" The connection string names the server {target.Server}, which is not this computer ({Environment.MachineName}): if the database is here, use localhost (with \\InstanceName for a named SQL Server instance)."
+        : "";
+
+    private const string SettingNote = "§SETTINGNOTE";
+
+    private static DatabaseFinding Explain(Exception thrown, ConnectionTarget target)
+    {
+        // EF wraps the provider's error (a transient failure); the provider's own one says what happened
+        var error = thrown;
+        while (error is not DbException && error.InnerException is not null)
+            error = error.InnerException;
+        if (error is InvalidDataException)
+            return new DatabaseFinding(false, "§UNREACHABLE", $"The settings could not be read: {error.Message} In appsettings.json a backslash is written twice (Server=localhost\\\\SQLEXPRESS).");
+§EXPLAIN        return new DatabaseFinding(false, "§UNREACHABLE", $"The database {target.Database} on {target.Server} could not be opened: {error.Message}{ElsewhereNote(target)}{SettingNote}");
+    }
+
+    // the lines that let the account in, for a login or database refusal
+    private static string Grant(ConnectionTarget target) => !target.Windows
+        ? $"check the user name and password in the connection string, that the server accepts SQL Server logins (Server Properties, Security, SQL Server and Windows Authentication mode), and that the login {target.Account} has a user in the database {target.Database}."
+        : $"CREATE LOGIN [{target.Account}] FROM WINDOWS; then in the database {target.Database}: CREATE USER [{target.Account}] FOR LOGIN [{target.Account}]; "
+        + $"ALTER ROLE db_datareader ADD MEMBER [{target.Account}]; ALTER ROLE db_datawriter ADD MEMBER [{target.Account}]; GRANT EXECUTE TO [{target.Account}];";
+}
+§EXTRA
+""";
+
+    private const string ApiHost = """
+
+    public const string Argument = "§ARG";
+
+    /// <summary> The check with the context of the API's services. </summary>
+    public static async Task<DatabaseReport> RunAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        using var scope = services.CreateScope();
+        return await CheckAsync(scope.ServiceProvider.GetRequiredService<§CTX>(), cancellationToken);
+    }
+
+    /// <summary> The check as lines for the command line (dotnet run with §ARG after the double hyphen); the exit code is 1 when the database is not ready. </summary>
     public static async Task<int> PrintAsync(IServiceProvider services)
     {
         var report = await RunAsync(services);
@@ -214,7 +397,7 @@ public static class DatabaseCheck
                 if (finding.Passed)
                     app.Logger.LogInformation("Database check: {Message}", finding.Message);
                 else
-                    app.Logger.LogError("Database check: {Message} (run the check again with: dotnet run -- {Argument})", finding.Message, Argument);
+                    app.Logger.LogError("Database check: {Message} (run the check again with {Argument} after the double hyphen of dotnet run)", finding.Message, Argument);
         }
         catch (Exception error)
         {
@@ -234,49 +417,28 @@ public static class DatabaseCheck
         .Produces<DatabaseReport>();
     }
 
-    private static DatabaseReport Report(List<DatabaseFinding> findings) =>
-        new(findings.All(f => f.Passed), findings.FirstOrDefault(f => !f.Passed)?.Problem, findings);
+""";
 
-    private sealed record ConnectionTarget(string Server, string Database, string Account, bool ServerIsElsewhere, bool Windows);
+    private const string DesktopHost = """
 
-    // the server, the database and the account of the connection string, and whether the server named is another computer
-    private static ConnectionTarget Target(string? connection)
+    /// <summary> The check of the app's own database, for the sign-in view: a settings file that cannot be read is named first. </summary>
+    public static async Task<DatabaseReport> RunAsync(CancellationToken cancellationToken = default)
     {
-        var parts = new DbConnectionStringBuilder();
-        try { parts.ConnectionString = connection ?? ""; } catch (ArgumentException) { }
-        string Read(params string[] keys) => keys.Select(k => parts.TryGetValue(k, out var v) ? v?.ToString() : null).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? "";
-        string server = Read("Server", "Data Source", "Host", "Address", "Addr");
-        string database = Read("Database", "Initial Catalog");
-        bool windows = Read("Trusted_Connection", "Integrated Security").Equals("true", StringComparison.OrdinalIgnoreCase)
-            || Read("Trusted_Connection", "Integrated Security").Equals("sspi", StringComparison.OrdinalIgnoreCase);
-        string account = windows ? $"{Environment.UserDomainName}\\{Environment.UserName}" : Read("User Id", "User ID", "Uid", "Username");
-        string host = server.Split('\\', ',')[0].Replace("tcp:", "", StringComparison.OrdinalIgnoreCase).Trim();
-        bool elsewhere = host.Length > 0 && !new[] { "localhost", ".", "(local)", "127.0.0.1", "::1", Environment.MachineName }.Contains(host, StringComparer.OrdinalIgnoreCase)
-            && !host.StartsWith("(localdb)", StringComparison.OrdinalIgnoreCase);
-        return new ConnectionTarget(server, database, account, elsewhere, windows);
+        if (SettingsProblem(AppContext.BaseDirectory, null) is { } settings)
+            return new DatabaseReport(false, "§UNREACHABLE", [new DatabaseFinding(false, "§UNREACHABLE", settings)]);
+        try
+        {
+            await using var context = new §CTX();
+            return await CheckAsync(context, cancellationToken);
+        }
+        catch (Exception error) when (error is InvalidOperationException or InvalidDataException or FileNotFoundException)
+        {
+            return new DatabaseReport(false, "§UNREACHABLE", [new DatabaseFinding(false, "§UNREACHABLE", $"The database settings could not be read: {error.Message}{SettingNote}")]);
+        }
     }
 
-    private static string ElsewhereNote(ConnectionTarget target) => target.ServerIsElsewhere
-        ? $" The connection string names the server {target.Server}, which is not this computer ({Environment.MachineName}): if the database is here, use Server=localhost (with \\InstanceName for a named instance)."
-        : "";
-
-    private static string SettingNote => " The connection string is ConnectionStrings:DbConnectionString in appsettings.json, or the environment variable ConnectionStrings__DbConnectionString.";
-
-    private static DatabaseFinding Explain(Exception thrown, ConnectionTarget target)
-    {
-        // EF wraps the provider's error (a transient failure); the provider's own one says what happened
-        var error = thrown;
-        while (error is not DbException && error.InnerException is not null)
-            error = error.InnerException;
-§SQLSERVER        return new DatabaseFinding(false, "§UNREACHABLE", $"The database {target.Database} on {target.Server} could not be opened: {error.Message}{ElsewhereNote(target)}{SettingNote}");
-    }
-
-    // the lines that let the account in, for a login or database refusal
-    private static string Grant(ConnectionTarget target) => !target.Windows
-        ? $"check the user name and password in the connection string, that the server accepts SQL Server logins (Server Properties, Security, SQL Server and Windows Authentication mode), and that the login {target.Account} has a user in the database {target.Database}."
-        : $"CREATE LOGIN [{target.Account}] FROM WINDOWS; then in the database {target.Database}: CREATE USER [{target.Account}] FOR LOGIN [{target.Account}]; "
-        + $"ALTER ROLE db_datareader ADD MEMBER [{target.Account}]; ALTER ROLE db_datawriter ADD MEMBER [{target.Account}]; GRANT EXECUTE TO [{target.Account}];";
-}
+    /// <summary> What the sign-in view shows: nothing when the database is ready, else the first problem with its fix. </summary>
+    public static string? Problem(DatabaseReport report) => report.Ready ? null : report.Findings.FirstOrDefault(f => !f.Passed)?.Message;
 
 """;
 
@@ -305,13 +467,54 @@ public static class DatabaseCheck
 
 """;
 
+    private const string PostgresExplain = """
+        if (error is Npgsql.PostgresException pg)
+        {
+            switch (pg.SqlState)
+            {
+                case "28P01" or "28000":
+                    return new DatabaseFinding(false, "§LOGIN", $"PostgreSQL at {target.Server} refused the login of {target.Account}: {pg.MessageText}. Check the user name in the connection string, the password in the "
+                        + $"environment variable PGPASSWORD, and that pg_hba.conf lets this computer in.{SettingNote}");
+                case "3D000":
+                    return new DatabaseFinding(false, "§MISSING", $"There is no database {target.Database} on {target.Server}. Create it and restore the backup (pg_restore), or name the right database.{SettingNote}");
+                case "42P01" or "42883" or "3F000":
+                    return new DatabaseFinding(false, "§SCHEMA", $"The database {target.Database} lacks something the app uses: {pg.MessageText}. Restore the database from a backup of the one the app was generated from, or run its schema and routine scripts.");
+            }
+        }
+        if (error is Npgsql.NpgsqlException)
+            return new DatabaseFinding(false, "§UNREACHABLE", $"PostgreSQL could not be reached at {target.Server}: {error.Message} Check that its service (postgresql-x64 and the version, in services.msc) runs, "
+                + $"that it listens on the port of the connection string (5432 unless changed), and that pg_hba.conf lets this computer in.{ElsewhereNote(target)}{SettingNote}");
+
+""";
+
+    private const string MySqlExplain = """
+        if (error is MySqlConnector.MySqlException my)
+        {
+            switch (my.Number)
+            {
+                case 1045:
+                    return new DatabaseFinding(false, "§LOGIN", $"MySQL at {target.Server} refused the login of {target.Account}. Check the user name in the connection string, the password in the environment variable MYSQL_PWD, "
+                        + $"and that the account may connect from this computer.{SettingNote}");
+                case 1044 or 1049:
+                    return new DatabaseFinding(false, "§MISSING", $"The database {target.Database} cannot be opened on {target.Server}: it is not there, or {target.Account} may not use it. Create it and restore the backup, "
+                        + $"or GRANT the account its rights.{SettingNote}");
+                case 1146 or 1305:
+                    return new DatabaseFinding(false, "§SCHEMA", $"The database {target.Database} lacks something the app uses: {my.Message} Restore the database from a backup of the one the app was generated from, or run its schema and routine scripts.");
+                case 1042 or 2002 or 2003 or 2005 or 2013 or 0:
+                    return new DatabaseFinding(false, "§UNREACHABLE", $"MySQL could not be reached at {target.Server}: {my.Message} Check that its service (MySQL80 in services.msc) runs and listens on the port of the "
+                        + $"connection string (3306 unless changed).{ElsewhereNote(target)}{SettingNote}");
+            }
+        }
+
+""";
+
     private const string SignInPeople = """
         try
         {
             var (people, _) = await SignInData.CountAsync(context, cancellationToken);
             findings.Add(people > 0
                 ? new DatabaseFinding(true, null, $"{people} {(people == 1 ? "person has" : "people have")} a password and can sign in.")
-                : new DatabaseFinding(false, "§NOPEOPLE", "Nobody can sign in yet: no person in the user table has a password. Open the sign-in page to make the first administrator, or set a person's password with: dotnet run -- set-password <user name> (the password in the environment variable NEW_PASSWORD)."));
+                : new DatabaseFinding(false, "§NOPEOPLE", "Nobody can sign in yet: no person in the user table has a password. §NOPEOPLETEXT"));
         }
         catch (DbException error)
         {
@@ -326,7 +529,7 @@ public static class DatabaseCheck
             var (people, tenants) = await SignInData.CountAsync(context, cancellationToken);
             findings.Add(people > 0
                 ? new DatabaseFinding(true, null, $"{people} {(people == 1 ? "person has" : "people have")} a password and can sign in.")
-                : new DatabaseFinding(false, "§NOPEOPLE", "Nobody can sign in yet: no person in the user table has a password. Open the sign-in page to make the first administrator (a first tenant is made with them when the tenant table is empty), or set a person's password with: dotnet run -- set-password <user name> (the password in the environment variable NEW_PASSWORD)."));
+                : new DatabaseFinding(false, "§NOPEOPLE", "Nobody can sign in yet: no person in the user table has a password; a first tenant is made with the first administrator when the tenant table is empty. §NOPEOPLETEXT"));
             if (people > 0)
                 findings.Add(tenants > 0
                     ? new DatabaseFinding(true, null, $"{tenants} active {(tenants == 1 ? "tenant" : "tenants")}.")

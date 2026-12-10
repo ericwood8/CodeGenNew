@@ -22,7 +22,7 @@
     // ==========================================================================================
 
     // ==========================================================================================
-    // Generates: Repositories/DesktopSignIn.cs, <ViewsFolder>/LoginView.xaml and <ViewsFolder>/LoginView.xaml.cs   (the paths are written by the template)
+    // Generates: Repositories/DatabaseCheck.cs, Repositories/DesktopSignIn.cs, <ViewsFolder>/LoginView.xaml and <ViewsFolder>/LoginView.xaml.cs   (the paths are written by the template)
     // Desktop sign-in against the user table with the API's password hash. A check in the client only: the API is where rules are enforced.
     // Full notes: Docs/TemplateNotes/WinUI3_Auth_v1.md
     // ==========================================================================================
@@ -34,6 +34,8 @@
         bool tenants = TenantPlan.HasDesktopTenants(Project) && TenantPlan.TenantTableOf(Database, Project) is not null
             && (TenantPlan.MembershipOf(Database, Project) is not null || TableShapes.For(plan.Table, Project).Tenant is not null);
 #>
+@@@FILE Repositories/DatabaseCheck.cs@@@
+<#= CodeGenNew.Core.Api.DatabaseCheckWriter.DesktopText(repositoryNamespace, contextType, Project.DatabaseDialect, Project.TenantTable is not null && TenantPlan.TenantTableOf(Database, Project) is not null, CodeGenNew.Core.Api.DatabaseCheckWriter.SignInDataText(Database, Project, contextType)) #>
 @@@FILE Repositories/DesktopSignIn.cs@@@
 <#= DesktopSignInCode.Session(Database, Project, contextType, usings, repositoryNamespace) #>@@@FILE <#= viewsFolder #>/LoginView.xaml@@@
 <#= DesktopSignInCode.LoginXaml(viewNamespace, TenantPlan.HasDesktopSwitcher(Project) && tenants, DesktopSignInCode.OffersFirstPerson(Database, Project)) #>

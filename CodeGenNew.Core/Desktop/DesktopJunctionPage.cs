@@ -100,7 +100,6 @@ public static class DesktopJunctionPage
 {{usingLines}}using System.Collections.ObjectModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using CodeGenNew.Core.Junction;
 
 namespace {{viewNamespace}};
 

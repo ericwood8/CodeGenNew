@@ -17,12 +17,12 @@
     string user = Project.DatabaseUser ?? "";
     string connection = dialect switch
     {
-        SqlDialect.PostgreSql => $"Host={Project.DatabaseServer};Port=5432;Database={Project.DatabaseName};Username={user}",
-        SqlDialect.MySql => $"Server={Project.DatabaseServer};Port=3306;Database={Project.DatabaseName};User ID={user}",
+        SqlDialect.PostgreSql => $"Host={CodeGenNew.Core.Api.DatabaseCheckWriter.PortableServer(Project.DatabaseServer)};Port=5432;Database={Project.DatabaseName};Username={user}",
+        SqlDialect.MySql => $"Server={CodeGenNew.Core.Api.DatabaseCheckWriter.PortableServer(Project.DatabaseServer)};Port=3306;Database={Project.DatabaseName};User ID={user}",
         SqlDialect.Sqlite => $"Data Source={Project.DatabaseName}",
         _ => user.Length > 0
-            ? $"Server={Project.DatabaseServer};Database={Project.DatabaseName};User Id={user};TrustServerCertificate=True;"
-            : $"Server={Project.DatabaseServer};Database={Project.DatabaseName};Trusted_Connection=True;TrustServerCertificate=True;"
+            ? $"Server={CodeGenNew.Core.Api.DatabaseCheckWriter.PortableServer(Project.DatabaseServer)};Database={Project.DatabaseName};User Id={user};TrustServerCertificate=True;"
+            : $"Server={CodeGenNew.Core.Api.DatabaseCheckWriter.PortableServer(Project.DatabaseServer)};Database={Project.DatabaseName};Trusted_Connection=True;TrustServerCertificate=True;"
     };
 #>
 @@@FILE <#= appNamespace #>.csproj@@@

@@ -23,3 +23,7 @@ A project made before needs `--replace` of the Support, Shell and Auth groups. T
 ## The first administrator
 
 While the user table has no rows the sign-in turns into "Create the first administrator": a Confirm password box shows, the tenant drop-down hides and the button reads "Create and sign in". The page asks `GET /api/auth/first-person` when it opens (`{ "open": true }` while the table is empty; false when the API cannot say), refuses a password under 8 characters or two different ones before any call, then posts `{ userName, password }` to `POST /api/auth/first-person` and signs the person in as usual. A 409 says someone was added first and shows the plain sign-in. Whoever reaches an empty system first claims it. See `API_UserDirectory_v1.md` for the routes.
+
+## Why nobody can sign in
+
+The sign-in page reads the database check of the API (`GET /api/health/database`, `DatabaseCheckWriter` in Core) when it opens and after a sign-in fails, and shows why nobody can sign in: the database cannot be opened, the login is refused, the tables are missing, nobody has a password, no tenant is active, or the API does not answer. The sentences with the fix come from the API in Development; otherwise the page points at the API window.

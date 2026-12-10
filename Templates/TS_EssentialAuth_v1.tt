@@ -44,7 +44,10 @@
 " : "";
     string loginHtml = Project.AdaptAngularHtml(@"<div class=""login-container"">
   <h1>" + title + @"</h1>
-" + hint + @"  <form (ngSubmit)=""signIn()"" #loginForm=""ngForm"">
+" + hint + @"  <div class=""error"" role=""alert"" *ngIf=""showSetup"">
+    <p *ngFor=""let line of setupLines"">{{ line }}</p>
+  </div>
+  <form (ngSubmit)=""signIn()"" #loginForm=""ngForm"">
     <div class=""form-group"">
       <label for=""userName"">User name</label>
       <input id=""userName"" name=""userName"" type=""text"" [(ngModel)]=""userName"" autocomplete=""username"" required autofocus>
@@ -90,12 +93,14 @@ export interface TenantChoice {
   current: boolean;
 }
 <# } #>
+
+<#= CodeGenNew.Core.Api.DatabaseCheckWriter.TsProblem(tenants) #>
 @@@FILE src/app/<#= servicesFolder #>/auth.service.ts@@@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, catchError, map, of, tap } from 'rxjs';
-import { AuthUser, LoginResponse<#= tenants ? ", SignInTenant" : "" #> } from '../<#= modelsFolder #>/auth';
+import { AuthUser, DatabaseState, LoginResponse<#= tenants ? ", SignInTenant" : "" #> } from '../<#= modelsFolder #>/auth';
 
 const storageKey = '<#= storageKey #>';
 
@@ -155,6 +160,13 @@ export class AuthService {
 <# } #>
       tap((response) => this.keep(response))
     );
+  }
+
+  /** The database check of the API (<#= CodeGenNew.Core.Api.DatabaseCheckWriter.Route #>); 'no-api' when the API is not there to answer (the dev server answers 5xx for it), null when the answer is not a check (an older API). */
+  databaseState(): Observable<DatabaseState | 'no-api' | null> {
+    return this.http.get<DatabaseState>('<#= CodeGenNew.Core.Api.DatabaseCheckWriter.Route.TrimStart('/') #>').pipe(
+      map((body) => (typeof body?.ready === 'boolean' ? body : null)),
+      catchError((error: { status?: number }) => of((error?.status ?? 0) >= 500 ? ('no-api' as const) : null)));
   }
 
 <# if (people) { #>
@@ -225,19 +237,17 @@ export const authGuard: CanActivateFn = () => {
   return auth.isLoggedIn() ? true : inject(Router).createUrlTree(['/login']);
 };
 @@@FILE src/app/<#= componentsFolder #>/login/login.component.ts@@@
-import { ChangeDetectionStrategy, Component, <# if (tenants || people) { #>OnInit, <# } #>inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 <# if (people) { #>
 import { switchMap } from 'rxjs';
 <# } #>
 <# if (!controlFlow) { #>
-import { <#= tenants ? "NgFor, " : "" #>NgIf } from '@angular/common';
+import { NgFor, NgIf } from '@angular/common';
 <# } #>
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../<#= servicesFolder #>/auth.service';
-<# if (tenants) { #>
-import { SignInTenant } from '../../<#= modelsFolder #>/auth';
-<# } #>
+import { databaseProblem<#= tenants ? ", SignInTenant" : "" #> } from '../../<#= modelsFolder #>/auth';
 
 @Component({
   selector: 'app-login',
@@ -245,11 +255,11 @@ import { SignInTenant } from '../../<#= modelsFolder #>/auth';
   standalone: true,
 <# } #>
   changeDetection: ChangeDetectionStrategy.<#= Project.AngularEagerStrategy #>, // plain properties change inside subscribe callbacks
-  imports: [FormsModule<#= controlFlow ? "" : (tenants ? ", NgFor, NgIf" : ", NgIf") #>],
+  imports: [FormsModule<#= controlFlow ? "" : ", NgFor, NgIf" #>],
   templateUrl: './login.component.html',
   styleUrl: './login.component.css'
 })
-export class LoginComponent<# if (tenants || people) { #> implements OnInit<# } #> {
+export class LoginComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
@@ -261,13 +271,15 @@ export class LoginComponent<# if (tenants || people) { #> implements OnInit<# } 
 <# } #>
   message = '';
   busy = false;
+  setupProblem: string | null = null;   // why nobody can sign in here: the database check of the API
+  setupLines: string[] = [];
 <# if (people) { #>
   first = false;   // nobody is in the user table yet: this page creates the first administrator
   confirm = '';
 <# } #>
-<# if (tenants || people) { #>
 
   ngOnInit(): void {
+    this.readSetup();
 <# if (tenants) { #>
     this.auth.signInTenants().subscribe((list) => { this.tenantChoices = list; });
 <# } #>
@@ -275,7 +287,19 @@ export class LoginComponent<# if (tenants || people) { #> implements OnInit<# } 
     this.auth.firstPersonOpen().subscribe((open) => { this.first = open; });
 <# } #>
   }
-<# } #>
+
+  /** Reads the database check: when the page opens and after a sign-in fails, so the page says why instead of only "not right". */
+  readSetup(): void {
+    this.auth.databaseState().subscribe((state) => {
+      this.setupProblem = state === 'no-api' ? 'no-api' : state?.problem ?? null;
+      this.setupLines = databaseProblem(state);
+    });
+  }
+
+  /** The setup problem is shown, except "nobody has a password" while the page offers the first administrator. */
+  get showSetup(): boolean {
+    return this.setupLines.length > 0<# if (people) { #> && !(this.first && this.setupProblem === '<#= CodeGenNew.Core.Api.DatabaseCheckWriter.NoPeople #>')<# } #>;
+  }
 
   signIn(): void {
     this.message = '';
@@ -320,6 +344,7 @@ export class LoginComponent<# if (tenants || people) { #> implements OnInit<# } 
         else if (error.status === <#= HttpStatus.Forbidden #>) { this.message = '<#= TenantWords.SignInRefused #>'; }
 <# } #>
         else { this.message = 'Could not sign in right now.'; }
+        this.readSetup();
       }
     });
   }
@@ -559,7 +584,24 @@ describe('LoginComponent', () => {
 <# } #>
   });
 
-  afterEach(() => http.verify());
+  // the page reads the database check when it opens and after a sign-in fails: a ready database, unless a test answers it itself
+  const databaseRoute = '<#= CodeGenNew.Core.Api.DatabaseCheckWriter.Route.TrimStart('/') #>';
+  afterEach(() => {
+    http.match(databaseRoute).forEach((request) => request.flush({ ready: true, problem: null, findings: [] }));
+    http.verify();
+  });
+
+  it('says why nobody can sign in when the database check of the API finds a problem', () => {
+    http.expectOne(databaseRoute).flush({ ready: false, problem: '<#= CodeGenNew.Core.Api.DatabaseCheckWriter.Unreachable #>', findings: [{ passed: false, message: 'SQL Server could not be reached at OTHERBOX.' }] });
+    fixture.detectChanges();
+    expect(component.setupLines).toEqual(['<#= CodeGenNew.Core.Api.DatabaseCheckWriter.ScreenTexts[0].Text #>', 'SQL Server could not be reached at OTHERBOX.']);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('SQL Server could not be reached at OTHERBOX.');
+  });
+
+  it('says the API cannot be reached when the dev server answers for it with an error', () => {
+    http.expectOne(databaseRoute).flush(null, { status: <#= HttpStatus.BadGateway #>, statusText: 'Bad Gateway' });
+    expect(component.setupLines).toEqual(['<#= CodeGenNew.Core.Api.DatabaseCheckWriter.NoApiText #>']);
+  });
 
   const submit = (status: number<# if (tenants) { #>, tenant: number | null = null<# } #>) => {
     component.userName = 'pat';

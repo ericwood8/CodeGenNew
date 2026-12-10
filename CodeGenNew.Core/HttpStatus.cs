@@ -15,6 +15,7 @@ public static class HttpStatus
     public const int UnprocessableEntity = 422;
     public const int TooManyRequests = 429;
     public const int InternalServerError = 500;
+    public const int BadGateway = 502;
 
     /// <summary> The ASP.NET Core name of a status (<c>StatusCodes.Status409Conflict</c>), for generated C# that should read as words. </summary>
     public static string AspNetName(int status) => status switch
@@ -31,6 +32,7 @@ public static class HttpStatus
         UnprocessableEntity => "StatusCodes.Status422UnprocessableEntity",
         TooManyRequests => "StatusCodes.Status429TooManyRequests",
         InternalServerError => "StatusCodes.Status500InternalServerError",
+        BadGateway => "StatusCodes.Status502BadGateway",
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, "No ASP.NET name is listed for this status.")
     };
 }

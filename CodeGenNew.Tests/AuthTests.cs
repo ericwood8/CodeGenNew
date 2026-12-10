@@ -51,7 +51,7 @@ public class AuthTests
         Expect.Contains(service, "return this.http.post<LoginResponse>('api/auth/login', { userName, password })");
         Expect.Contains(service, "sessionStorage.setItem(storageKey");
         Expect.Contains(service, "this.router.navigate(['/login']);");
-        Expect.Contains(service, "import { AuthUser, LoginResponse } from '../models/auth';");
+        Expect.Contains(service, "import { AuthUser, DatabaseState, LoginResponse } from '../models/auth';");
 
         string interceptor = files["auth.interceptor.ts"];
         Expect.Contains(interceptor, "request.url.startsWith('api/')");
@@ -71,7 +71,7 @@ public class AuthTests
         Expect.Contains(old["login.component.html"], "@if (message) {");
 
         var plain = await Run("TS_EssentialAuth_v1.tt");
-        Expect.Contains(plain["login.component.ts"], "import { NgIf } from '@angular/common';");
+        Expect.Contains(plain["login.component.ts"], "import { NgFor, NgIf } from '@angular/common';");
         Expect.Contains(plain["login.component.html"], "*ngIf=\"message\"");
     }
 

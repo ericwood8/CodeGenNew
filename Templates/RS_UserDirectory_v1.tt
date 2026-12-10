@@ -168,6 +168,8 @@
     Line("        }");
     Line("    }");
     Line("}");
+    Line();
+    sb.Append(CodeGenNew.Core.Rust.RustDatabaseCheck.CountFunction(Database, Project));
     string people = RustPeopleWriter.File(Database, Project);   // src/people.rs: the first person, a new password and the members of a tenant over HTTP
     if (people.Length > 0)
     {

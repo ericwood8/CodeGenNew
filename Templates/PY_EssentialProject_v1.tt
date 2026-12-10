@@ -121,6 +121,8 @@ python -m venv .venv
 uvicorn app.main:app <#= portFlag #> <#= Project.ApiPort #>
 ```
 
+When the API cannot use its database, its window says why and how to fix it when it starts, and `python -m app.health` prints the same check (the server, the login, the database, the tables, and whether anyone can sign in).
+
 The interactive documentation is at `/docs`. The routes are the ones the other stacks of the project serve (`/api/<table>s`, `/search`, `/{id}`, `/{id}/clone`), so the React, Angular and Blazor front ends call it unchanged.
 <#
     if (Project.ApiAuth)

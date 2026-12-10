@@ -4,13 +4,13 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // Generates: app/__init__.py, app/db.py, app/support.py and app/main.py   (no table, no database: an essentials group; the output folder is the Python API's own folder)
+    // Generates: app/__init__.py, app/db.py, app/support.py, app/health.py and app/main.py   (no table, no database: an essentials group; the output folder is the Python API's own folder)
     // The files every generated Python API needs, written once and kept: edit them freely. The database password is read from the environment, never written.
     // ==========================================================================================
     var dialect = Project.DatabaseDialect;
     bool mariaDb = Project.MariaDbSetting == true;
     string user = Project.DatabaseUser ?? "";
-    string server = Project.DatabaseServer ?? "localhost";
+    string server = CodeGenNew.Core.Api.DatabaseCheckWriter.PortableServer(Project.DatabaseServer);   // localhost in place of the computer the project was generated on
     string portFlag = new string((char)45, 2) + "port";   // a template line may not hold two hyphens in a row (see TemplateDashTests)
     string Str(string text) => PythonNames.Str(text);
     var stacks = Project.Stacks.Where(s => s.EqualsIgnoreCase("React") || s.EqualsIgnoreCase("Angular") || s.EqualsIgnoreCase("Blazor")).ToList();
@@ -373,6 +373,8 @@ def matches_pattern(value: str, pattern: str) -> bool:
 
     return re.fullmatch(pattern, value.strip()) is not None
 <# } #>
+@@@FILE app/health.py@@@
+<#= CodeGenNew.Core.Python.PythonDatabaseCheck.File(dialect, auth && Project.UserTable is not null, auth && Project.UserTable is not null && Project.TenantTable is not null) #>
 @@@FILE app/main.py@@@
 """The API: every table's router, the error forms and CORS for the front ends' dev servers. Run it with: uvicorn app.main:app <#= portFlag #> <#= Project.ApiPort #>"""
 <# if (schedule) { #>
@@ -384,7 +386,7 @@ import os
 from fastapi import <#= auth ? "Depends, " : "" #>FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app import routes
+from app import health, routes
 <#
     if (auth)
     {
@@ -432,6 +434,8 @@ async def lifespan(_app: FastAPI):
 <# } #>
 app = FastAPI(title=<#= Str(Project.ProjectTitle + " API") #><#= schedule ? ", lifespan=lifespan" : "" #>)
 register_error_handlers(app)
+health.log_at_start()   # app/health.py: why the database cannot serve the API, in the log; python -m app.health prints it
+app.include_router(health.router)   # GET <#= CodeGenNew.Core.Api.DatabaseCheckWriter.Route #>, open: the sign-in pages read it before anyone can sign in
 
 # The front ends' dev servers call this API from another origin; CORS_ORIGINS (comma separated) names the origins of a deployment.
 origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()] or [<#= origins #>]

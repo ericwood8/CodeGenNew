@@ -174,7 +174,7 @@ public class PermissionTablesTests
 
         var pyUsers = await Repo.Cache.RunAsync(Repo.Template("PY_UserDirectory_v1.tt"), database, project);
         Expect.Contains(pyUsers.GeneratedText!, "or_(roles.c[\"TenantId\"] == tenant_id, roles.c[\"TenantId\"].is_(None))");
-        Expect.Contains(pyUsers.GeneratedText!, "from sqlalchemy import column, or_, select, table, update");
+        Expect.Contains(pyUsers.GeneratedText!, "from sqlalchemy import column, func, or_, select, table, update");
 
         var rsUsers = await Repo.Cache.RunAsync(Repo.Template("RS_UserDirectory_v1.tt"), database, project);
         Expect.Contains(rsUsers.GeneratedText!, "(r.[TenantId] = @p2 OR r.[TenantId] IS NULL)");

@@ -29,3 +29,7 @@ With `ReadRoles`, `TableReadRoles`, `WriteRoles` or `TableWriteRoles` the screen
 The dashboard page and the strips of the tables leave out the widgets of tables the role may not read (`DashboardRoles`), as the API leaves them out of the dashboard it sends. The approvals page is open to every signed-in person, as the menu of the other stacks is; what a person may decide there is the approver rule of `RowApprovals`, and the page lists only the signed-in tenant's requests.
 
 Limits: the person is not kept between runs (no token on disk); the checks of the people's screen (who sees the administrator flag, who sets a password) are in the app, the database is not protected from another client.
+
+## Why nobody can sign in
+
+The app opens the database itself, so `Repositories/DatabaseCheck.cs` (`DatabaseCheckWriter.DesktopText` in Core, the same check as the API) runs when the sign-in view opens and after a sign-in fails: a settings file that is not valid JSON, a server it cannot reach, a refused login, a missing database or table, nobody with a password, no active tenant. The first problem and its fix show in a warning bar above the form.
