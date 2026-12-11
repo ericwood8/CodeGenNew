@@ -36,10 +36,12 @@ The generated React, Angular and Blazor apps are built for the current and the p
 | [.NET 11 SDK](https://dotnet.microsoft.com/) (version 11 is required; the generated Uno project pins its `global.json` to an 11.0 SDK) | all projects, and the generated projects | Target framework (`net11.0`), and required at run time to compile templates. |
 | [Windows App SDK 2.7.0](https://github.com/microsoft/WindowsAppSDK) (WinUI 3) | `CodeGenNew.App` only | GUI framework, unpackaged (no MSIX); its native runtime is bundled. .NET itself is framework-dependent — see specs.md. |
 | [CommunityToolkit.Mvvm](https://www.nuget.org/packages/CommunityToolkit.Mvvm) 8.4.2 (WinUI 3) | `CodeGenNew.App` only | MVVM helpers (`[ObservableProperty]`, `[RelayCommand]`), classic backing-field style — see ARCHITECTURE.md. |
-| [Microsoft.Data.SqlClient](https://www.nuget.org/packages/Microsoft.Data.SqlClient), [Npgsql](https://www.nuget.org/packages/Npgsql), [MySqlConnector](https://www.nuget.org/packages/MySqlConnector) | `Connections`, `SchemaIntrospection` | The ADO.NET providers for SQL Server, PostgreSQL and MySQL. |
-| [Mono.TextTemplating](https://github.com/mono/t4) | `CodeGenNew.TemplateEngine` | In-process T4 engine that runs outside Visual Studio (EF Core uses it for `dotnet ef dbcontext scaffold`). |
-| [MSTest](https://www.nuget.org/packages/MSTest) 4 | `CodeGenNew.Tests` only | Test framework. |
-| A reachable SQL Server, PostgreSQL or MySQL | runtime | Read-only access is all the tool ever needs. Not bundled. |
+| [Microsoft.Data.SqlClient](https://www.nuget.org/packages/Microsoft.Data.SqlClient) 7.1.1, [Npgsql](https://www.nuget.org/packages/Npgsql) 11.0.0, [MySqlConnector](https://www.nuget.org/packages/MySqlConnector) 2.6.2, [Microsoft.Data.Sqlite](https://www.nuget.org/packages/Microsoft.Data.Sqlite) 11.0.0 | `Connections`, `SchemaIntrospection` | The ADO.NET providers for SQL Server, PostgreSQL, MySQL and SQLite. |
+| [System.Security.Cryptography.Pkcs](https://www.nuget.org/packages/System.Security.Cryptography.Pkcs) 11.0.0 | `Connections`, `SchemaIntrospection` | Not called directly; referenced alongside the database providers above. |
+| [Mono.TextTemplating](https://github.com/mono/t4) 3.0.0 | `CodeGenNew.TemplateEngine` | In-process T4 engine that runs outside Visual Studio (EF Core uses it for `dotnet ef dbcontext scaffold`). |
+| [MSTest](https://www.nuget.org/packages/MSTest) 4.5.3 | `CodeGenNew.Tests` only | Test framework. |
+| [Microsoft.OpenApi.Readers](https://www.nuget.org/packages/Microsoft.OpenApi.Readers) 1.6.31 | `CodeGenNew.Tests` only | Parses and validates the OpenAPI documents the `API_OpenApi` template generates. |
+| A reachable SQL Server, PostgreSQL or MySQL server, or a SQLite file | runtime | Read-only access is all the tool ever needs. Not bundled. |
 
 CLI argument parsing is hand-rolled rather than pulling in a library, given the small number of flags (see ARCHITECTURE.md).
 
