@@ -58,8 +58,8 @@ public static class ApiSupport
         if ((int)response.StatusCode is <#= HttpStatus.BadRequest #> or <#= HttpStatus.Conflict #> && await RateRefusalAsync(response) is { } sentence)
             throw new ApiException((int)response.StatusCode, sentence, true);
 <# } #>
-        if ((int)response.StatusCode == <#= HttpStatus.Conflict #> && await ProblemDetailAsync(response) is { } refusal)
-            throw new ApiException((int)response.StatusCode, refusal, true);   // a rule or a duplicate: the API's own sentence
+        if ((int)response.StatusCode is <#= HttpStatus.BadRequest #> or <#= HttpStatus.Forbidden #> or <#= HttpStatus.Conflict #> && await ProblemDetailAsync(response) is { } refusal)
+            throw new ApiException((int)response.StatusCode, refusal, true);   // a duplicate, a related row that does not exist, no tenant: the API's own sentence
         throw new ApiException((int)response.StatusCode, message);
     }
 

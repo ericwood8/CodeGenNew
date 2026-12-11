@@ -125,9 +125,17 @@ public static class DesktopFormXaml
             }
             else
             {
-                L(I + $"<ComboBox Header=\"{label}\"{required} ItemsSource=\"{{x:Bind ViewModel.{WinUI3Names.OptionsProperty(p)}}}\"");
-                L(I + "          SelectedValuePath=\"Id\" DisplayMemberPath=\"Text\"");
-                L(I + $"          SelectedValue=\"{{x:Bind ViewModel.{prop}, Mode=TwoWay}}\"{(formColumn.IsKeyLookupField ? " IsEnabled=\"{x:Bind ViewModel.IsNewRow}\"" : "")} />");
+                bool listHelp = RequiredListHelp.Applies(form, column);   // an empty list says so under the drop-down
+                string J = listHelp ? I + "    " : I;
+                if (listHelp) L(I + "<StackPanel Spacing=\"2\">");
+                L(J + $"<ComboBox Header=\"{label}\"{required} ItemsSource=\"{{x:Bind ViewModel.{WinUI3Names.OptionsProperty(p)}}}\"");
+                L(J + "          SelectedValuePath=\"Id\" DisplayMemberPath=\"Text\"");
+                L(J + $"          SelectedValue=\"{{x:Bind ViewModel.{prop}, Mode=TwoWay}}\"{(formColumn.IsKeyLookupField ? " IsEnabled=\"{x:Bind ViewModel.IsNewRow}\"" : "")} />");
+                if (listHelp)
+                {
+                    L(J + $"<TextBlock Text=\"{RequiredListHelp.DesktopEmptyText(p.Table, project)}\" TextWrapping=\"Wrap\" Foreground=\"{{ThemeResource SystemFillColorCriticalBrush}}\" Visibility=\"{{x:Bind ViewModel.{RequiredListHelp.DesktopEmptyProperty(WinUI3Names.OptionsProperty(p))}, Mode=OneWay}}\" />");
+                    L(I + "</StackPanel>");
+                }
             }
         }
         else if (formColumn.IsChoicesField && column.Choices!.Count <= ProjectSettings.MaxRadioChoices && project.IsRadioButtons(table.TableName, column.Name))

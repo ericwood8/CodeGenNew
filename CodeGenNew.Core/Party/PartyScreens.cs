@@ -26,15 +26,20 @@ public static class PartyScreens
     public static bool SaysTaken(TableModel table, ProjectSettings project) => PartyPlan.IsIdentifierTable(table.TableName, project)
         || project.EditableChildren.Any(entry => PartyPlan.SavedWith(table, entry[(entry.IndexOf('.') + 1)..].Trim(), project));
 
-    /// <summary> The function of a React page that reads the API's own words from a refused save. </summary>
+    /// <summary> The function of a React page that reads the API's own words from a refused save: the detail of the problem answer, else the messages of its fields. </summary>
     public static IReadOnlyList<string> ReactProblemDetail() =>
     [
-        "// the detail of a problem-details answer (a 409 for an identifier another row holds), or nothing when the error is not one",
+        "// the API's own sentence of a refused save (a related row that does not exist, a duplicate, no tenant), or nothing when the answer has none",
         "const problemDetail = (error: unknown): string | undefined => {",
         "  if (!(error instanceof ApiError)) return undefined;",
         "  try {",
-        "    const body = JSON.parse(error.message) as { detail?: unknown };",
-        "    return typeof body.detail === 'string' ? body.detail : undefined;",
+        "    const body = JSON.parse(error.message) as { detail?: unknown; errors?: unknown };",
+        "    if (typeof body.detail === 'string' && body.detail.trim()) return body.detail;",
+        "    if (body.errors && typeof body.errors === 'object') {",
+        "      const messages = Object.values(body.errors as Record<string, unknown>).flat().filter((m): m is string => typeof m === 'string' && m.trim() !== '');",
+        "      if (messages.length > 0) return messages.join(' ');",
+        "    }",
+        "    return undefined;",
         "  } catch {",
         "    return undefined;",
         "  }",

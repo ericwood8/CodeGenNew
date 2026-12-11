@@ -1614,7 +1614,7 @@ public class TemplateRenderingTests
 
         string ts = GeneratedFiles.Split(await Render("TS_Component_v1.tt", table)).Single(f => f.RelativePath.EndsWith(".component.ts") && !f.RelativePath.EndsWith(".spec.ts")).Content;
 
-        Expect.Contains(ts, "started: new Date().toISOString().substring(0, 10)");
+        Expect.Contains(ts, "started: new Date().toLocaleDateString('en-CA')");
         Expect.Contains(ts, "isOpen: true");
         Expect.Contains(ts, "count: 0");
     }
@@ -1879,7 +1879,7 @@ public class TemplateRenderingTests
         string tsx = GeneratedFiles.Split(await Render("TSX_Page_v1.tt", table))
             .Single(f => f.RelativePath.EndsWith("Page.tsx")).Content;
 
-        Expect.Contains(tsx, "started: new Date().toISOString().substring(0, 10)");
+        Expect.Contains(tsx, "started: new Date().toLocaleDateString('en-CA')");
         Expect.Contains(tsx, "isOpen: true");
         Expect.Contains(tsx, "count: 0");
     }

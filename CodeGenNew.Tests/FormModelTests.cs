@@ -325,7 +325,7 @@ public class FormModelTests
         var form = FormModel.For(table, Project());
         CollectionAssert.AreEqual(new[]
         {
-            "nickname: ''", "name: ''", "passwordHash: ''", "regionId: 0", "styleId: 0", "balance: 0", "createDate: new Date().toISOString().substring(0, 10)"
+            "nickname: ''", "name: ''", "passwordHash: ''", "regionId: 0", "styleId: 0", "balance: 0", "createDate: new Date().toLocaleDateString('en-CA')"
         }, form.NewRowTypeScript.ToArray());
 
         var country = Sample.Table("Country", [Sample.Column("Alpha3Code", SqlDbType.Char, primaryKey: true, characters: 3, ordinal: 1), Text("Name", 2)]);

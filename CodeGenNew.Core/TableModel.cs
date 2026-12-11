@@ -112,7 +112,10 @@ public class TableModel
     public bool HasKeyedSearchApi(ProjectSettings project) => HasKeyedCrudApi(project) && NeedsSearch(project);
 
     /// <summary> A log table (a queue, inbound, ledger or archive table is one too) is a read-only list read a page at a time, so it has a search endpoint even when its few columns look like a lookup table. </summary>
-    private bool NeedsSearch(ProjectSettings project) => !LookupShape.LooksLikeLookup || project.Screens.Contains(TableName, StringComparer.OrdinalIgnoreCase) || LogTablePlan.IsListed(TableName, project);
+    private bool NeedsSearch(ProjectSettings project) => NeedsOwnSearch(project) || RequiredParentScreens.Adds(TableName, project);
+
+    /// <summary> The same rule without the tables <see cref="RequiredParentScreens"/> adds, which it starts from. </summary>
+    internal bool NeedsOwnSearch(ProjectSettings project) => !LookupShape.LooksLikeLookup || project.Screens.Contains(TableName, StringComparer.OrdinalIgnoreCase) || LogTablePlan.IsListed(TableName, project);
 
     public PrimaryKeyShape PrimaryKeyShape =>
         PrimaryKeyColumns.Count == 0 ? PrimaryKeyShape.None :

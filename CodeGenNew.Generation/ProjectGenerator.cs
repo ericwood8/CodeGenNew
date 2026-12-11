@@ -26,6 +26,8 @@ public sealed class GenerateOptions
     public bool Essentials { get; init; }
     /// <summary> The essentials groups to write; null = every group that is ticked by default. </summary>
     public IReadOnlyList<string>? EssentialsGroups { get; init; }
+    /// <summary> Groups written besides the ones ticked by default, when <see cref="EssentialsGroups"/> is null (Generate All's Docker check box adds <c>Docker</c>). </summary>
+    public IReadOnlyList<string> AlsoEssentialsGroups { get; init; } = [];
     public bool ReplaceEssentials { get; init; }
     /// <summary> Carry the line diff of every file that exists with other content (a dry run then shows what regenerating would change). </summary>
     public bool WithDiff { get; init; }
@@ -95,6 +97,7 @@ public static class ProjectGenerator
         RatePlan.Remember(database, project);
         progress?.Invoke($"Read {database.Tables.Count} tables of [{options.Schema}].");
         var keptTables = LeaveOutTables(database, project, report);
+        RequiredParentScreens.Remember(database, project);
 
         if (options.Stacks.Contains("Rust", StringComparer.OrdinalIgnoreCase) && database.Dialect == SqlDialect.SqlServer)
         {
@@ -216,7 +219,7 @@ public static class ProjectGenerator
             if (options.EssentialsGroups is { Count: > 0 } named)
                 groups = groups.Where(g => named.Contains(g.Name, StringComparer.OrdinalIgnoreCase)).ToList();
             else
-                groups = groups.Where(g => EssentialsCatalog.IsOnFor(g, project)).ToList();
+                groups = groups.Where(g => EssentialsCatalog.IsOnFor(g, project) || options.AlsoEssentialsGroups.Contains(g.Name, StringComparer.OrdinalIgnoreCase)).ToList();
             progress?.Invoke("Essentials...");
             report.Essentials = await EssentialsCatalog.GenerateAsync(groups, project, options.OutputDirectory, options.ReplaceEssentials, options.DryRun, options.WithDiff, cancellationToken, cache);
         }

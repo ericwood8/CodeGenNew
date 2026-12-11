@@ -664,9 +664,14 @@
                 var p = form.ParentOf(c)!;
                 string blank = c.IsNullable ? "<option value=\"\">None</option>" : c.CSharpBase() == "string" ? "<option value=\"\">Select</option>" : $"<option value=\"@(default({c.CSharpBase()}))\">Select</option>";
                 string keyLocked = formColumn.IsKeyLookupField ? " disabled=\"@(!isNew)\"" : "";   // the key of a saved row is not changed
+                bool listHelp = !Ahead(p) && RequiredListHelp.Applies(form, c);
+                bool listAdd = listHelp && RequiredListHelp.HasScreen(p.Table, Project);
                 input = Ahead(p)
                     ? $"<TypeAhead TValue=\"{Cs(p)}\" Id=\"{id}\" Label=\"{label}\" Required=\"{(c.IsNullable ? "false" : "true")}\"{(formColumn.IsKeyLookupField ? " Disabled=\"@(!isNew)\"" : "")} Name=\"@Name{p.BaseName}({bind})\" Find=\"@Find{p.BaseName}\" OnPick=\"@Pick{Prop(c)}\" />"
-                    : $"<InputSelect id=\"{id}\" @bind-Value=\"{bind}\"{keyLocked}>{blank}@foreach (var parent in {BlazorNames.LookupField(p)}) {{ <option value=\"@parent.{BlazorNames.KeyProperty(p)}\">@parent.{BlazorNames.DisplayProperty(p)}</option> }}</InputSelect>";
+                    : $"<InputSelect id=\"{id}\" @bind-Value=\"{bind}\"{keyLocked}{(listAdd ? $" @onfocus=\"Reread{p.BaseName}Async\"" : "")}>{blank}@foreach (var parent in {BlazorNames.LookupField(p)}) {{ <option value=\"@parent.{BlazorNames.KeyProperty(p)}\">@parent.{BlazorNames.DisplayProperty(p)}</option> }}</InputSelect>";
+                if (listHelp)   // an empty list says so; the parent's screen opens in a new tab and the list is read again on coming back
+                    input += $"<small>@if ({BlazorNames.LookupField(p)}.Count == 0) {{ <span role=\"status\">{RequiredListHelp.EmptyText(p.Table, Project)} </span> }}"
+                        + (listAdd ? $"<a href=\"{RequiredListHelp.WebRoute(p.Table)}\" target=\"_blank\" rel=\"opener\">{RequiredListHelp.AddNewText}</a>" : "") + "</small>";
             }
             else if (formColumn.IsChoicesField)
             {
@@ -950,7 +955,11 @@
             L(nameActive ? "    private Task ShapeChangedAsync() => LoadAsync();" : "    private Task ShapeChangedAsync() => LoadAsync(pageNumber);");
         }
         foreach (var p in parents)
+        {
             L($"    private List<{BlazorNames.ItemType(p)}> {BlazorNames.LookupField(p)} = [];");
+            if (!Ahead(p) && RequiredListHelp.RereadsList(form, p.Table, Project))   // the list again, after a row was added on the parent's screen in another tab
+                L($"    private async Task Reread{p.BaseName}Async() {{ try {{ {BlazorNames.LookupField(p)} = await {BlazorNames.LookupField(p)}Client.{BlazorNames.LoadCall(p)}(); }} catch (Exception ex) when (ex is ApiException or HttpRequestException) {{ }} }}");
+        }
         foreach (var ch in children)
         {
             L($"    private List<{ch.Type}> {ch.Var}Rows = [];");
@@ -1441,8 +1450,10 @@
             L("    private static string Money(double? value, int digits) => value is null ? \"\" : Money((decimal)value.Value, digits);");
         }
         L();
-        var adds = Model.Columns.Where(c => !c.IsPrimaryKey && !c.IsNullable && !c.IsComputed && !c.IsIdentity)
-            .Select(c => c.IsBooleanColumn && c.DatabaseDefaultSql is not null && c.DatabaseDefaultSql.Trim('(', ')', ' ') == "1" ? $"{c.CSharpName()} = true"
+        var adds = Model.Columns.Where(c => !c.IsPrimaryKey && !c.IsComputed && !c.IsIdentity && (!c.IsNullable || DatePartDefault.Of(Model, c) is not null || ColumnDefault.Of(c, Model.Dialect) is not null))
+            .Select(c => DatePartDefault.Of(Model, c) is { } part ? $"{c.CSharpName()} = {DatePartDefault.CSharp(part, c)}"
+                : ColumnDefault.Of(c, Model.Dialect) is { } declared ? $"{c.CSharpName()} = {declared.CSharp(c)}"   // the database's own default
+                : c.IsBooleanColumn && c.DatabaseDefaultSql is not null && c.DatabaseDefaultSql.Trim('(', ')', ' ') == "1" ? $"{c.CSharpName()} = true"
                 : IsDate(c) ? $"{c.CSharpName()} = DateTime.Today" : null)
             .Where(s => s is not null).ToList();
         string addNew = adds.Count == 0 ? "new §T()" : $"new §T {{ {string.Join(", ", adds)} }}";
@@ -1621,6 +1632,11 @@
             L($"        if (CanSetPassword && newPassword.Length > 0 && newPassword.Length < {UserScreenPlan.MinimumPasswordLength})");
             L("        {");
             L($"            message = \"{UserScreenWords.TooShort(UserScreenPlan.MinimumPasswordLength)}\";");
+            L("            return;");
+            L("        }");
+            L($"        if (CanSetPassword && newPassword.Length > 0 && string.IsNullOrWhiteSpace(row.{userScreen.User.UserName.CSharpName()}))");
+            L("        {");
+            L($"            message = \"{userScreen.NeedsUserNameText}\";");
             L("            return;");
             L("        }");
             L("        if (CanSetPassword && newPassword.Length == 0 && isNew)");

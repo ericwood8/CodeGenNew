@@ -398,6 +398,15 @@ public partial class <#= table #>DetailViewModel : ViewModelBase
 #>
     public ObservableCollection<<#= WinUI3Names.LookupOptionClass(table, "Detail", p.KeyCs) #>> <#= WinUI3Names.OptionsProperty(p) #> { get; } = [];
 <#
+            if (RequiredListHelp.TellsEmpty(form, p.Table))
+            {
+#>
+    [ObservableProperty]
+    private bool _<#= TemplateHelpers.LowerFirst(RequiredListHelp.DesktopEmptyProperty(WinUI3Names.OptionsProperty(p))) #>; // no row to pick: the form says so under the drop-down
+<#
+            }
+#>
+<#
         }
         if (aheadParents.Count > 0)
         {
@@ -495,7 +504,7 @@ public partial class <#= table #>DetailViewModel : ViewModelBase
             Write(DesktopFormCode.LoadLines(form, c));
 #>
 <#= contentShape is not null ? "            RefreshContentButtons();\n" : "" #><#= defaultRowShape is not null ? DefaultRowScreens.ConstructorLine : "" #><#= assetDialog is not null ? AssetDialogCode.ConstructorLine : "" #>        }
-    }
+<#= DesktopFormCode.NewRowLines(form, shown) #>    }
 
     // A table with no foreign-key lookups has nothing to load here - a plain, non-async Task.CompletedTask
     // avoids CS1998 ("this async method lacks 'await' operators"), found live: this method's body was always
@@ -558,6 +567,14 @@ public partial class <#= table #>DetailViewModel : ViewModelBase
 #>
         foreach (var row in await _context.Set<<#= p.Table #>>().AsNoTracking().OrderBy(r => r.<#= p.DisplayName #>).ToListAsync())
             <#= WinUI3Names.OptionsProperty(p) #>.Add(new <#= WinUI3Names.LookupOptionClass(table, "Detail", p.KeyCs) #> { Id = row.<#= p.KeyName #>, Text = row.<#= p.DisplayName #>?.ToString() ?? "" });
+<#
+            if (RequiredListHelp.TellsEmpty(form, p.Table))
+            {
+#>
+        <#= RequiredListHelp.DesktopEmptyProperty(WinUI3Names.OptionsProperty(p)) #> = <#= WinUI3Names.OptionsProperty(p) #>.Count == <#= lookupColumnsForThisParent.Any(c => !form.IsRequired(c)) ? 1 : 0 #>;
+<#
+            }
+#>
 <#
             if (lookupColumnsForThisParent.Count > 0)
             {

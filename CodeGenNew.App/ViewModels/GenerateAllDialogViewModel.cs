@@ -66,7 +66,11 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
         foreach (string name in ProjectSettings.ListProjects(projectsDirectory))
             Projects.Add(name);
         foreach (string stack in ProjectPlan.KnownStacks)
-            Stacks.Add(new StackRowViewModel(stack, false));
+        {
+            var row = new StackRowViewModel(stack, false);
+            row.PropertyChanged += (_, _) => NoteNewFolders();
+            Stacks.Add(row);
+        }
         foreach (var option in StrategyRules.UiOptions())
             UiChoices.Add(new ChoiceRow(option.Label, (int)option.Value));
         DatabaseText = database switch { SqlDialect.PostgreSql => "PostgreSQL", SqlDialect.MySql => "MySQL", SqlDialect.Sqlite => "SQLite", _ => "SQL Server" };
@@ -147,6 +151,47 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
 
     [ObservableProperty]
     private bool _essentials;
+
+    /// <summary> Also the Docker files of a React or Angular front end (its nginx image), which the essentials leave out unless asked. </summary>
+    [ObservableProperty]
+    private bool _docker;
+
+    /// <summary> Why "Also the essentials" was ticked for the person: the stacks whose folder holds no project yet. Empty otherwise. </summary>
+    [ObservableProperty]
+    private string _essentialsNote = "";
+
+    public bool HasEssentialsNote => EssentialsNote.Length > 0;
+
+    partial void OnEssentialsNoteChanged(string value) => OnPropertyChanged(nameof(HasEssentialsNote));
+
+    /// <summary> The ticked stacks whose folder has no project yet. A new project from choices has none anywhere. </summary>
+    private List<string> StacksWithoutProject(ProjectSettings project, IEnumerable<string> stacks) =>
+        string.IsNullOrWhiteSpace(OutputDirectory) ? [] : ProjectFolders.WithoutProject(OutputDirectory, project, stacks);
+
+    private static string NewFolderNote(IReadOnlyList<string> stacks) =>
+        $"{string.Join(", ", stacks)} has no project in this folder yet, so the essentials are written too: Program.cs, package.json and the other files no table writes. Without them nothing builds.";
+
+    /// <summary> Ticks "Also the essentials" when a ticked stack of the saved project has no project in the output folder yet, and says why. </summary>
+    private void NoteNewFolders()
+    {
+        if (IsNewProject || SelectedProject.Length == 0)
+        {
+            EssentialsNote = "";
+            return;
+        }
+        try
+        {
+            var project = ProjectSettings.LoadNamed(_projectsDirectory, SelectedProject);
+            var missing = StacksWithoutProject(project, Stacks.Where(s => s.IsChecked).Select(s => s.Stack));
+            EssentialsNote = missing.Count > 0 ? NewFolderNote(missing) : "";
+            if (missing.Count > 0)
+                Essentials = true;
+        }
+        catch (Exception)
+        {
+            EssentialsNote = "";   // a project that cannot be read is reported when Generate runs
+        }
+    }
 
     [ObservableProperty]
     private bool _dryRun = true;
@@ -276,7 +321,11 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
     partial void OnSelectedAccessChanged(ChoiceRow? value) => RefreshChoices();
     partial void OnSelectedStyleChanged(ChoiceRow? value) => RefreshChoices();
     partial void OnSelectedLanguageChanged(ChoiceRow? value) => RefreshChoices();
-    partial void OnOutputDirectoryChanged(string value) => RefreshState();
+    partial void OnOutputDirectoryChanged(string value)
+    {
+        RefreshState();
+        NoteNewFolders();
+    }
     partial void OnNeedsProjectNameChanged(bool value) => RefreshState();
     partial void OnNewProjectNameChanged(string value) => RefreshState();
     partial void OnIsRunningChanged(bool value) => RefreshState();
@@ -297,6 +346,7 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
             var project = ProjectSettings.LoadNamed(_projectsDirectory, value);
             foreach (var row in Stacks)
                 row.IsChecked = project.Stacks.Contains(row.Stack, StringComparer.OrdinalIgnoreCase);
+            NoteNewFolders();
         }
         catch (Exception)
         {
@@ -410,6 +460,14 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
             }
         }
 
+        // the tables' files alone do not build: a stack with no project yet gets its essentials even when the box was not ticked
+        var withoutProject = StacksWithoutProject(project, stacks);
+        bool essentials = Essentials || Docker || withoutProject.Count > 0;   // Docker is an essentials group: only missing files are written
+        if (withoutProject.Count > 0 && !Essentials)
+            Results.Add(new ResultRow(NewFolderNote(withoutProject)));
+        if (DryRun)
+            Results.Add(new ResultRow("Dry run: nothing is written. Untick Dry run and press Generate to write the files."));
+
         SelectedTab = 1;
         IsRunning = true;
         try
@@ -418,7 +476,7 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
             var options = new GenerateOptions
             {
                 Project = project, Stacks = stacks, OutputDirectory = OutputDirectory, DatabaseName = _databaseName, Schema = _schema,
-                DryRun = DryRun, Essentials = Essentials, DeleteStale = DeleteStale, WithDiff = true, Force = OverwriteEdited, ReportTableShapes = true
+                DryRun = DryRun, Essentials = essentials, AlsoEssentialsGroups = Docker ? ["Docker"] : [], DeleteStale = DeleteStale, WithDiff = true, Force = OverwriteEdited, ReportTableShapes = true
             };
             var report = await Task.Run(() => ProjectGenerator.RunAsync(provider, _templatesDirectory, options, message => _dispatcher.TryEnqueue(() => Progress = message)));
 

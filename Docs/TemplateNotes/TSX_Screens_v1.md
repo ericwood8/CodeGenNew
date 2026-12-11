@@ -14,6 +14,7 @@ button, the layout and the rest of App.tsx stay hand-written.
   - route: ScreenNames.Route, the same text TSX_DetailMasterPage uses to link a child row to its screen, so a link and a menu entry cannot disagree;
   - page: <Base>DetailMasterPage for a master-detail table, <Base>Page for any other (TSX_DetailMasterPage / TSX_Page file names).
 The tables are Database.ScreenTables(Project, "React"): a table with a uniqueidentifier or text key is listed because React reads KeyType (KeyType.StackHandlesEveryKey).
+A table that a required foreign key of a screen points at is listed after the others even when Screens leaves it out (RequiredParentScreens), so a required drop-down can always be filled; RequiredParentScreens=false turns that off.
 A master-detail screen whose child table has no screen is named in a comment at the top of the file: its child-row link would open nothing.
 ```
 

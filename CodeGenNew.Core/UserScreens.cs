@@ -21,6 +21,9 @@ public static class UserScreenWords
     public const string FirstPersonTaken = "Someone has already been added. Sign in with that person.";
 
     public static string TooShort(int minimum) => $"The password needs at least {minimum} characters.";
+
+    /// <summary> A password without the user name it belongs to could never be used to sign in, and the API refuses to set it. </summary>
+    public static string NeedsUserName(string label) => $"Fill in {label} before setting a password: it is the name the person signs in with.";
 }
 
 /// <summary> What a screen of the project's user table (<c>UserTable</c>) does beyond an ordinary table screen: the password hash is never shown, a "Set password" box writes a new one, and the administrator flag is
@@ -97,10 +100,18 @@ public sealed record UserScreenPlan(UserTableShape User)
 
 """;
 
+    /// <summary> The sentence for a password typed while the user name is empty. </summary>
+    public string NeedsUserNameText => UserScreenWords.NeedsUserName(Labels.Column(User.UserName.Name));
+
     /// <summary> The lines of <c>SaveAsync</c> that refuse a password that is too short, or missing for a new person (the Uno app sends the password to the API after the row is saved). </summary>
-    public static string PasswordCheckLines() => $$"""
+    public string PasswordCheckLines() => $$"""
         if (MaySetPassword)
         {
+            if (NewPassword.Length > 0 && string.IsNullOrWhiteSpace(entity.{{User.UserName.CSharpName()}}))
+            {
+                ErrorMessage = "{{NeedsUserNameText}}";
+                return false;
+            }
             if (NewPassword.Length > 0 && NewPassword.Length < {{MinimumPasswordLength}})
             {
                 ErrorMessage = "{{UserScreenWords.TooShort(MinimumPasswordLength)}}";
@@ -127,6 +138,11 @@ public sealed record UserScreenPlan(UserTableShape User)
         {
             if (!string.IsNullOrEmpty(NewPassword))
             {
+                if (string.IsNullOrWhiteSpace(entity.{{User.UserName.CSharpName()}}))
+                {
+                    ErrorMessage = "{{NeedsUserNameText}}";
+                    return false;
+                }
                 if (NewPassword.Length < DesktopSignIn.MinimumPasswordLength)
                 {
                     ErrorMessage = DesktopSignIn.PasswordTooShort;

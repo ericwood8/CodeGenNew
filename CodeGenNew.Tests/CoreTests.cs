@@ -97,7 +97,7 @@ public class DisplayColumnSelectorTests
     };
 
     [TestMethod]
-    public void Columns_matching_the_display_rule_are_chosen_in_table_order()
+    public void Columns_matching_the_display_rule_are_chosen_best_first()
     {
         var columns = new List<ColumnModel>
         {
@@ -108,7 +108,7 @@ public class DisplayColumnSelectorTests
 
         var chosen = columns.SelectDisplayColumns([]);
 
-        CollectionAssert.AreEqual(new[] { "Description", "Name" }, chosen.Select(c => c.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { "Name", "Description" }, chosen.Select(c => c.Name).ToArray());
     }
 
     [TestMethod]

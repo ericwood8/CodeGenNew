@@ -50,7 +50,7 @@ public sealed class FormModel
         // the date and the name of a flag stamp (FlagStamps) are written by the server: the form shows them as text on the Audit tab
         _flagStamps = FlagStamps.Columns(table, project).Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         Pages = FormPages.For(Columns, Columns.Where(IsFlagStamp).ToList());
-        GridColumns = Core.GridColumns.For(Columns, project.MaxGridColumns);
+        GridColumns = Core.GridColumns.For(Columns, project.MaxGridColumns, table.DisplayColumns.FirstOrDefault());
         SortableColumns = GridColumns.Where(SearchSort.IsSortable).ToList();
         SearchKeys = _project.ListSearchProtocol ? [] : table.SearchKeyColumns
             .Select(c => (Column: c, Parent: ParentOf(c)))
@@ -183,18 +183,23 @@ public sealed class FormModel
     public IReadOnlyList<ColumnModel> DateColumns { get; }
 
     /// <summary> What a new row starts with, as members of a TypeScript object literal (<c>name: ''</c>, <c>quantity: 0</c>): a typed key empty, and every required column a starting value (a flag its database
-    /// default, a date today, a number 0, anything else empty). Both web stacks write the same row. </summary>
+    /// default, a date today, a number 0, anything else empty), a month, year or quarter column today's (<see cref="DatePartDefault"/>), and a column with a plain database default that default (<see cref="ColumnDefault"/>), required or not. Both web stacks write the same row. </summary>
     public IReadOnlyList<string> NewRowTypeScript { get; }
+
+    /// <summary> Today as yyyy-MM-dd in the browser's own time zone. <c>toISOString</c> gives the UTC day, which is tomorrow during the evening west of Greenwich. </summary>
+    public const string TodayTypeScript = "new Date().toLocaleDateString('en-CA')";
 
     private static List<string> NewRowMembers(TableModel table, bool textKey, ColumnModel? keyColumn, KeyType? keyType)
     {
         var members = new List<string>();
         if (textKey)
             members.Add($"{JsonNames.Camel(keyColumn!.Name)}: {keyType!.TypeScriptEmpty}");
-        foreach (var c in table.Columns.Where(c => !c.IsPrimaryKey && !c.IsNullable && !c.IsComputed && !c.IsIdentity))
+        foreach (var c in table.Columns.Where(c => !c.IsPrimaryKey && !c.IsComputed && !c.IsIdentity && (!c.IsNullable || DatePartDefault.Of(table, c) is not null || ColumnDefault.Of(c, table.Dialect) is not null)))
         {
-            string value = c.IsBooleanColumn ? (c.DatabaseDefaultSql is not null && c.DatabaseDefaultSql.Trim('(', ')', ' ') == "1" ? "true" : "false")
-                : TemplateHelpers.IsDate(c) ? "new Date().toISOString().substring(0, 10)"
+            string value = DatePartDefault.Of(table, c) is { } part ? DatePartDefault.TypeScript(part)
+                : ColumnDefault.Of(c, table.Dialect) is { } declared ? declared.TypeScript
+                : c.IsBooleanColumn ? (c.DatabaseDefaultSql is not null && c.DatabaseDefaultSql.Trim('(', ')', ' ') == "1" ? "true" : "false")
+                : TemplateHelpers.IsDate(c) ? TodayTypeScript
                 : TemplateHelpers.IsNumber(c) ? "0"
                 : "''";
             members.Add($"{JsonNames.Camel(c.Name)}: {value}");

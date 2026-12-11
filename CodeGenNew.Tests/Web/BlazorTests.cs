@@ -132,7 +132,8 @@ public class BlazorTests
             Expect.Contains(page, "@inject CustomerClient Client");
             Expect.Contains(page, "@inject RegionClient lookupRegionClient");
             Expect.Contains(page, "Search by Acct. #");
-            Expect.Contains(page, "<InputSelect id=\"customerRegionId\" @bind-Value=\"row.RegionId\">");
+            Expect.Contains(page, "<InputSelect id=\"customerRegionId\" @bind-Value=\"row.RegionId\" @onfocus=\"RereadRegionAsync\">");
+            Expect.Contains(page, "<a href=\"/region\" target=\"_blank\" rel=\"opener\">Add new</a>");
             Expect.Contains(page, "<InputText id=\"customerAccountNumber\" @bind-Value=\"row.AccountNumber\" maxlength=\"20\" required />");
             Expect.Contains(page, "<InputCheckbox id=\"customerIsTaxable\" @bind-Value=\"row.IsTaxable\" />");
             Expect.Contains(page, "<InputDate id=\"customerAddedOn\" @bind-Value=\"row.AddedOn\" required />");

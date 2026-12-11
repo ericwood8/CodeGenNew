@@ -476,10 +476,20 @@
                 }
                 else
                 {
-                    H($"                <select id=\"{id}\" name=\"{id}\" [(ngModel)]=\"{model}\"{keyLocked}{req}>");
+                    bool listHelp = RequiredListHelp.Applies(form, c);   // an empty list says so; the parent's screen opens in a new tab and the list is read again on coming back
+                    bool listAdd = listHelp && RequiredListHelp.HasScreen(p.Table, Project);
+                    string reread = listAdd ? $" (focus)=\"{RequiredListHelp.AngularRereadMethod(p.List)}()\"" : "";
+                    H($"                <select id=\"{id}\" name=\"{id}\" [(ngModel)]=\"{model}\"{keyLocked}{req}{reread}>");
                     if (c.IsNullable) H("                    <option [ngValue]=\"null\"></option>");
                     H($"                    <option *ngFor=\"let p of {p.List}\" [ngValue]=\"p.{p.KeyJson}\">{{{{p.{p.DisplayJson}}}}}</option>");
                     H("                </select>");
+                    if (listHelp)
+                    {
+                        H("                <small>");
+                        H($"                    <span role=\"status\" *ngIf=\"{p.List}.length === 0\">{RequiredListHelp.EmptyText(p.Table, Project)} </span>");
+                        if (listAdd) H($"                    <a href=\"{RequiredListHelp.WebRoute(p.Table)}\" target=\"_blank\" rel=\"opener\">{RequiredListHelp.AddNewText}</a>");
+                        H("                </small>");
+                    }
                 }
             }
             else if (formColumn.IsChoicesField)
@@ -1021,7 +1031,11 @@
         }
         if (!nameActive && pageSize != 20) T($"  override pageSize = {pageSize};");
         foreach (var p in parents.Where(p => !Ahead(p)))
+        {
             T($"  {p.List}: {p.ItemType}[] = [];");
+            if (RequiredListHelp.RereadsList(form, p.Table, Project))
+                T($"  {RequiredListHelp.AngularRereadMethod(p.List)}(): void {{ this.{(p.IsSelf ? "service" : AngularNames.ServiceField(p.Table))}.{p.LoadMethod}().subscribe((data) => {{ this.{p.List} = data; }}); }} // the list again, after a row was added on the parent's screen in another tab");
+        }
         if (form.Guards.Count > 0)
             T("  guards: Record<string, boolean> = {}; // which guarded columns the signed-in person may change (GET guards)");
         foreach (var p in parents.Where(p => !p.IsSelf))
@@ -1236,6 +1250,10 @@
             T($"      this.notifier.error('{UserScreenWords.TooShort(UserScreenPlan.MinimumPasswordLength)}');");
             T("      return;");
             T("    }");
+            T($"    if (this.canSetPassword && this.newPassword && !String(row.{JsonNames.Camel(userScreen.User.UserName.Name)} ?? '').trim()) {{");
+            T($"      this.notifier.error('{userScreen.NeedsUserNameText}');");
+            T("      return;");
+            T("    }");
             T("    if (this.canSetPassword && !this.newPassword && isNew) {");
             T($"      this.notifier.error('{UserScreenWords.NewPersonNeedsPassword}');");
             T("      return;");
@@ -1264,7 +1282,7 @@
             {
                 if (child.EditLookupOf(c) is not null) defaults.Add($"{JsonNames.Camel(c.Name)}: null");
                 else if (c.IsBooleanColumn) defaults.Add($"{JsonNames.Camel(c.Name)}: {(c.DatabaseDefaultSql is not null && c.DatabaseDefaultSql.Trim('(', ')', ' ') == "1" ? "true" : "false")}");
-                else if (IsDate(c)) defaults.Add($"{JsonNames.Camel(c.Name)}: new Date().toISOString().substring(0, 10)");
+                else if (IsDate(c)) defaults.Add($"{JsonNames.Camel(c.Name)}: {FormModel.TodayTypeScript}");
                 else if (IsNumber(c)) defaults.Add($"{JsonNames.Camel(c.Name)}: 0");
                 else defaults.Add($"{JsonNames.Camel(c.Name)}: ''");
             }

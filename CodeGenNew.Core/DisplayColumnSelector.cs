@@ -5,7 +5,7 @@ namespace CodeGenNew.Core;
 public static class DisplayColumnSelector
 {
     /// <summary> Columns whose name matches SpecialLogicColumns.config's DisplayColumn rule (ColumnModel.DisplayRank
-    /// set), in table order. Primary-key and foreign-key columns are never display columns: they ARE the IDs a Lookup
+    /// set), best first: in the rule's pattern order (a name before a number or a code, so a customer's drop-down shows CustomerName, not AccountNumber), then in table order. Primary-key and foreign-key columns are never display columns: they ARE the IDs a Lookup
     /// returns anyway, and a key column that happens to match a pattern (RegionCode against "*Code") must not hide
     /// the real description next to it. If nothing matches, falls back to the first ordinary, short, required string column (never a
     /// long note or an optional column: those are often empty, so a drop-down built on them shows blank rows); if there is none, returns empty. </summary>
@@ -15,7 +15,7 @@ public static class DisplayColumnSelector
         bool IsKey(ColumnModel c) =>
             c.IsPrimaryKey || foreignKeyColumns.Contains(c.Name, StringComparer.OrdinalIgnoreCase);
 
-        var chosen = columns.Where(c => c.IsDisplayColumn && !IsKey(c)).ToList();
+        var chosen = columns.Where(c => c.IsDisplayColumn && !IsKey(c)).OrderBy(c => c.DisplayRank).ThenBy(c => c.OrdinalPosition).ToList();
         if (chosen.Count > 0)
             return chosen;
 

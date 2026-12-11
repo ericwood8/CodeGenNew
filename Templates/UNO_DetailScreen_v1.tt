@@ -369,6 +369,15 @@ public partial class <#= table #>DetailViewModel : ViewModelBase
 #>
     public ObservableCollection<<#= WinUI3Names.LookupOptionClass(table, "Detail", p.KeyCs) #>> <#= WinUI3Names.OptionsProperty(p) #> { get; } = [];
 <#
+            if (RequiredListHelp.TellsEmpty(form, p.Table))
+            {
+#>
+    [ObservableProperty]
+    private bool _<#= TemplateHelpers.LowerFirst(RequiredListHelp.DesktopEmptyProperty(WinUI3Names.OptionsProperty(p))) #>; // no row to pick: the form says so under the drop-down
+<#
+            }
+#>
+<#
         }
         if (aheadParents.Count > 0)
         {
@@ -459,7 +468,7 @@ public partial class <#= table #>DetailViewModel : ViewModelBase
             Write(DesktopFormCode.LoadLines(form, c));
 #>
 <#= contentShape is not null ? "            RefreshContentButtons();\n" : "" #><#= defaultRowShape is not null ? DefaultRowScreens.ConstructorLine : "" #><#= assetDialog is not null ? AssetDialogCode.ConstructorLine : "" #>        }
-    }
+<#= DesktopFormCode.NewRowLines(form, shown) #>    }
 
     // A table with no foreign-key lookups and no guarded column has nothing to load here: a plain Task.CompletedTask avoids CS1998 (an async method with no await).
 <#
@@ -521,6 +530,14 @@ public partial class <#= table #>DetailViewModel : ViewModelBase
         foreach (var row in (await _api.<#= UnoNames.ClientProperty(p.Table) #>.<#= BlazorNames.LoadCall(p) #>()).OrderBy(r => r.<#= BlazorNames.DisplayProperty(p) #>))
             <#= WinUI3Names.OptionsProperty(p) #>.Add(new <#= WinUI3Names.LookupOptionClass(table, "Detail", p.KeyCs) #> { Id = row.<#= BlazorNames.KeyProperty(p) #>, Text = row.<#= BlazorNames.DisplayProperty(p) #>?.ToString() ?? "" });
 <#
+            if (RequiredListHelp.TellsEmpty(form, p.Table))
+            {
+#>
+        <#= RequiredListHelp.DesktopEmptyProperty(WinUI3Names.OptionsProperty(p)) #> = <#= WinUI3Names.OptionsProperty(p) #>.Count == <#= lookupColumnsForThisParent.Any(c => !form.IsRequired(c)) ? 1 : 0 #>;
+<#
+            }
+#>
+<#
             if (lookupColumnsForThisParent.Count > 0)
             {
 #>
@@ -565,7 +582,7 @@ public partial class <#= table #>DetailViewModel : ViewModelBase
             Write(userScreen?.IsAdminOnly(c) == true ? (form.FeatureOf(c) is { } adminSaveFlag ? FeatureScreenCode.AdminOnlySaveLines(saveLines, adminSaveFlag) : UserScreenPlan.AdminOnlySaveLines(saveLines)) : form.FeatureOf(c) is { } saveFlag ? FeatureScreenCode.SaveLines(saveLines, saveFlag) : saveLines);
         }
         if (userScreen is not null)
-            Write(UserScreenPlan.PasswordCheckLines());
+            Write(userScreen.PasswordCheckLines());
 #>
 
 <#

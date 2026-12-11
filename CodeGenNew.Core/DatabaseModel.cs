@@ -86,9 +86,13 @@ public class DatabaseModel
             return (KeyType.StackHandlesEveryKey(stacks) ? AspNetSearchApiTables(project) : SearchApiTables(project))
                 .OrderBy(t => t.TableName, StringComparer.OrdinalIgnoreCase).ToList();
 
-        return project.Screens
+        var listed = project.Screens
             .Select(name => EntityTablesByName.GetValueOrDefault(name))
             .OfType<TableModel>().ToList();
+        bool everyKey = KeyType.StackHandlesEveryKey(stacks);
+        return listed.Concat(RequiredParentScreens.Names(this, project)
+            .Select(name => EntityTablesByName.GetValueOrDefault(name))
+            .OfType<TableModel>().Where(t => everyKey ? t.HasCrudApi(project) || t.HasKeyedCrudApi(project) : t.HasCrudApi(project))).ToList();
     }
 
     /// <summary> The tables whose CRUD API takes an input type and answers a transfer class (<see cref="DtoShape.Uses"/>): the tables CS_Dto, CS_DtoInput and CS_Mapper run for in the plan. </summary>

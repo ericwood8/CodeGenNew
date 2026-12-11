@@ -84,6 +84,27 @@ public static class DesktopFormCode
         return $"else if ({start} is not null && {prop}.Value.Date < {start}.Value.Date && (((DateTime?)entity.{prop})?.Date != {prop}.Value.Date || ((DateTime?)entity.{start})?.Date != {start}.Value.Date)) {{ ErrorMessage = \"{pair.Message}\"; return false; }}";
     }
 
+    /// <summary> The <c>else</c> of the constructor's <c>if (editing is not null)</c>: a new row's month, year and quarter fields start at today's (<see cref="DatePartDefault"/>), and a field whose column has a plain
+    /// database default starts at it (<see cref="ColumnDefault"/>). Empty when the form has none. </summary>
+    public static string NewRowLines(FormModel form, IEnumerable<ColumnModel> shown)
+    {
+        var lines = new List<string>();
+        foreach (var column in shown)
+        {
+            string fieldType = FieldType(form, column);
+            if (DatePartDefault.Of(form.Table, column) is { } part && !form.Field(column).IsLookupValue)
+                lines.Add($"{column.Name} = {DatePartDefault.CSharp(part, column)};");
+            else if (ColumnDefault.Of(column, form.Table.Dialect) is { } declared && fieldType != "bool" && fieldType != "bool?")
+                lines.Add($"{column.Name} = {(fieldType == "double" ? declared.Value : declared.CSharp(column, "new DateTimeOffset(DateTime.Today)"))};");
+        }
+        if (lines.Count == 0)
+            return "";
+        var o = new StringBuilder("        else\n        {\n");
+        foreach (string line in lines)
+            o.Append("            ").Append(line).Append('\n');
+        return o.Append("        }\n").ToString();
+    }
+
     /// <summary> The line that fills the view-model property from <c>editing</c>, the row being edited (twelve spaces in). A foreign key is not set here: its drop-down is filled first. Empty for it. </summary>
     public static string LoadLines(FormModel form, ColumnModel column)
     {

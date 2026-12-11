@@ -12,10 +12,11 @@ public static class GridColumns
     public const int MinColumns = 3;
 
     /// <summary> The columns a grid starts from, before <see cref="ForGrid"/>: those that are not multi-line text, and, when that leaves fewer than <see cref="MinColumns"/>, the first multi-line ones that are not long text
-    /// (in the order given) up to that many; a table with no other column shows them all. </summary>
-    public static List<ColumnModel> Choose(IReadOnlyList<ColumnModel> shown, Func<ColumnModel, bool> isMultiline)
+    /// (in the order given) up to that many; a table with no other column shows them all. <paramref name="display"/>, the column that names a row (an item's description), is kept even when it is multi-line:
+    /// a grid without it does not say which row is which. The cell shows it cut, as it does every long text. </summary>
+    public static List<ColumnModel> Choose(IReadOnlyList<ColumnModel> shown, Func<ColumnModel, bool> isMultiline, ColumnModel? display = null)
     {
-        var plain = shown.Where(c => !isMultiline(c)).ToList();
+        var plain = shown.Where(c => !isMultiline(c) || (display is not null && c.Name == display.Name && !c.IsLongTextColumn)).ToList();
         if (plain.Count == 0)
             return shown.ToList();
         int visible = plain.Count(c => !c.IsLongTextColumn);   // ForGrid drops the long ones afterwards
@@ -26,7 +27,7 @@ public static class GridColumns
     }
 
     /// <summary> The columns a generated grid shows for these form columns: <see cref="Choose"/> with the shared rule for multi-line text, then <see cref="ForGrid"/>. Every stack asks this one question. </summary>
-    public static List<ColumnModel> For(IReadOnlyList<ColumnModel> columns, int max = DefaultMaxColumns) => Choose(columns, TemplateHelpers.IsMultiline).ForGrid(max);
+    public static List<ColumnModel> For(IReadOnlyList<ColumnModel> columns, int max = DefaultMaxColumns, ColumnModel? display = null) => Choose(columns, TemplateHelpers.IsMultiline, display).ForGrid(max);
 
     /// <summary> The columns for a grid. A table whose columns are ALL long text would otherwise get an empty grid, so then (and only then) its long-text columns are used. </summary>
     public static List<ColumnModel> ForGrid(this IEnumerable<ColumnModel> columns, int max = DefaultMaxColumns)

@@ -83,7 +83,7 @@ public class EditableChildrenReactTests
         Expect.Contains(page, "await projectApi.update(project.projectId, withChildren(project));");
         Expect.Contains(page, "await projectApi.create(withChildren(project));");
         Expect.Contains(page, "r['projectId'] === parentId).map((r) => ({ ...r, dueOn: r['dueOn']?.substring(0, 10) ?? null }))");
-        Expect.Contains(page, "const addProjectTask = () => setProjectTaskRows((rows) => [...rows, { summary: '', dueOn: new Date().toISOString().substring(0, 10), hours: 0, done: false }]);");
+        Expect.Contains(page, "const addProjectTask = () => setProjectTaskRows((rows) => [...rows, { summary: '', dueOn: new Date().toLocaleDateString('en-CA'), hours: 0, done: false }]);");
         Expect.Contains(page, "const removeProjectTask = (row: any) => setProjectTaskRows((rows) => rows.filter((r) => r !== row));");
         Expect.Contains(page, "    loadProjectTask(project.projectId!);");
 

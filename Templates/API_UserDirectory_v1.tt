@@ -249,8 +249,10 @@
     }
     Line("    private static async Task<IResult> SetPasswordAsync([FromBody] PasswordChange request, ClaimsPrincipal user, [FromServices] TableUserDirectory directory, HttpContext http)");
     Line("    {");
-    Line("        if (string.IsNullOrWhiteSpace(request.UserName) || request.Password is null || request.Password.Length < UserCommands.MinimumPasswordLength)");
-    Line($"            return Results.Problem(statusCode: {HttpStatus.BadRequest}, type: \"{ProblemTypes.PasswordInvalid}\", title: $\"The password needs a user name and at least {{UserCommands.MinimumPasswordLength}} characters\");");
+    Line("        if (string.IsNullOrWhiteSpace(request.UserName))");
+    Line($"            return Results.Problem(statusCode: {HttpStatus.BadRequest}, type: \"{ProblemTypes.PasswordInvalid}\", title: \"No user name\", detail: \"The person has no user name yet: fill it in and save before setting a password.\");");
+    Line("        if (request.Password is null || request.Password.Length < UserCommands.MinimumPasswordLength)");
+    Line($"            return Results.Problem(statusCode: {HttpStatus.BadRequest}, type: \"{ProblemTypes.PasswordInvalid}\", title: \"Password too short\", detail: $\"The password needs at least {{UserCommands.MinimumPasswordLength}} characters.\");");
     Line("        bool own = string.Equals(user.FindFirstValue(AuthNames.NameClaim), request.UserName.Trim(), StringComparison.OrdinalIgnoreCase);");
     Line("        if (!own && !user.IsInRole(AuthNames.AdminRole))");
     Line($"            return Results.Problem(statusCode: {HttpStatus.Forbidden}, type: \"{ProblemTypes.PasswordNotYours}\", title: \"Not your password\", detail: \"Only an administrator sets another person's password.\");");

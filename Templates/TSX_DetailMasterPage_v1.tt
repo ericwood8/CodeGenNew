@@ -265,23 +265,10 @@
             T("type Lookup<K extends number | string = number> = { id: K; name: string; isActive?: boolean | null };");
             T();
         }
-        if (partyTaken && !nameActive)
+        if (!odata)
             foreach (string line in PartyScreens.ReactProblemDetail()) T(line);
         if (nameActive)
         {
-            if (!odata)
-            {
-                T("// the detail of a problem-details answer (a 409 for a duplicate name says which name), or nothing when the error is not one");
-                T("const problemDetail = (error: unknown): string | undefined => {");
-                T("  if (!(error instanceof ApiError)) return undefined;");
-                T("  try {");
-                T("    const body = JSON.parse(error.message) as { detail?: unknown };");
-                T("    return typeof body.detail === 'string' ? body.detail : undefined;");
-                T("  } catch {");
-                T("    return undefined;");
-                T("  }");
-                T("};");
-            }
             if (gridChildren.Count > 0)
                 T($"const gridKey = '{gridId}'; // the child grids' saved sorts are kept in the browser under this key (see components/gridSort.tsx)");
         }
@@ -587,6 +574,10 @@
             T($"      setError('{UserScreenWords.TooShort(UserScreenPlan.MinimumPasswordLength)}');");
             T("      return;");
             T("    }");
+            T($"    if (canSetPassword && newPassword && !String({variable}.{JsonNames.Camel(userScreen.User.UserName.Name)} ?? '').trim()) {{");
+            T($"      setError('{userScreen.NeedsUserNameText}');");
+            T("      return;");
+            T("    }");
             T($"    if (canSetPassword && !newPassword && !{variable}.{keyProp}) {{");
             T($"      setError('{UserScreenWords.NewPersonNeedsPassword}');");
             T("      return;");
@@ -883,7 +874,7 @@
             {
                 if (child.EditLookupOf(c) is not null) defaults.Add($"{JsonNames.Camel(c.Name)}: null");
                 else if (c.IsBooleanColumn) defaults.Add($"{JsonNames.Camel(c.Name)}: {(c.DatabaseDefaultSql is not null && c.DatabaseDefaultSql.Trim('(', ')', ' ') == "1" ? "true" : "false")}");
-                else if (IsDate(c)) defaults.Add($"{JsonNames.Camel(c.Name)}: new Date().toISOString().substring(0, 10)");
+                else if (IsDate(c)) defaults.Add($"{JsonNames.Camel(c.Name)}: {FormModel.TodayTypeScript}");
                 else if (IsNumber(c)) defaults.Add($"{JsonNames.Camel(c.Name)}: 0");
                 else defaults.Add($"{JsonNames.Camel(c.Name)}: ''");
             }
@@ -981,14 +972,13 @@
         T();
         T("  const showError = (action: string, err: unknown) => {");
         string badValues = hasName ? "'Name is bad or has special characters!'" : "'Some of the values are not acceptable!'";
-        T(CodeGenNew.Core.Units.UnitPlan.IsLine(Model.TableName, Project)
-            ? $"    if (err instanceof ApiError && err.status === {HttpStatus.BadRequest}) {{ setError({problemCall}(err) ?? {badValues}); }}"   // a unit the item does not have, a fraction: the API's own sentence
-            : $"    if (err instanceof ApiError && err.status === {HttpStatus.BadRequest}) {{ setError({badValues}); }}");
+        T($"    if (err instanceof ApiError && err.status === {HttpStatus.BadRequest}) {{ setError({problemCall}(err) ?? {badValues}); }}");   // a related row that does not exist, a unit the item does not have: the API's own sentence
         T($"    else if (err instanceof ApiError && err.status === {HttpStatus.NotFound}) {{ setError('This {form.Words} no longer exists!'); load(page); }}");
         if (planned) T($"    else if (err instanceof ApiError && err.status === {HttpStatus.PaymentRequired}) {{ setError(planDetail(err)); }}");
         // a typed key can already be taken: the API answers 409
         if (textKey) T($"    else if (err instanceof ApiError && err.status === {HttpStatus.Conflict}) {{ setError('A {form.Words} with this {Labels.Column(keyColumn.Name).ToLowerInvariant()} already exists!'); }}");
         if ((odata || nameActive || partyTaken) && !textKey) T($"    else if (err instanceof ApiError && err.status === {HttpStatus.Conflict}) {{ setError({problemCall}(err) ?? 'A row with this value already exists!'); }}");
+        T($"    else if (err instanceof ApiError && err.status === {HttpStatus.Forbidden}) {{ setError({problemCall}(err) ?? 'You are not allowed to make this change!'); }}");   // no tenant, a role that may not write: the API says which
         T("    else { setError('Problem while ' + action + '!'); }");
         T("  };");
         T();
@@ -1359,12 +1349,22 @@
                 T($"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: {numeric} }})}}");
                 if (formColumn.IsKeyLookupField) T("              disabled={!adding}");   // the key of a saved row is not changed
                 if (form.Field(c).IsRequired) T("              required");
+                bool listHelp = RequiredListHelp.Applies(form, c);   // an empty list says so; the parent's screen opens in a new tab and the list is read again on coming back
+                bool listAdd = listHelp && RequiredListHelp.HasScreen(p.Table, Project);
+                if (listAdd) T($"              onFocus={{() => {ReactNames.ApiVar(p.Table)}.{p.LoadMethod}().then({ReactNames.SetList(ReactNames.ParentList(p))}).catch(() => {{}})}}");
                 T("            >");
                 T("              <option value=\"\"></option>");
                 T($"              {{{ReactNames.ParentList(p)}.map((p) => (");
                 T($"                <option key={{p.{p.KeyJson}}} value={{p.{p.KeyJson}}}>{{p.{p.DisplayJson}}}</option>");
                 T("              ))}");
                 T("            </select>");
+                if (listHelp)
+                {
+                    T("            <small>");
+                    T($"              {{{ReactNames.ParentList(p)}.length === 0 && <span role=\"status\">{RequiredListHelp.EmptyText(p.Table, Project)} </span>}}");
+                    if (listAdd) T($"              <a href=\"{RequiredListHelp.WebRoute(p.Table)}\" target=\"_blank\" rel=\"opener\">{RequiredListHelp.AddNewText}</a>");
+                    T("            </small>");
+                }
                 }
             }
             else if (formColumn.IsChoicesField)
