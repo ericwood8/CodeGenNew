@@ -140,13 +140,8 @@ public static class CatalogViewAngular
         o.Add("      next: (found) => {");
         o.Add("        this.answer = found;");
         o.Add("        this.message = '';");
-        if (plan.Price is { } cost)
-        {
-            o.Add($"        this.prices.priceOn(String(found.product.id), '{cost.Currency}', {(plan.Cart ? "this.quantity || '1'" : "'1'")}).subscribe({{");
-            o.Add($"          next: (row) => {{ this.price = `${{row.{cost.PriceJson}}} {cost.Currency}`; }},");
-            o.Add($"          error: () => {{ this.price = '{cost.Text.Replace("'", "\'")}'; }}");
-            o.Add("        });");
-        }
+        if (plan.Price is not null)
+            o.Add("        this.showPrice();");
         o.Add("        const label = [found.product.code, found.product.title].filter(Boolean).join(' - ');");
         o.Add("        this.recentlyViewed = [{ id: key, label }, ...readViewed().filter((entry) => entry.id !== key)].slice(0, 8);");
         o.Add("        try { window.localStorage.setItem(viewedKey, JSON.stringify(this.recentlyViewed)); } catch { /* storage is not available */ }");
@@ -155,6 +150,17 @@ public static class CatalogViewAngular
         o.Add("    });");
         o.Add("  }");
         o.Add("");
+        if (plan.Price is { } cost)
+        {
+            o.Add("  showPrice(): void {");
+            o.Add("    if (!this.answer) { return; }");
+            o.Add($"    this.prices.priceOn(String(this.answer.product.id), '{cost.Currency}', {(plan.Cart ? "this.quantity || '1'" : "'1'")}).subscribe({{");
+            o.Add($"      next: (row) => {{ this.price = `${{row.{cost.PriceJson}}} {cost.Currency}`; }},");
+            o.Add($"      error: () => {{ this.price = '{cost.Text.Replace("'", "\'")}'; }}");
+            o.Add("    });");
+            o.Add("  }");
+            o.Add("");
+        }
         o.Add("  breadcrumb(): string {");
         o.Add("    return this.answer?.trail.map((step) => step.name).join(' / ') ?? '';");
         o.Add("  }");
@@ -184,6 +190,8 @@ public static class CatalogViewAngular
             o.Add("  changeQuantity(value: string | number): void {");
             o.Add("    this.quantity = String(value);");
             o.Add("    rememberQuantity(this.quantity);");
+            if (plan.Price is not null)
+                o.Add("    this.showPrice();");
             o.Add("  }");
         }
         o.Add("}");
@@ -230,6 +238,13 @@ public static class CatalogViewAngular
         o.Add($"    expect(text).toContain('{CatalogPageScreens.RecentlyViewedLabel}');");
         if (plan.QuotePath is not null)
             o.Add($"    expect(text).toContain('{QuoteRequestWords.Title}');");
+        if (plan.Price is { } follows && plan.Cart)
+        {
+            o.Add("    fixture.componentInstance.changeQuantity('5');");
+            o.Add($"    http.expectOne((r) => r.url.includes('/{Price.PriceScreens.RouteName}?') && r.url.includes('quantity=5')).flush({{ {follows.PriceJson}: 4 }});");
+            o.Add("    fixture.detectChanges();");
+            o.Add($"    expect(((fixture.nativeElement as HTMLElement).textContent ?? '')).toContain('4 {follows.Currency}');");
+        }
         o.Add("  });");
         o.Add("});");
         return string.Join("\n", o) + "\n";
