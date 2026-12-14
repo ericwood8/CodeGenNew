@@ -73,6 +73,15 @@ public class StorefrontAvailabilityTests
             Assert.Contains(CatalogAvailability.Call, text);
             Assert.DoesNotContain("§", text);
         }
+        var plan = CatalogTestPlan.For(database, on)!;
+        Assert.IsNull(plan.StockRoute, "the shop has no stock table, so no case receives stock");
+        Assert.AreEqual(CatalogAvailability.InStock, plan.StockSentence);
+        Assert.AreEqual("10 in stock", CatalogTestPlan.For(database, ProjectSettings.FromValues(new Dictionary<string, string> { ["ProjectName"] = "Shop", ["AccessMode"] = "Ef", ["FacetTables"] = "ItemAttribute", ["FacetListControls"] = "true", ["AvailabilityBadges"] = "true", ["AvailabilityShowQuantity"] = "true" }))!.StockSentence);
+        Assert.AreEqual("minimumOrderQuantity", plan.MinimumJson);
+        CollectionAssert.AreEqual(new[] { ("leadTimeDays", 5), ("minimumOrderQuantity", 1) }, plan.StockedExtras.ToArray());
+        CollectionAssert.AreEqual(new[] { ("minimumOrderQuantity", CatalogTestPlan.StockMinimum), ("leadTimeDays", 0) }, plan.ShortExtras.ToArray());
+        foreach (string text in new[] { CatalogApiTests.ClassText(database, on), PythonCatalogTests.File(database, on), RustCatalogTests.File(database, on) })
+            Assert.DoesNotContain("/receive", text);
         var off = With(false);
         Assert.IsNull(CatalogTestPlan.For(database, off)!.LeadJson);
         foreach (string text in new[] { CatalogApiTests.ClassText(database, off), PythonCatalogTests.File(database, off), RustCatalogTests.File(database, off) })

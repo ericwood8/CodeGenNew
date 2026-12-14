@@ -23,6 +23,8 @@ public static class RustCatalogTests
             text += SuggestText;
         if (plan.LeadJson is not null)
             text += LeadText;
+        if (plan.StockRoute is not null)
+            text += StockText;
         var names = new (string, string)[]
         {
             ("§NUMBERSET", numberSet),
@@ -30,6 +32,11 @@ public static class RustCatalogTests
             ("§UNIQUE", string.Join(", ", plan.UniqueJson.Select(RustNames.Str))), ("§KEYJSON", RustNames.Str(plan.KeyJson)), ("§TITLEJSON", RustNames.Str(plan.TitleJson)), ("§PRODUCTCOLUMN", RustNames.Str(plan.ProductColumnJson)),
             ("§NAMEJSON", RustNames.Str(plan.NameJson)), ("§VALUEJSON", RustNames.Str(plan.ValueJson)), ("§T_FILTER", CatalogWords.BadFilterType), ("§T_PAGE", CatalogWords.BadPageType), ("§MISSINGKEY", plan.Shape.Key.IsIntegerColumn ? "2147483646" : "zz-no-such-product"), ("§T_COMPARE", CatalogWords.BadCompareType), ("§T_SORT", CatalogWords.BadSortType),
             ("§LEADJSON", RustNames.Str(plan.LeadJson ?? "")), ("§LEAD3", CatalogAvailability.Lead(3)), ("§LEAD1", CatalogAvailability.Lead(1)), ("§CALL", CatalogAvailability.Call),
+            ("§STOCKROUTE", plan.StockRoute ?? ""), ("§INSTOCK", plan.StockSentence), ("§RECEIVED", CatalogTestPlan.StockReceived.ToString()),
+            ("§STOCKEDEXTRA", string.Join("", plan.StockedExtras.Select(e => $"            body[{RustNames.Str(e.Name)}] = json!({e.Value});\n"))),
+            ("§SHORTEXTRA", string.Join("", plan.ShortExtras.Select(e => $"            body[{RustNames.Str(e.Name)}] = json!({e.Value});\n"))),
+            ("§SHORTITEM", plan.ShortExtras.Count == 0 ? "" : ", \"short\""),
+            ("§SHORTASSERT", plan.ShortExtras.Count == 0 ? "" : "    assert_eq!(said[&format!(\"{token} short\")], \"" + CatalogAvailability.Call + "\");\n"),
         };
         return TemplateText.FillAll(text, names) + "\n";
     }
@@ -305,6 +312,32 @@ async fn narrow_says_the_lead_time_of_a_product_with_nothing_in_stock_and_asks_f
     assert_eq!(said[&format!("{token} quick")], "§LEAD1");
     assert_eq!(said[&format!("{token} none")], "§CALL");
 }
+"""";
+
+    private const string StockText = """"
+
+#[tokio::test]
+async fn narrow_says_in_stock_for_a_product_with_stock_even_when_it_has_a_lead_time() {
+    let Some(api) = Client::start().await else { return };
+    let token = token();
+    for text in ["stocked"§SHORTITEM] {
+        let mut body = json!(§PRODUCTBODY);
+        for name in UNIQUE {
+            body[*name] = json!(format!("{token}{}", SERIAL.fetch_add(1, Ordering::SeqCst)));
+        }
+        body[§TITLEJSON] = json!(format!("{token} {text}"));
+        if text == "stocked" {
+§STOCKEDEXTRA        } else {
+§SHORTEXTRA        }
+        let made = api.post(PRODUCTS, &body).await;
+        assert_eq!(made.status, StatusCode::CREATED, "{}", made.body);
+        let received = api.post("§STOCKROUTE/receive", &json!({ "item": made.json()[§KEYJSON], "quantity": §RECEIVED })).await;
+        assert_eq!(received.status, StatusCode::CREATED, "{}", received.body);
+    }
+    let found = ask(&api, "narrow", &format!("q={token}")).await.json();
+    let said: BTreeMap<String, String> = found["items"].as_array().unwrap().iter().map(|item| (item["title"].as_str().unwrap().to_string(), item["availability"].as_str().unwrap().to_string())).collect();
+    assert_eq!(said[&format!("{token} stocked")], "§INSTOCK");
+§SHORTASSERT}
 """";
 
     private const string SuggestText = """"

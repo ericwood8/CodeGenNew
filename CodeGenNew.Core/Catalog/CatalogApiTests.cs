@@ -21,6 +21,8 @@ public static class CatalogApiTests
             text += SuggestText;
         if (plan.LeadJson is not null)
             text += LeadText;
+        if (plan.StockRoute is not null)
+            text += StockText;
         text += "}\n";
         string unique = string.Join(", ", plan.UniqueJson.Select(CSharpText.Quote));
         return TemplateText.FillAll(text, [
@@ -28,6 +30,10 @@ public static class CatalogApiTests
             ("§UNIQUE", unique), ("§KEYJSON", plan.KeyJson), ("§TITLEJSON", plan.TitleJson), ("§PRODUCTCOLUMN", plan.ProductColumnJson), ("§NAMEJSON", plan.NameJson), ("§VALUEJSON", plan.ValueJson),
             ("§MISSINGKEY", plan.Shape.Key.IsIntegerColumn ? "2147483646" : "zz-no-such-product"), ("§T_COMPARE", CatalogWords.BadCompareType), ("§T_SORT", CatalogWords.BadSortType), ("§T_FILTER", CatalogWords.BadFilterType),
             ("§LEADJSON", plan.LeadJson ?? ""), ("§LEAD3", CatalogAvailability.Lead(3)), ("§LEAD1", CatalogAvailability.Lead(1)), ("§CALL", CatalogAvailability.Call),
+            ("§STOCKROUTE", plan.StockRoute ?? ""), ("§INSTOCK", plan.StockSentence), ("§RECEIVED", CatalogTestPlan.StockReceived.ToString()),
+            ("§STOCKEDSET", string.Join(" ", plan.StockedExtras.Select(e => $"body[\"{e.Name}\"] = {e.Value};"))),
+            ("§SHORTBLOCK", plan.ShortExtras.Count == 0 ? "" : "        var shortOf = await AddAsync(\"short\", body => { " + string.Join(" ", plan.ShortExtras.Select(e => $"body[\"{e.Name}\"] = {e.Value};")) + " });\n        await ReceiveAsync(shortOf, " + CatalogTestPlan.StockReceived + ");\n"),
+            ("§SHORTASSERT", plan.ShortExtras.Count == 0 ? "" : "        Assert.AreEqual(\"" + CatalogAvailability.Call + "\", said[$\"{c.Token} short\"], \"stock below the order minimum is not in stock\");\n"),
         ]);
     }
 
@@ -268,6 +274,35 @@ public class CatalogApiTests
         Assert.AreEqual("§LEAD1", said[$"{c.Token} quick"]);
         Assert.AreEqual("§CALL", said[$"{c.Token} none"]);
     }
+"""";
+
+    private const string StockText = """"
+
+    [TestMethod]
+    public async Task Narrow_says_in_stock_for_a_product_with_stock_even_when_it_has_a_lead_time()
+    {
+        ApiFixture.RequireDatabase();
+        var c = new Case();
+        int count = 0;
+        async Task<JsonElement> AddAsync(string text, Action<JsonObject> set)
+        {
+            var body = JsonNode.Parse(ProductBody)!.AsObject();
+            foreach (string name in Unique)
+                body[name] = $"{c.Token}{++count}";
+            body["§TITLEJSON"] = $"{c.Token} {text}";
+            set(body);
+            return await ReadAsync(await ApiFixture.Client.PostAsync(Products, Json(body)), HttpStatusCode.Created);
+        }
+        async Task ReceiveAsync(JsonElement made, int quantity)
+        {
+            var request = new JsonObject { ["item"] = JsonNode.Parse(made.GetProperty("§KEYJSON").GetRawText()), ["quantity"] = quantity };
+            await ReadAsync(await ApiFixture.Client.PostAsync("§STOCKROUTE/receive", Json(request)), HttpStatusCode.Created);
+        }
+        var stocked = await AddAsync("stocked", body => { §STOCKEDSET });
+        await ReceiveAsync(stocked, §RECEIVED);
+§SHORTBLOCK        var said = (await c.AskAsync("narrow")).GetProperty("items").EnumerateArray().ToDictionary(i => i.GetProperty("title").GetString()!, i => i.GetProperty("availability").GetString());
+        Assert.AreEqual("§INSTOCK", said[$"{c.Token} stocked"]);
+§SHORTASSERT    }
 """";
 
     private const string SuggestText = """"

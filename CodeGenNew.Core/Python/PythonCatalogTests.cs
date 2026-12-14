@@ -28,6 +28,8 @@ public static class PythonCatalogTests
             text += SuggestText;
         if (plan.LeadJson is not null)
             text += LeadText;
+        if (plan.StockRoute is not null)
+            text += StockText;
         var names = new (string, string)[]
         {
             ("§AUTHIMPORT\n", auth), ("§SIGNIN", signIn), ("§SIGNOUT", signOut), ("§NUMBERSET", numberSet),
@@ -35,6 +37,10 @@ public static class PythonCatalogTests
             ("§UNIQUE", "[" + string.Join(", ", plan.UniqueJson.Select(PythonNames.Str)) + "]"), ("§KEYJSON", PythonNames.Str(plan.KeyJson)), ("§TITLEJSON", PythonNames.Str(plan.TitleJson)), ("§PRODUCTCOLUMN", PythonNames.Str(plan.ProductColumnJson)),
             ("§NAMEJSON", PythonNames.Str(plan.NameJson)), ("§VALUEJSON", PythonNames.Str(plan.ValueJson)), ("§T_FILTER", CatalogWords.BadFilterType), ("§T_PAGE", CatalogWords.BadPageType), ("§MISSINGKEY", plan.Shape.Key.IsIntegerColumn ? "2147483646" : "zz-no-such-product"), ("§T_COMPARE", CatalogWords.BadCompareType), ("§T_SORT", CatalogWords.BadSortType),
             ("§LEADJSON", PythonNames.Str(plan.LeadJson ?? "")), ("§LEAD3", CatalogAvailability.Lead(3)), ("§LEAD1", CatalogAvailability.Lead(1)), ("§CALL", CatalogAvailability.Call),
+            ("§STOCKROUTE", PythonNames.Str(plan.StockRoute ?? "")), ("§INSTOCK", plan.StockSentence), ("§RECEIVED", CatalogTestPlan.StockReceived.ToString()),
+            ("§STOCKEDEXTRA", "{" + string.Join(", ", plan.StockedExtras.Select(e => $"{PythonNames.Str(e.Name)}: {e.Value}")) + "}"),
+            ("§SHORTITEM", plan.ShortExtras.Count == 0 ? "" : ", (\"short\", {" + string.Join(", ", plan.ShortExtras.Select(e => $"{PythonNames.Str(e.Name)}: {e.Value}")) + "})"),
+            ("§SHORTASSERT", plan.ShortExtras.Count == 0 ? "" : "    assert said[f\"{catalog.token} short\"] == \"" + CatalogAvailability.Call + "\", said\n"),
         };
         return TemplateText.FillAll(text, names) + "\n";
     }
@@ -239,6 +245,25 @@ def test_narrow_says_the_lead_time_of_a_product_with_nothing_in_stock_and_asks_f
     assert said[f"{catalog.token} slow"] == "§LEAD3", said
     assert said[f"{catalog.token} quick"] == "§LEAD1", said
     assert said[f"{catalog.token} none"] == "§CALL", said
+"""";
+
+    private const string StockText = """"
+
+
+def test_narrow_says_in_stock_for_a_product_with_stock_even_when_it_has_a_lead_time(catalog):
+    for count, (text, extra) in enumerate((("stocked", §STOCKEDEXTRA)§SHORTITEM)):
+        body = dict(PRODUCT)
+        for name in UNIQUE:
+            body[name] = f"{catalog.token}{count}"
+        body[§TITLEJSON] = f"{catalog.token} {text}"
+        body.update(extra)
+        made = catalog.client.post(PRODUCTS, json=body)
+        assert made.status_code == 201, made.text
+        received = catalog.client.post(§STOCKROUTE + "/receive", json={"item": made.json()[§KEYJSON], "quantity": §RECEIVED})
+        assert received.status_code == 201, received.text
+    said = {item["title"]: item["availability"] for item in catalog.ask("narrow").json()["items"]}
+    assert said[f"{catalog.token} stocked"] == "§INSTOCK", said
+§SHORTASSERT
 """";
 
     private const string SuggestText = """"
