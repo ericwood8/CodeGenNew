@@ -55,13 +55,37 @@ public sealed partial class MainWindow : Window
         return null;
     }
 
+    // WinUI allows only one ContentDialog at a time per window: a second ShowAsync (a double click, or an
+    // access key such as Alt+C pressed while a dialog is already open) throws a COMException. The toolbar
+    // handlers show their dialogs through this, which ignores the request while one of theirs is open.
+    private bool _toolbarDialogOpen;
+
+    private async Task<ContentDialogResult> ShowToolbarDialogAsync(ContentDialog dialog)
+    {
+        if (_toolbarDialogOpen)
+            return ContentDialogResult.None;
+
+        _toolbarDialogOpen = true;
+        try
+        {
+            return await dialog.ShowAsync();
+        }
+        finally
+        {
+            _toolbarDialogOpen = false;
+        }
+    }
+
     private async void OnConnectClick(object sender, RoutedEventArgs e)
     {
+        if (_toolbarDialogOpen)
+            return;
+
         var dialogViewModel = new ConnectionDialogViewModel();
         dialogViewModel.LoadFromSettings(_settingsService.Current.LastConnection);
 
         var dialog = new ConnectionDialog(dialogViewModel) { XamlRoot = Content.XamlRoot };
-        var result = await dialog.ShowAsync();
+        var result = await ShowToolbarDialogAsync(dialog);
 
         // Remember a connection that has been shown to work even if the dialog is then cancelled (a successful Test
         // followed by Cancel used to forget it), not only when Save is pressed.
@@ -78,9 +102,12 @@ public sealed partial class MainWindow : Window
 
     private async void OnLocationClick(object sender, RoutedEventArgs e)
     {
+        if (_toolbarDialogOpen)
+            return;
+
         var dialogViewModel = new LocationDialogViewModel { OutputDirectory = _settingsService.OutputDirectory };
         var dialog = new LocationDialog(dialogViewModel, this) { XamlRoot = Content.XamlRoot };
-        var result = await dialog.ShowAsync();
+        var result = await ShowToolbarDialogAsync(dialog);
 
         if (result == ContentDialogResult.Primary)
         {
@@ -92,9 +119,12 @@ public sealed partial class MainWindow : Window
 
     private async void OnProjectSettingsClick(object sender, RoutedEventArgs e)
     {
+        if (_toolbarDialogOpen)
+            return;
+
         var dialogViewModel = new ProjectSettingsDialogViewModel(_settingsService.ProjectsDirectory, _settingsService.Current.LastProject);
         var dialog = new ProjectSettingsDialog(dialogViewModel) { XamlRoot = Content.XamlRoot };
-        var result = await dialog.ShowAsync();
+        var result = await ShowToolbarDialogAsync(dialog);
 
         string? chosen = result switch
         {
@@ -113,18 +143,21 @@ public sealed partial class MainWindow : Window
 
     private async void OnEssentialsClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuFlyoutItem { Tag: string stack })
+        if (sender is not MenuFlyoutItem { Tag: string stack } || _toolbarDialogOpen)
             return;
 
         string menuText = TemplateEngine.EssentialsCatalog.Stacks.First(s => s.Stack == stack).MenuText;
         var dialogViewModel = new EssentialsDialogViewModel(stack, menuText, _settingsService.ProjectsDirectory, _settingsService.TemplatesDirectory,
             _settingsService.OutputDirectory, _settingsService.Current.LastProject);
         var dialog = new EssentialsDialog(dialogViewModel, this) { XamlRoot = Content.XamlRoot };
-        await dialog.ShowAsync();
+        await ShowToolbarDialogAsync(dialog);
     }
 
     private async void OnGenerateAllClick(object sender, RoutedEventArgs e)
     {
+        if (_toolbarDialogOpen)
+            return;
+
         var dialogViewModel = ViewModel.CreateGenerateAllViewModel(DispatcherQueue);
         if (dialogViewModel is null)
         {
@@ -132,14 +165,17 @@ public sealed partial class MainWindow : Window
             return;
         }
         var dialog = new GenerateAllDialog(dialogViewModel, this) { XamlRoot = Content.XamlRoot };
-        await dialog.ShowAsync();
+        await ShowToolbarDialogAsync(dialog);
     }
 
     private async void OnManageTemplatesClick(object sender, RoutedEventArgs e)
     {
+        if (_toolbarDialogOpen)
+            return;
+
         var dialogViewModel = new TemplateManagementViewModel(_settingsService);
         var dialog = new TemplateManagementDialog(dialogViewModel) { XamlRoot = Content.XamlRoot };
-        await dialog.ShowAsync();
+        await ShowToolbarDialogAsync(dialog);
     }
 
     private void OnTreeSelectionChanged(TreeView sender, TreeViewSelectionChangedEventArgs args)

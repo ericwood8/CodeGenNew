@@ -90,6 +90,8 @@ public sealed partial class ChildGrid
     {
         var links = table.ChildForeignKeys
             .Where(fk => fk.ReferencingColumns.Count == 1 && !project.NoApiFor(fk.ReferencingTable, default) && !TokenPlan.HoldsTokens(fk.ReferencingTableColumns))
+            // two constraints on the same column (a duplicate foreign key in the database) are one grid, not two grids with the same name
+            .DistinctBy(fk => (fk.ReferencingTable.ToUpperInvariant(), fk.ReferencingColumns[0].ToUpperInvariant()))
             .ToList();
 
         string RoleOf(ChildForeignKeyModel fk) => links.Count(o => o.ReferencingTable.Equals(fk.ReferencingTable, StringComparison.OrdinalIgnoreCase)) > 1 ? RoleName(fk.ReferencingColumns[0]) : "";

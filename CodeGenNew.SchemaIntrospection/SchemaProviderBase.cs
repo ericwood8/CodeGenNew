@@ -160,6 +160,9 @@ public abstract class SchemaProviderBase : ISchemaProvider
     protected string Named(string databaseName) => NameConverter.Apply(_naming, databaseName, _acronyms);
     private static string? WhenDifferent(string databaseName, string named) => databaseName == named ? null : databaseName;
 
+    /// <summary> Whether the generated names equal the database's own for all of these columns (always so under AsIs, unless a name had to be made a valid identifier). </summary>
+    private bool KeepsNames(IEnumerable<string> databaseNames) => databaseNames.All(n => Named(n) == n);
+
     public abstract SqlDialect Dialect { get; }
     protected abstract Task<DbConnection> OpenConnectionAsync(CancellationToken cancellationToken);
     protected abstract string Quote(string name);
@@ -371,7 +374,7 @@ public abstract class SchemaProviderBase : ISchemaProvider
                 ReferencedDatabaseTable = fk.ReferencedDatabaseTable,
                 ReferencedDatabaseColumns = fk.ReferencedDatabaseColumns,
                 ReferencedDisplayColumns = displayColumns,
-                ReferencedDisplayDatabaseColumns = _naming == NamingStyle.AsIs ? null : displayDbColumnsByTable[referencedName],
+                ReferencedDisplayDatabaseColumns = _naming == NamingStyle.AsIs && KeepsNames(displayDbColumnsByTable[referencedName]) ? null : displayDbColumnsByTable[referencedName],
                 ReferencedLookupShape = lookupShapeByTable[referencedName],
                 ReferencesPrimaryKey = fk.ReferencedColumns.Count == primaryKeyByTable[referencedName].Count
                     && fk.ReferencedColumns.All(c => primaryKeyByTable[referencedName].Contains(c, StringComparer.OrdinalIgnoreCase))
@@ -580,9 +583,9 @@ public abstract class SchemaProviderBase : ISchemaProvider
             ReferencedSchema = r.OtherSchema,
             ReferencedTable = Named(r.OtherTable),
             ReferencedColumns = r.ReferencedColumns.Select(Named).ToList(),
-            ReferencingDatabaseColumns = _naming == NamingStyle.AsIs ? null : r.ReferencingColumns,
+            ReferencingDatabaseColumns = _naming == NamingStyle.AsIs && KeepsNames(r.ReferencingColumns) ? null : r.ReferencingColumns,
             ReferencedDatabaseTable = WhenDifferent(r.OtherTable, Named(r.OtherTable)),
-            ReferencedDatabaseColumns = _naming == NamingStyle.AsIs ? null : r.ReferencedColumns,
+            ReferencedDatabaseColumns = _naming == NamingStyle.AsIs && KeepsNames(r.ReferencedColumns) ? null : r.ReferencedColumns,
             DeleteRule = r.DeleteRule
         }).ToList();
     }

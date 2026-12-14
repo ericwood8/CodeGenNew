@@ -18,7 +18,35 @@ public enum NamingStyle
 public static class NameConverter
 {
     public static string Apply(NamingStyle style, string name, IReadOnlyCollection<string>? acronyms = null) =>
-        style == NamingStyle.Pascal ? ToPascal(name, acronyms) : name;
+        ToIdentifier(style == NamingStyle.Pascal ? ToPascal(name, acronyms) : name);
+
+    /// <summary> A name the database allows but C# does not (<c>9CIOpenBalanceAccounts</c>, <c>[ProcessQueueNotificationID</c>, <c>order-line</c>, <c>unit price</c>)
+    /// becomes a valid identifier: each character that cannot be in one turns into an underscore, and a name that would start with a digit gets a leading
+    /// underscore. A name that is already valid is returned as it is. The SQL keeps the real name through the DatabaseName / DatabaseTableName mapping. </summary>
+    public static string ToIdentifier(string name)
+    {
+        if (name.Length == 0)
+            return name;
+
+        bool changed = false;
+        var sb = new StringBuilder(name.Length + 1);
+        if (char.IsDigit(name[0]))
+        {
+            sb.Append('_');
+            changed = true;
+        }
+        foreach (char c in name)
+        {
+            if (char.IsLetterOrDigit(c) || c == '_')
+                sb.Append(c);
+            else
+            {
+                sb.Append('_');
+                changed = true;
+            }
+        }
+        return changed ? sb.ToString() : name;
+    }
 
     /// <param name="acronyms"> Words that stay upper-case whole (the project's Acronyms setting: <c>PO</c>, <c>UPC</c>, <c>MSRP</c>), so
     /// <c>require_customer_po</c> becomes <c>RequireCustomerPO</c> instead of <c>RequireCustomerPo</c>; a part matches whatever its case. </param>
