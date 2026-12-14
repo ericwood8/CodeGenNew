@@ -251,6 +251,10 @@ public class CatalogPageTests
         StringAssert.Contains(winui3, "ShoppingRows.AddProductAsync(XamlRoot, new ShoppingCartService(_context), System.Convert.ToInt32(picked))");
         StringAssert.Contains(winui3, CodeGenNew.Core.Cart.CartScreens.Add);
         StringAssert.Contains(winui3, CatalogDesktopScreens.PickFirst);
+        StringAssert.Contains(winui3, "PageTextAsync(chosenKey, typed())");
+        StringAssert.Contains(winui3, "quantity.ValueChanged += async");
+        StringAssert.Contains(winui3, "PageTextAsync(picked, typed())");
+        Assert.IsFalse(CatalogScreens.DesktopHandlers(plain).Contains("typed()"), "the price follows a quantity box only where the screen has a cart");
         StringAssert.Contains(CatalogScreens.DesktopHandlers(plain with { Cart = true, CartService = "_api.ShoppingCart" }), "AddProductAsync(XamlRoot, _api.ShoppingCart,");
         Assert.IsFalse(CatalogScreens.DesktopHandlers(plain with { CartService = "_api.ShoppingCart" }).Contains("AddProductAsync"), "a product table with no add to cart button gets none");
     }

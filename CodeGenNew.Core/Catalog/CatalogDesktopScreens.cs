@@ -38,7 +38,6 @@ public static class CatalogDesktopScreens
     private static string WinUI3PriceLines(CatalogDesktopOptions o, string context, string keyType) => o.Price is not { Table: { } table, Shape: { } shape } price ? "" : $$"""
             {
                 long item = {{KeyParse(keyType, "key")}};
-                decimal quantity = 1;
                 string currency = "{{price.Currency}}";
                 DateTime day = DateTime.Today;
 {{(shape.Group is null ? "" : "                string? group = null;\n")}}{{Indent(Price.PriceScreens.WinUI3Best(table, shape, context))}}
@@ -53,7 +52,7 @@ public static class CatalogDesktopScreens
     private static string UnoPriceLines(CatalogDesktopOptions o) => o.Price is not { } price ? "" : $$"""
             try
             {
-                var priced = await _api.{{Naming.ScreenNames.BaseName(price.Table!.TableName)}}.{{Price.PriceScreens.CsMethod}}(key, "{{price.Currency}}", "1");
+                var priced = await _api.{{Naming.ScreenNames.BaseName(price.Table!.TableName)}}.{{Price.PriceScreens.CsMethod}}(key, "{{price.Currency}}", quantity.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 lines.Add($"{{CatalogViewReact.PriceLabel}}: {priced.{{price.PriceCs}}} {{price.Currency}}");
             }
             catch (Exception) { lines.Add("{{price.Text}}"); }
@@ -63,6 +62,12 @@ public static class CatalogDesktopScreens
     /// <summary> The quantity box and the Add to cart button under the page of a product (eight spaces in); the product is the one whose page was opened last. </summary>
     private static string CartControls(CatalogDesktopOptions o) => o is not { Cart: true, CartService: { } service } ? "" : $$"""
         var quantity = ShoppingControls.Number("{{Cart.CartScreens.Quantity}}", "{{Cart.CartScreens.Quantity}} to add", (double)ShoppingChoice.Quantity);
+        typed = () => ShoppingControls.Amount(quantity) is > 0 and var amount ? amount : 1;
+        quantity.ValueChanged += async (_, _) =>
+        {
+            if (picked is not null)
+                result.Text = await ViewModel.PageTextAsync(picked, typed());
+        };
         var addToCart = new Button { Content = "{{Cart.CartScreens.Add}}" };
         addToCart.Click += async (_, _) =>
         {
@@ -254,7 +259,7 @@ public static class CatalogDesktopScreens
         var flyout = new Flyout { Content = new ScrollViewer { Content = panel, MaxHeight = 420 } };
         var result = new TextBlock { IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap };
         string? picked = null;
-        if (ViewModel.CatalogMatches.Count == 0)
+{{(o.Cart ? "        Func<decimal> typed = () => 1;\n" : "")}}        if (ViewModel.CatalogMatches.Count == 0)
             panel.Children.Add(new TextBlock { Text = "{{CatalogScreens.FindFirstText}}" });
         foreach (var (key, label) in ViewModel.CatalogMatches)
         {
@@ -264,7 +269,7 @@ public static class CatalogDesktopScreens
             open.Click += async (_, _) =>
             {
                 picked = chosenKey;
-                result.Text = await ViewModel.PageTextAsync(chosenKey);
+                result.Text = await ViewModel.PageTextAsync(chosenKey{{(o.Cart ? ", typed()" : "")}});
             };
             panel.Children.Add(open);
         }
@@ -466,7 +471,7 @@ public static class CatalogDesktopScreens
             text.Append(CatalogPageWriter.Core(s, contextType));
             text.Append($$"""
     /// <summary> The page of one product as lines of text: the category path, the fields, the detail, the documents and the attributes. </summary>
-    public async Task<string> PageTextAsync(string key)
+    public async Task<string> PageTextAsync(string key, decimal quantity = 1)
     {
         try
         {
@@ -570,7 +575,7 @@ public static class CatalogDesktopScreens
         if (o.Page)
             text.Append($$"""
     /// <summary> The page of one product as lines of text: the category path, the fields, the detail, the documents and the attributes. </summary>
-    public async Task<string> PageTextAsync(string key)
+    public async Task<string> PageTextAsync(string key, decimal quantity = 1)
     {
         try
         {
