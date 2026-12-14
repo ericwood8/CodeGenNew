@@ -102,6 +102,17 @@ public static class ShoppingChoice
     public static int? Customer { get; set; }
     /// <summary> The quantity the bar was last given, which the button of a product row adds. </summary>
     public static decimal Quantity { get; set; } = 1;
+«ACTIONS
+    /// <summary> How many lines the cart last read holds, for the count in the menu. </summary>
+    public static int Lines { get; private set; }
+    /// <summary> Called when <see cref="Lines"/> changes; the menu entry of the cart sets it. </summary>
+    public static Action? LinesChanged { get; set; }
+    public static void Seen(ShoppingCart cart)
+    {
+        Lines = cart.Lines.Count;
+        LinesChanged?.Invoke();
+    }
+»ACTIONS
 «UNITS
     /// <summary> The unit the bar was last given, which the button of a product row adds in; empty is the base unit. </summary>
     public static string Unit { get; set; } = "";
@@ -179,8 +190,22 @@ public static class ShoppingRows
 «UNITS
         await service.SetAsync(cart.Id, product, ShoppingChoice.Quantity, ShoppingChoice.Unit.Trim().Length > 0 ? ShoppingChoice.Unit.Trim() : null);
 »UNITS
+«ACTIONS
+        ShoppingChoice.Seen(await service.ViewAsync(cart.Id));
+»ACTIONS
         return "§ADDED";
     });
+«ACTIONS
+
+    /// <summary> Keeps the line count of the cart last read in the label of its menu entry. </summary>
+    public static void WatchCart(NavigationViewItem item)
+    {
+        string label = item.Content?.ToString() ?? "";
+        void Write() => item.Content = ShoppingChoice.Lines > 0 ? $"{label} ({ShoppingChoice.Lines})" : label;
+        ShoppingChoice.LinesChanged = Write;
+        Write();
+    }
+»ACTIONS
 «LISTS
 
     public static Task AddListAsync(XamlRoot root, IShoppingCart service, int list) => RunAsync(root, async () =>
@@ -189,6 +214,9 @@ public static class ShoppingRows
         var cart = await service.OpenAsync(customer);
         var result = await service.AddListAsync(cart.Id, list);
         ShoppingChoice.Customer = customer;
+«ACTIONS
+        ShoppingChoice.Seen(result.Cart);
+»ACTIONS
         return result.Unmatched.Count == 0 ? "§ADDED" : $"{result.Unmatched.Count} §NOTALL: {result.Unmatched[0].Reason}";
     });
 »LISTS
@@ -417,6 +445,9 @@ public sealed class ShoppingCartPage : UserControl
     private void Show(ShoppingCart cart)
     {
         _cart = cart;
+«ACTIONS
+        ShoppingChoice.Seen(cart);
+»ACTIONS
         _body.Visibility = Visibility.Visible;
         _lines.Children.Clear();
         if (cart.Lines.Count == 0)

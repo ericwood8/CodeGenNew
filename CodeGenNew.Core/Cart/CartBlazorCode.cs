@@ -234,6 +234,38 @@ public record ShoppingChoices(List<ShoppingOrder> Orders, List<ShoppingList> Lis
 public record ShoppingCustomer(int Id, string Name);
 
 public record ShoppingPlaced(int Order);
+
+/// <summary> Keeps the chosen customer in the browser, so a reload keeps the choice; where the browser refuses, it lasts as long as the page. </summary>
+public static class ShoppingCustomerStore
+{
+    private const string Key = "cartCustomer";
+
+    public static async Task ReadAsync(Microsoft.JSInterop.IJSRuntime js)
+    {
+        if (ShoppingCartClient.Chosen is not null)
+            return;
+        try
+        {
+            string? saved = await Microsoft.JSInterop.JSRuntimeExtensions.InvokeAsync<string?>(js, "localStorage.getItem", Key);
+            if (int.TryParse(saved, out int id))
+                ShoppingCartClient.Chosen = id;
+        }
+        catch (Exception) { }
+    }
+
+    public static async Task ChooseAsync(Microsoft.JSInterop.IJSRuntime js, string? value)
+    {
+        ShoppingCartClient.Chosen = int.TryParse(value, out int id) ? id : null;
+        try
+        {
+            if (ShoppingCartClient.Chosen is { } chosen)
+                await Microsoft.JSInterop.JSRuntimeExtensions.InvokeVoidAsync(js, "localStorage.setItem", Key, chosen.ToString());
+            else
+                await Microsoft.JSInterop.JSRuntimeExtensions.InvokeVoidAsync(js, "localStorage.removeItem", Key);
+        }
+        catch (Exception) { }
+    }
+}
 «VISITORS
 
 public record ShoppingOffered(int Product, string Number, string Description, decimal? Price, string? PriceText = null);
@@ -457,9 +489,7 @@ public class ShoppingCartClient(HttpClient http)
 @using §NS.Components
 »COMPONENTS
 @inject ShoppingCartClient Client
-«VISITORS
 @inject Microsoft.JSInterop.IJSRuntime Js
-»VISITORS
 
 <PageTitle>§TITLE</PageTitle>
 
@@ -676,6 +706,7 @@ public class ShoppingCartClient(HttpClient http)
 «VISITORS
         await ShoppingVisitStore.ReadAsync(Js);
 »VISITORS
+        await ShoppingCustomerStore.ReadAsync(Js);
         await ActAsync(async () => customers = await Client.CustomersAsync(""));
         await LoadAsync();
     }
@@ -703,10 +734,10 @@ public class ShoppingCartClient(HttpClient http)
         return ActAsync(async () => customers = await Client.CustomersAsync(search));
     }
 
-    private Task ChooseAsync(ChangeEventArgs e)
+    private async Task ChooseAsync(ChangeEventArgs e)
     {
-        ShoppingCartClient.Chosen = int.TryParse(e.Value?.ToString(), out int id) ? id : null;
-        return LoadAsync();
+        await ShoppingCustomerStore.ChooseAsync(Js, e.Value?.ToString());
+        await LoadAsync();
     }
 
     private async Task LoadAsync()
@@ -824,6 +855,7 @@ public class ShoppingCartClient(HttpClient http)
     private const string BarText = """"
 @using §NS.Services
 @inject ShoppingCartClient Client
+@inject Microsoft.JSInterop.IJSRuntime Js
 
 @* Above the product list: puts an item, by its number, in a customer's open cart. *@
 <p class="add-to-cart">
@@ -852,11 +884,12 @@ public class ShoppingCartClient(HttpClient http)
 
     protected override async Task OnInitializedAsync()
     {
+        await ShoppingCustomerStore.ReadAsync(Js);
         try { customers = await Client.CustomersAsync(""); }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or System.Text.Json.JsonException) { message = ex.Message; }   // the list page works without the bar
     }
 
-    private void Choose(ChangeEventArgs e) => ShoppingCartClient.Chosen = int.TryParse(e.Value?.ToString(), out int id) ? id : null;
+    private Task Choose(ChangeEventArgs e) => ShoppingCustomerStore.ChooseAsync(Js, e.Value?.ToString());
 
     private async Task AddAsync()
     {

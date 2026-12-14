@@ -21,12 +21,15 @@ public static class RustCatalogTests
             text += PageText;
         if (Suggest.SuggestPlan.For(plan.Shape.Product, project, database) is not null)
             text += SuggestText;
+        if (plan.LeadJson is not null)
+            text += LeadText;
         var names = new (string, string)[]
         {
             ("§NUMBERSET", numberSet),
             ("§PRODUCTROUTE", RustNames.Str(plan.ProductRoute)), ("§ATTRIBUTEROUTE", RustNames.Str(plan.AttributeRoute)), ("§PRODUCTBODY", plan.ProductBody), ("§ATTRIBUTEBODY", plan.AttributeBody),
             ("§UNIQUE", string.Join(", ", plan.UniqueJson.Select(RustNames.Str))), ("§KEYJSON", RustNames.Str(plan.KeyJson)), ("§TITLEJSON", RustNames.Str(plan.TitleJson)), ("§PRODUCTCOLUMN", RustNames.Str(plan.ProductColumnJson)),
             ("§NAMEJSON", RustNames.Str(plan.NameJson)), ("§VALUEJSON", RustNames.Str(plan.ValueJson)), ("§T_FILTER", CatalogWords.BadFilterType), ("§T_PAGE", CatalogWords.BadPageType), ("§MISSINGKEY", plan.Shape.Key.IsIntegerColumn ? "2147483646" : "zz-no-such-product"), ("§T_COMPARE", CatalogWords.BadCompareType), ("§T_SORT", CatalogWords.BadSortType),
+            ("§LEADJSON", RustNames.Str(plan.LeadJson ?? "")), ("§LEAD3", CatalogAvailability.Lead(3)), ("§LEAD1", CatalogAvailability.Lead(1)), ("§CALL", CatalogAvailability.Call),
         };
         return TemplateText.FillAll(text, names) + "\n";
     }
@@ -277,6 +280,30 @@ async fn a_facet_shows_all_its_values_and_can_be_searched() {
     let bad = ask(&api, "facets", &format!("q={token}&facetSearch=nothing")).await;
     assert_eq!(bad.status, StatusCode::BAD_REQUEST, "{}", bad.body);
     assert!(bad.json()["type"].as_str().unwrap_or("").ends_with("§T_FILTER"), "{}", bad.body);
+}
+"""";
+
+    private const string LeadText = """"
+
+#[tokio::test]
+async fn narrow_says_the_lead_time_of_a_product_with_nothing_in_stock_and_asks_for_a_call_when_there_is_none() {
+    let Some(api) = Client::start().await else { return };
+    let token = token();
+    for (text, days) in [("slow", 3), ("quick", 1), ("none", 0)] {
+        let mut body = json!(§PRODUCTBODY);
+        for name in UNIQUE {
+            body[*name] = json!(format!("{token}{}", SERIAL.fetch_add(1, Ordering::SeqCst)));
+        }
+        body[§TITLEJSON] = json!(format!("{token} {text}"));
+        body[§LEADJSON] = json!(days);
+        let made = api.post(PRODUCTS, &body).await;
+        assert_eq!(made.status, StatusCode::CREATED, "{}", made.body);
+    }
+    let found = ask(&api, "narrow", &format!("q={token}")).await.json();
+    let said: BTreeMap<String, String> = found["items"].as_array().unwrap().iter().map(|item| (item["title"].as_str().unwrap().to_string(), item["availability"].as_str().unwrap().to_string())).collect();
+    assert_eq!(said[&format!("{token} slow")], "§LEAD3");
+    assert_eq!(said[&format!("{token} quick")], "§LEAD1");
+    assert_eq!(said[&format!("{token} none")], "§CALL");
 }
 """";
 

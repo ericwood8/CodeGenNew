@@ -57,7 +57,10 @@
     const string homeItem = "        NavView.MenuItems.Add(new NavigationViewItem { Content = \"Home\", Tag = \"StorefrontHome\" });";
     var cart = CartScreens.For(Database, Project);   // CartTable: the shopping cart page, and the add to cart bar above the product list (WinUI3_Cart)
     bool HasBar(TableModel t) => cart != null && cart.ProductTable.EqualsIgnoreCase(t.TableName) && !SingleRowPlan.Applies(t, Project, "WinUI3");
-    const string cartItem = "        NavView.MenuItems.Add(new NavigationViewItem { Content = \"Shopping Cart\", Tag = \"ShoppingCart\" });";
+    // with the line actions the entry shows how many lines the cart last read holds
+    string cartItem = cart is { HasActions: true }
+        ? "        {\n            var cartEntry = new NavigationViewItem { Content = \"Shopping Cart\", Tag = \"ShoppingCart\" };\n            NavView.MenuItems.Add(cartEntry);\n            ShoppingRows.WatchCart(cartEntry);\n        }"
+        : "        NavView.MenuItems.Add(new NavigationViewItem { Content = \"Shopping Cart\", Tag = \"ShoppingCart\" });";
     bool roleMenu = TenantPlan.HasDesktopRoles(Project) || features || tokenPages.Count > 0 || usagePages.Count > 0;
     var sb = new StringBuilder();
     void Line(string text = "") => sb.Append(text).Append('\n');

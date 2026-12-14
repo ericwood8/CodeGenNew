@@ -3,7 +3,7 @@ namespace CodeGenNew.Core.Quoting;
 /// <summary> The Request a Quote block of the product page (<c>QuoteRequestTable</c>) in React, Angular and Blazor: a button that opens a form, a check of the same three rules in each, and a post to the collect route of the inbound table. </summary>
 public static class QuoteRequestScreens
 {
-    public const string ReactApiName = "quoteRequestApi";
+    public const string ReactApiName = "requestQuoteApi";
     public const string ReactName = "RequestQuote";
     public const string AngularStem = "request-quote";
     public const string AngularClass = "RequestQuoteComponent";
@@ -15,6 +15,9 @@ public static class QuoteRequestScreens
     public const string BlazorPage = "RequestQuotePage";
 
     private const string SentLead = QuoteRequestWords.SentText;
+
+    /// <summary> The terms sentence in a paragraph on its own line, or nothing. </summary>
+    private static string Line(QuoteTerms? terms, string open, string close) => terms is null ? "" : $"{open}{terms.Markup()}{close}\n";
 
     // The page a link opens: /request-quote?product=<text>&key=<product key> shows the form, open, with the product filled in.
 
@@ -155,7 +158,7 @@ export function quoteProblem(error: unknown): string {
 
 """;
 
-    public static string ReactComponent(string apiFolder, BotWidget? bot = null, string siteKey = "") => $$"""
+    public static string ReactComponent(string apiFolder, BotWidget? bot = null, string siteKey = "", QuoteTerms? terms = null) => $$"""
 import { {{QuoteBotScreens.ReactHooks(bot)}} } from 'react';
 import { {{ReactApiName}}, quoteProblem } from '../{{apiFolder}}/{{ReactApiName}}';
 
@@ -207,7 +210,7 @@ export function {{ReactName}}({ product, productKey, startOpen = false }: { prod
       <p><label>{{QuoteRequestWords.QuantityLabel}} <input value={form.quantity} onChange={change('quantity')} /></label></p>
       <p><label>{{QuoteRequestWords.NoteLabel}} <textarea value={form.note} onChange={change('note')} /></label></p>
       <p hidden aria-hidden="true"><input tabIndex={-1} autoComplete="off" data-testid="{{QuoteRequestWords.Honeypot}}" value={form.{{QuoteRequestWords.Honeypot}}} onChange={change('{{QuoteRequestWords.Honeypot}}')} /></p>
-{{QuoteBotScreens.ReactBox(bot)}}      <button type="submit">{{QuoteRequestWords.Send}}</button>
+{{QuoteBotScreens.ReactBox(bot)}}{{Line(terms, "      <p>", "</p>")}}      <button type="submit">{{QuoteRequestWords.Send}}</button>
       {message && <p role="alert">{message}</p>}
     </form>
   );
@@ -277,7 +280,7 @@ describe('{{ReactName}}', () => {
 
 """;
 
-    public static string AngularComponent(string path, BotWidget? bot = null, string siteKey = "") => $$$"""
+    public static string AngularComponent(string path, BotWidget? bot = null, string siteKey = "", QuoteTerms? terms = null) => $$$"""
 import { {{{QuoteBotScreens.AngularCoreImports(bot)}}} } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -304,7 +307,7 @@ const quantityPattern = /{{{QuoteRequestWords.QuantityPattern}}}/;
   <p><label>{{{QuoteRequestWords.QuantityLabel}}} <input name="quantity" [(ngModel)]="form.quantity" /></label></p>
   <p><label>{{{QuoteRequestWords.NoteLabel}}} <textarea name="note" [(ngModel)]="form.note"></textarea></label></p>
   <p hidden aria-hidden="true"><input name="{{{QuoteRequestWords.Honeypot}}}" tabindex="-1" autocomplete="off" [(ngModel)]="form.{{{QuoteRequestWords.Honeypot}}}" /></p>
-{{{QuoteBotScreens.AngularBox(bot)}}}  <button type="submit">{{{QuoteRequestWords.Send}}}</button>
+{{{QuoteBotScreens.AngularBox(bot)}}}{{{Line(terms, "  <p>", "</p>")}}}  <button type="submit">{{{QuoteRequestWords.Send}}}</button>
   <p role="alert" *ngIf="message">{{ message }}</p>
 </form>
 `,
@@ -439,7 +442,7 @@ describe('{{{AngularClass}}}', () => {
 
 """;
 
-    public static string BlazorComponent(string path, BotWidget? bot = null, string siteKey = "") => $$"""
+    public static string BlazorComponent(string path, BotWidget? bot = null, string siteKey = "", QuoteTerms? terms = null) => $$"""
 @using System.Net.Http.Json
 @using System.Text.Json
 @using System.Text.RegularExpressions
@@ -464,7 +467,7 @@ else
         <p><label>{{QuoteRequestWords.QuantityLabel}} <input @bind="Quantity" /></label></p>
         <p><label>{{QuoteRequestWords.NoteLabel}} <textarea @bind="Note"></textarea></label></p>
         <p hidden aria-hidden="true"><input name="{{QuoteRequestWords.Honeypot}}" tabindex="-1" autocomplete="off" @bind="Website" /></p>
-{{QuoteBotScreens.BlazorBox(bot)}}        <button type="submit">{{QuoteRequestWords.Send}}</button>
+{{QuoteBotScreens.BlazorBox(bot)}}{{Line(terms, "        <p>", "</p>")}}        <button type="submit">{{QuoteRequestWords.Send}}</button>
         @if (Message is not null)
         {
             <p role="alert">@Message</p>

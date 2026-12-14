@@ -74,6 +74,47 @@ public class QuoteRequestTests
         Assert.DoesNotContain("Request a Quote", CatalogViewBlazor.Test(off, "Shop") + CatalogViewReact.Test(off, "itemApi", "itemApi", "api"));
     }
 
+    private static ProjectSettings WithLinks(string terms, string privacy)
+    {
+        var values = new Dictionary<string, string>
+        {
+            ["ProjectName"] = "Shop", ["AccessMode"] = "Ef", ["FacetTables"] = "ItemAttribute", ["FacetListControls"] = "true", ["ProductPage"] = "true",
+            ["InboundTables"] = "QuoteRequest", ["InboundClientTables"] = "QuoteRequest", ["QuoteRequestTable"] = "QuoteRequest",
+            ["QuoteRequestTermsUrl"] = terms, ["QuoteRequestPrivacyUrl"] = privacy,
+        };
+        return ProjectSettings.FromValues(values);
+    }
+
+    [TestMethod]
+    public void The_terms_and_privacy_links_sit_under_the_form_of_every_front_end_and_only_when_named()
+    {
+        var terms = QuoteRequestPlan.For(WithLinks("/terms", "https://example.test/privacy"))!.Terms!;
+        string path = "/api/quoterequests/collect";
+        foreach (string text in new[] { QuoteRequestScreens.ReactComponent("api", null, "", terms), QuoteRequestScreens.AngularComponent(path, null, "", terms), QuoteRequestScreens.BlazorComponent(path, null, "", terms) })
+        {
+            Assert.Contains("<a href=\"/terms\" target=\"_blank\" rel=\"noopener noreferrer\">Terms and Conditions</a>", text);
+            Assert.Contains("<a href=\"https://example.test/privacy\" target=\"_blank\" rel=\"noopener noreferrer\">Privacy Policy</a>", text);
+            Assert.Contains("By sending this request you accept the", text);
+        }
+
+        Assert.IsNull(QuoteRequestPlan.For(WithLinks("", ""))!.Terms);
+        foreach (string text in new[] { QuoteRequestScreens.ReactComponent("api"), QuoteRequestScreens.AngularComponent(path), QuoteRequestScreens.BlazorComponent(path) })
+            Assert.DoesNotContain("Terms and Conditions", text);
+
+        string onlyPrivacy = new QuoteTerms("", "/privacy").Markup();
+        Assert.Contains("Privacy Policy", onlyPrivacy);
+        Assert.DoesNotContain("Terms and Conditions", onlyPrivacy);
+    }
+
+    [TestMethod]
+    public void An_address_that_could_break_the_page_is_a_problem()
+    {
+        Assert.IsEmpty(QuoteRequestPlan.Problems(WithLinks("/terms", "https://example.test/privacy?a=1"), Shop()));
+        foreach (string bad in new[] { "terms", "javascript:alert(1)", "/a b", "/a\"b", "/a@b", "/a{b}" })
+            Assert.Contains("QuoteRequestTermsUrl", QuoteRequestPlan.Problems(WithLinks(bad, ""), Shop())[0], bad);
+        Assert.Contains("QuoteRequestPrivacyUrl", QuoteRequestPlan.Problems(WithLinks("", "ftp://x"), Shop())[0]);
+    }
+
     [TestMethod]
     public void The_three_forms_ask_the_same_questions_and_keep_the_same_rules()
     {

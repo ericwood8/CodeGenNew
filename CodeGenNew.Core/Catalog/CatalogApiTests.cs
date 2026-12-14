@@ -19,12 +19,15 @@ public static class CatalogApiTests
             text += PageText;
         if (Suggest.SuggestPlan.For(plan.Shape.Product, project, database) is not null)
             text += SuggestText;
+        if (plan.LeadJson is not null)
+            text += LeadText;
         text += "}\n";
         string unique = string.Join(", ", plan.UniqueJson.Select(CSharpText.Quote));
         return TemplateText.FillAll(text, [
             ("§NS", $"{project.ProjectName ?? "MyApp"}.Api.Tests"), ("§PRODUCTROUTE", plan.ProductRoute), ("§ATTRIBUTEROUTE", plan.AttributeRoute), ("§PRODUCTBODY", Quote(plan.ProductBody)), ("§ATTRIBUTEBODY", Quote(plan.AttributeBody)),
             ("§UNIQUE", unique), ("§KEYJSON", plan.KeyJson), ("§TITLEJSON", plan.TitleJson), ("§PRODUCTCOLUMN", plan.ProductColumnJson), ("§NAMEJSON", plan.NameJson), ("§VALUEJSON", plan.ValueJson),
             ("§MISSINGKEY", plan.Shape.Key.IsIntegerColumn ? "2147483646" : "zz-no-such-product"), ("§T_COMPARE", CatalogWords.BadCompareType), ("§T_SORT", CatalogWords.BadSortType), ("§T_FILTER", CatalogWords.BadFilterType),
+            ("§LEADJSON", plan.LeadJson ?? ""), ("§LEAD3", CatalogAvailability.Lead(3)), ("§LEAD1", CatalogAvailability.Lead(1)), ("§CALL", CatalogAvailability.Call),
         ]);
     }
 
@@ -240,6 +243,30 @@ public class CatalogApiTests
         string body = await bad.Content.ReadAsStringAsync();
         Assert.AreEqual(HttpStatusCode.BadRequest, bad.StatusCode, body);
         StringAssert.Contains(body, "§T_FILTER");
+    }
+"""";
+
+    private const string LeadText = """"
+
+    [TestMethod]
+    public async Task Narrow_says_the_lead_time_of_a_product_with_nothing_in_stock_and_asks_for_a_call_when_there_is_none()
+    {
+        ApiFixture.RequireDatabase();
+        var c = new Case();
+        int count = 0;
+        foreach (var (text, days) in new[] { ("slow", 3), ("quick", 1), ("none", 0) })
+        {
+            var body = JsonNode.Parse(ProductBody)!.AsObject();
+            foreach (string name in Unique)
+                body[name] = $"{c.Token}{++count}";
+            body["§TITLEJSON"] = $"{c.Token} {text}";
+            body["§LEADJSON"] = days;
+            await ReadAsync(await ApiFixture.Client.PostAsync(Products, Json(body)), HttpStatusCode.Created);
+        }
+        var said = (await c.AskAsync("narrow")).GetProperty("items").EnumerateArray().ToDictionary(i => i.GetProperty("title").GetString()!, i => i.GetProperty("availability").GetString());
+        Assert.AreEqual("§LEAD3", said[$"{c.Token} slow"]);
+        Assert.AreEqual("§LEAD1", said[$"{c.Token} quick"]);
+        Assert.AreEqual("§CALL", said[$"{c.Token} none"]);
     }
 """";
 

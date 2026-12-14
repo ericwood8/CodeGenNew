@@ -76,6 +76,10 @@ public class CartControlsTests
         StringAssert.Contains(CartAngularCode.Service(on), "saveForLater(");
         StringAssert.Contains(CartBlazorCode.Client(on, "Shop"), "SaveForLaterAsync");
         StringAssert.Contains(CartDesktopCode.Contract(on, "Shop"), "SaveForLaterAsync");
+        StringAssert.Contains(CartDesktopCode.Contract(on, "Shop"), "public static void Seen(ShoppingCart cart)");
+        StringAssert.Contains(CartDesktopCode.Page(on, "Shop", ""), "public static void WatchCart(NavigationViewItem item)");
+        StringAssert.Contains(CartDesktopCode.Page(on, "Shop", ""), "ShoppingChoice.Seen(cart);");
+        Assert.IsFalse(CartDesktopCode.Contract(off, "Shop").Contains("LinesChanged") || CartDesktopCode.Page(off, "Shop", "").Contains("WatchCart"), "off, no count in the menu");
         StringAssert.Contains(CartReactCode.Bar(on, "api"), CartScreens.QuickViewCart);
         StringAssert.Contains(CartAngularCode.RowButtons(on, "../services"), CartScreens.QuickViewCart);
         foreach (string text in new[] { CartReactCode.Api(off), CartReactCode.Page(off, "api"), CartReactCode.Bar(off, "api"), CartAngularCode.Service(off), CartAngularCode.Html(off), CartAngularCode.RowButtons(off, "../services"),
@@ -99,6 +103,24 @@ public class CartControlsTests
         StringAssert.Contains(CartQuickBlazor.Page(on, "Shop"), $"OpenReadStream({on.UploadBytes})");
         foreach (string page in new[] { CartQuickReact.Page(off, "api"), CartQuickAngular.Component(off, "../../services"), CartQuickBlazor.Page(off, "Shop") })
             Assert.IsFalse(page.Contains(CartScreens.QuickTemplate) || page.Contains(CartScreens.QuickUpload), "off, no controls");
+    }
+
+    [TestMethod]
+    public void The_blazor_cart_keeps_the_chosen_customer_in_the_browser_for_a_reload()
+    {
+        var plan = CartScreens.For(Shop(), Project(false))!;
+        string client = CartBlazorCode.Client(plan, "Shop");
+        StringAssert.Contains(client, "class ShoppingCustomerStore");
+        StringAssert.Contains(client, "\"cartCustomer\"");
+        StringAssert.Contains(CartBlazorCode.Page(plan, "Shop"), "ShoppingCustomerStore.ReadAsync(Js)");
+        StringAssert.Contains(CartBlazorCode.Page(plan, "Shop"), "ShoppingCustomerStore.ChooseAsync(Js,");
+        string bar = CartBlazorCode.Bar(plan, "Shop");
+        StringAssert.Contains(bar, "ShoppingCustomerStore.ReadAsync(Js)");
+        StringAssert.Contains(bar, "ShoppingCustomerStore.ChooseAsync(Js,");
+        Assert.IsFalse(bar.Contains("Chosen = int.TryParse"), "the bar stores the choice through the store");
+        string quick = CartQuickBlazor.Page(plan, "Shop");
+        StringAssert.Contains(quick, "ShoppingCustomerStore.ReadAsync(Js)");
+        StringAssert.Contains(quick, "ShoppingCustomerStore.ChooseAsync(Js,");
     }
 
     [TestMethod]

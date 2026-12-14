@@ -65,7 +65,7 @@ public sealed class DesktopTestPlan
         {
             var formColumn = form.Field(c);
             string label = Labels.Column(c.Name);
-            if (required is null && !c.IsNullable && !formColumn.IsBooleanValue)
+            if (required is null && !c.IsNullable && !formColumn.IsBooleanValue && !c.IsAuditColumn && ColumnDefault.Of(c, table.Dialect) is null && DatePartDefault.Of(table, c) is null)
                 required = label + " is required.";
             if (formColumn.IsTextValue && c.RuleOf(project, table.TableName) is { Shape: not TextShape.None } rule)
                 refusals.Add(new($"Refuses_a_{Name(c)}_that_is_not_{ColumnRules.NounOf(rule).Replace(' ', '_')}", $"model.{c.Name} = \"!?!\";", $"{label} is not {ColumnRules.NounOf(rule)}."));

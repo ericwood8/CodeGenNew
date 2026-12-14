@@ -109,7 +109,15 @@
             L("            if (feature is not null && !_api.Features.Enabled(feature))");
             L("                continue;");
         }
-        L("            NavView.MenuItems.Add(new NavigationViewItem { Content = label, Tag = tag });");
+        if (cart is { HasActions: true })
+        {
+            L("            var entry = new NavigationViewItem { Content = label, Tag = tag };");
+            L("            NavView.MenuItems.Add(entry);");
+            L("            if (tag == \"ShoppingCart\")");
+            L("                ShoppingRows.WatchCart(entry);");
+        }
+        else
+            L("            NavView.MenuItems.Add(new NavigationViewItem { Content = label, Tag = tag });");
         L("            first ??= tag;");
         L("        }");
         L("        NavView.MenuItems.Add(new NavigationViewItem { Content = \"" + AboutScreens.Title + "\", Tag = \"" + AboutScreens.Tag + "\" });");   // every app has an About page
@@ -123,7 +131,16 @@
         L("    private void AddScreens()");
         L("    {");
         foreach (var e in menu)
-            L($"        NavView.MenuItems.Add(new NavigationViewItem {{ Content = \"{e.Label}\", Tag = \"{e.Tag}\" }});");
+            if (e.Tag == "ShoppingCart" && cart is { HasActions: true })
+            {
+                L("        {");
+                L($"            var cartEntry = new NavigationViewItem {{ Content = \"{e.Label}\", Tag = \"{e.Tag}\" }};");
+                L("            NavView.MenuItems.Add(cartEntry);");
+                L("            ShoppingRows.WatchCart(cartEntry);");
+                L("        }");
+            }
+            else
+                L($"        NavView.MenuItems.Add(new NavigationViewItem {{ Content = \"{e.Label}\", Tag = \"{e.Tag}\" }});");
         L("        NavView.MenuItems.Add(new NavigationViewItem { Content = \"" + AboutScreens.Title + "\", Tag = \"" + AboutScreens.Tag + "\" });");   // every app has an About page
         L("    }");
     }

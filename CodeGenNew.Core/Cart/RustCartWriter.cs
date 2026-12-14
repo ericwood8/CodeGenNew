@@ -14,6 +14,8 @@ public static class RustCartWriter
     public static string File(DatabaseModel database, ProjectSettings project)
     {
         var s = CartPlan.For(database, project)!;
+        // AvailabilityBranchColumn: a cart line says nothing of availability for a branch that has the switch off, as the product list does
+        bool branch = s.Availability && CodeGenNew.Core.Catalog.CatalogAvailability.BranchOf(database, project) is not null;
         var o = s.Orders;
         var lists = s.Lists;
         var track = OrderTrackPlan.For(database, project);
@@ -529,8 +531,22 @@ public static class RustCartWriter
         }
         if (lists is not null)
             L($"        .route(\"{route}/{{id}}/{CartWords.AddListRoute}\", post(add_list))");
+        if (branch)
+            L("        .route_layer(middleware::from_fn(remember_headers))");
         L("}");
         L();
+        if (branch)
+        {
+            L("tokio::task_local! {");
+            L("    /// The headers of the request being answered, for the availability switch of the branch its host name names.");
+            L("    static HEADERS: axum::http::HeaderMap;");
+            L("}");
+            L();
+            L("async fn remember_headers(request: axum::extract::Request, next: axum::middleware::Next) -> axum::response::Response {");
+            L("    HEADERS.scope(request.headers().clone(), next.run(request)).await");
+            L("}");
+            L();
+        }
         if (guests && project.ApiAuth)
         {
             L("/// The routes an anonymous cart is used through: a token is read when one is sent, and the session key is checked where the cart is read.");
@@ -545,6 +561,8 @@ public static class RustCartWriter
             L($"            if request.headers().contains_key(axum::http::header::AUTHORIZATION) {{ require_user({(pooled ? "State(pool), " : "")}request, next).await }} else {{ Ok(next.run(request).await) }}");
             L("        }))");
             L("        .route_layer(middleware::from_fn(limit_visitors))");
+            if (branch)
+                L("        .route_layer(middleware::from_fn(remember_headers))");
             L("}");
             L();
             L($"/// One address makes at most {project.CartVisitorPerMinute} requests a minute without a sign-in (CartVisitorPerMinute); the count is of this process.");
@@ -906,7 +924,17 @@ public static class RustCartWriter
         L("        .collect();");
         if (s.Availability)
         {
-            L($"    let sentences = crate::routes::{product.Module}::catalog_availability(pool, &lines.iter().filter_map(|line| {(custom is null ? "Some(line.product)" : "line.product")}).collect::<Vec<i64>>()).await?;");
+            string lookup = $"crate::routes::{product.Module}::catalog_availability(pool, &lines.iter().filter_map(|line| {(custom is null ? "Some(line.product)" : "line.product")}).collect::<Vec<i64>>()).await?";
+            if (branch)
+            {
+                L("    let shown = match HEADERS.try_with(|headers| headers.clone()) {");
+                L("        Ok(headers) => crate::tenancy::availability_on(pool, &headers).await?,");
+                L("        Err(_) => true,");
+                L("    };");
+                L($"    let sentences = if shown {{ {lookup} }} else {{ Default::default() }};");
+            }
+            else
+                L($"    let sentences = {lookup};");
             L("    for line in &mut lines {");
             L($"        line.availability = {(custom is null ? "sentences.get(&line.product)" : "line.product.and_then(|held| sentences.get(&held))")}.cloned();");
             L("    }");

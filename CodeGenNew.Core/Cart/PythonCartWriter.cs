@@ -15,6 +15,8 @@ public static class PythonCartWriter
     public static string File(DatabaseModel database, ProjectSettings project)
     {
         var s = CartPlan.For(database, project)!;
+        // AvailabilityBranchColumn: a cart line says nothing of availability for a branch that has the switch off, as the product list does
+        bool branch = s.Availability && Catalog.CatalogAvailability.BranchOf(database, project) is not null;
         var o = s.Orders;
         var lists = s.Lists;
         var cart = PythonTable.Of(s.Cart, project);
@@ -95,6 +97,8 @@ public static class PythonCartWriter
             L("import asyncio");
             L("import logging");
         }
+        if (branch)
+            L("from contextvars import ContextVar");
         L("from datetime import date, datetime, timedelta");
         L("from decimal import Decimal, InvalidOperation");
         if (holds is not null)
@@ -107,7 +111,7 @@ public static class PythonCartWriter
                 L("import time");
         }
         L();
-        L($"from fastapi import APIRouter, Depends{(guests ? ", Header" : "")}, Query{(guests && project.ApiAuth || s.Settles ? ", Request" : "")}");
+        L($"from fastapi import APIRouter, Depends{(guests ? ", Header" : "")}, Query{(guests && project.ApiAuth || s.Settles || branch ? ", Request" : "")}");
         L("from pydantic import BaseModel");
         if (excel)
         {
@@ -147,6 +151,8 @@ public static class PythonCartWriter
             L($"from app.routes.{priceTable.Module} import find_price");
         if (s.Availability)
             L($"from app.routes.{product.Module} import catalog_availability");
+        if (branch)
+            L("from app.routes.tenancy import availability_on");
         if (holds is not null)
             L($"from app.routes.{ledgerTable!.Module} import {(s.Settles ? "close_hold, expire_holds" : "expire_holds")}");
         L("from app.support import ApiError");
@@ -159,7 +165,18 @@ public static class PythonCartWriter
             foreach (string line in PythonPriceAccess.Imports(access, project))
                 L(line);
         L();
-        L("router = APIRouter()");
+        if (branch)
+        {
+            L("# the host name of the request, for the availability switch of the branch it names");
+            L("host_of_request: ContextVar[str | None] = ContextVar(\"host_of_request\", default=None)");
+            L();
+            L();
+            L("async def remember_host(request: Request) -> None:");
+            L("    host_of_request.set(request.url.hostname)");
+            L();
+            L();
+        }
+        L(branch ? "router = APIRouter(dependencies=[Depends(remember_host)])" : "router = APIRouter()");
         if (guests && project.ApiAuth)
         {
             L($"VISITS_PER_MINUTE = {project.CartVisitorPerMinute}");
@@ -181,7 +198,7 @@ public static class PythonCartWriter
             L($"        raise ApiError(429, \"{CartWords.BusyTitle}\", problem_type=\"{CartWords.BusyType}\", detail=\"{CartWords.Busy}\")");
             L();
             L();
-            L("public_router = APIRouter(dependencies=[Depends(limit_visitors)])   # the routes an anonymous cart is used through: the session key is checked where the cart is read");
+            L($"public_router = APIRouter(dependencies=[Depends(limit_visitors){(branch ? ", Depends(remember_host)" : "")}])   # the routes an anonymous cart is used through: the session key is checked where the cart is read");
         }
         L($"PASTE_LIMIT = {CartWords.PasteLimit}");
         L();
@@ -587,7 +604,7 @@ public static class PythonCartWriter
         L(custom is null ? $"    ids = [line.{I(s.ItemProduct)} for line in lines]" : $"    ids = [line.{I(s.ItemProduct)} for line in lines if line.{I(s.ItemProduct)} is not None]");
         L($"    products = {{row.{P(s.ProductKey)}: row for row in session.scalars(select({product.Class}).where({product.Class}.{P(s.ProductKey)}.in_(ids)))}}");
         if (s.Availability)
-            L("    sentences = catalog_availability(session, ids)");
+            L(branch ? "    sentences = catalog_availability(session, ids) if availability_on(host_of_request.get()) else {}" : "    sentences = catalog_availability(session, ids)");
         if (s.Stock is { } stock)
         {
             if (stock.Place is null)

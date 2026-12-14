@@ -120,7 +120,14 @@ public class CatalogExtrasTests
         StringAssert.Contains(uno, "Client.CatalogCompareAsync(keys)");
         StringAssert.Contains(uno, "Client.SuggestAsync(typed)");
         StringAssert.Contains(uno, "Client.CatalogCategoriesAsync(parent)");
+        StringAssert.Contains(box, "OnShareClick");
+        StringAssert.Contains(handlers, "Clipboard.SetContent");
+        StringAssert.Contains(handlers, "ViewModel.ShareText()");
+        string state = uno;
+        StringAssert.Contains(state, "public string ShareText()");
+        StringAssert.Contains(state, "\"Page size: \" + PageSize");
         var none = new CatalogDesktopOptions(false, null, false);
+        Assert.DoesNotContain("OnShareClick", CatalogScreens.DesktopBox(none));
         Assert.AreEqual(CatalogScreens.DesktopBox(), CatalogScreens.DesktopBox(none));
         Assert.AreEqual(CatalogScreens.UnoMembers("Product", "int"), CatalogScreens.UnoMembers("Product", "int", none));
     }

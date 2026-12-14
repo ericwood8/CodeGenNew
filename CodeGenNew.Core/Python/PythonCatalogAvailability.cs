@@ -64,10 +64,11 @@ def catalog_availability(session, keys):
         string sentence = $"availability_text({seen}, {lead}, {(n.Minimum is null ? "None" : "row." + n.Minimum)})";
         if (n.Branch)
         {
-            string signature = "§SORTPARAM, session: Session = Depends(get_session)§USER):\n    \"\"\"The page of products that match the keyword and the filters, in key order.\"\"\"";
+            // the request has no default, so it goes first
+            const string signature = "def catalog_narrow(";
             if (routes.IndexOf(signature, StringComparison.Ordinal) < 0)
                 throw new InvalidOperationException("The Python catalog text has no narrow route to give the host name to.");
-            routes = routes.Replace(signature, signature.Replace("§SORTPARAM, session", "§SORTPARAM, request: Request, session"));
+            routes = routes.Replace(signature, signature + "request: Request, ");
             available += "    shows = availability_on(request.url.hostname)\n";
             sentence = $"({sentence} if shows else None)";
         }

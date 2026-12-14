@@ -170,6 +170,8 @@ public static class ProjectSettingsHints
         ["QuoteRequestTable"] = "with ProductPage: the product page of React, Angular, Blazor, WinUI3 and Uno gets a Request a Quote form; an inbound table that is also an InboundClientTables table keeps the request as text, a seller quote table of QuoteTables gets a quote with the status requested and no customer (QuoteRequest)",
         ["QuoteRequestBotCheck"] = "with QuoteRequestTable naming a quote table: the bot check service of the form, turnstile, recaptcha or hcaptcha; the server asks the service before it writes the quote (turnstile)",
         ["QuoteRequestBotSiteKey"] = "with QuoteRequestBotCheck: the public site key of the service, written into the page",
+        ["QuoteRequestTermsUrl"] = "with QuoteRequestTable: the address of the Terms and Conditions page, linked under the form (an address on this site such as /terms, or https://...)",
+        ["QuoteRequestPrivacyUrl"] = "with QuoteRequestTable: the address of the Privacy Policy page, linked under the form",
         ["QuoteRequestBotSecret"] = "with QuoteRequestBotCheck: the environment variable that holds the secret key on the server (QUOTE_BOT_SECRET by default)",
         ["OrderTrackNumber"] = "with OrderTrackEmail: the order table column a guest types as the order number (the order key by default)",
         ["HomeStrips"] = "with StorefrontHome: named strips of the home page (Best Sellers:BestSeller,Most Popular:PopularFrom); a source is a yes or no column of the product table or the word PopularFrom; drawn in this order in place of the two fixed strips",

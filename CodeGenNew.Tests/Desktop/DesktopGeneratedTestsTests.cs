@@ -32,6 +32,25 @@ public class DesktopGeneratedTestsTests
     }
 
     [TestMethod]
+    public void A_required_column_with_a_database_default_is_not_the_one_a_new_row_is_refused_for()
+    {
+        var table = Sample.Table("Basket",
+        [
+            Sample.Column("BasketId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1),
+            Sample.Column("CurrencyCode", SqlDbType.VarChar, characters: 3, defaultSql: "('USD')", ordinal: 2),
+            Sample.Column("Owner", SqlDbType.VarChar, characters: 40, ordinal: 3),
+        ]);
+        Assert.AreEqual("Owner is required.", DesktopTestPlan.For(table, Project(), DesktopTestStack.Uno)!.RequiredSentence);
+        var allDefaulted = Sample.Table("Basket",
+        [
+            Sample.Column("BasketId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1),
+            Sample.Column("CurrencyCode", SqlDbType.VarChar, characters: 3, defaultSql: "('USD')", ordinal: 2),
+            Sample.Column("CreatedOn", SqlDbType.DateTime, ordinal: 3),
+        ]);
+        Assert.IsNull(DesktopTestPlan.For(allDefaulted, Project(), DesktopTestStack.Uno)!.RequiredSentence);
+    }
+
+    [TestMethod]
     public void The_plan_asks_for_the_first_required_sentence_and_one_refusal_per_rule_of_the_form()
     {
         var plan = DesktopTestPlan.For(Person(), Project(), DesktopTestStack.Uno)!;

@@ -6,7 +6,7 @@ namespace CodeGenNew.Core.Catalog;
 /// <summary> What the generated facet tests of the Python and Rust APIs send (PY_TestCatalog, RS_TestCatalog): a product row and an attribute row with an example value for every column that must have one, the routes and the JSON names the tests
 /// override. A test adds products of its own whose title starts with a token of its own and asks for that keyword, so the rows other tests left in the scratch database do not count. </summary>
 public sealed record CatalogTestPlan(CatalogShape Shape, string ProductBody, string AttributeBody, string ProductRoute, string AttributeRoute, string KeyJson, string TitleJson, IReadOnlyList<string> UniqueJson,
-    string ProductColumnJson, string NameJson, string ValueJson, string? NumberJson)
+    string ProductColumnJson, string NameJson, string ValueJson, string? NumberJson, string? LeadJson = null)
 {
     /// <summary> The plan of the first product table of <c>FacetTables</c> the tests can fill, or null: a column that must have a value is a foreign key (other than the product column), has no example, is unique and not text,
     /// or the title is too short to hold a token. </summary>
@@ -25,7 +25,7 @@ public sealed record CatalogTestPlan(CatalogShape Shape, string ProductBody, str
                 continue;
             return new CatalogTestPlan(shape, product, attribute, ApiRequests.Route(shape.Product), ApiRequests.Route(shape.Attributes), JsonNames.Camel(shape.Key.Name), JsonNames.Camel(title.Name),
                 unique.Select(JsonNames.Camel).ToList(), JsonNames.Camel(shape.AttributeProduct.Name), JsonNames.Camel(shape.AttributeName.Name), JsonNames.Camel(shape.AttributeValue.Name),
-                shape.AttributeNumber is null ? null : JsonNames.Camel(shape.AttributeNumber.Name));
+                shape.AttributeNumber is null ? null : JsonNames.Camel(shape.AttributeNumber.Name), shape.Availability && shape.Lead is { } lead ? JsonNames.Camel(lead.Name) : null);
         }
         return null;
     }

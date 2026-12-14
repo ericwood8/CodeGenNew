@@ -1201,6 +1201,8 @@
         T("      )}");
         }
         T($"      {{loaded && {(nameActive ? "visibleRows" : "shownRows")}.length === 0 && <p className=\"no-rows\">Nothing found.</p>}}");
+        if (catalogBox)
+            foreach (string line in CatalogScreens.ReactRecentlyViewed(CatalogScreens.Controls(Model, Project))) T(line);   // under the Rows per page box, not in the Narrow by section
         T();
         // The add/edit form is a modal <dialog> (native, no library): it opens over the page, wherever the grid is scrolled to, and Escape cancels it.
         if (softScreen || validOnScreen)

@@ -302,9 +302,15 @@ public static class PriceScreens
     {
         if (PriceListPlan.For(table, project) is not { } s)
             return "";
+        string names = $"Price: {{best.{s.Price.CSharpName()}}} (from {{best.{s.MinQuantity.CSharpName()}}}, list {{best.{s.List.CSharpName()}}})";
+        return WinUI3Best(table, s, context) + $"        PriceText = best is null ? \"{NoneText}\" : $\"{names}\";\n";
+    }
+
+    /// <summary> The query of <see cref="WinUI3Read"/> alone: it reads <c>item</c>, <c>quantity</c>, <c>currency</c>, <c>day</c> and, when the lists have a customer group, <c>group</c>, and leaves the row in force in <c>best</c> (null when there is none). </summary>
+    public static string WinUI3Best(TableModel table, PriceListShape s, string context)
+    {
         string row = table.TableName, lists = s.ListTable.TableName;
         string group = s.Group is null ? "" : $"\n            listed = held is null ? listed.Where(l => l.{s.Group.CSharpName()} == null) : listed.Where(l => l.{s.Group.CSharpName()} != null && l.{s.Group.CSharpName()}!.ToUpper() == held);";
-        string names = $"Price: {{best.{s.Price.CSharpName()}}} (from {{best.{s.MinQuantity.CSharpName()}}}, list {{best.{s.List.CSharpName()}}})";
         return "        DateTime today = day.Date;\n"
             + $"        {row}? best = null;\n"
             + (s.Group is null ? "        foreach (string? held in new string?[] { null })\n" : "        foreach (string? held in group is null ? new string?[] { null } : new string?[] { group.ToUpperInvariant(), null })\n")
@@ -315,8 +321,7 @@ public static class PriceScreens
             + $"            best = rows.Where(x => (decimal)x.{s.MinQuantity.CSharpName()} <= quantity).OrderByDescending(x => (decimal)x.{s.MinQuantity.CSharpName()}).ThenByDescending(x => x.{s.Key.CSharpName()}).FirstOrDefault();\n"
             + "            if (best is not null)\n"
             + "                break;\n"
-            + "        }\n"
-            + $"        PriceText = best is null ? \"{NoneText}\" : $\"{names}\";\n";
+            + "        }\n";
     }
 
     /// <summary> The lines a WinUI3 dialog runs before it saves a row of a price table (it writes through its own context, not through the API; the same rule as <c>CheckPriceAsync</c> of the API): a minimum quantity above

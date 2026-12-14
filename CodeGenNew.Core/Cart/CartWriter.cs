@@ -1,4 +1,5 @@
 using CodeGenNew.Core.Api;
+using CodeGenNew.Core.Catalog;
 using CodeGenNew.Core.Price;
 using CodeGenNew.Core.Tenant;
 
@@ -98,6 +99,8 @@ public static class CartWriter
         string open = project.ApiAuth && guests ? ".AllowAnonymous().AddEndpointFilter(LimitVisitorsAsync)" + (byHost ? ".AddEndpointFilter(VisitorTenantAsync)" : "") : auth;
         var person = s.Person;
         var track = OrderTrackPlan.For(database, project);
+        // AvailabilityBranchColumn: a cart line says nothing of availability for a branch that has the switch off, as the product list does
+        bool branch = s.Availability && CatalogAvailability.BranchOf(database, project) is not null;
         var asking = AccessRequestPlan.For(database, project);
         var credit = AccessRequestPlan.CreditFor(database, project);
         var prices = s.Prices;
@@ -271,7 +274,7 @@ public static class CartWriter
     private static string? SessionOf(HttpContext http) => http.Request.Headers["{{CartWords.SessionHeader}}"].ToString() is { Length: > 0 } key ? Hash(key) : null;
 
     /// <summary> A new cart for a visitor, with the session key that opens it again. </summary>
-    private static async Task<IResult> OpenGuestAsync({{contextType}} context{{(s.Currency is null ? "" : ", ")}}{{guestCurrency}})
+    private static async Task<IResult> OpenGuestAsync({{contextType}} context{{(branch ? ", HttpContext http" : "")}}{{(s.Currency is null ? "" : ", ")}}{{guestCurrency}})
     {
         string key = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
         var cart = new {{cart}} { {{N(s.Status)}} = "{{CartWords.Open}}", {{N(s.Session!)}} = Hash(key){{guestSet}}{{created}}{{Tenant(s.Tenant)}} };
@@ -764,13 +767,13 @@ public static class CartRoutes
         }
 
         b.Append($$"""
-    private static async Task<CartView> ViewAsync({{contextType}} context, {{cart}} cart)
+    private static async Task<CartView> ViewAsync({{contextType}} context, {{(branch ? "HttpContext http, " : "")}}{{cart}} cart)
     {
         var lines = await context.Set<{{item}}>().AsNoTracking().Where(x => x.{{N(s.ItemCart)}} == cart.{{N(s.Key)}}).OrderBy(x => x.{{N(s.ItemKey)}}).ToListAsync();
         var productIds = lines.Select(x => x.{{N(s.ItemProduct)}}){{(custom is null ? "" : $".Where(x => x != null).Select(x => x!.Value)")}}.ToList();
         var products = await context.Set<{{product}}>().AsNoTracking().Where(x => productIds.Contains(x.{{N(s.ProductKey)}}))
             .Select(x => new { Id = x.{{N(s.ProductKey)}}, Number = {{numberSelect}}, Description = {{descriptionSelect}} }).ToDictionaryAsync(x => x.Id);
-{{available}}{{(s.Availability ? $"        var sentences = await {product}Shape.AvailabilityByKeyAsync(context, productIds);\n" : "")}}{{unitNames}}        var views = lines.Select(line =>
+{{available}}{{(s.Availability ? $"        var sentences = {(branch ? $"await {product}Shape.AvailabilityOnAsync(context, http) ? await {product}Shape.AvailabilityByKeyAsync(context, productIds) : new()" : $"await {product}Shape.AvailabilityByKeyAsync(context, productIds)")};\n" : "")}}{{unitNames}}        var views = lines.Select(line =>
         {
             decimal quantity = (decimal)line.{{N(s.Quantity)}}, price = (decimal)line.{{N(s.UnitPrice)}};
 {{ViewLine()}}        }).ToList();
@@ -1400,6 +1403,6 @@ public static class CartRoutes
 {{ArchiveCode()}}{{SettleCode()}}{{SweepCode()}}{{ProductsCode()}}{{PersonCode()}}{{GuestCode()}}{{(track is null ? "" : OrderTrackWriter.Code(track, contextType, project))}}{{(asking is null ? "" : AccessRequestWriter.Code(asking, contextType, project))}}}
 
 """);
-        return b.ToString();
+        return branch ? b.ToString().Replace("await ViewAsync(context, cart)", "await ViewAsync(context, http, cart)") : b.ToString();
     }
 }

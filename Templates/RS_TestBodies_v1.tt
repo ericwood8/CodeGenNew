@@ -48,13 +48,13 @@
             modules.Add("rate_routes");
         if (RustLedgerTests.Applies(Database, Project))
             modules.Add("ledger_routes");
-        if (RustStockTests.Applies(Database, Project))
-            modules.Add("stock_routes");
+        if (RustStockTests.Applies(Database, Project))
+            modules.Add("stock_routes");
         if (RustShipmentTests.Applies(Database, Project))
             modules.Add("shipment_routes");
-        if (RustCartTests.Applies(Database, Project))
-            modules.Add("cart_routes");
-        if (RustCatalogTests.Applies(Database, Project))
+        if (RustCartTests.Applies(Database, Project))
+            modules.Add("cart_routes");
+        if (RustCatalogTests.Applies(Database, Project))
             modules.Add("catalog_routes");
         if (RustRateDocumentTests.Applies(Database, Project))
             modules.Add("rate_document_routes");
@@ -170,6 +170,11 @@
                 {
                     string name = "parent_" + RustNames.Snake(c.Name);
                     string parent = withApi.Contains(fk.ReferencedTable) ? $"Some({RustNames.Snake(fk.ReferencedTable)}(api, depth + 1))" : "None";
+                    if (withApi.Contains(fk.ReferencedTable) && RustTestBodies.NeedsFreshParent(table, c, Project))
+                    {
+                        lets.Add($"let {name} = crate::test_support::new_parent_key(api, {Json(RustTestBodies.Route(fk.ReferencedTable))}, {Json(JsonNames.Camel(fk.ReferencedColumns[0]))}, {RustNames.Snake(fk.ReferencedTable)}(api, depth + 1), depth).await?;");
+                        return name;
+                    }
                     lets.Add($"let {name} = parent_key(api, {Json(RustTestBodies.Route(fk.ReferencedTable))}, {Json(JsonNames.Camel(fk.ReferencedColumns[0]))}, json!({sample}), {parent}, depth).await?;");
                     return name;
                 }

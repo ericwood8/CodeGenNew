@@ -36,6 +36,23 @@ public class PriceListTests
         ProjectSettings.FromValues(new Dictionary<string, string> { ["ProjectName"] = "Shop", ["PriceListTables"] = setting, ["AccessMode"] = "Ef" });
 
     [TestMethod]
+    public void The_winui3_query_of_the_price_in_force_is_apart_from_its_answer()
+    {
+        static TableModel Linked() => Sample.Table("PriceListItem",
+        [
+            Sample.Column("PriceListItemId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1), Sample.Column("PriceListId", SqlDbType.Int, ordinal: 2), Sample.Column("ItemId", SqlDbType.Int, ordinal: 3),
+            Sample.Column("MinQuantity", SqlDbType.Decimal, precision: 18, scale: 3, ordinal: 4), Sample.Column("Price", SqlDbType.Decimal, precision: 18, scale: 4, ordinal: 5),
+        ], [Sample.ForeignKey("PriceListId", "PriceList", "PriceListId")]);
+        var project = Project();
+        var database = Database(Lists(), Linked());
+        CodeGenNew.Core.Rate.RatePlan.Remember(database, project);
+        string best = PriceScreens.WinUI3Best(database.Tables[1], PriceListPlan.For(database.Tables[1], project, database)!, "_context");
+        Assert.Contains("PriceListItem? best = null;", best);
+        Assert.Contains("group is null ? new string?[] { null } : new string?[] { group.ToUpperInvariant(), null }", best);
+        Assert.DoesNotContain("PriceText", best);
+    }
+
+    [TestMethod]
     public void The_table_alone_finds_the_default_columns()
     {
         var database = Database();

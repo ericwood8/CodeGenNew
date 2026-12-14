@@ -16,9 +16,7 @@ public static class CartQuickBlazor
 @using §NS.Components
 »STRIPS
 @inject ShoppingCartClient Client
-«EXCEL
 @inject Microsoft.JSInterop.IJSRuntime Js
-»EXCEL
 
 <PageTitle>§QTITLE</PageTitle>
 
@@ -147,14 +145,15 @@ public static class CartQuickBlazor
 
     protected override async Task OnInitializedAsync()
     {
+        await ShoppingCustomerStore.ReadAsync(Js);
         await ActAsync(async () => customers = await Client.CustomersAsync(""));
         await LoadAsync();
     }
 
-    private Task ChooseAsync(ChangeEventArgs e)
+    private async Task ChooseAsync(ChangeEventArgs e)
     {
-        ShoppingCartClient.Chosen = int.TryParse(e.Value?.ToString(), out int id) ? id : null;
-        return LoadAsync();
+        await ShoppingCustomerStore.ChooseAsync(Js, e.Value?.ToString());
+        await LoadAsync();
     }
 
     private async Task LoadAsync()

@@ -7,7 +7,7 @@ namespace CodeGenNew.Core.Catalog;
 /// <summary> The own screen of a product (<c>ProductPage</c>), at <c>&lt;screen&gt;/p/&lt;manufacturer&gt;/&lt;catalog number&gt;</c> when the product table has <c>ManufacturerNumberTables</c> and at <c>&lt;screen&gt;/p/&lt;key&gt;</c> otherwise:
 /// the names every front end needs. <c>Cart</c> is true when the product table gets the add to cart button. </summary>
 /// <summary> The price the page shows (<c>PriceListTables</c> and <c>BaseCurrency</c>): the price table's own api module, service and client, the name of its price and the text shown when there is none to show. </summary>
-public sealed record PriceView(string ApiVar, string ApiFile, string ServiceClass, string ServiceFile, string ClientType, string PriceJson, string PriceCs, string Currency, string Text);
+public sealed record PriceView(string ApiVar, string ApiFile, string ServiceClass, string ServiceFile, string ClientType, string PriceJson, string PriceCs, string Currency, string Text, TableModel? Table = null, global::CodeGenNew.Core.Price.PriceListShape? Shape = null);
 
 public sealed record CatalogViewPlan(TableModel Table, string Route, string KeyJson, string? MakerJson, string? NumberJson, bool Cart, bool Documents, string KeyCs = "", string? MakerCs = null, string? NumberCs = null, PriceView? Price = null, bool Picks = false, bool PageStrips = false, string? QuotePath = null)
 {
@@ -41,7 +41,7 @@ public sealed record CatalogViewPlan(TableModel Table, string Route, string KeyJ
                 continue;
             string name = prices.TableName;
             return new PriceView(ReactNames.ApiVar(name), ReactNames.ApiFile(name), AngularNames.ServiceClass(name), AngularNames.ServiceFile(name), ScreenNames.BaseName(name) + "Client",
-                JsonNames.Camel(shape.Price.Name), shape.Price.CSharpName(), project.BaseCurrency, project.HiddenPriceText.Length > 0 ? project.HiddenPriceText : global::CodeGenNew.Core.Price.PriceScreens.NoneText);
+                JsonNames.Camel(shape.Price.Name), shape.Price.CSharpName(), project.BaseCurrency, project.HiddenPriceText.Length > 0 ? project.HiddenPriceText : global::CodeGenNew.Core.Price.PriceScreens.NoneText, prices, shape);
         }
         return null;
     }

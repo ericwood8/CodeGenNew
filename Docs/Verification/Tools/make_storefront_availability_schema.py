@@ -1,4 +1,4 @@
-"""Writes Schemas/storefront_availability.sql: product_cart.sql with a lead time, an order minimum and a featured flag on Product and the stock tables of catalog_stock.sql, so the availability sentence can be seen on the list, the home strips and the cart lines.
+"""Writes Schemas/storefront_availability.sql and Schemas/storefront_branch.sql (the same shop with a Tenant table whose rows are branches, one of them with the availability switch off): product_cart.sql with a lead time, an order minimum and a featured flag on Product and the stock tables of catalog_stock.sql, so the availability sentence can be seen on the list, the home strips and the cart lines.
 
   python make_storefront_availability_schema.py
 """
@@ -28,6 +28,38 @@ INSERT INTO StockLevel (ItemId, OnHand, Reserved, ReorderLevel) VALUES (1, 50, 0
 """
     (SCHEMAS / "storefront_availability.sql").write_text("-- SQLite. product_cart.sql with a lead time, an order minimum and a featured flag on Product and the stock tables of catalog_stock.sql (written by make_storefront_availability_schema.py)\n" + cart + "\n" + tables + seed, encoding="utf-8", newline="\n")
     print("written", SCHEMAS / "storefront_availability.sql")
+    branch = """
+
+-- the branches of AvailabilityBranchColumn: the host name names the branch, a branch with ShowAvailability off says nothing of availability. The sign-in tables are what the tenant host lookup needs.
+CREATE TABLE Tenant (
+    TenantId INTEGER PRIMARY KEY AUTOINCREMENT,
+    Name VARCHAR(80) NOT NULL,
+    Slug VARCHAR(40) NOT NULL UNIQUE,
+    IsActive BOOLEAN NOT NULL DEFAULT 1,
+    CreatedOn DATETIME NOT NULL,
+    ShowAvailability BIT NOT NULL DEFAULT 1
+);
+CREATE TABLE Employee (
+    EmployeeId INTEGER PRIMARY KEY AUTOINCREMENT,
+    FullName VARCHAR(40) NOT NULL,
+    Login VARCHAR(30) NOT NULL,
+    PasswordHash VARCHAR(200) NOT NULL DEFAULT 'x',
+    IsManager BOOLEAN NOT NULL DEFAULT 0,
+    IsAdministrator BOOLEAN NOT NULL DEFAULT 0
+);
+CREATE TABLE EmployeeTenant (
+    EmployeeTenantId INTEGER PRIMARY KEY AUTOINCREMENT,
+    EmployeeId INTEGER NOT NULL REFERENCES Employee (EmployeeId),
+    TenantId INTEGER NOT NULL REFERENCES Tenant (TenantId),
+    Role VARCHAR(30) NULL
+);
+INSERT INTO Tenant (Name, Slug, IsActive, CreatedOn, ShowAvailability) VALUES ('Dallas', 'dallas', 1, '2026-01-05 09:00:00', 1), ('Frisco', 'frisco', 1, '2026-01-05 09:00:00', 0);
+INSERT INTO Employee (FullName, Login, IsManager, IsAdministrator) VALUES ('Ada Lovelace', 'ada', 1, 0), ('Pat Platform', 'pat', 0, 1);
+INSERT INTO EmployeeTenant (EmployeeId, TenantId, Role) VALUES (1, 1, 'Administrator');
+"""
+    first = (SCHEMAS / "storefront_availability.sql").read_text(encoding="utf-8").replace("\r\n", "\n")
+    (SCHEMAS / "storefront_branch.sql").write_text(first.rstrip("\n") + "\n" + branch, encoding="utf-8")
+    print("written", SCHEMAS / "storefront_branch.sql")
 
 
 if __name__ == "__main__":

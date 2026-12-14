@@ -1,11 +1,12 @@
 namespace CodeGenNew.Core.Catalog;
 
 /// <summary> What the WinUI3 and Uno list of a product table gets of <c>SuggestTables</c>, <c>FacetCompare</c> and <c>FacetListControls</c> on top of the "Narrow by" menu: a suggest box, a Sort by menu, a Categories menu (the chips),
-/// a Compare button, and in the "Narrow by" menu a Show all and a search for each facet. The Stock Indicator is a facet like the others and needs nothing. The page size is the grid's own, and the address is not shared (a desktop list has none). </summary>
+/// a Compare button, and in the "Narrow by" menu a Show all and a search for each facet. The Stock Indicator is a facet like the others and needs nothing. The page size is the choice of the pager under the grid, and Share copies the keyword, the chosen values, the sort and the page size of the list as text to the clipboard (a desktop list has no address). </summary>
 /// <param name="Cart"> The product table has the add to cart button: the Details flyout then has a quantity box and Add to cart. </param>
 /// <param name="CartService"> The code that makes the cart service of the screen, set by the template that knows its stack. </param>
+/// <param name="Price"> The price of the product in the base currency (<c>PriceListTables</c> and <c>BaseCurrency</c>, a product with a whole number key): the text of the Details flyout then has a price line. </param>
 /// <param name="QuoteService"> The code that makes the Request a Quote service of the screen (<c>QuoteRequestTable</c>), set by the template that knows its stack and set only when the stack has one: the Details flyout then has a Request a Quote button. </param>
-public sealed record CatalogDesktopOptions(bool Compare, CatalogListControls? List, bool Suggest, bool Page = false, bool Cart = false, string? CartService = null, string? QuoteService = null)
+public sealed record CatalogDesktopOptions(bool Compare, CatalogListControls? List, bool Suggest, bool Page = false, bool Cart = false, string? CartService = null, string? QuoteService = null, PriceView? Price = null)
 {
     public bool Any => Compare || List is not null || Suggest || Page;
 
@@ -19,18 +20,45 @@ public static class CatalogDesktopScreens
     public const string SortCaption = "Sort by";
     public const string CategoriesCaption = "Categories";
     public const string CompareCaption = "Compare";
+    public const string ShareKeyword = "Keyword";
     public const string CompareNeeds = "Choose two to six products.";
     public const string CategoryWord = "category";
     public const string ManufacturerWord = "manufacturer";
 
     public static CatalogDesktopOptions DesktopOptions(TableModel table, ProjectSettings project) =>
         CatalogPlan.ForProduct(table, project) is { } shape
-            ? DesktopOptions(shape) with { Cart = shape.Page is not null && Cart.CartScreens.RowButton(project, table.TableName) is { IsList: false } }
+            ? DesktopOptions(shape) with { Cart = shape.Page is not null && Cart.CartScreens.RowButton(project, table.TableName) is { IsList: false }, Price = shape.Page is not null && shape.Key.IsIntegerColumn ? CatalogViewPlan.For(table, project)?.Price : null }
             : new CatalogDesktopOptions(false, null, false);
 
     public static CatalogDesktopOptions DesktopOptions(CatalogShape shape) => new(shape.Compare, CatalogListScreens.For(shape), shape.Suggest is not null, shape.Page is not null);
 
     public const string PickFirst = "Choose a product first.";
+
+    /// <summary> The price line of the page text of the WinUI3 list (twelve spaces in): the price in force for one piece today, over the view model's own context, or the text for none. </summary>
+    private static string WinUI3PriceLines(CatalogDesktopOptions o, string context, string keyType) => o.Price is not { Table: { } table, Shape: { } shape } price ? "" : $$"""
+            {
+                long item = {{KeyParse(keyType, "key")}};
+                decimal quantity = 1;
+                string currency = "{{price.Currency}}";
+                DateTime day = DateTime.Today;
+{{(shape.Group is null ? "" : "                string? group = null;\n")}}{{Indent(Price.PriceScreens.WinUI3Best(table, shape, context))}}
+                lines.Add(best is null ? "{{price.Text}}" : $"{{CatalogViewReact.PriceLabel}}: {best.{{shape.Price.CSharpName()}}} {currency}");
+            }
+
+""";
+
+    private static string Indent(string text) => string.Join("\n", text.TrimEnd('\n').Split('\n').Select(l => "        " + l));
+
+    /// <summary> The price line of the page text of the Uno list (twelve spaces in): what the price route answers for one piece, or the text for none. </summary>
+    private static string UnoPriceLines(CatalogDesktopOptions o) => o.Price is not { } price ? "" : $$"""
+            try
+            {
+                var priced = await _api.{{Naming.ScreenNames.BaseName(price.Table!.TableName)}}.{{Price.PriceScreens.CsMethod}}(key, "{{price.Currency}}", "1");
+                lines.Add($"{{CatalogViewReact.PriceLabel}}: {priced.{{price.PriceCs}}} {{price.Currency}}");
+            }
+            catch (Exception) { lines.Add("{{price.Text}}"); }
+
+""";
 
     /// <summary> The quantity box and the Add to cart button under the page of a product (eight spaces in); the product is the one whose page was opened last. </summary>
     private static string CartControls(CatalogDesktopOptions o) => o is not { Cart: true, CartService: { } service } ? "" : $$"""
@@ -71,7 +99,7 @@ public static class CatalogDesktopScreens
         if (o.Suggest)
             bar += $"                <AutoSuggestBox Width=\"180\" PlaceholderText=\"{SuggestCaption}\" AutomationProperties.Name=\"{SuggestCaption}\" TextChanged=\"OnSuggestTextChanged\" SuggestionChosen=\"OnSuggestChosen\" QuerySubmitted=\"OnSuggestSubmitted\" />\n";
         if (o.List is not null)
-            bar += button(CatalogListScreens.SortLabel, "OnSortClick");
+            bar += button(CatalogListScreens.SortLabel, "OnSortClick") + button(CatalogListScreens.ShareCaption, "OnShareClick");
         if (o.List is { Categories: true })
             bar += button(CategoriesCaption, "OnCategoriesClick");
         if (o.Compare)
@@ -119,6 +147,17 @@ public static class CatalogDesktopScreens
             await ViewModel.SearchFacetAsync(facet, box.Text);
         };
         flyout.ShowAt(anchor);
+    }
+
+""");
+        if (o.List is not null)
+            text.Append("""
+
+    private void OnShareClick(object sender, RoutedEventArgs e)
+    {
+        var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        package.SetText(ViewModel.ShareText());
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
     }
 
 """);
@@ -276,12 +315,25 @@ public static class CatalogDesktopScreens
         if (o.List is { } list)
         {
             state = Once(state, "        CatalogFilters.Clear();\n", "        CatalogFilters.Clear();\n        CatalogAll.Clear();\n        CatalogSearch = \"\";\n        CatalogSort = \"\";\n" + (list.Categories ? "        CatalogCategory = \"\";\n" : ""));
-            text.Append("""
+            text.Append($$"""
     public string CatalogSort { get; set; } = "";
 
     public List<string> CatalogAll { get; } = [];
 
     public string CatalogSearch { get; set; } = "";
+
+    /// <summary> The list as text for the clipboard: the keyword, each chosen value, the sort and the page size. </summary>
+    public string ShareText()
+    {
+        var lines = new List<string>();
+        if (!string.IsNullOrWhiteSpace(CatalogQuery))
+            lines.Add("{{ShareKeyword}}: " + CatalogQuery.Trim());
+        lines.AddRange(CatalogFilters.Select(f => f.Replace(":", ": ")));
+        if (CatalogSort.Length > 0)
+            lines.Add("{{CatalogListScreens.SortLabel}}: " + CatalogSort);
+        lines.Add("{{CatalogListScreens.SizeLabel}}: " + PageSize);
+        return string.Join("\n", lines);
+    }
 
     public async Task ChangeSortAsync(string sort)
     {
@@ -441,7 +493,7 @@ public static class CatalogDesktopScreens
                 lines.Add("{{CatalogPageScreens.SpecificationsLabel}}");
                 lines.AddRange(view.Attributes.Select(a => "  " + a.Name + ": " + string.Join(", ", a.Values)));
             }
-            return string.Join("\n", lines);
+{{WinUI3PriceLines(o, context, key)}}            return string.Join("\n", lines);
         }
         catch (Exception) { return "{{CatalogPageScreens.FailedText}}"; }
     }
@@ -547,7 +599,7 @@ public static class CatalogDesktopScreens
                 lines.Add("{{CatalogPageScreens.SpecificationsLabel}}");
                 lines.AddRange(attributes.Select(a => "  " + Field(a, "name") + ": " + string.Join(", ", a.GetProperty("values").EnumerateArray().Select(v => v.GetString()))));
             }
-            return string.Join("\n", lines);
+{{UnoPriceLines(o)}}            return string.Join("\n", lines);
         }
         catch (Exception) { return "{{CatalogPageScreens.FailedText}}"; }
     }

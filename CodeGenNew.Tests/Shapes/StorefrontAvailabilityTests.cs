@@ -55,6 +55,31 @@ public class StorefrontAvailabilityTests
     }
 
     [TestMethod]
+    public void The_generated_catalog_tests_of_the_three_apis_check_the_lead_time_and_the_call_only_with_the_badges()
+    {
+        var database = Shop();
+        ProjectSettings With(bool badges) => ProjectSettings.FromValues(new Dictionary<string, string>
+        {
+            ["ProjectName"] = "Shop", ["AccessMode"] = "Ef", ["FacetTables"] = "ItemAttribute", ["FacetListControls"] = "true", ["AvailabilityBadges"] = badges ? "true" : "false",
+            ["ApiTests"] = "true", ["PythonTests"] = "true", ["RustTests"] = "true",
+        });
+        var on = With(true);
+        Assert.AreEqual("leadTimeDays", CatalogTestPlan.For(database, on)!.LeadJson);
+        foreach (string text in new[] { CatalogApiTests.ClassText(database, on), PythonCatalogTests.File(database, on), RustCatalogTests.File(database, on) })
+        {
+            Assert.Contains("leadTimeDays", text);
+            Assert.Contains(CatalogAvailability.Lead(3), text);
+            Assert.Contains(CatalogAvailability.Lead(1), text);
+            Assert.Contains(CatalogAvailability.Call, text);
+            Assert.DoesNotContain("§", text);
+        }
+        var off = With(false);
+        Assert.IsNull(CatalogTestPlan.For(database, off)!.LeadJson);
+        foreach (string text in new[] { CatalogApiTests.ClassText(database, off), PythonCatalogTests.File(database, off), RustCatalogTests.File(database, off) })
+            Assert.DoesNotContain("lead time", text);
+    }
+
+    [TestMethod]
     public void The_three_apis_give_each_home_tile_its_sentence_only_when_wanted()
     {
         var database = Shop();
@@ -195,7 +220,8 @@ public class StorefrontAvailabilityTests
         var names = PythonCatalogWriter.NamesFor(shape, PythonTable.Of(database.Tables[1], project), project)!;
         string python = Flat(PythonCatalogWriter.Helper(names) + PythonCatalogWriter.Routes(names, "/api/items", "", "") + PythonCatalogHome.Routes(names));
         Assert.Contains("shows = availability_on(request.url.hostname)", python);
-        Assert.Contains("request: Request, session: Session", python);
+        Assert.Contains("def catalog_narrow(request: Request, q:", python);
+        Assert.Contains("return shown is None or bool(shown)", Flat(PythonTenantWriter.File(database, project)), "SQLite answers 0, which is not False");
         Assert.Contains("if availability_on(request.url.hostname) else {}", python);
         var di = DialectInfo.For(SqlDialect.Sqlite);
         string rust = Flat(RustCatalogWriter.Code(shape, RustTable.Of(database.Tables[1], project), project, di) + RustCatalogHome.Code(shape, RustTable.Of(database.Tables[1], project), project, di));
@@ -203,6 +229,27 @@ public class StorefrontAvailabilityTests
         Assert.Contains("if shows { Some(availability_text(", rust);
         string plain = Flat(CatalogWriter.Code(Shape(Project()), "ShopContext") + PythonCatalogWriter.Helper(PythonCatalogWriter.NamesFor(Shape(Project()), PythonTable.Of(database.Tables[1], Project()), Project())!));
         Assert.IsFalse(plain.Contains("AvailabilityOnAsync") || plain.Contains("availability_on"), "no switch, no check");
+    }
+
+    [TestMethod]
+    public void The_cart_lines_of_a_branch_with_the_switch_off_carry_no_sentence_in_the_three_apis()
+    {
+        var database = Shop();
+        var project = Project(branch: true);
+        string csharp = Flat(CartWriter.File(database, project, "ShopContext", []));
+        Assert.Contains("ViewAsync(ShopContext context, HttpContext http, Cart cart)", csharp);
+        Assert.Contains("await ItemShape.AvailabilityOnAsync(context, http) ? await ItemShape.AvailabilityByKeyAsync(context, productIds) : new()", csharp);
+        Assert.DoesNotContain("ViewAsync(context, cart)", csharp);
+        string python = Flat(PythonCartWriter.File(database, project));
+        Assert.Contains("from app.routes.tenancy import availability_on", python);
+        Assert.Contains("router = APIRouter(dependencies=[Depends(remember_host)])", python);
+        Assert.Contains("sentences = catalog_availability(session, ids) if availability_on(host_of_request.get()) else {}", python);
+        string rust = Flat(RustCartWriter.File(database, project));
+        Assert.Contains("crate::tenancy::availability_on(pool, &headers).await?", rust);
+        Assert.Contains(".route_layer(middleware::from_fn(remember_headers))", rust);
+        Assert.Contains("static HEADERS: axum::http::HeaderMap;", rust);
+        string plain = Flat(CartWriter.File(database, Project(), "ShopContext", []) + PythonCartWriter.File(database, Project()) + RustCartWriter.File(database, Project()));
+        Assert.IsFalse(plain.Contains("AvailabilityOnAsync") || plain.Contains("availability_on") || plain.Contains("remember_"), "no switch, no check");
     }
 
     [TestMethod]

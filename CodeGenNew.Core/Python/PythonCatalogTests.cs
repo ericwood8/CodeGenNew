@@ -26,12 +26,15 @@ public static class PythonCatalogTests
             text += PageText;
         if (Suggest.SuggestPlan.For(plan.Shape.Product, project, database) is not null)
             text += SuggestText;
+        if (plan.LeadJson is not null)
+            text += LeadText;
         var names = new (string, string)[]
         {
             ("§AUTHIMPORT\n", auth), ("§SIGNIN", signIn), ("§SIGNOUT", signOut), ("§NUMBERSET", numberSet),
             ("§PRODUCTROUTE", PythonNames.Str(plan.ProductRoute)), ("§ATTRIBUTEROUTE", PythonNames.Str(plan.AttributeRoute)), ("§PRODUCTBODY", PythonNames.Str(plan.ProductBody)), ("§ATTRIBUTEBODY", PythonNames.Str(plan.AttributeBody)),
             ("§UNIQUE", "[" + string.Join(", ", plan.UniqueJson.Select(PythonNames.Str)) + "]"), ("§KEYJSON", PythonNames.Str(plan.KeyJson)), ("§TITLEJSON", PythonNames.Str(plan.TitleJson)), ("§PRODUCTCOLUMN", PythonNames.Str(plan.ProductColumnJson)),
             ("§NAMEJSON", PythonNames.Str(plan.NameJson)), ("§VALUEJSON", PythonNames.Str(plan.ValueJson)), ("§T_FILTER", CatalogWords.BadFilterType), ("§T_PAGE", CatalogWords.BadPageType), ("§MISSINGKEY", plan.Shape.Key.IsIntegerColumn ? "2147483646" : "zz-no-such-product"), ("§T_COMPARE", CatalogWords.BadCompareType), ("§T_SORT", CatalogWords.BadSortType),
+            ("§LEADJSON", PythonNames.Str(plan.LeadJson ?? "")), ("§LEAD3", CatalogAvailability.Lead(3)), ("§LEAD1", CatalogAvailability.Lead(1)), ("§CALL", CatalogAvailability.Call),
         };
         return TemplateText.FillAll(text, names) + "\n";
     }
@@ -218,6 +221,24 @@ def test_a_facet_shows_all_its_values_and_can_be_searched(catalog):
     assert sorted(counts(catalog.facets(facetSearch="Size:s1"))["Size"]) == ["S10", "S11", "S12", "S13"]
     bad = catalog.ask("facets", facetSearch="nothing")
     assert bad.status_code == 400 and bad.json()["type"].endswith("§T_FILTER"), bad.text
+"""";
+
+    private const string LeadText = """"
+
+
+def test_narrow_says_the_lead_time_of_a_product_with_nothing_in_stock_and_asks_for_a_call_when_there_is_none(catalog):
+    for count, (text, days) in enumerate((("slow", 3), ("quick", 1), ("none", 0))):
+        body = dict(PRODUCT)
+        for name in UNIQUE:
+            body[name] = f"{catalog.token}{count}"
+        body[§TITLEJSON] = f"{catalog.token} {text}"
+        body[§LEADJSON] = days
+        made = catalog.client.post(PRODUCTS, json=body)
+        assert made.status_code == 201, made.text
+    said = {item["title"]: item["availability"] for item in catalog.ask("narrow").json()["items"]}
+    assert said[f"{catalog.token} slow"] == "§LEAD3", said
+    assert said[f"{catalog.token} quick"] == "§LEAD1", said
+    assert said[f"{catalog.token} none"] == "§CALL", said
 """";
 
     private const string SuggestText = """"

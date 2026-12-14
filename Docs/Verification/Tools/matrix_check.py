@@ -12,10 +12,15 @@ A stack list that names both react and angular runs twice (React with the other 
 --container KIND runs the API tests of the generated project over a container (container_run.py: mssql, pg or mysql; needs Docker, --host, --db and --user, the password in PGPASSWORD or MYSQL_PWD),
 one extra cell per kind, which is how a database other than SQLite becomes a cell."""
 import argparse
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+# npm and dotnet print UTF-8; the Windows default code page cannot decode it, so every child runs in UTF-8 mode and its output is read as UTF-8.
+os.environ["PYTHONUTF8"] = "1"
+TEXT = {"text": True, "encoding": "utf-8", "errors": "replace"}
 
 HERE = Path(__file__).resolve().parent
 TAIL_LINES = 6
@@ -25,7 +30,7 @@ def generate(args):
     command = [sys.executable, str(HERE / "new_scratch_project.py"), args.name, "--schema", args.schema, "--stack", args.stack]
     for setting in args.set:
         command += ["--set", setting]
-    result = subprocess.run(command, capture_output=True, text=True)
+    result = subprocess.run(command, capture_output=True, **TEXT)
     if result.returncode != 0:
         sys.exit("generation failed:\n" + result.stdout + result.stderr)
     for line in result.stdout.splitlines():
@@ -36,7 +41,7 @@ def generate(args):
 
 def run(command, folder, timeout=900):
     try:
-        result = subprocess.run(command, cwd=folder, capture_output=True, text=True, timeout=timeout)
+        result = subprocess.run(command, cwd=folder, capture_output=True, timeout=timeout, **TEXT)
     except subprocess.TimeoutExpired:
         return False, ["timed out"]
     text = (result.stdout + "\n" + result.stderr).strip().splitlines()

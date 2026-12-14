@@ -26,6 +26,13 @@ public static class RustTestBodies
         return fk;
     }
 
+    /// <summary> Whether a body column needs a parent no row points at yet (a unique index repeats a used one) or one just added (the state of an existing one may refuse the row). </summary>
+    public static bool NeedsFreshParent(TableModel table, ColumnModel c, ProjectSettings project)
+    {
+        var data = new Api.ApiTestData(table, project);
+        return data.NeedsUnusedParent(c) || data.NeedsNewParent(c);
+    }
+
     /// <summary> The list route of a table (<c>/api/customers</c>), as RustTable writes it. </summary>
     public static string Route(string tableName) => "/api/" + ScreenNames.BaseName(tableName).ToLowerInvariant().Pluralize();
 
