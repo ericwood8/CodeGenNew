@@ -230,6 +230,8 @@ public class HomeExtrasTests
         Assert.IsFalse(off.Availability);
         string plain = Flat(CatalogHomeExtrasReact.Panel(off, "itemApi", "itemApi", "api") + CatalogHomeExtrasAngular.Panel(off, "../../services") + CatalogHomeExtrasBlazor.Panel("Shop", off) + CatalogHomeExtrasReact.Panel() + CatalogHomeExtrasAngular.Panel() + CatalogHomeExtrasBlazor.Panel("Shop"));
         Assert.IsFalse(plain.Contains("catalogNarrow") || plain.Contains("CatalogNarrowAsync"), "without availability the panel is as before");
+        Assert.Contains("import { useState } from 'react';", CatalogHomeExtrasReact.Panel(off, "itemApi", "itemApi", "api"), "an import nothing reads fails the strict build");
+        Assert.Contains("import { useEffect, useState } from 'react';", CatalogHomeExtrasReact.Panel(on, "itemApi", "itemApi", "api"));
     }
 
     [TestMethod]

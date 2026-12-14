@@ -186,7 +186,7 @@ describe('{{StripsName}}', () => {
     {
         bool says = v is { Availability: true };
         return $$"""
-import { useEffect, useState } from 'react';
+import { {{(says ? "useEffect, " : "")}}useState } from 'react';
 import { Link } from 'react-router-dom';
 {{(says ? $"import {{ {apiVar} }} from '../{apiFolder}/{apiFile}';\n" : "")}}
 interface QuickRow { id: number; number: string; quantity: string }
