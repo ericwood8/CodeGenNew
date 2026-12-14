@@ -151,6 +151,8 @@ public class CartControlsTests
         var withoutActions = Project(false);
         CartScreens.Remember(Shop(), withoutActions);
         Assert.IsFalse(CartScreens.HasHeader(withoutActions));
+        Assert.IsTrue(CartScreens.HasHeader(Project(true)), "the shell is written with no database, so the settings decide");
+        Assert.IsFalse(CartScreens.HasHeader(Project(false)));
     }
 
     [TestMethod]

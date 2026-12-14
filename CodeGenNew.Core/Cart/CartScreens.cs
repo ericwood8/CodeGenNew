@@ -122,9 +122,9 @@ public static class CartScreens
             ? new CartScreenPlan(shape, ApiRequests.Route(shape.Cart), ApiRequests.Route(shape.BuyerTable), CustomerWord(shape)) { HasVisitors = project.WantsVisitorShop && shape.Session is not null, HasQuickPage = project.QuickOrderPage, HasPanel = project.HomeQuickOrder, HasActions = project.CartLineActions, HasSave = project.CartSaveForLater && shape.Lists is not null, HasExcel = project.QuickOrderExcel, UploadBytes = project.QuickOrderUploadBytes, HasChoiceTypes = project.QuickOrderChoices || project.QuickOrderPage }
             : null;
 
-    /// <summary> Whether the app header shows the cart link with its count: a cart with <c>CartLineActions</c>. Needs the database of the run (<see cref="Remember"/>). </summary>
+    /// <summary> Whether the app header shows the cart link with its count: a cart with <c>CartLineActions</c>. A run that has read the database (<see cref="Remember"/>) checks the cart against it; the shell is written by a command that reads no database, so there the settings decide. </summary>
     public static bool HasHeader(ProjectSettings project) =>
-        Known.TryGetValue(project, out var database) && For(database, project) is { HasActions: true };
+        Known.TryGetValue(project, out var database) ? For(database, project) is { HasActions: true } : project.CartTable.Length > 0 && project.CartLineActions;
 
     private static string CustomerWord(CartShape shape) => ScreenNames.Label(shape.BuyerTable.TableName);
 
