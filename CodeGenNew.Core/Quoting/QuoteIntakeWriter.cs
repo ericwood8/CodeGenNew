@@ -128,6 +128,10 @@ public static class QuoteRequestRoutes
             sets.Add($"{N(q.Phone)} = phone{(q.Phone.IsNullable ? "" : " ?? \"\"")}");
         if (q.Note is not null)
             sets.Add($"{N(q.Note)} = {(q.Note.IsNullable ? "noteText.Length == 0 ? null : noteText" : "noteText")}");
+        // a context insert sends every property, so a required column the route leaves alone would be written as its type's zero value instead of the default the database gives (a currency of USD, a quote date of today)
+        foreach (var column in s.Table.Columns.Where(c => !c.IsNullable && !sets.Any(set => set.StartsWith(N(c) + " = ", StringComparison.Ordinal))))
+            if (ColumnDefault.Of(column, s.Table.Dialect) is { } given)
+                sets.Add($"{N(column)} = {given.CSharp(column, column.CSharpBase() == "DateOnly" ? "DateOnly.FromDateTime(DateTime.Today)" : "DateTime.Today")}");
         string productValue = keyType == "string" ? "product" : "product.Value";
         string lineSets = $"{N(s.LineQuote)} = row.{N(s.Key)}, {N(s.LineItem!)} = {productValue}, {N(s.LineQuantity!)} = ({s.LineQuantity!.CSharpBase()})(quantity ?? 1), {N(s.LinePrice)} = ({s.LinePrice.CSharpBase()})0";
         string bot = q.Bot is null || desktop ? "" : $"        if (await CheckBotAsync(configuration, {http}, {body}.BotToken) is {{ }} refused)\n            return refused;\n";

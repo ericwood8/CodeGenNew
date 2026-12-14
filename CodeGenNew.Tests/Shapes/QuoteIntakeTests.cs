@@ -16,7 +16,7 @@ public class QuoteIntakeTests
 
     private static ColumnModel Text(string name, int length, int ordinal, bool nullable = true) => Sample.Column(name, SqlDbType.VarChar, nullable: nullable, characters: length, ordinal: ordinal);
 
-    private static DatabaseModel Shop(bool optionalCustomer = true, bool email = true, bool extraRequired = false)
+    private static DatabaseModel Shop(bool optionalCustomer = true, bool email = true, bool extraRequired = false, bool withDefaults = false)
     {
         var customer = Sample.Table("Customer", [Key("CustomerId"), Text("CustomerName", 60, 2, false)], []);
         var item = Sample.Table("Item", [Key("ItemId"), Text("ItemNumber", 40, 2, false), Text("Description", 80, 3, false)], []);
@@ -29,6 +29,11 @@ public class QuoteIntakeTests
             columns.Add(Text("ContactEmail", 120, 5));
         if (extraRequired)
             columns.Add(Text("Region", 20, 9, false));
+        if (withDefaults)
+        {
+            columns.Add(Sample.Column("CurrencyCode", SqlDbType.Char, nullable: false, characters: 3, ordinal: 10, defaultSql: "('USD')"));
+            columns.Add(Sample.Column("QuotedOn", SqlDbType.Date, nullable: false, ordinal: 11, defaultSql: "(getdate())"));
+        }
         var quote = Sample.Table("SalesQuote", columns, [Sample.ForeignKey("CustomerId", "Customer", "CustomerId")]);
         var line = Sample.Table("SalesQuoteLine", [Key("SalesQuoteLineId"), Int("SalesQuoteId", 2), Int("ItemId", 3), Int("Quantity", 4), Sample.Column("UnitPrice", SqlDbType.Decimal, ordinal: 5)],
             [Sample.ForeignKey("SalesQuoteId", "SalesQuote", "SalesQuoteId"), Sample.ForeignKey("ItemId", "Item", "ItemId")]);
@@ -48,6 +53,16 @@ public class QuoteIntakeTests
     }
 
     private static string Flat(string text) => text.Replace("\r\n", "\n");
+
+    [TestMethod]
+    public void A_required_column_with_a_database_default_gets_that_default_in_the_saved_request()
+    {
+        var database = Shop(withDefaults: true);
+        string text = Flat(QuoteIntakeWriter.Save(QuoteIntakePlan.For(database, Project())!, "http", "body"));
+        Assert.Contains("CurrencyCode = \"USD\"", text, "a context insert sends every property, so the default is set here");
+        Assert.Contains("QuotedOn = DateTime.Today", text);
+        Assert.DoesNotContain("CurrencyCode", Flat(QuoteIntakeWriter.Save(Intake(), "http", "body")), "a table with no such column is as before");
+    }
 
     [TestMethod]
     public void A_seller_quote_may_have_no_customer_and_a_request_has_none()

@@ -230,6 +230,7 @@ public class GridTestRowTests
         Expect.Contains(rest, "\"Page 1 of 3\"");
         Expect.Contains(rest, "r.Path.Contains(\"pageNumber=2\")");
         Expect.Contains(rest, "public void Hides_a_column_unticked_in_the_Columns_list_and_Reset_shows_it_again()");
+        Expect.Contains(rest, "Assert.Inconclusive(\"The list shows one column, and the last column cannot be hidden.\");");
         Expect.Contains(rest, "Api.FailWrite(HttpMethod.Put, \"/1\", System.Net.HttpStatusCode.BadRequest);");
         Expect.Contains(rest, "\"Some of the values are not acceptable!\"");
         Expect.Contains(rest, "\"Problem while saving!\"");

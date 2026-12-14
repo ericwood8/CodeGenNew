@@ -238,7 +238,10 @@
     {
         var page = OpenWithRow();
         int before = page.FindAll("thead th").Count;
-        page.FindAll(".column-list input[type=checkbox]").First(i => i.HasAttribute("checked") && !i.HasAttribute("disabled")).Change(false);
+        var box = page.FindAll(".column-list input[type=checkbox]").FirstOrDefault(i => i.HasAttribute("checked") && !i.HasAttribute("disabled"));
+        if (box is null)
+            Assert.Inconclusive("The list shows one column, and the last column cannot be hidden.");
+        box.Change(false);
         page.WaitForAssertion(() => Assert.AreEqual(before - 1, page.FindAll("thead th").Count));
         page.FindAll("button").First(b => b.TextContent.Trim() == "Reset").Click();
         page.WaitForAssertion(() => Assert.AreEqual(before, page.FindAll("thead th").Count));
@@ -290,7 +293,10 @@
         var page = OpenWithRow();
         string Select() => Uri.UnescapeDataString(Api.Requests.Last(r => r.Path.Contains("$select=")).Path);
         int before = Select().Length;
-        page.FindAll(".column-list input[type=checkbox]").First(i => i.HasAttribute("checked") && !i.HasAttribute("disabled")).Change(false);
+        var box = page.FindAll(".column-list input[type=checkbox]").FirstOrDefault(i => i.HasAttribute("checked") && !i.HasAttribute("disabled"));
+        if (box is null)
+            Assert.Inconclusive("The list shows one column, and the last column cannot be hidden.");
+        box.Change(false);
         page.WaitForAssertion(() => Assert.IsTrue(Select().Length < before, "a hidden column is left out of $select"));
     }
 
