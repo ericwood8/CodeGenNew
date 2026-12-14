@@ -93,9 +93,10 @@ jobs:
       - name: Walk the ${{ matrix.stack }} Expense screen of the owner-scoped schema
         run: python Docs/Verification/Test-FrontEndPages.py --stack ${{ matrix.stack }} --schema owner_scoped
 
-  # The same walk in Firefox and WebKit (the browsers Playwright ships).
+  # The same walk in Firefox and WebKit (the browsers Playwright ships). Pinned to 24.04: playwright install --with-deps runs apt-get update, which
+  # fails on the 26.04 that ubuntu-latest now points at (the Microsoft package source answers 403), and Playwright lists its packages for 22.04 and 24.04.
   browser-walk-other:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
