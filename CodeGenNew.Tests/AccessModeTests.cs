@@ -40,16 +40,16 @@ public class AccessModeTests
     [TestMethod]
     public void A_database_with_routines_defaults_to_them_and_sqlite_always_uses_ef()
     {
-        Assert.AreEqual(AccessMode.Routines, Project().AccessModeFor(SqlDialect.SqlServer));
-        Assert.AreEqual(AccessMode.Routines, Project().AccessModeFor(SqlDialect.PostgreSql));
-        Assert.AreEqual(AccessMode.Routines, Project().AccessModeFor(SqlDialect.MySql));
-        Assert.AreEqual(AccessMode.Ef, Project().AccessModeFor(SqlDialect.Sqlite));
+        Assert.AreEqual(DbAccessMode.SPsOrFunctions, Project().AccessModeFor(SqlDialect.SqlServer));
+        Assert.AreEqual(DbAccessMode.SPsOrFunctions, Project().AccessModeFor(SqlDialect.PostgreSql));
+        Assert.AreEqual(DbAccessMode.SPsOrFunctions, Project().AccessModeFor(SqlDialect.MySql));
+        Assert.AreEqual(DbAccessMode.LinqOverEf, Project().AccessModeFor(SqlDialect.Sqlite));
 
-        Assert.AreEqual(AccessMode.Ef, Project(("AccessMode", "Ef")).AccessModeFor(SqlDialect.PostgreSql));
-        Assert.AreEqual(AccessMode.Ef, Project(("AccessMode", "ef")).AccessModeFor(SqlDialect.SqlServer));
-        Assert.AreEqual(AccessMode.Routines, Project(("AccessMode", "Routines")).AccessModeFor(SqlDialect.MySql));
-        Assert.AreEqual(AccessMode.Ef, Project(("AccessMode", "Routines")).AccessModeFor(SqlDialect.Sqlite), "there are no routines to call in SQLite");
-        Assert.AreEqual(AccessMode.Routines, Project(("AccessMode", "nonsense")).AccessModeFor(SqlDialect.SqlServer));
+        Assert.AreEqual(DbAccessMode.LinqOverEf, Project(("AccessMode", "Ef")).AccessModeFor(SqlDialect.PostgreSql));
+        Assert.AreEqual(DbAccessMode.LinqOverEf, Project(("AccessMode", "ef")).AccessModeFor(SqlDialect.SqlServer));
+        Assert.AreEqual(DbAccessMode.SPsOrFunctions, Project(("AccessMode", "Routines")).AccessModeFor(SqlDialect.MySql));
+        Assert.AreEqual(DbAccessMode.LinqOverEf, Project(("AccessMode", "Routines")).AccessModeFor(SqlDialect.Sqlite), "there are no routines to call in SQLite");
+        Assert.AreEqual(DbAccessMode.SPsOrFunctions, Project(("AccessMode", "nonsense")).AccessModeFor(SqlDialect.SqlServer));
     }
 
     // ------------------------------------------------------------------ what the dialects differ in

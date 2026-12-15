@@ -1,6 +1,6 @@
 namespace CodeGenNew.Core;
 
-/// <summary> The C# <c>CloneAsync</c> method of a repository when the project reaches the database through EF Core (<see cref="AccessMode.Ef"/>): the same copy SP_Clone writes as one INSERT ... SELECT, done in code.
+/// <summary> The C# <c>CloneAsync</c> method of a repository when the project reaches the database through EF Core (<see cref="DbAccessMode.LinqOverEf"/>): the same copy SP_Clone writes as one INSERT ... SELECT, done in code.
 /// The rules are the stored procedure's: the key is new, the create date is now, the modify and inactivation columns stay empty, the active flag is "active", a delete flag is "not deleted", the create user
 /// is whoever clones, and a unique text column gets a free value from the repository's own <c>SuggestUnique&lt;Column&gt;</c>. Everything else is copied. </summary>
 public static class CloneEf

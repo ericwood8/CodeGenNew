@@ -8,6 +8,9 @@
     // ==========================================================================================
     string apiFolder = Project.ApiFolder;
     string componentsFolder = Project.ComponentsFolder;
+    // WebSpeed (on unless WebSpeed=false): request keeps the answer to a read for a few seconds, joins the same read asked twice at once and forgets everything on a write (CodeGenNew.Core.Web.ReactWebSpeed.ReadCache);
+    // SkeletonRows is what a grid shows in place of its rows while the first page is on the way
+    bool speed = CodeGenNew.Core.Web.WebSpeed.Enabled(Project);
 #>
 @@@FILE src/<#= apiFolder #>/client.ts@@@
 // The shared fetch helper the generated api modules (TSX_Api) and pages import. Paths are relative ("/api/customers"): in development the Vite dev server proxies /api to the API
@@ -24,7 +27,11 @@ export class ApiError extends Error {
   }
 }
 
+<# if (speed) { #>
+async function send(path: string, init?: RequestInit): Promise<string> {
+<# } else { #>
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+<# } #>
 <# if (Project.Auth) { #>
   const token = getToken();
 <# } #>
@@ -48,10 +55,18 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(response.status, body || response.statusText);
   }
 
+<# if (speed) { #>
+  // DELETE (and a 200 with no body) has nothing to parse: the text is empty.
+  return response.text();
+}
+
+<#= CodeGenNew.Core.Web.ReactWebSpeed.ReadCache(Project.Auth) #>
+<# } else { #>
   // DELETE (and a 200 with no body) has nothing to parse.
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
 }
+<# } #>
 
 // An asset table (AssetTables): a file is sent as a multipart form (no JSON content type: the browser adds the boundary), and the file of a row is fetched and saved under the name the server gives it.
 export async function uploadFile<T>(path: string, file: File): Promise<T> {
@@ -74,6 +89,9 @@ export async function uploadFile<T>(path: string, file: File): Promise<T> {
     const body = await response.text();
     throw new ApiError(response.status, body || response.statusText);
   }
+<# if (speed) { #>
+  clearRequestCache();   // a file was added: any list may have changed
+<# } #>
   return (await response.json()) as T;
 }
 
@@ -631,8 +649,19 @@ describe('TypeAheadBox', () => {
     expect(find).not.toHaveBeenCalled();
   });
 });
+<# if (speed) { #>
+@@@FILE src/<#= componentsFolder #>/SkeletonRows.tsx@@@
+<#= CodeGenNew.Core.Web.ReactWebSpeed.SkeletonRowsComponent() #>
+<# } #>
 @@@FILE src/setupTests.ts@@@
 import '@testing-library/jest-dom';
+<# if (speed) { #>
+import { beforeEach } from 'vitest';
+import { clearRequestCache } from './<#= apiFolder #>/client';
+
+// every test starts with no kept answers (the read cache of client.ts would hand one test the answers of the one before)
+beforeEach(() => clearRequestCache());
+<# } #>
 
 // Node 25 and later define their own localStorage and sessionStorage globals, which are undefined without a --localstorage-file option and hide the ones jsdom provides:
 // the page tests clear them, so give the test run jsdom's storage back.

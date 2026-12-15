@@ -55,7 +55,7 @@ public static class TokenPlan
             problem = $"{prefix} needs ApiAuth, since only a signed-in caller may reach the routes.";
             return null;
         }
-        if (project.AccessModeFor(table.Dialect) != AccessMode.Ef)
+        if (project.AccessModeFor(table.Dialect) != DbAccessMode.LinqOverEf)
         {
             problem = $"{prefix} is read through EF, so the project needs AccessMode=Ef.";
             return null;

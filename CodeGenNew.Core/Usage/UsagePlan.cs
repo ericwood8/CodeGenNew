@@ -205,7 +205,7 @@ public static class UsagePlan
             problem = $"{prefix} needs ApiAuth, since only a signed-in caller reads the summary.";
             return null;
         }
-        if (project.AccessModeFor(table.Dialect) != AccessMode.Ef)
+        if (project.AccessModeFor(table.Dialect) != DbAccessMode.LinqOverEf)
         {
             problem = $"{prefix} is read through EF, so the project needs AccessMode=Ef.";
             return null;

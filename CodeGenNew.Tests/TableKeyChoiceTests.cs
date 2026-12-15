@@ -73,7 +73,7 @@ public class TableKeyChoiceTests
 
         CollectionAssert.AreEqual(new[] { "OrderId", "LineNo" }, model.PrimaryKeyColumns.Select(c => c.Name).ToList());
         Assert.AreEqual("the KeyColumns setting", model.KeySource);
-        Assert.AreEqual(PrimaryKeyShape.Composite, model.PrimaryKeyShape);
+        Assert.AreEqual(PrimaryKeyShape.CompositePK, model.PrimaryKeyShape);
     }
 
     [TestMethod]

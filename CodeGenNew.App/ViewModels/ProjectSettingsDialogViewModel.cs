@@ -23,7 +23,7 @@ public partial class ProjectSettingRowViewModel : ObservableObject
         }
         else
         {
-            Kind = _isBoolean ? SettingKind.Boolean : ProjectSettingChoices.Numbers.ContainsKey(key) ? SettingKind.Number : SettingKind.Text;
+            Kind = _isBoolean ? SettingKind.BooleanSetting : ProjectSettingChoices.Numbers.ContainsKey(key) ? SettingKind.NumberSetting : SettingKind.TextSetting;
             Choices = [];
         }
         if (ProjectSettingChoices.Numbers.TryGetValue(key, out var range))
@@ -31,7 +31,7 @@ public partial class ProjectSettingRowViewModel : ObservableObject
             NumberMin = range.Min;
             NumberMax = range.Max;
         }
-        if (Kind == SettingKind.Multi)
+        if (Kind == SettingKind.MultiSetting)
         {
             foreach (var choice in Choices)
                 Options.Add(new SettingOptionViewModel(choice, WriteOptions));
@@ -48,12 +48,12 @@ public partial class ProjectSettingRowViewModel : ObservableObject
     /// <summary> The words of the key apart; a true or false setting reads as a question beside its check box. </summary>
     public string Caption { get; }
 
-    public bool IsText => Kind == SettingKind.Text;
-    public bool IsBoolean => Kind == SettingKind.Boolean;
-    public bool IsRadio => Kind == SettingKind.Radio;
-    public bool IsDropdown => Kind == SettingKind.Dropdown;
-    public bool IsMulti => Kind == SettingKind.Multi;
-    public bool IsNumber => Kind == SettingKind.Number;
+    public bool IsText => Kind == SettingKind.TextSetting;
+    public bool IsBoolean => Kind == SettingKind.BooleanSetting;
+    public bool IsRadio => Kind == SettingKind.RadioSetting;
+    public bool IsDropdown => Kind == SettingKind.DropdownSetting;
+    public bool IsMulti => Kind == SettingKind.MultiSetting;
+    public bool IsNumber => Kind == SettingKind.NumberSetting;
     public double NumberMin { get; }
     public double NumberMax { get; }
 
@@ -63,7 +63,7 @@ public partial class ProjectSettingRowViewModel : ObservableObject
         get => int.TryParse(Value.Trim(), out int number) ? number : double.NaN;
         set => Value = double.IsNaN(value) ? "" : ((int)Math.Round(value)).ToString();
     }
-    public bool ShowCaption => Kind != SettingKind.Boolean;
+    public bool ShowCaption => Kind != SettingKind.BooleanSetting;
 
     [ObservableProperty]
     private string _value = "";
@@ -95,7 +95,7 @@ public partial class ProjectSettingRowViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedChoice));
         OnPropertyChanged(nameof(OptionsSummary));
         OnPropertyChanged(nameof(NumberValue));
-        if (Kind != SettingKind.Multi)
+        if (Kind != SettingKind.MultiSetting)
             return;
         _syncing = true;
         var named = value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);

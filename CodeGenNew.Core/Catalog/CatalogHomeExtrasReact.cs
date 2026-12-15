@@ -1,4 +1,4 @@
-using CodeGenNew.Core.Cart;
+﻿using CodeGenNew.Core.Cart;
 
 namespace CodeGenNew.Core.Catalog;
 
@@ -72,7 +72,7 @@ export function {{PicksName}}() {
 
   const tile = (tile: Tile) => (
     <li key={tile.id}>
-      {safeLink(tile.picture) && <img src={safeLink(tile.picture)!} alt={tile.title ?? ''} width={64} />}
+      {safeLink(tile.picture) && <img src={safeLink(tile.picture)!} alt={tile.title ?? ''} width={{{CodeGenNew.Core.Web.WebSpeed.TilePictureEdge}}} height={{{CodeGenNew.Core.Web.WebSpeed.TilePictureEdge}}} />}
       <a href={{{CatalogHomeReact.TileAddress(v)}}}>{tile.title ?? tile.code}</a>{tile.maker && <span> {tile.maker}</span>}{{(v.Availability ? "{tile.availability && <span> ({tile.availability})</span>}" : "")}}
     </li>
   );
@@ -136,7 +136,7 @@ export function {{StripsName}}() {
 
   const tile = (tile: Tile) => (
     <li key={tile.id}>
-      {safeLink(tile.picture) && <img src={safeLink(tile.picture)!} alt={tile.title ?? ''} width={64} />}
+      {safeLink(tile.picture) && <img src={safeLink(tile.picture)!} alt={tile.title ?? ''} width={{{CodeGenNew.Core.Web.WebSpeed.TilePictureEdge}}} height={{{CodeGenNew.Core.Web.WebSpeed.TilePictureEdge}}} />}
       <a href={{{CatalogHomeReact.TileAddress(v)}}}>{tile.title ?? tile.code}</a>{tile.maker && <span> {tile.maker}</span>}{{(v.Availability ? "{tile.availability && <span> ({tile.availability})</span>}" : "")}}
     </li>
   );

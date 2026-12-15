@@ -13,6 +13,7 @@
 :root { font-family: system-ui, sans-serif; color-scheme: light dark; }
 body { margin: 0; }
 .route-loading { min-height: 60vh; }
+<#= CodeGenNew.Core.Web.ReactWebSpeed.StyleRules() #>
 .app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
 .app.menu-closed { grid-template-columns: 1fr; }
 /* a phone-width window puts the menu above the page instead of beside it */

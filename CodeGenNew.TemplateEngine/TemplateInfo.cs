@@ -66,7 +66,7 @@ public class TemplateInfo
     /// <summary> Whether the menu offers this template on a table with these facts (a database or no-database template is offered on no table). The restrictions are checked by <see cref="TemplateConfig.Check"/>, the same
     /// method that gives the reason when a table is refused. </summary>
     public bool AppliesTo(bool tableHasPrimaryKey, bool isJunctionTable = false, bool hasChildForeignKeys = false,
-        PrimaryKeyShape primaryKeyShape = PrimaryKeyShape.None, bool isNameActiveTable = false, SqlDialect dialect = SqlDialect.SqlServer, bool isAuditTable = false)
+        PrimaryKeyShape primaryKeyShape = PrimaryKeyShape.NoPK, bool isNameActiveTable = false, SqlDialect dialect = SqlDialect.SqlServer, bool isAuditTable = false)
     {
         if (Config.Scope != TemplateScope.Table)
             return false; // offered on the database node (or in no database menu at all), not on a table

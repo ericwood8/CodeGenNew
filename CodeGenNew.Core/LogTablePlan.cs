@@ -50,7 +50,7 @@ public static class LogTablePlan
             return null;
         if (!table.HasCrudApi(project))
             return $"LogTables: {table.TableName} gets no API (an enum, a lookup table or a table the NoApiTables setting lists), so there is nothing to show.";
-        if (project.AccessModeFor(table.Dialect) != AccessMode.Ef)
+        if (project.AccessModeFor(table.Dialect) != DbAccessMode.LinqOverEf)
             return $"LogTables: {table.TableName} is read through the EF search, so the project needs AccessMode=Ef (a routines project keeps its own search).";
         if (project.ListSearchProtocol)
             return $"LogTables: {table.TableName} needs the Columns list protocol (its date range is two more query parameters); ListProtocol=Search has one box.";

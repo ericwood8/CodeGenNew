@@ -1,4 +1,4 @@
-namespace CodeGenNew.Core.Catalog;
+﻿namespace CodeGenNew.Core.Catalog;
 
 /// <summary> The React pieces of the home of the shop (<see cref="CatalogHomeView"/>): the Products menu of the shell, the home page with its strips and the manufacturers page. A link opens the product list at an address it reads (<c>?category=</c>, <c>?find=</c>). </summary>
 public static class CatalogHomeReact
@@ -128,7 +128,7 @@ export function {{HomeName}}() {
 
   const tile = (tile: Tile) => (
     <li key={tile.id}>
-      {safeLink(tile.picture) && <img src={safeLink(tile.picture)!} alt={tile.title ?? ''} width={64} />}
+      {safeLink(tile.picture) && <img src={safeLink(tile.picture)!} alt={tile.title ?? ''} width={{{CodeGenNew.Core.Web.WebSpeed.TilePictureEdge}}} height={{{CodeGenNew.Core.Web.WebSpeed.TilePictureEdge}}} />}
       <a href={{{TileAddress(v)}}}>{tile.title ?? tile.code}</a>{tile.maker && <span> {tile.maker}</span>}{{(v.Availability ? "{tile.availability && <span> ({tile.availability})</span>}" : "")}}
     </li>
   );

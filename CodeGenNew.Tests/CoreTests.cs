@@ -318,7 +318,7 @@ public class TableModelPrimaryKeyShapeTests
     {
         var table = Sample.Table("Thing", [Sample.Column("Label", SqlDbType.NVarChar)]);
 
-        Assert.AreEqual(PrimaryKeyShape.None, table.PrimaryKeyShape);
+        Assert.AreEqual(PrimaryKeyShape.NoPK, table.PrimaryKeyShape);
     }
 
     [TestMethod]
@@ -326,7 +326,7 @@ public class TableModelPrimaryKeyShapeTests
     {
         var table = Sample.CompositeKey();
 
-        Assert.AreEqual(PrimaryKeyShape.Composite, table.PrimaryKeyShape);
+        Assert.AreEqual(PrimaryKeyShape.CompositePK, table.PrimaryKeyShape);
     }
 
     [TestMethod]
@@ -338,7 +338,7 @@ public class TableModelPrimaryKeyShapeTests
     {
         var table = Sample.Table("Thing", [Sample.Column("ThingId", type, primaryKey: true)]);
 
-        Assert.AreEqual(PrimaryKeyShape.SingleInt, table.PrimaryKeyShape);
+        Assert.AreEqual(PrimaryKeyShape.SingleIntPK, table.PrimaryKeyShape);
     }
 
     [TestMethod]
@@ -346,7 +346,7 @@ public class TableModelPrimaryKeyShapeTests
     {
         var table = Sample.AccountRef();
 
-        Assert.AreEqual(PrimaryKeyShape.SingleUniqueIdentifier, table.PrimaryKeyShape);
+        Assert.AreEqual(PrimaryKeyShape.SingleUniqueIdPK, table.PrimaryKeyShape);
     }
 
     [TestMethod]
@@ -354,7 +354,7 @@ public class TableModelPrimaryKeyShapeTests
     {
         var table = Sample.NaturalKey();
 
-        Assert.AreEqual(PrimaryKeyShape.SingleText, table.PrimaryKeyShape);
+        Assert.AreEqual(PrimaryKeyShape.SingleTextPK, table.PrimaryKeyShape);
     }
 }
 

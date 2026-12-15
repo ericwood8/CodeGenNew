@@ -146,8 +146,8 @@ public class SqliteSchemaTests
             var tables = (await Provider(path).ListTablesAsync()).ToDictionary(t => t.TableName);
 
             Assert.HasCount(4, tables);
-            Assert.AreEqual(PrimaryKeyShape.SingleInt, tables["Customer"].PrimaryKeyShape);
-            Assert.AreEqual(PrimaryKeyShape.Composite, tables["CustomerTag"].PrimaryKeyShape);
+            Assert.AreEqual(PrimaryKeyShape.SingleIntPK, tables["Customer"].PrimaryKeyShape);
+            Assert.AreEqual(PrimaryKeyShape.CompositePK, tables["CustomerTag"].PrimaryKeyShape);
             Assert.IsTrue(tables["CustomerTag"].IsJunctionTable);
             Assert.IsFalse(tables["Customer"].IsJunctionTable);
             Assert.IsTrue(tables["CustomerStatus"].HasChildForeignKeys);
@@ -174,7 +174,7 @@ public class SqliteSchemaTests
             Assert.IsTrue(id.IsIdentity);
             Assert.IsTrue(id.IsPrimaryKey);
             Assert.AreEqual(SqlDbType.Int, id.SqlType);
-            Assert.AreEqual(PrimaryKeyShape.SingleInt, model.PrimaryKeyShape);
+            Assert.AreEqual(PrimaryKeyShape.SingleIntPK, model.PrimaryKeyShape);
 
             var name = model.Columns.Single(c => c.Name == "Name");
             Assert.AreEqual((SqlDbType.VarChar, 50, false), (name.SqlType, name.MaxLength, name.IsNullable));

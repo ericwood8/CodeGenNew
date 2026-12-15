@@ -98,9 +98,9 @@ public class TemplateConfigTests
         var single = new TemplateConfig { RequiresSingleKey = true };
         var unrestricted = new TemplateConfig();
 
-        foreach (var shape in new[] { PrimaryKeyShape.SingleInt, PrimaryKeyShape.SingleUniqueIdentifier, PrimaryKeyShape.SingleText })
+        foreach (var shape in new[] { PrimaryKeyShape.SingleIntPK, PrimaryKeyShape.SingleUniqueIdPK, PrimaryKeyShape.SingleTextPK })
             Assert.IsTrue(single.PrimaryKeyShapeSatisfies(shape), shape.ToString());
-        foreach (var shape in new[] { PrimaryKeyShape.SingleOther, PrimaryKeyShape.Composite, PrimaryKeyShape.None })
+        foreach (var shape in new[] { PrimaryKeyShape.SingleOtherPK, PrimaryKeyShape.CompositePK, PrimaryKeyShape.NoPK })
             Assert.IsFalse(single.PrimaryKeyShapeSatisfies(shape), shape.ToString());
 
         foreach (var shape in Enum.GetValues<PrimaryKeyShape>())
@@ -288,11 +288,11 @@ public class TemplateInfoAppliesToTests
     {
         var t = Template(requiresSingleKey: true);
 
-        Assert.IsTrue(t.AppliesTo(tableHasPrimaryKey: true, primaryKeyShape: PrimaryKeyShape.SingleInt));
-        Assert.IsTrue(t.AppliesTo(tableHasPrimaryKey: true, primaryKeyShape: PrimaryKeyShape.SingleUniqueIdentifier));
-        Assert.IsTrue(t.AppliesTo(tableHasPrimaryKey: true, primaryKeyShape: PrimaryKeyShape.SingleText));
-        Assert.IsFalse(t.AppliesTo(tableHasPrimaryKey: true, primaryKeyShape: PrimaryKeyShape.Composite));
-        Assert.IsFalse(t.AppliesTo(tableHasPrimaryKey: true, primaryKeyShape: PrimaryKeyShape.SingleOther));
+        Assert.IsTrue(t.AppliesTo(tableHasPrimaryKey: true, primaryKeyShape: PrimaryKeyShape.SingleIntPK));
+        Assert.IsTrue(t.AppliesTo(tableHasPrimaryKey: true, primaryKeyShape: PrimaryKeyShape.SingleUniqueIdPK));
+        Assert.IsTrue(t.AppliesTo(tableHasPrimaryKey: true, primaryKeyShape: PrimaryKeyShape.SingleTextPK));
+        Assert.IsFalse(t.AppliesTo(tableHasPrimaryKey: true, primaryKeyShape: PrimaryKeyShape.CompositePK));
+        Assert.IsFalse(t.AppliesTo(tableHasPrimaryKey: true, primaryKeyShape: PrimaryKeyShape.SingleOtherPK));
     }
 
     [TestMethod]

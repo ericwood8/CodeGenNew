@@ -257,7 +257,7 @@ public static class CartPlan
         var problems = new List<string>();
         if (problem is not null)
             problems.Add(problem);
-        if (project.AccessModeFor(database.Dialect) != AccessMode.Ef)
+        if (project.AccessModeFor(database.Dialect) != DbAccessMode.LinqOverEf)
             problems.Add("CartTable needs AccessMode=Ef.");
         return problems;
     }

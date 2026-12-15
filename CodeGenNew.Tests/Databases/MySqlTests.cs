@@ -316,7 +316,7 @@ public class MySqlIntegrationTests
 
         var customer = tables.Single(t => t.TableName == "customer");
         Assert.IsTrue(customer.HasPrimaryKey);
-        Assert.AreEqual(PrimaryKeyShape.SingleInt, customer.PrimaryKeyShape);
+        Assert.AreEqual(PrimaryKeyShape.SingleIntPK, customer.PrimaryKeyShape);
         Assert.IsTrue(customer.HasChildForeignKeys);
         Assert.IsFalse(tables.Single(t => t.TableName == "customer_item").IsJunctionTable); // it carries a purchased_date
     }

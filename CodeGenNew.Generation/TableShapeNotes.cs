@@ -59,14 +59,14 @@ public static class TableShapeNotes
 
     public static string Shape(TableModel table, ProjectSettings project) => table.PrimaryKeyShape switch
     {
-        PrimaryKeyShape.None => table.KeyAdvice ?? "no primary key",
+        PrimaryKeyShape.NoPK => table.KeyAdvice ?? "no primary key",
         _ when project.IsSingleRow(table.TableName) => "single-row table",
         _ when project.IsEnumTable(table) == true => "enum table",
-        PrimaryKeyShape.Composite when table.IsJunctionTable => "junction table",
-        PrimaryKeyShape.Composite => "composite primary key",
-        PrimaryKeyShape.SingleUniqueIdentifier => "uniqueidentifier key",
-        PrimaryKeyShape.SingleText => "text key",
-        PrimaryKeyShape.SingleOther => "key of another type",
+        PrimaryKeyShape.CompositePK when table.IsJunctionTable => "junction table",
+        PrimaryKeyShape.CompositePK => "composite primary key",
+        PrimaryKeyShape.SingleUniqueIdPK => "uniqueidentifier key",
+        PrimaryKeyShape.SingleTextPK => "text key",
+        PrimaryKeyShape.SingleOtherPK => "key of another type",
         _ => table.IsNameActiveTable ? "name and active table" : "integer key"
     };
 }

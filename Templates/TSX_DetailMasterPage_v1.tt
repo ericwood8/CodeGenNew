@@ -193,6 +193,8 @@
         T(clientImport);
         if (approvalSegment is not null) T("import { ApprovalPanel } from './ApprovalPanel';");
         if (!nameActive) T($"import {{ PaginationBar }} from '../{componentsFolder}/PaginationBar';");
+        bool speed = CodeGenNew.Core.Web.WebSpeed.Enabled(Project);   // WebSpeed: rows of the grid's height stand in for the first page while it is on the way, and what does not wait for another answer starts at once
+        if (speed) T($"import {{ SkeletonRows }} from '../{componentsFolder}/SkeletonRows';");
         if (softScreen || validOnScreen) T($"import {{ RowShapeDialog }} from '../{componentsFolder}/RowShapeDialog';");
         if (treeScreen is not null) T(CodeGenNew.Core.Trees.TreeScreens.ReactImport(componentsFolder));
         if (odata && (softScreen || validOnScreen || contentScreen || treeScreen is not null)) T($"import {{ {shapeApi} }} from '../{apiFolder}/{ReactNames.ApiFile(Model.TableName)}';");   // the OData page reads the deleted rows and the rows valid on a day, and publishes, through the REST api
@@ -554,7 +556,18 @@
                     T($"    request<any[]>('{apiPrefix}/{ScreenNames.ApiRoute(lookup.ReferencedTable)}/lookup').then((items) => set{child.Name}Options((options) => ({{ ...options, {JsonNames.Camel(c.Name)}: items.map((i) => ({{ id: i['id'], name: String(i['name'] ?? '') }})) }}))).catch(() => {{}});");
         if (form.Guards.Count > 0) T($"    {apiVar}.getGuards().then(setGuards).catch(() => {{}});");
         T("    const openId = searchParams.get('edit');");
-        T($"    if (openId) {apiVar}.getById({(keyType.Kind == KeyKind.Int ? "Number(openId)" : "openId")}).then(edit).catch(() => setError('This {form.Words} no longer exists!'));");
+        if (speed && children.Count > 0)
+        {
+            // WebSpeed: a row opened by its address needs its child rows too, and their address is already known: they are asked for with the row, not after it (edit asks again; the read cache joins the two)
+            T("    if (openId) {");
+            T($"      const openKey = {(keyType.Kind == KeyKind.Int ? "Number(openId)" : "openId")};");
+            foreach (var child in children)
+                T($"      load{child.Name}(openKey);");
+            T($"      {apiVar}.getById(openKey).then(edit).catch(() => setError('This {form.Words} no longer exists!'));");
+            T("    }");
+        }
+        else
+            T($"    if (openId) {apiVar}.getById({(keyType.Kind == KeyKind.Int ? "Number(openId)" : "openId")}).then(edit).catch(() => setError('This {form.Words} no longer exists!'));");
         T("  }, []);");
         if (makerBox)
             foreach (string line in ManufacturerNumberScreens.ReactAddressEffect(Model, Project, apiVar, ScreenNames.Route(Model.TableName), "edit", form.Words)) T(line);
@@ -915,6 +928,9 @@
             T($"  const load{child.Name} = (parentId: {keyTs}) => {{");
             if (child.Filters.Count > 0)
                 T($"    set{child.Name}Filter({{}});");
+            // WebSpeed: the names of a pick list do not depend on the child's rows, so they are asked for at the same time as the rows, not after them
+            foreach (var lookup in child.Lookups.Where(l => !l.TypeAhead && speed))
+                T($"    request<any[]>('{apiPrefix}/{lookup.WebRoute}').then((items) => set{child.Name}Names((names) => ({{ ...names, {lookup.ColumnJson}: Object.fromEntries(items.map((i) => [String(i['{lookup.WebKey}']), String(i['{lookup.WebDisplay}'] ?? '')])) }}))).catch(() => {{}});");
             if (servedChild(child))
             {
                 // the child is served as OData too: the server finds the rows that point at this one, instead of the whole table being read and filtered here
@@ -930,7 +946,7 @@
             T($"      set{child.Name}Columns(filtered.length > 0 ? orderColumns(Object.keys(filtered[0]), {child.Variable}Hidden) : []);");
             foreach (var lookup in child.Lookups.Where(l => l.TypeAhead))
                 T($"      namesOf((query) => request<LookupRow[]>('{apiPrefix}/{ScreenNames.ApiRoute(lookup.ParentTable)}/lookup' + lookupQuery(query)), filtered.map((r) => r['{lookup.ColumnJson}'])).then((found) => set{child.Name}Names((names) => ({{ ...names, {lookup.ColumnJson}: found }}))).catch(() => {{}});");
-            foreach (var lookup in child.Lookups.Where(l => !l.TypeAhead))
+            foreach (var lookup in child.Lookups.Where(l => !l.TypeAhead && !speed))
                 T($"      request<any[]>('{apiPrefix}/{lookup.WebRoute}').then((items) => set{child.Name}Names((names) => ({{ ...names, {lookup.ColumnJson}: Object.fromEntries(items.map((i) => [String(i['{lookup.WebKey}']), String(i['{lookup.WebDisplay}'] ?? '')])) }}))).catch(() => {{}});");
             T("    }).catch(() => {});");
             if (taxChild(child))
@@ -1144,6 +1160,7 @@
         }
         T("        </thead>");
         T("        <tbody>");
+        if (speed) T("          " + CodeGenNew.Core.Web.ReactWebSpeed.SkeletonRowsElement(columnList.Count + 1));
         T($"          {{{(nameActive ? "visibleRows" : "shownRows")}.map(({variable}) => (");
         T($"            <tr key={{{variable}.{keyProp}}}>");
         foreach (var column in columnList)

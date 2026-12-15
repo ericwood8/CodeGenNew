@@ -1,14 +1,6 @@
 namespace CodeGenNew.Core;
 
-public enum StrategySaveResult
-{
-    /// <summary> No project of that name existed; the file was written. </summary>
-    Saved,
-    /// <summary> A project of that name exists and already says everything the choices say; it was left as it is. </summary>
-    Unchanged,
-    /// <summary> A project of that name exists and says something else; it was not touched. </summary>
-    NameTaken
-}
+public enum StrategySaveResult { Saved, Unchanged, NameTaken }
 
 /// <summary> Writes the project file the strategy choices stand for. An existing project is never overwritten, because it may hold decisions the choices do not (screens, detail-master tables, enum rules). </summary>
 public static class StrategyProjectFile

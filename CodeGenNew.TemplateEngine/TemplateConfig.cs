@@ -97,7 +97,7 @@ public class TemplateConfig
 
     /// <summary> The access mode this template belongs to (<c>AccessMode=Routines</c>: it writes routines the generated code calls; <c>AccessMode=Ef</c>: it writes the LINQ replacement for them). A plan skips it when the project's
     /// mode (<see cref="AccessModes.For"/>) is the other one. Null: it belongs to both. </summary>
-    public AccessMode? AccessMode { get; init; }
+    public DbAccessMode? AccessMode { get; init; }
 
     /// <summary> True when the template is for the given database (its <c>Dialects</c> list is empty or names it). </summary>
     public bool SupportsDialect(SqlDialect dialect) => Dialects.Count == 0 || Dialects.Contains(dialect.ToString(), StringComparer.OrdinalIgnoreCase);
@@ -135,7 +135,7 @@ public class TemplateConfig
 
     /// <summary> True when the given shape satisfies this config's <see cref="RequiresSingleKey"/> (always true when it is off). </summary>
     public bool PrimaryKeyShapeSatisfies(PrimaryKeyShape shape) =>
-        !RequiresSingleKey || shape is PrimaryKeyShape.SingleInt or PrimaryKeyShape.SingleUniqueIdentifier or PrimaryKeyShape.SingleText;
+        !RequiresSingleKey || shape is PrimaryKeyShape.SingleIntPK or PrimaryKeyShape.SingleUniqueIdPK or PrimaryKeyShape.SingleTextPK;
 
     /// <summary> Explains why this template does not apply to <paramref name="model"/> (the reason spelled out for a person), or null when every restriction is satisfied. WriteFor the one table a caller has already
     /// committed to generating against; a menu uses <see cref="Check"/> on the cheaper table summary. </summary>
@@ -192,7 +192,7 @@ public class TemplateConfig
         string outputRoot = "Stack";
         bool inPlan = true;
         var dialects = new List<string>();
-        AccessMode? accessMode = null;
+        DbAccessMode? accessMode = null;
         var outputFolders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         string? essentialsGroup = null, description = null;
         bool essentialsDefault = true;
@@ -275,7 +275,7 @@ public class TemplateConfig
             else if (key.EqualsIgnoreCase("Dialects"))
                 dialects = list;
             else if (key.EqualsIgnoreCase("AccessMode"))
-                accessMode = Enum.TryParse<AccessMode>(value, ignoreCase: true, out var mode) ? mode : null;
+                accessMode = Enum.TryParse<DbAccessMode>(value, ignoreCase: true, out var mode) ? mode : null;
             else if (key.EqualsIgnoreCase("OutputRoot"))
                 outputRoot = value.Length > 0 ? value : "Stack";
             else if (key.EqualsIgnoreCase("OutputFolder"))

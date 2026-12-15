@@ -1,4 +1,4 @@
-using CodeGenNew.Core;
+﻿using CodeGenNew.Core;
 using CodeGenNew.Core.Web;
 using CodeGenNew.TemplateEngine;
 
@@ -20,6 +20,7 @@ public class WebSpeedTests
         var result = model switch
         {
             DatabaseModel database => await Repo.Cache.RunAsync(Repo.Template(template), database, project),
+            TableModel table => await Repo.Cache.RunAsync(Repo.Template(template), table, project),
             _ => await Repo.Cache.RunAsync(Repo.Template(template), project)
         };
         Assert.IsTrue(result.Success, string.Join(" | ", result.Errors));
@@ -130,5 +131,82 @@ public class WebSpeedTests
             ReactWebSpeed.LazyPage("OrdersPage", "pages").ToList());
         Assert.AreEqual(", load: loadOrdersPage", ReactWebSpeed.LoaderOf("OrdersPage"));
         Expect.Contains(ReactWebSpeed.PreloadErrorHandler(), "window.location.reload();");
+    }
+
+    [TestMethod]
+    public async Task The_request_helper_keeps_reads_a_few_seconds_joins_equal_reads_and_forgets_everything_on_a_write()
+    {
+        string client = await Run("TSX_EssentialSupport_v1.tt", new object());
+
+        Expect.Contains(client, "async function send(path: string, init?: RequestInit): Promise<string> {");
+        Expect.Contains(client, "const READ_KEPT_MS = " + WebSpeed.ReadKeptSeconds * 1000 + ";");
+        Expect.Contains(client, "export function clearRequestCache(): void {");
+        Expect.Contains(client, "try { text = await send(path, init); } finally { clearRequestCache(); }");
+        Expect.Contains(client, "const NEVER_KEPT = /\\/(dashboard|features|subscription|cart|usage|tokens|sessions|stats|health)(\\/|\\?|$)/;");
+        Expect.Contains(client, "const key = path;");
+        Expect.DoesNotContain(client, "getToken");
+
+        string signedIn = await Run("TSX_EssentialSupport_v1.tt", new object(), ("Auth", "true"));
+        Expect.Contains(signedIn, "const NEVER_KEPT = /\\/(auth|dashboard|");
+        Expect.Contains(signedIn, "const key = (getToken() ?? '') + ' ' + path;");   // one person's answers are never given to another
+
+        string plain = await Run("TSX_EssentialSupport_v1.tt", new object(), Off);
+        Expect.Contains(plain, "export async function request<T>(path: string, init?: RequestInit): Promise<T> {");
+        Expect.DoesNotContain(plain, "clearRequestCache");
+        Expect.DoesNotContain(plain, "SkeletonRows");
+    }
+
+    [TestMethod]
+    public async Task The_support_files_write_the_placeholder_rows_and_clear_the_cache_between_tests()
+    {
+        string support = await Run("TSX_EssentialSupport_v1.tt", new object());
+
+        Expect.Contains(support, "@@@FILE src/components/SkeletonRows.tsx@@@");
+        Expect.Contains(support, "export function SkeletonRows({ columns, rows = " + WebSpeed.PlaceholderRows + " }");
+        Expect.Contains(support, "beforeEach(() => clearRequestCache());");
+
+        string styles = await Run("TSX_EssentialStyles_v1.tt", new object());
+        Expect.Contains(styles, ".skeleton-row td { height: " + WebSpeed.PlaceholderRowHeight + ";");
+        Expect.Contains(styles, "prefers-reduced-motion");
+    }
+
+    [TestMethod]
+    public async Task A_grid_shows_placeholder_rows_until_its_first_page_has_arrived()
+    {
+        string page = await Run("TSX_Page_v1.tt", Sample.Holiday());
+        Expect.Contains(page, "import { SkeletonRows } from '../components/SkeletonRows';");
+        Expect.Contains(page, "{!loaded && <SkeletonRows columns={");
+        Assert.IsLessThan(page.IndexOf("shownRows.map(", StringComparison.Ordinal), page.IndexOf("{!loaded && <SkeletonRows", StringComparison.Ordinal), "the placeholders come before the rows");
+
+        string plain = await Run("TSX_Page_v1.tt", Sample.Holiday(), Off);
+        Expect.DoesNotContain(plain, "SkeletonRows");
+    }
+
+    [TestMethod]
+    public async Task The_API_answers_a_repeated_read_with_304_and_the_file_is_left_out_with_WebSpeed_false()
+    {
+        string program = await Run("API_EssentialProgram_v1.tt", new object());
+        Expect.Contains(program, "@@@FILE ConditionalGet.cs@@@");
+        Expect.Contains(program, "public static WebApplication UseConditionalGet(this WebApplication app)");
+        Expect.Contains(program, "Cache-Control: private, no-cache");
+        Expect.Contains(program, "app.UseConditionalGet();");
+        Assert.IsLessThan(program.IndexOf("app.UseCors();", StringComparison.Ordinal), program.IndexOf("app.UseConditionalGet();", StringComparison.Ordinal));
+
+        string plain = await Run("API_EssentialProgram_v1.tt", new object(), Off);
+        Expect.DoesNotContain(plain, "ConditionalGet");
+    }
+
+    [TestMethod]
+    public void The_conditional_get_file_compares_the_version_a_caller_holds_and_streams_anything_that_is_not_JSON()
+    {
+        string file = WebSpeed.ConditionalGetFile("Acme.Api.Apis");
+
+        Expect.Contains(file, "namespace Acme.Api.Apis;");
+        Expect.Contains(file, "response.Headers.CacheControl = \"private, no-cache\";");
+        Expect.Contains(file, "response.Headers.Append(\"Vary\", \"Authorization\");");
+        Expect.Contains(file, "response.StatusCode = StatusCodes.Status304NotModified;");
+        Expect.Contains(file, "StartsWith(\"application/json\"");
+        Expect.Contains(file, "!context.Response.Headers.ContainsKey(\"Content-Disposition\")");
+        Expect.Contains(file, "context.Request.Path.StartsWithSegments(\"/api\")");
     }
 }

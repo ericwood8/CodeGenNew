@@ -1,17 +1,7 @@
 namespace CodeGenNew.Core;
 
 /// <summary> What kind of value a single-column primary key holds. </summary>
-public enum KeyKind
-{
-    /// <summary> A whole number (int, bigint, smallint, tinyint). </summary>
-    Int,
-
-    /// <summary> A uniqueidentifier. </summary>
-    Guid,
-
-    /// <summary> A text key (char, varchar, nchar, nvarchar): a natural key such as a country, currency or state code. </summary>
-    Text
-}
+public enum KeyKind { Int, Guid, Text }
 
 /// <summary>
 /// How a table's key travels through every layer, decided once so the repository, the API, the front ends and the drop-downs agree: the C# type, the TypeScript and Python types,

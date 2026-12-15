@@ -331,6 +331,13 @@ app.UseProductionProfile();
 app.UseResponseCompression();
 <#
     }
+    if (CodeGenNew.Core.Web.WebSpeed.Enabled(Project))
+    {
+#>
+// A JSON answer to a GET gets an ETag, and a request that already holds that version gets 304 with no body (private to the signed-in person); WebSpeed=false leaves this out.
+app.UseConditionalGet();
+<#
+    }
 #>
 app.UseCors();
 <#
@@ -816,6 +823,13 @@ public static class Telemetry
         return builder;
     }
 }
+<#
+    }
+    if (CodeGenNew.Core.Web.WebSpeed.Enabled(Project))
+    {
+#>
+@@@FILE ConditionalGet.cs@@@
+<#= CodeGenNew.Core.Web.WebSpeed.ConditionalGetFile(apiNamespace) #>
 <#
     }
     if (Project.ApiProduction)

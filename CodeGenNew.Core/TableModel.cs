@@ -84,17 +84,17 @@ public class TableModel
 
     /// <summary> True when API_Crud writes an API for the table under these project settings: a single whole-number key, not a name/active table, not one the project says has no repository (an enum). </summary>
     public bool HasCrudApi(ProjectSettings project) =>
-        PrimaryKeyShape == PrimaryKeyShape.SingleInt && !IsNameActiveTable && project.NoRepository(TableName, LookupShape) != true && !project.IsApprovalSide(TableName) && !project.IsSubscriptionManaged(TableName) && !FeatureFlagTables.IsFeatureTable(project, TableName) && !FeatureFlagTables.IsPlanLinkTable(project, TableName) && !TokenPlan.IsListed(TableName, project) && !UsagePlan.IsListed(TableName, project) && !UsagePlan.IsRollupTable(TableName, project);
+        PrimaryKeyShape == PrimaryKeyShape.SingleIntPK && !IsNameActiveTable && project.NoRepository(TableName, LookupShape) != true && !project.IsApprovalSide(TableName) && !project.IsSubscriptionManaged(TableName) && !FeatureFlagTables.IsFeatureTable(project, TableName) && !FeatureFlagTables.IsPlanLinkTable(project, TableName) && !TokenPlan.IsListed(TableName, project) && !UsagePlan.IsListed(TableName, project) && !UsagePlan.IsRollupTable(TableName, project);
 
     /// <summary> True when API_Crud writes an API for a table whose single key is a uniqueidentifier or text (<c>CrudApi&lt;TEntity, TRepo, TKey&gt;</c>), under the same exclusions as <see cref="HasCrudApi"/>.
     /// <see cref="HasCrudApi"/> is false for these tables. </summary>
     public bool HasKeyedCrudApi(ProjectSettings project) =>
-        PrimaryKeyShape is PrimaryKeyShape.SingleUniqueIdentifier or PrimaryKeyShape.SingleText && !IsNameActiveTable && project.NoRepository(TableName, LookupShape) != true && !project.IsSubscriptionManaged(TableName) && !FeatureFlagTables.IsFeatureTable(project, TableName) && !TokenPlan.IsListed(TableName, project) && !UsagePlan.IsListed(TableName, project) && !UsagePlan.IsRollupTable(TableName, project);
+        PrimaryKeyShape is PrimaryKeyShape.SingleUniqueIdPK or PrimaryKeyShape.SingleTextPK && !IsNameActiveTable && project.NoRepository(TableName, LookupShape) != true && !project.IsSubscriptionManaged(TableName) && !FeatureFlagTables.IsFeatureTable(project, TableName) && !TokenPlan.IsListed(TableName, project) && !UsagePlan.IsListed(TableName, project) && !UsagePlan.IsRollupTable(TableName, project);
 
     /// <summary> True when API_Crud writes a name/active API for the table (a <c>NameActiveCrudApi</c> over its <c>NameActiveRepo</c>): a single whole-number key, the Name and IsActive shape, not an enum and not a table the project lists in <c>NoApiTables</c> (a user table with password hashes stays out).and not a table the project lists in <c>NoApiTables</c> (a user table with password hashes stays out).
     /// Only the ASP.NET API and the Angular templates handle these tables; the other stacks still leave them out (<see cref="HasCrudApi"/> is false for them). </summary>
     public bool HasNameActiveApi(ProjectSettings project) =>
-        PrimaryKeyShape == PrimaryKeyShape.SingleInt && IsNameActiveTable && project.NoRepository(TableName, LookupShape) != true && project.NoApi(TableName, LookupShape) != true;
+        PrimaryKeyShape == PrimaryKeyShape.SingleIntPK && IsNameActiveTable && project.NoRepository(TableName, LookupShape) != true && project.NoApi(TableName, LookupShape) != true;
 
     /// <summary> True when the Python and Rust APIs serve the table: a plain CRUD API of any key type, or a name/active API (<see cref="NameActiveShape"/>). </summary>
     public bool HasPythonRustApi(ProjectSettings project) => HasCrudApiOfAnyKey(project) || HasNameActiveApi(project);
@@ -118,12 +118,12 @@ public class TableModel
     internal bool NeedsOwnSearch(ProjectSettings project) => !LookupShape.LooksLikeLookup || project.Screens.Contains(TableName, StringComparer.OrdinalIgnoreCase) || LogTablePlan.IsListed(TableName, project);
 
     public PrimaryKeyShape PrimaryKeyShape =>
-        PrimaryKeyColumns.Count == 0 ? PrimaryKeyShape.None :
-        PrimaryKeyColumns.Count > 1 ? PrimaryKeyShape.Composite :
-        PrimaryKeyColumns[0].IsGuidColumn ? PrimaryKeyShape.SingleUniqueIdentifier :
-        PrimaryKeyColumns[0].IsIntegerColumn ? PrimaryKeyShape.SingleInt :
-        PrimaryKeyColumns[0].IsStringColumn && !PrimaryKeyColumns[0].IsLargeTextColumn ? PrimaryKeyShape.SingleText :
-        PrimaryKeyShape.SingleOther;
+        PrimaryKeyColumns.Count == 0 ? PrimaryKeyShape.NoPK :
+        PrimaryKeyColumns.Count > 1 ? PrimaryKeyShape.CompositePK :
+        PrimaryKeyColumns[0].IsGuidColumn ? PrimaryKeyShape.SingleUniqueIdPK :
+        PrimaryKeyColumns[0].IsIntegerColumn ? PrimaryKeyShape.SingleIntPK :
+        PrimaryKeyColumns[0].IsStringColumn && !PrimaryKeyColumns[0].IsLargeTextColumn ? PrimaryKeyShape.SingleTextPK :
+        PrimaryKeyShape.SingleOtherPK;
 
     /// <summary> How the key travels through every layer (C#, TypeScript and Python types, route segment, empty value); null when the table has no single key of a supported type. </summary>
     public KeyType? PrimaryKeyType => KeyType.Of(this);

@@ -322,7 +322,7 @@ describe('DashboardStrip', () => {
     const get = vi.spyOn(dashboardApi, 'get').mockRejectedValue(new Error('down'));
     const { container } = render(<MemoryRouter><DashboardStrip table="Customer" /></MemoryRouter>);
     await vi.waitFor(() => expect(get).toHaveBeenCalled());
-    expect(container).toBeEmptyDOMElement();
+    await vi.waitFor(() => expect(container).toBeEmptyDOMElement());   // the strip holds its place until the answer (or the failure) arrives
   });
 });
 <#
@@ -340,12 +340,23 @@ import { DashboardWidgetView } from './DashboardWidgetView';
 
 // The two or three cards of one table, above its grid. A failure shows nothing: the grid below is what the person came for.
 export function DashboardStrip({ table }: { table: string }) {
+<# if (CodeGenNew.Core.Web.WebSpeed.Enabled(Project)) { #>
+  // null while the cards are on the way: the strip keeps its height (WebSpeed), so the grid below does not drop when they arrive
+  const [widgets, setWidgets] = useState<DashboardWidgetData[] | null>(null);
+
+  useEffect(() => {
+    dashboardApi.get(table).then((result) => setWidgets(result.widgets)).catch(() => setWidgets([]));
+  }, [table]);
+
+  if (widgets === null) return <div className="dash-strip" aria-hidden="true" />;
+<# } else { #>
   const [widgets, setWidgets] = useState<DashboardWidgetData[]>([]);
 
   useEffect(() => {
     dashboardApi.get(table).then((result) => setWidgets(result.widgets)).catch(() => setWidgets([]));
   }, [table]);
 
+<# } #>
   if (widgets.length === 0) return null;
   return <div className="dash-grid dash-strip">{widgets.map((w) => <DashboardWidgetView key={w.id} widget={w} />)}</div>;
 }

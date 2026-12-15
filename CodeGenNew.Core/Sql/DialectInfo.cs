@@ -27,7 +27,7 @@ public sealed class DialectInfo
     public bool IsPostgreSql => Dialect == SqlDialect.PostgreSql;
     public string Name { get; }
 
-    /// <summary> False for SQLite: it has no stored procedures or functions, so everything the routine templates write has to be done in code (see <see cref="AccessMode"/>). </summary>
+    /// <summary> False for SQLite: it has no stored procedures or functions, so everything the routine templates write has to be done in code (see <see cref="DbAccessMode"/>). </summary>
     public bool SupportsRoutines { get; }
 
     /// <summary> False where the database and the schema are one thing (MySQL) or there is no schema at all (SQLite): a table name is not prefixed. </summary>

@@ -146,6 +146,8 @@
         if (CartScreens.RowButton(Project, Model.TableName) is { } rowButton) T($"import {{ {(rowButton.IsList ? "AddListToCartButton" : "AddToCartButton")} }} from './AddToCartBar';");
         if (!oneRow && CatalogScreens.ListStrips(Model, Project)) T($"import {{ {CodeGenNew.Core.Catalog.CatalogHomeExtrasReact.StripsName} }} from './{CodeGenNew.Core.Catalog.CatalogHomeExtrasReact.StripsName}';");
         if (!nameActive && !oneRow) T($"import {{ PaginationBar }} from '../{componentsFolder}/PaginationBar';");
+        bool speed = CodeGenNew.Core.Web.WebSpeed.Enabled(Project);   // WebSpeed: rows of the grid's height stand in for the first page while it is on the way, so the page does not grow when the rows arrive
+        if (speed && !oneRow) T($"import {{ SkeletonRows }} from '../{componentsFolder}/SkeletonRows';");
         if (softScreen || validOnScreen) T($"import {{ RowShapeDialog }} from '../{componentsFolder}/RowShapeDialog';");
         if (treeScreen is not null) T(CodeGenNew.Core.Trees.TreeScreens.ReactImport(componentsFolder));
         if (odata && (softScreen || validOnScreen || contentScreen || treeScreen is not null)) T($"import {{ {shapeApi} }} from '../{apiFolder}/{ReactNames.ApiFile(Model.TableName)}';");   // the OData page reads the deleted rows and the rows valid on a day, and publishes, through the REST api
@@ -975,6 +977,7 @@
         }
         T("        </thead>");
         T("        <tbody>");
+        if (speed) T("          " + CodeGenNew.Core.Web.ReactWebSpeed.SkeletonRowsElement(columnList.Count + 1));
         T($"          {{{(nameActive ? "visibleRows" : "shownRows")}.map(({variable}) => (");
         T($"            <tr key={{{variable}.{keyProp}}}>");
         foreach (var column in columnList)
@@ -1095,7 +1098,7 @@
             T($"            <input ref={{dialogInput}} type=\"file\" accept=\"{AssetScreens.Accept(Project)}\" hidden onChange={{(e) => {{ void uploadHere(e.target.files?.[0]); e.target.value = ''; }}}} />");
             T("            " + (gated ? "{canWrite && " : "{") + $"!({savedTest}) && <button type=\"button\" onClick={{() => dialogInput.current?.click()}}>{AssetScreens.UploadCaption}</button>}}");
             T($"            {{{savedTest} && <button type=\"button\" onClick={{() => void download(selectedRow.{keyProp}!, selectedRow.{JsonNames.Camel(dialogAsset.FileName.Name)} ?? '{AssetScreens.FallbackFileName}')}}>{AssetScreens.DownloadCaption}</button>}}");
-            T($"            {{picture && <img src={{picture}} alt={{selectedRow.{JsonNames.Camel(dialogAsset.FileName.Name)} ?? ''}} style={{{{ maxWidth: {AssetScreens.PictureEdge}, maxHeight: {AssetScreens.PictureEdge} }}}} />}}");
+            T($"            {{picture && <img src={{picture}} alt={{selectedRow.{JsonNames.Camel(dialogAsset.FileName.Name)} ?? ''}} width={{{AssetScreens.PictureEdge}}} height={{{AssetScreens.PictureEdge}}} style={{{{ maxWidth: {AssetScreens.PictureEdge}, maxHeight: {AssetScreens.PictureEdge}, objectFit: 'contain' }}}} />}}");
             T("          </div>");
         }
         T("          <form noValidate ref={(form) => { formElement.current = form; if (form && storedValues.current === null) storedValues.current = snapshotOf(form); }} action={submitForm}>");

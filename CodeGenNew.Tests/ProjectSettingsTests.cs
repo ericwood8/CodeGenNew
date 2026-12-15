@@ -40,9 +40,9 @@ public class ProjectSettingsTests
         {
             Assert.IsTrue(ProjectSettings.Keys.Contains(key), key);
             Assert.DoesNotContain(key, ProjectSettingsHints.BooleanKeys, key);
-            if (kind is SettingKind.Radio)
+            if (kind is SettingKind.RadioSetting)
                 Assert.IsLessThanOrEqualTo(3, choices.Length, key + " has more than three choices: use a drop-down");
-            if (kind is SettingKind.Radio or SettingKind.Dropdown)
+            if (kind is SettingKind.RadioSetting or SettingKind.DropdownSetting)
                 Assert.AreEqual("", choices[0].Value, key + " starts with the not-set choice");
         }
         Assert.IsTrue(ProjectSettingChoices.All["DatabaseProvider"].Choices.Skip(1).All(c => ProjectSettings.FromValues([new("DatabaseProvider", c.Value)]).DatabaseDialect.ToString().Equals(c.Value, StringComparison.OrdinalIgnoreCase)));

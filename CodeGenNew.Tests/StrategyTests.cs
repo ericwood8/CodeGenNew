@@ -54,7 +54,7 @@ public class StrategyTests
                                 Assert.IsNotNull(EssentialsCatalog.FindStack(stack), $"{label}: stack {stack}");
                             Assert.AreEqual(style == StrategyStyle.OData, settings.OData, label);
                             if (access != StrategyAccess.OwnSql)
-                                Assert.AreEqual(access == StrategyAccess.Ef ? AccessMode.Ef : AccessMode.Routines, settings.AccessModeFor(database), label);
+                                Assert.AreEqual(access == StrategyAccess.Ef ? DbAccessMode.LinqOverEf : DbAccessMode.SPsOrFunctions, settings.AccessModeFor(database), label);
                             accepted++;
                         }
         Assert.IsGreaterThan(0, accepted);

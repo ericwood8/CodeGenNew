@@ -109,7 +109,7 @@ public static class CatalogViewReact
         o.Add("        <article>");
         o.Add($"          <nav aria-label=\"{CatalogPageScreens.BreadcrumbLabel}\">{{answer.trail.map((step) => step.name).join(' / ')}}</nav>");
         o.Add("          <h2>{answer.product.title}</h2>");
-        o.Add("          {answer.product.picture && <img src={answer.product.picture} alt={answer.product.title ?? ''} />}");
+        o.Add("          {answer.product.picture && <img src={answer.product.picture} alt={answer.product.title ?? ''} width={" + CodeGenNew.Core.Web.WebSpeed.ProductPictureEdge + "} height={" + CodeGenNew.Core.Web.WebSpeed.ProductPictureEdge + "} style={{ maxWidth: '100%', height: 'auto' }} />}");
         o.Add("          <dl>");
         o.Add($"            {{answer.product.maker && <><dt>{CatalogPageScreens.ManufacturerLabel}</dt><dd>{{answer.product.maker}}</dd></>}}");
         o.Add($"            {{answer.product.code && <><dt>{CatalogPageScreens.CodeLabel}</dt><dd>{{answer.product.code}}</dd></>}}");

@@ -52,7 +52,7 @@ public class PostgresIntegrationTests
         var customer = tables.Single(t => t.TableName == "Customer");
         Assert.AreEqual("public", customer.SchemaName);
         Assert.IsTrue(customer.HasPrimaryKey);
-        Assert.AreEqual(PrimaryKeyShape.SingleInt, customer.PrimaryKeyShape);
+        Assert.AreEqual(PrimaryKeyShape.SingleIntPK, customer.PrimaryKeyShape);
         Assert.IsTrue(customer.HasChildForeignKeys); // invoices, summaries and purchases point at a customer
         Assert.IsFalse(tables.Single(t => t.TableName == "CustomerItem").IsJunctionTable); // it carries a PurchasedDate
     }

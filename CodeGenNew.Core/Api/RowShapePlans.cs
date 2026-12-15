@@ -369,7 +369,7 @@ public static class RowShapePlan
         problems.AddRange(TaxLinePlan.Problems(database, project));
         problems.AddRange(AllowanceChargePlan.Problems(database, project));
         problems.AddRange(DocumentTotalsPlan.Problems(database, project));
-        if (Any(project) && project.AccessModeFor(database.Dialect) != AccessMode.Ef)
+        if (Any(project) && project.AccessModeFor(database.Dialect) != DbAccessMode.LinqOverEf)
             problems.Add("TreeTables, ContentTables, AssetTables, PolymorphicLinks, DefaultRowTables, PartyTables, ManufacturerNumberTables, OrderQuantityTables, RateTables, PriceListTables, BankAccountTables, InstallmentTables, PaymentTermsTables, RateDocuments, TaxLines, AllowanceCharges, DocumentTotals, ShipmentTables, PackingTables, LotTables, IdentifierTables, RelationTables, ClassificationTables, UnitTables, UnitLineTables, QuoteTables, RfqTables, SnapshotColumns, SoftDeleteTables and EffectiveDatedTables need AccessMode=Ef.");
         return problems;
     }

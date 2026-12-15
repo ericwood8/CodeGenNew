@@ -13,22 +13,22 @@ public class KeyTypeTests
     [TestMethod]
     public void Every_provider_classifies_a_key_with_the_same_rule()
     {
-        Assert.AreEqual(PrimaryKeyShape.None, PrimaryKeyShapes.Classify(0, null));
-        Assert.AreEqual(PrimaryKeyShape.Composite, PrimaryKeyShapes.Classify(2, "int"));
+        Assert.AreEqual(PrimaryKeyShape.NoPK, PrimaryKeyShapes.Classify(0, null));
+        Assert.AreEqual(PrimaryKeyShape.CompositePK, PrimaryKeyShapes.Classify(2, "int"));
         foreach (string whole in new[] { "int", "bigint", "smallint", "tinyint" })
-            Assert.AreEqual(PrimaryKeyShape.SingleInt, PrimaryKeyShapes.Classify(1, whole), whole);
-        Assert.AreEqual(PrimaryKeyShape.SingleUniqueIdentifier, PrimaryKeyShapes.Classify(1, "uniqueidentifier"));
+            Assert.AreEqual(PrimaryKeyShape.SingleIntPK, PrimaryKeyShapes.Classify(1, whole), whole);
+        Assert.AreEqual(PrimaryKeyShape.SingleUniqueIdPK, PrimaryKeyShapes.Classify(1, "uniqueidentifier"));
         foreach (string text in new[] { "char", "varchar", "nchar", "nvarchar" })
-            Assert.AreEqual(PrimaryKeyShape.SingleText, PrimaryKeyShapes.Classify(1, text), text);
+            Assert.AreEqual(PrimaryKeyShape.SingleTextPK, PrimaryKeyShapes.Classify(1, text), text);
         foreach (string other in new[] { "datetime2", "decimal", "date" })
-            Assert.AreEqual(PrimaryKeyShape.SingleOther, PrimaryKeyShapes.Classify(1, other), other);
+            Assert.AreEqual(PrimaryKeyShape.SingleOtherPK, PrimaryKeyShapes.Classify(1, other), other);
     }
 
     [TestMethod]
     public void A_table_and_its_summary_agree_on_the_shape_of_a_text_key()
     {
         var table = Sample.NaturalKey();
-        Assert.AreEqual(PrimaryKeyShape.SingleText, table.PrimaryKeyShape);
+        Assert.AreEqual(PrimaryKeyShape.SingleTextPK, table.PrimaryKeyShape);
         Assert.AreEqual(PrimaryKeyShapes.Classify(1, "char"), table.PrimaryKeyShape);
     }
 
@@ -78,7 +78,7 @@ public class KeyTypeTests
     {
         Assert.IsNull(Sample.CompositeKey().PrimaryKeyType);
         var dated = Sample.Table("Day", [Sample.Column("When", SqlDbType.Date, primaryKey: true, ordinal: 1)]);
-        Assert.AreEqual(PrimaryKeyShape.SingleOther, dated.PrimaryKeyShape);
+        Assert.AreEqual(PrimaryKeyShape.SingleOtherPK, dated.PrimaryKeyShape);
         Assert.IsNull(dated.PrimaryKeyType);
     }
 
@@ -516,11 +516,11 @@ public class KeyTypeTests
     public void The_single_key_requirement_accepts_a_text_key()
     {
         var all = new TemplateConfig { RequiresSingleKey = true };
-        Assert.IsTrue(all.PrimaryKeyShapeSatisfies(PrimaryKeyShape.SingleText));
-        Assert.IsTrue(all.PrimaryKeyShapeSatisfies(PrimaryKeyShape.SingleInt));
-        Assert.IsTrue(all.PrimaryKeyShapeSatisfies(PrimaryKeyShape.SingleUniqueIdentifier));
-        Assert.IsFalse(all.PrimaryKeyShapeSatisfies(PrimaryKeyShape.SingleOther));
-        Assert.IsFalse(all.PrimaryKeyShapeSatisfies(PrimaryKeyShape.Composite));
+        Assert.IsTrue(all.PrimaryKeyShapeSatisfies(PrimaryKeyShape.SingleTextPK));
+        Assert.IsTrue(all.PrimaryKeyShapeSatisfies(PrimaryKeyShape.SingleIntPK));
+        Assert.IsTrue(all.PrimaryKeyShapeSatisfies(PrimaryKeyShape.SingleUniqueIdPK));
+        Assert.IsFalse(all.PrimaryKeyShapeSatisfies(PrimaryKeyShape.SingleOtherPK));
+        Assert.IsFalse(all.PrimaryKeyShapeSatisfies(PrimaryKeyShape.CompositePK));
     }
 
     // ------------------------------------------------------------------ React

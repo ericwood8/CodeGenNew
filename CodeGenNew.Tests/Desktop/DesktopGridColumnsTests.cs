@@ -226,7 +226,7 @@ public class DesktopGridColumnsTests
     [TestMethod]
     public void The_grid_setting_is_a_radio_on_the_WinUI3_tab_with_a_hint_and_a_reference_row()
     {
-        Assert.AreEqual(Core.Settings.SettingKind.Radio, Core.Settings.ProjectSettingChoices.All["WinUI3Grid"].Kind);
+        Assert.AreEqual(Core.Settings.SettingKind.RadioSetting, Core.Settings.ProjectSettingChoices.All["WinUI3Grid"].Kind);
         Assert.AreEqual("WinUI3", Core.Settings.ProjectSettingGroups.TabOf("WinUI3Grid"));
         Assert.IsTrue(Core.Settings.ProjectSettingsHints.All["WinUI3Grid"].Length > 0);
         Assert.IsNull(Project().WinUI3Grid);

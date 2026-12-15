@@ -320,15 +320,15 @@ public partial class ProjectSettings
     public string[] NoDashboardTables => Items("NoDashboardTables");
 
     /// <summary> <c>AccessMode=Routines</c> or <c>Ef</c>: how search, sort, paging, clone and the junction editors reach the database. Null when the project does not say; <see cref="AccessModes.For"/> decides then. </summary>
-    public AccessMode? AccessModeSetting => Explicit("AccessMode")?.Trim().ToLowerInvariant() switch
+    public DbAccessMode? AccessModeSetting => Explicit("AccessMode")?.Trim().ToLowerInvariant() switch
     {
-        "ef" => AccessMode.Ef,
-        "routines" => AccessMode.Routines,
+        "ef" => DbAccessMode.LinqOverEf,
+        "routines" => DbAccessMode.SPsOrFunctions,
         _ => null
     };
 
     /// <summary> The access mode this project uses over the given database. </summary>
-    public AccessMode AccessModeFor(SqlDialect dialect) => AccessModes.For(this, dialect);
+    public DbAccessMode AccessModeFor(SqlDialect dialect) => AccessModes.For(this, dialect);
 
     /// <summary> The templates the flags above add to a plan, as if <c>PlanAlso</c> named them. </summary>
     public IEnumerable<string> ImpliedPlanTemplates

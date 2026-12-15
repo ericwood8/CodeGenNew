@@ -1,18 +1,6 @@
 namespace CodeGenNew.Core.Settings;
 
-public enum SettingKind
-{
-    Text,
-    Boolean,
-    /// <summary> One of up to three values, shown as radio buttons. </summary>
-    Radio,
-    /// <summary> One of more than three values, shown as a drop-down. </summary>
-    Dropdown,
-    /// <summary> Any of the values, shown as check boxes and stored comma-separated. </summary>
-    Multi,
-    /// <summary> A whole number within a range, shown as a number box. Blank stays possible: it means the default. </summary>
-    Number
-}
+public enum SettingKind { TextSetting, BooleanSetting, RadioSetting, DropdownSetting, MultiSetting, NumberSetting }
 
 /// <summary> One valid value of a setting and the words the settings screen shows for it. </summary>
 public sealed record SettingChoice(string Value, string Label);
@@ -51,19 +39,19 @@ public static class ProjectSettingChoices
     public static readonly IReadOnlyDictionary<string, (SettingKind Kind, SettingChoice[] Choices)> All =
         new Dictionary<string, (SettingKind, SettingChoice[])>(StringComparer.OrdinalIgnoreCase)
         {
-            ["Stacks"] = (SettingKind.Multi, Stacks.Select(s => new SettingChoice(s, s)).ToArray()),
-            ["DatabaseProvider"] = (SettingKind.Dropdown,
+            ["Stacks"] = (SettingKind.MultiSetting, Stacks.Select(s => new SettingChoice(s, s)).ToArray()),
+            ["DatabaseProvider"] = (SettingKind.DropdownSetting,
             [
                 NotSet("SQL Server"), new("SqlServer", "SQL Server"), new("PostgreSql", "PostgreSQL"), new("MySql", "MySQL"), new("Sqlite", "SQLite")
             ]),
-            ["MySqlFlavour"] = (SettingKind.Dropdown, [NotSet("Auto"), new("Auto", "Auto (ask the server)"), new("MySql", "MySQL"), new("MariaDb", "MariaDB")]),
-            ["AccessMode"] = (SettingKind.Radio, [NotSet("Routines"), new("Routines", "Routines"), new("Ef", "Ef")]),
-            ["NamingStyle"] = (SettingKind.Radio, [NotSet("as is"), new("AsIs", "As is"), new("Pascal", "Pascal")]),
-            ["DbSetNames"] = (SettingKind.Radio, [NotSet("the table name"), new("Plural", "Plural")]),
-            ["ODataScreens"] = (SettingKind.Radio, [NotSet("Add"), new("Add", "Add"), new("Replace", "Replace")]),
-            ["ListProtocol"] = (SettingKind.Radio, [NotSet("Columns"), new("Columns", "Columns"), new("Search", "Search")]),
-            ["PageBase"] = (SettingKind.Radio, [NotSet("0 for Search"), new("0", "0, a page index"), new("1", "1, a page number")]),
-            ["WinUI3Grid"] = (SettingKind.Radio, [NotSet("ListView"), new("ListView", "ListView"), new("TableView", "TableView")]),
-            ["Toasts"] = (SettingKind.Radio, [NotSet("browser dialogs"), new("ngx-toastr", "ngx-toastr")]),
+            ["MySqlFlavour"] = (SettingKind.DropdownSetting, [NotSet("Auto"), new("Auto", "Auto (ask the server)"), new("MySql", "MySQL"), new("MariaDb", "MariaDB")]),
+            ["AccessMode"] = (SettingKind.RadioSetting, [NotSet("Routines"), new("Routines", "Routines"), new("Ef", "Ef")]),
+            ["NamingStyle"] = (SettingKind.RadioSetting, [NotSet("as is"), new("AsIs", "As is"), new("Pascal", "Pascal")]),
+            ["DbSetNames"] = (SettingKind.RadioSetting, [NotSet("the table name"), new("Plural", "Plural")]),
+            ["ODataScreens"] = (SettingKind.RadioSetting, [NotSet("Add"), new("Add", "Add"), new("Replace", "Replace")]),
+            ["ListProtocol"] = (SettingKind.RadioSetting, [NotSet("Columns"), new("Columns", "Columns"), new("Search", "Search")]),
+            ["PageBase"] = (SettingKind.RadioSetting, [NotSet("0 for Search"), new("0", "0, a page index"), new("1", "1, a page number")]),
+            ["WinUI3Grid"] = (SettingKind.RadioSetting, [NotSet("ListView"), new("ListView", "ListView"), new("TableView", "TableView")]),
+            ["Toasts"] = (SettingKind.RadioSetting, [NotSet("browser dialogs"), new("ngx-toastr", "ngx-toastr")]),
         };
 }

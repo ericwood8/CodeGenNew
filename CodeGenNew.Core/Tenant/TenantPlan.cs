@@ -193,7 +193,7 @@ public static class TenantPlan
         }
         if (!project.ApiAuth)
             problems.Add("TenantTable needs ApiAuth=true (the caller's tenant is a claim of the token).");
-        if (project.AccessModeFor(database.Dialect) != AccessMode.Ef)
+        if (project.AccessModeFor(database.Dialect) != DbAccessMode.LinqOverEf)
             problems.Add("TenantTable needs AccessMode=Ef (the tenant is a query filter of the EF context).");
         string prefix = $"TenantTable: {project.TenantTable}";
         var tenantTable = TenantTableOf(database, project);
