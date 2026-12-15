@@ -74,7 +74,7 @@ public class CqrsAndCollectionTests
         Assert.IsFalse(files.Keys.Any(f => f.Contains("CustomerNote")), "a composite-key table has no handlers");
 
         string handlers = files["Shop.Api/Application/CustomerHandlers.cs"];
-        Expect.Contains(handlers, "namespace Shop.App.Application;");
+        Expect.Contains(handlers, "namespace Shop.Api.Application;");
         Expect.Contains(handlers, "public record CreateCustomerCommand(Customer Row) : ICommand<Customer>;");
         Expect.Contains(handlers, "public record UpdateCustomerCommand(int Id, Customer Row) : ICommand<Customer?>;");
         Expect.Contains(handlers, "public record DeleteCustomerCommand(int Id) : ICommand<DeleteOutcome>;");

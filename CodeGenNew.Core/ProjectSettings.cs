@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using CodeGenNew.Core.Naming;
 using CodeGenNew.Core.Api;
 using CodeGenNew.Core.Content;
@@ -148,6 +148,14 @@ public partial class ProjectSettings
     private string? Derived(string key, string suffix) =>
         Explicit(key) ?? (ProjectName is { } name ? name + suffix : null);
 
+    /// <summary> True when the project's stacks name the API and no app that shares its entities (WinUI3, Uno, Blazor): all the C# then lives in the one <c>&lt;ProjectName&gt;.Api</c> project, so every derived
+    /// namespace is under <c>&lt;ProjectName&gt;.Api</c> (the namespace the API project's essentials and its GlobalUsings.cs use). Otherwise the shared code is <c>&lt;ProjectName&gt;.App.*</c> and the API's classes <c>&lt;ProjectName&gt;.ApiService.Apis</c>. </summary>
+    private bool ApiOnly => Stacks is { Length: > 0 } stacks
+        && stacks.Any(s => s.EqualsIgnoreCase("Api"))
+        && !stacks.Any(s => s.EqualsIgnoreCase("WinUI3") || s.EqualsIgnoreCase("Uno") || s.EqualsIgnoreCase("Blazor"));
+
+    /// <summary> The suffix of a derived namespace of shared code (<c>.Entities</c> -> <c>.Api.Entities</c> for an API-only project, else <c>.App.Entities</c>). </summary>
+    private string Root(string folder) => (ApiOnly ? ".Api" : ".App") + folder;
     private string[]? List(string key) =>
         Explicit(key) is not null ? Items(key) : ProjectName is null ? null : [];
 
@@ -203,20 +211,20 @@ public partial class ProjectSettings
     public string? ViewNamespace => Derived("ViewNamespace", ".App.Views");
     public string? ViewModelNamespace => Derived("ViewModelNamespace", ".App.ViewModels");
     public string? ContextName => Derived("ContextName", "Context");
-    public string? ContextNamespace => Derived("ContextNamespace", ".App.Data");
-    public string? ApiNamespace => Derived("ApiNamespace", ".ApiService.Apis");
-    public string? EnumNamespace => Derived("EnumNamespace", ".App.Enums");
-    public string? RepoNamespace => Derived("RepoNamespace", ".App.Repositories");
+    public string? ContextNamespace => Derived("ContextNamespace", Root(".Data"));
+    public string? ApiNamespace => Derived("ApiNamespace", ApiOnly ? ".Api.Apis" : ".ApiService.Apis");
+    public string? EnumNamespace => Derived("EnumNamespace", Root(".Enums"));
+    public string? RepoNamespace => Derived("RepoNamespace", Root(".Repositories"));
     /// <summary> The namespace of the data-transfer classes and mappers (CS_Dto, CS_Mapper, CS_DataContractDto, CS_TypedDataRow, CS_SerializationDtos): <c>DtoNamespace</c>, or <c>Name.App.Dtos</c>. </summary>
-    public string? DtoNamespace => Derived("DtoNamespace", ".App.Dtos");
+    public string? DtoNamespace => Derived("DtoNamespace", Root(".Dtos"));
     /// <summary> The namespace of the FluentValidation validators CS_Validator writes: <c>ValidatorNamespace</c>, or <c>Name.App.Validators</c>. </summary>
-    public string? ValidatorNamespace => Derived("ValidatorNamespace", ".App.Validators");
+    public string? ValidatorNamespace => Derived("ValidatorNamespace", Root(".Validators"));
 
     /// <summary> The namespace of the commands, queries and handlers CS_CqrsHandlers writes: <c>ApplicationNamespace</c>, or <c>Name.App.Application</c>. </summary>
-    public string? ApplicationNamespace => Derived("ApplicationNamespace", ".App.Application");
+    public string? ApplicationNamespace => Derived("ApplicationNamespace", Root(".Application"));
 
     /// <summary> The namespace of the Bogus fakers CS_Faker writes: <c>FakerNamespace</c>, or <c>Name.App.Fakers</c>. </summary>
-    public string? FakerNamespace => Derived("FakerNamespace", ".App.Fakers");
+    public string? FakerNamespace => Derived("FakerNamespace", Root(".Fakers"));
 
     private bool Flag(string key) => Explicit(key) is { } text && (text.EqualsIgnoreCase("true") || text == "1" || text.EqualsIgnoreCase("yes"));
 
@@ -474,7 +482,7 @@ public partial class ProjectSettings
     /// <summary> The tables MD_Erd draws (<c>ErdTables=Customer,SalesInvoice</c>); empty: every table. </summary>
     public string[] ErdTables => Items("ErdTables");
 
-    public string? EntityNamespace => Derived("EntityNamespace", ".App.Entities");
+    public string? EntityNamespace => Derived("EntityNamespace", Root(".Entities"));
 
     public int MinYear => int.TryParse(Explicit("MinYear"), out int year) ? year : DefaultMinYear;
     public int MaxYear => int.TryParse(Explicit("MaxYear"), out int year) ? year : DefaultMaxYear;
