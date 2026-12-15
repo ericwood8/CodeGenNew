@@ -476,7 +476,7 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
             var options = new GenerateOptions
             {
                 Project = project, Stacks = stacks, OutputDirectory = OutputDirectory, DatabaseName = _databaseName, Schema = _schema,
-                DryRun = DryRun, Essentials = essentials, AlsoEssentialsGroups = Docker ? ["Docker"] : [], DeleteStale = DeleteStale, WithDiff = true, Force = OverwriteEdited, ReportTableShapes = true
+                DryRun = DryRun, Essentials = essentials, AlsoEssentialsGroups = Docker ? (string[])["Docker"] : (string[])[], DeleteStale = DeleteStale, WithDiff = true, Force = OverwriteEdited, ReportTableShapes = true
             };
             var report = await Task.Run(() => ProjectGenerator.RunAsync(provider, _templatesDirectory, options, message => _dispatcher.TryEnqueue(() => Progress = message)));
 

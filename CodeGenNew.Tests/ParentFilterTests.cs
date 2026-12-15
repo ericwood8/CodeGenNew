@@ -229,6 +229,34 @@ public class ParentFilterTests
     }
 
     [TestMethod]
+    public async Task A_search_filter_on_a_column_named_like_a_keyword_escapes_the_parameter()
+    {
+        var table = Sample.Table("Visit",
+        [
+            Sample.Column("VisitId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1),
+            Sample.Column("Event", SqlDbType.NVarChar, characters: 30, nullable: true, ordinal: 2)
+        ], []);
+        string query = await Render("CS_SearchQuery_v1.tt", table, Project(("AccessMode", "Ef")));
+
+        Expect.Contains(query, "string? @event = null");
+        Expect.Contains(query, "string eventTerm = @event.Trim().ToLower();");
+        Expect.Contains(query, "IsNullOrWhiteSpace(@event)");
+    }
+
+    [TestMethod]
+    public async Task The_model_leaves_an_identity_column_that_is_not_the_key_optional()
+    {
+        var table = Sample.Table("Maker",
+        [
+            Sample.Column("MakerId", SqlDbType.Int, identity: true, ordinal: 1),
+            Sample.Column("Code", SqlDbType.NVarChar, characters: 5, primaryKey: true, ordinal: 2)
+        ], []);
+        string model = GeneratedFiles.Split(await Render("TS_Model_v1.tt", table, Project())).Single().Content;
+
+        Expect.Contains(model, "makerId?: number;");
+    }
+
+    [TestMethod]
     public async Task The_screens_pass_a_text_and_a_uniqueidentifier_key_through()
     {
         var table = Shipment();
