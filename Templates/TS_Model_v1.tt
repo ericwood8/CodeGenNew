@@ -73,7 +73,7 @@
         L($"export interface {baseName} {{");
         foreach (var c in Model.Columns)
         {
-            bool optional = c.IsPrimaryKey || c.IsNullable;
+            bool optional = c.IsPrimaryKey || c.IsNullable || c.IsIdentity || c.IsComputed;
             L($"    {JsonNames.Camel(c.Name)}{(optional ? "?" : "")}: {TsType(c)};{(c.IsPrimaryKey ? " // Optional for new ones" : "")}");
         }
         foreach (var n in navigations)

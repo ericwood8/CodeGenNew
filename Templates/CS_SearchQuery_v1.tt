@@ -5,6 +5,7 @@
 <#@ import namespace="System.Text" #>
 <#@ import namespace="System.Collections.Generic" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="static CodeGenNew.Core.TemplateHelpers" #>
 <#
     // The search of one table as LINQ, for a project that reaches the database through EF Core (AccessMode=Ef) instead of through the routines SP_Search writes. Filter is one optional
     // contains-match per searchable text column (null or blank means no filter, case ignored, wildcard characters in the value mean themselves); Sort picks the column by name from a fixed
@@ -37,23 +38,24 @@
         L("{");
 
         // the text filters first, then one optional exact match per whole-number foreign key
-        var filterParameterList = plan.Filters.Select(f => $"string? {f.ParameterName} = null")
-            .Concat(plan.KeyFilters.Select(k => $"{k.Column.CSharpBase()}? {k.ParameterName} = null"))
+        var filterParameterList = plan.Filters.Select(f => $"string? {CSharpIdentifier(f.ParameterName)} = null")
+            .Concat(plan.KeyFilters.Select(k => $"{k.Column.CSharpBase()}? {CSharpIdentifier(k.ParameterName)} = null"))
             .Concat(plan.Range is { } range ? new[] { $"DateTime? {range.FromParameter} = null", $"DateTime? {range.ToParameter} = null" } : []).ToList();
         L($"    public static IQueryable<{entity}> Filter(IQueryable<{entity}> query{(filterParameterList.Count > 0 ? ", " + string.Join(", ", filterParameterList) : "")})");
         L("    {");
         foreach (var filter in plan.Filters)
         {
             string name = filter.ParameterName;
+            string id = CSharpIdentifier(name);
             string property = filter.Column.CSharpName();
             if (filter.Column.DbCastType is not null)
             {
                 L($"        // {property} is a database enum, array, interval, range or shape, which has no text comparison: it is not filtered here.");
                 continue;
             }
-            L($"        if (!string.IsNullOrWhiteSpace({name}))");
+            L($"        if (!string.IsNullOrWhiteSpace({id}))");
             L("        {");
-            L($"            string {name}Term = {name}.Trim().ToLower();");
+            L($"            string {name}Term = {id}.Trim().ToLower();");
             string notNull = filter.Column.IsNullable ? $"t.{property} != null && " : "";
             L($"            query = query.Where(t => {notNull}t.{property}.ToLower().Contains({name}Term));");
             L("        }");
@@ -61,13 +63,14 @@
         foreach (var key in plan.KeyFilters)
         {
             string name = key.ParameterName;
+            string id = CSharpIdentifier(name);
             if (key.Column.CSharpBase() == "string")
             {
-                L($"        if (!string.IsNullOrEmpty({name}))");
-                L($"            query = query.Where(t => t.{key.Column.CSharpName()} == {name});");
+                L($"        if (!string.IsNullOrEmpty({id}))");
+                L($"            query = query.Where(t => t.{key.Column.CSharpName()} == {id});");
                 continue;
             }
-            L($"        if ({name} is {{ }} {name}Value)");
+            L($"        if ({id} is {{ }} {name}Value)");
             L($"            query = query.Where(t => t.{key.Column.CSharpName()} == {name}Value);");
         }
         if (plan.Range is { } rangeFilter)

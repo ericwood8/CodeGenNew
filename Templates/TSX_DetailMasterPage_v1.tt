@@ -189,7 +189,8 @@
         if (userScreen is not null) T($"import {{ changePassword }} from '../{apiFolder}/people';");
         if (form.FeatureFlags.Count > 0 || gridChildren.Any(ch => ch.FlaggedJson.Count > 0) || editableChildren.Any(ch => ch.EditFlags.Count > 0)) T($"import {{ useFeature }} from '../{apiFolder}/features';");   // FeatureFields: a field shows only while its flag is on
         bool childAheads = editableChildren.Any(ch => ch.EditColumns.Any(ch.EditTypeAhead)) || gridChildren.Any(ch => ch.Lookups.Any(l => l.TypeAhead));   // an editable child's cell or a child grid's names asked of a parent with too many rows
-        T($"import {{ ApiError{(childAheads ? ", lookupQuery" : "")}{(usesRequest ? ", request" : "")} }} from '../{apiFolder}/client';");
+        string clientImport = $"import {{ ApiError{(childAheads ? ", lookupQuery" : "")}{(usesRequest ? ", request" : "")} }} from '../{apiFolder}/client';";
+        T(clientImport);
         if (approvalSegment is not null) T("import { ApprovalPanel } from './ApprovalPanel';");
         if (!nameActive) T($"import {{ PaginationBar }} from '../{componentsFolder}/PaginationBar';");
         if (softScreen || validOnScreen) T($"import {{ RowShapeDialog }} from '../{componentsFolder}/RowShapeDialog';");
@@ -1666,7 +1667,7 @@
         S();
         S($"  it('renders the {title} heading', async () => {{");
         S($"    render(<MemoryRouter><{pageName} /></MemoryRouter>);");
-        S($"    expect(await screen.findByText('{title.Pluralize()}')).toBeInTheDocument();");
+        S($"    expect(await screen.findByRole('heading', { name: '{title.Pluralize()}' })).toBeInTheDocument();");
         S("  });");
         if (softScreen)
         {
@@ -1720,7 +1721,7 @@
             S("  it('hides Add New from a role that may not write', async () => {");
             S("    setSession({ token: 'abc', user: { name: 'Pat', role: 'NoSuchRole' } });");
             S($"    render(<MemoryRouter><{pageName} /></MemoryRouter>);");
-            S($"    await screen.findByText('{title.Pluralize()}');");
+            S($"    await screen.findByRole('heading', { name: '{title.Pluralize()}' });");
             S($"    expect(screen.queryByText('Add New')).toBeNull();");
             S("  });");
         }
@@ -1728,7 +1729,7 @@
         {
             // the key is typed on a new row and read-only on an existing one, and the child grids wait for the row to be saved; jsdom has no showModal, so the test gives the dialog one that just opens it
             string sampleKey = ApiSampleValues.KeyText(keyColumn);
-            string sampleRow = "{ " + string.Join(", ", adds.Select((a, i) => i == 0 ? $"{keyProp}: '{sampleKey}'" : a)) + " }";
+            string sampleRow = "{ " + string.Join(", ", adds.Select((a, i) => i == 0 ? (keyTs == "number" ? $"{keyProp}: 1" : $"{keyProp}: '{sampleKey}'") : a)) + " }";
             S();
             S($"  it('lets the person type the key of a new {form.Words}, does not let them change it afterwards, and shows the child grids only for a saved row', async () => {{");
             S("    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };");
@@ -1799,7 +1800,7 @@
             S();
             S("  it('asks the server for the first page with the columns the grid shows', async () => {");
             S($"    render(<MemoryRouter><{pageName} /></MemoryRouter>);");
-            S($"    await screen.findByText('{title.Pluralize()}');");
+            S($"    await screen.findByRole('heading', { name: '{title.Pluralize()}' });");
             S($"    expect({apiVar}.queryPage).toHaveBeenCalledWith(expect.objectContaining({{ pageNumber: 1, pageSize: {pageSize}, select: expect.arrayContaining(['{JsonNames.Camel(gridColumns[0].Name)}']) }}));");
             S("  });");
             if (sortable is not null)
@@ -1843,7 +1844,7 @@
                 S("  it('hides a column the person clears, keeps the choice and brings it back on Reset', async () => {");
                 S("    localStorage.clear();");
                 S($"    render(<MemoryRouter><{pageName} /></MemoryRouter>);");
-                S($"    await screen.findByText('{title.Pluralize()}');");
+                S($"    await screen.findByRole('heading', { name: '{title.Pluralize()}' });");
                 Headers();
                 S($"    expect(headers()).toContain('{Js(cleared.Caption)}');");
                 S($"    fireEvent.click(screen.getByLabelText('{Js(cleared.Label)}'));");
@@ -1862,7 +1863,7 @@
                 S("  it('shows a column the grid does not start with when the person ticks it', async () => {");
                 S("    localStorage.clear();");
                 S($"    render(<MemoryRouter><{pageName} /></MemoryRouter>);");
-                S($"    await screen.findByText('{title.Pluralize()}');");
+                S($"    await screen.findByRole('heading', { name: '{title.Pluralize()}' });");
                 Headers();
                 S($"    expect(headers()).not.toContain('{Js(ticked.Caption)}');");
                 S($"    fireEvent.click(screen.getByLabelText('{Js(ticked.Label)}'));");
@@ -1892,7 +1893,10 @@
         S("});");
 
         var o = new StringBuilder();
-        o.Append($"@@@FILE {pagesFolder}/{pageName}.tsx@@@\n").Append(nameActive ? ts.ToString().Replace("load(page)", "load()") : ts.ToString());
+        string pageText = ts.ToString();
+        if (usesRequest && !System.Text.RegularExpressions.Regex.IsMatch(pageText, @"\brequest\s*[<(]"))
+            pageText = pageText.Replace(clientImport, clientImport.Replace(", request", ""));   // a page that calls nothing through request must not import it
+        o.Append($"@@@FILE {pagesFolder}/{pageName}.tsx@@@\n").Append(nameActive ? pageText.Replace("load(page)", "load()") : pageText);
         o.Append($"@@@FILE {pagesFolder}/__tests__/{pageName}.test.tsx@@@\n").Append(test);
         Write(o.ToString());
     }
