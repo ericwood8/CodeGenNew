@@ -1667,7 +1667,7 @@
         S();
         S($"  it('renders the {title} heading', async () => {{");
         S($"    render(<MemoryRouter><{pageName} /></MemoryRouter>);");
-        S($"    expect(await screen.findByRole('heading', { name: '{title.Pluralize()}' })).toBeInTheDocument();");
+        S($"    expect(await screen.findByRole('heading', {{ name: '{title.Pluralize()}' }})).toBeInTheDocument();");
         S("  });");
         if (softScreen)
         {
@@ -1721,7 +1721,7 @@
             S("  it('hides Add New from a role that may not write', async () => {");
             S("    setSession({ token: 'abc', user: { name: 'Pat', role: 'NoSuchRole' } });");
             S($"    render(<MemoryRouter><{pageName} /></MemoryRouter>);");
-            S($"    await screen.findByRole('heading', { name: '{title.Pluralize()}' });");
+            S($"    await screen.findByRole('heading', {{ name: '{title.Pluralize()}' }});");
             S($"    expect(screen.queryByText('Add New')).toBeNull();");
             S("  });");
         }
@@ -1800,7 +1800,7 @@
             S();
             S("  it('asks the server for the first page with the columns the grid shows', async () => {");
             S($"    render(<MemoryRouter><{pageName} /></MemoryRouter>);");
-            S($"    await screen.findByRole('heading', { name: '{title.Pluralize()}' });");
+            S($"    await screen.findByRole('heading', {{ name: '{title.Pluralize()}' }});");
             S($"    expect({apiVar}.queryPage).toHaveBeenCalledWith(expect.objectContaining({{ pageNumber: 1, pageSize: {pageSize}, select: expect.arrayContaining(['{JsonNames.Camel(gridColumns[0].Name)}']) }}));");
             S("  });");
             if (sortable is not null)
@@ -1844,7 +1844,7 @@
                 S("  it('hides a column the person clears, keeps the choice and brings it back on Reset', async () => {");
                 S("    localStorage.clear();");
                 S($"    render(<MemoryRouter><{pageName} /></MemoryRouter>);");
-                S($"    await screen.findByRole('heading', { name: '{title.Pluralize()}' });");
+                S($"    await screen.findByRole('heading', {{ name: '{title.Pluralize()}' }});");
                 Headers();
                 S($"    expect(headers()).toContain('{Js(cleared.Caption)}');");
                 S($"    fireEvent.click(screen.getByLabelText('{Js(cleared.Label)}'));");
@@ -1863,7 +1863,7 @@
                 S("  it('shows a column the grid does not start with when the person ticks it', async () => {");
                 S("    localStorage.clear();");
                 S($"    render(<MemoryRouter><{pageName} /></MemoryRouter>);");
-                S($"    await screen.findByRole('heading', { name: '{title.Pluralize()}' });");
+                S($"    await screen.findByRole('heading', {{ name: '{title.Pluralize()}' }});");
                 Headers();
                 S($"    expect(headers()).not.toContain('{Js(ticked.Caption)}');");
                 S($"    fireEvent.click(screen.getByLabelText('{Js(ticked.Label)}'));");
