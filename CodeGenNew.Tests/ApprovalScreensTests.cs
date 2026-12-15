@@ -1,4 +1,4 @@
-using CodeGenNew.Core;
+﻿using CodeGenNew.Core;
 using CodeGenNew.Core.Approval;
 
 namespace CodeGenNew.Tests;
@@ -17,7 +17,7 @@ public class ApprovalScreensTests
         Expect.Contains(read("src/api/approvalsApi.ts"), "{ table: 'TimeSheet', label: 'Time Sheet', segment: 'timesheets' }");
         Expect.Contains(read("src/pages/ApprovalsPage.tsx"), ApprovalWords.WaitingHeading);
         Expect.Contains(read("src/pages/__tests__/ApprovalsPage.test.tsx"), "approvalsApi, 'toApprove'");
-        Expect.Contains(read("src/screens.tsx"), "{ path: 'approvals', label: 'Approvals', element: <ApprovalsPage /> }");
+        Expect.Contains(read("src/screens.tsx"), "{ path: 'approvals', label: 'Approvals', element: <ApprovalsPage />, load: loadApprovalsPage }");
     }
 
     [TestMethod]

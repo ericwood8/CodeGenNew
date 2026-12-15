@@ -29,8 +29,8 @@
     var sqlServer = DialectInfo.For(SqlDialect.SqlServer);
     var postgres = DialectInfo.For(SqlDialect.PostgreSql);
     var whereClauses = searchableColumns
-        .Select(c => $"({c.ParameterName} IS NULL OR {sqlServer.ContainsCondition(Q(c.Name), sqlServer.EscapeLikeSql($"LTRIM(RTRIM({c.ParameterName}))"))})")
-        .Concat(searchKeys.Select(c => $"({c.ParameterName} IS NULL OR {Q(c.Name)} = {c.ParameterName})"))
+        .Select(c => $"({c.ParameterName} IS NULL OR {sqlServer.ContainsCondition(Q(c.DbName), sqlServer.EscapeLikeSql($"LTRIM(RTRIM({c.ParameterName}))"))})")
+        .Concat(searchKeys.Select(c => $"({c.ParameterName} IS NULL OR {Q(c.DbName)} = {c.ParameterName})"))
         .ToList();
     // Empty when there's nothing to filter on - both procedures below then read/count every row
     // unconditionally, instead of a "WHERE" with nothing after it.
@@ -41,9 +41,9 @@
         .FirstOrDefault();
     var orderBy = new List<string>();
     if (sortColumn is not null)
-        orderBy.Add(Q(sortColumn.Name) + " ASC");
+        orderBy.Add(Q(sortColumn.DbName) + " ASC");
     foreach (var pk in Model.PrimaryKeyColumns.Where(pk => pk != sortColumn))
-        orderBy.Add(Q(pk.Name) + " ASC");
+        orderBy.Add(Q(pk.DbName) + " ASC");
 
     if (Model.IsPostgreSql)
     {
@@ -116,16 +116,16 @@ AS
 BEGIN
 	SET NOCOUNT ON;
 
-	SELECT <#= Q(Model.Columns[0].Name) #>
+	SELECT <#= Q(Model.Columns[0].DbName) #>
 <#
     for (int i = 1; i < Model.Columns.Count; i++)
     {
 #>
-		,<#= Q(Model.Columns[i].Name) #>
+		,<#= Q(Model.Columns[i].DbName) #>
 <#
     }
 #>
-	FROM [<#= Model.SchemaName #>].[<#= Model.TableName #>] AS t
+	FROM [<#= Model.SchemaName #>].[<#= Model.DbTableName #>] AS t
 <#= whereClause #>	ORDER BY
 <#= SearchSort.SqlServer(Model) #>		<#= string.Join(", ", orderBy) #>
 	OFFSET (@PageNumber - 1) * @PageSize ROWS FETCH NEXT @PageSize ROWS ONLY;
@@ -160,7 +160,7 @@ BEGIN
 	SET NOCOUNT ON;
 
 	SELECT COUNT(*)
-	FROM [<#= Model.SchemaName #>].[<#= Model.TableName #>]<#= whereClauses.Count > 0 ? "\r\n" + whereClause.TrimEnd('\r', '\n') : "" #>;
+	FROM [<#= Model.SchemaName #>].[<#= Model.DbTableName #>]<#= whereClauses.Count > 0 ? "\r\n" + whereClause.TrimEnd('\r', '\n') : "" #>;
 END
 <#
     }

@@ -102,8 +102,8 @@ public class ReactAuthTests
         var database = new DatabaseModel { DatabaseName = "Acme", SchemaName = "dbo", Tables = [Sample.Holiday(), Sample.NaturalKey()] };
         string screens = await Run("TSX_Screens_v1.tt", database, Auth, Api, ("TableReadRoles", "Holiday:Hr"));
 
-        Expect.Contains(screens, "{ path: 'holiday', label: 'Holiday', element: <HolidayPage />, roles: ['Administrator', 'Hr'] },");
-        Expect.Contains(screens, "{ path: 'country', label: 'Country', element: <CountryPage /> },");
+        Expect.Contains(screens, "{ path: 'holiday', label: 'Holiday', element: <HolidayPage />, roles: ['Administrator', 'Hr'], load: loadHolidayPage },");
+        Expect.Contains(screens, "{ path: 'country', label: 'Country', element: <CountryPage />, load: loadCountryPage },");
         Expect.DoesNotContain(await Run("TSX_Screens_v1.tt", database, Auth, Api), "roles:");
         Expect.DoesNotContain(await Run("TSX_Screens_v1.tt", database, Api, ("TableReadRoles", "Holiday:Hr")), "roles:");
     }

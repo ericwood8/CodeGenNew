@@ -33,7 +33,7 @@
 
     string Q(string identifier) => "[" + identifier.Replace("]", "]]") + "]";
 
-    string table = $"{Q(Model.SchemaName)}.{Q(Model.TableName)}";
+    string table = $"{Q(Model.SchemaName)}.{Q(Model.DbTableName)}";
     var pkColumns = Model.PrimaryKeyColumns;
 
     // ==== the new key: how each primary key column gets its value in the clone
@@ -65,29 +65,29 @@
     var pairs = new List<(string Name, string Value)>();
     foreach (var c in copyable)
     {
-        string source = $"[src].{Q(c.Name)}";
+        string source = $"[src].{Q(c.DbName)}";
         if (c.IsPrimaryKey)
-            pairs.Add((c.Name, Trimmed(c, NewKeyParameter(c))));
+            pairs.Add((c.DbName, Trimmed(c, NewKeyParameter(c))));
         else if (c.IsInsertStampColumn)
-            pairs.Add((c.Name, c.SqlServerNow));
+            pairs.Add((c.DbName, c.SqlServerNow));
         else if (c.IsModifiedDateColumn || c.IsModifiedUserColumn || c.IsInactiveReasonColumn || c == inactiveDateColumn
                  || (Model.HasSoftDelete && c == Model.DeletedDateColumn))
             continue; // a new row has nothing to put here: left at the column's default (normally NULL)
         else if (c == activeColumn)
-            pairs.Add((c.Name, Literal(c, activeNegative ? "0" : "1")));
+            pairs.Add((c.DbName, Literal(c, activeNegative ? "0" : "1")));
         else if (c.IsAdminFlagColumn)
-            pairs.Add((c.Name, c.IsStringColumn ? "'False'" : "0"));
+            pairs.Add((c.DbName, c.IsStringColumn ? "'False'" : "0"));
         else if (Model.HasSoftDelete && c == Model.IsDeletedColumn)
-            pairs.Add((c.Name, c.IsStringColumn ? "'False'" : "0"));
+            pairs.Add((c.DbName, c.IsStringColumn ? "'False'" : "0"));
         else if (c.IsCreateUserColumn)
-            pairs.Add((c.Name, Trimmed(c, c.ParameterName)));
+            pairs.Add((c.DbName, Trimmed(c, c.ParameterName)));
         else if (overrideColumns.Contains(c))
-            pairs.Add((c.Name, $"ISNULL({Trimmed(c, c.ParameterName)}, {source})"));
+            pairs.Add((c.DbName, $"ISNULL({Trimmed(c, c.ParameterName)}, {source})"));
         else
-            pairs.Add((c.Name, source));
+            pairs.Add((c.DbName, source));
     }
 
-    string keyMatch = string.Join(" AND ", pkColumns.Select(pk => $"[src].{Q(pk.Name)} = {CopyFromParameter(pk)}"));
+    string keyMatch = string.Join(" AND ", pkColumns.Select(pk => $"[src].{Q(pk.DbName)} = {CopyFromParameter(pk)}"));
     string keyDescription = string.Join(" + ', ' + ", pkColumns.Select(pk => $"'{pk.Name.Replace("'", "''")} = ' + ISNULL(CONVERT(VARCHAR(100), {CopyFromParameter(pk)}), 'NULL')"));
 
     // ==== parameters, in the order a caller reads them: which row, the new key, then optional extras
@@ -147,7 +147,7 @@ BEGIN
     foreach (var guard in ValueGuards.Of(Model, Project).Where(g => copyable.Contains(g.Column) && !IsRuleColumn(g.Column) && !overrideColumns.Contains(g.Column)))
     {
 #>
-		IF EXISTS (SELECT 1 FROM <#= table #> AS [src] WHERE <#= keyMatch #> AND <#= guard.Condition("[src]." + Q(guard.Column.Name), SqlDialect.SqlServer) #>)
+		IF EXISTS (SELECT 1 FROM <#= table #> AS [src] WHERE <#= keyMatch #> AND <#= guard.Condition("[src]." + Q(guard.Column.DbName), SqlDialect.SqlServer) #>)
 			THROW <#= SqlErrorCodes.RuleViolation #>, '<#= guard.Message(name => "[" + name + "]").Replace("'", "''") #>', 1;
 
 <#

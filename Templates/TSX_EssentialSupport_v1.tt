@@ -633,3 +633,11 @@ describe('TypeAheadBox', () => {
 });
 @@@FILE src/setupTests.ts@@@
 import '@testing-library/jest-dom';
+
+// Node 25 and later define their own localStorage and sessionStorage globals, which are undefined without a --localstorage-file option and hide the ones jsdom provides:
+// the page tests clear them, so give the test run jsdom's storage back.
+const dom = (globalThis as { jsdom?: { window: Window } }).jsdom;
+for (const name of ['localStorage', 'sessionStorage'] as const) {
+  if (dom && typeof globalThis[name] === 'undefined')
+    Object.defineProperty(globalThis, name, { value: dom.window[name], configurable: true });
+}

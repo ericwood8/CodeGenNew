@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using CodeGenNew.Core;
 using CodeGenNew.TemplateEngine;
 using CodeGenNew.Core.Api;
@@ -203,13 +203,14 @@ public class ODataReactTests
         string added = await Run("TSX_Screens_v1.tt", database, On);
 
         Expect.Contains(added, "import { Suspense, lazy } from 'react';");
-        Expect.Contains(added, "const HolidayODataPage = lazy(() => import('./pages/HolidayODataPage').then((m) => ({ default: m.HolidayODataPage })));");
-        Expect.Contains(added, "{ path: 'holiday', label: 'Holiday', element: <HolidayPage /> },");
-        Expect.Contains(added, "{ path: 'holiday-odata', label: 'Holiday (OData)', element: <Suspense fallback={null}><HolidayODataPage /></Suspense> },");
+        Expect.Contains(added, "const loadHolidayODataPage = () => import('./pages/HolidayODataPage').then((m) => ({ default: m.HolidayODataPage }));");
+        Expect.Contains(added, "const HolidayODataPage = lazy(loadHolidayODataPage);");
+        Expect.Contains(added, "{ path: 'holiday', label: 'Holiday', element: <HolidayPage />, load: loadHolidayPage },");
+        Expect.Contains(added, "{ path: 'holiday-odata', label: 'Holiday (OData)', element: <Suspense fallback={null}><HolidayODataPage /></Suspense>, load: loadHolidayODataPage },");
         Assert.IsLessThan(added.IndexOf("label: 'Holiday (OData)'", StringComparison.Ordinal), added.IndexOf("label: 'Holiday'", StringComparison.Ordinal), "the REST page comes first");
 
         string replaced = await Run("TSX_Screens_v1.tt", database, On, ("ODataScreens", "Replace"));
-        Expect.Contains(replaced, "{ path: 'holiday', label: 'Holiday', element: <Suspense fallback={null}><HolidayODataPage /></Suspense> },");
+        Expect.Contains(replaced, "{ path: 'holiday', label: 'Holiday', element: <Suspense fallback={null}><HolidayODataPage /></Suspense>, load: loadHolidayODataPage },");
         Expect.DoesNotContain(replaced, "import { HolidayPage }");
         Expect.DoesNotContain(replaced, "(OData)");
 

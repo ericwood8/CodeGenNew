@@ -1,4 +1,4 @@
-using CodeGenNew.Connections;
+﻿using CodeGenNew.Connections;
 using CodeGenNew.Core;
 using CodeGenNew.Generation;
 using CodeGenNew.SchemaIntrospection;
@@ -115,7 +115,7 @@ public class FeaturePlanAndScreensTests
         var result = await Repo.Cache.RunAsync(Repo.Template("TSX_EssentialShell_v1.tt"), project);
 
         Assert.IsTrue(result.Success, string.Join(" | ", result.Errors));
-        Expect.Contains(result.GeneratedText!.ReplaceLineEndings("\n"), "import { useEffect, useState } from 'react';");
+        Expect.Contains(result.GeneratedText!.ReplaceLineEndings("\n"), "import { Suspense, useEffect, useState } from 'react';");
     }
 
     [TestMethod]

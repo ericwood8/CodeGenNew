@@ -1,4 +1,4 @@
-using CodeGenNew.Core;
+﻿using CodeGenNew.Core;
 
 using CodeGenNew.Tests.Tenant;
 
@@ -178,7 +178,7 @@ public class UserScreenTests
         Expect.Contains(form, "<label htmlFor=\"newPassword\">Set password</label>");
         Expect.Contains(form, "await changePassword(String(employee.login ?? ''), newPassword);");
         Expect.Contains(read("pages/MembersPage.tsx"), "export function MembersPage()");
-        Expect.Contains(read("screens.tsx"), "{ path: 'members', label: 'Members', element: <MembersPage />, roles: ['Administrator'] },");
+        Expect.Contains(read("screens.tsx"), "{ path: 'members', label: 'Members', element: <MembersPage />, roles: ['Administrator'], load: loadMembersPage },");
     }
 
     [TestMethod]

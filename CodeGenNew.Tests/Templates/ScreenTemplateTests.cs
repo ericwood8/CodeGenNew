@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using CodeGenNew.Core;
 using CodeGenNew.TemplateEngine;
 using CodeGenNew.Core.Naming;
@@ -40,10 +40,10 @@ public class ScreenTemplateTests
     {
         string tsx = await Render("TSX_Screens_v1.tt", Database(Sample.OrderWithLines(), Sample.DonateLeave()));
 
-        Expect.Contains(tsx, "import { OrderDetailMasterPage } from './pages/OrderDetailMasterPage';");
-        Expect.Contains(tsx, "import { DonateLeavePage } from './pages/DonateLeavePage';");
-        Expect.Contains(tsx, "{ path: 'donate-leave', label: 'Donate Leave', element: <DonateLeavePage /> },");
-        Expect.Contains(tsx, "{ path: 'order', label: 'Order', element: <OrderDetailMasterPage /> },");
+        Expect.Contains(tsx, "const OrderDetailMasterPage = lazy(loadOrderDetailMasterPage);");
+        Expect.Contains(tsx, "const DonateLeavePage = lazy(loadDonateLeavePage);");
+        Expect.Contains(tsx, "{ path: 'donate-leave', label: 'Donate Leave', element: <DonateLeavePage />, load: loadDonateLeavePage },");
+        Expect.Contains(tsx, "{ path: 'order', label: 'Order', element: <OrderDetailMasterPage />, load: loadOrderDetailMasterPage },");
         Assert.IsLessThan(tsx.IndexOf("path: 'order'"), tsx.IndexOf("path: 'donate-leave'"), "alphabetical by default");
         Expect.Contains(tsx, "WARNING: these child tables are linked from a master-detail screen but have no screen of their own: OrderLine (a child of Order)");
     }

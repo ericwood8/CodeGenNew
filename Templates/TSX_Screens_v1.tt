@@ -50,6 +50,19 @@
     void Line(string text = "") => sb.Append(text).Append('\n');
     Line("@@@FILE screens.tsx@@@");
 
+    // WebSpeed (on unless WebSpeed=false): every page is loaded when its route is first opened (React.lazy, a separate chunk each) instead of being part of the one bundle, and each entry carries
+    // load, which App.tsx calls when the pointer or keyboard reaches the entry's menu link so the click finds the chunk already loaded. The text is in CodeGenNew.Core.Web.ReactWebSpeed.
+    bool speed = CodeGenNew.Core.Web.WebSpeed.Enabled(Project);
+    var lazyPages = new List<string>();
+    void ImportPage(string page)
+    {
+        if (speed)
+            lazyPages.Add(page);
+        else
+            Line(CodeGenNew.Core.Web.ReactWebSpeed.EagerImport(page, pagesFolder));
+    }
+    string Load(string page) => speed ? CodeGenNew.Core.Web.ReactWebSpeed.LoaderOf(page) : "";
+
     // With Dashboard=true the dashboard is the first screen; with DashboardStrip=true each table that has cards shows them above its page.
     var stripTables = Project.DashboardStrip ? DashboardPlan.Build(Database, Project).StripTables.Where(name => screens.Any(t => t.TableName.EqualsIgnoreCase(name))).ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>();
     var cart = CartScreens.For(Database, Project);   // CartTable: the shopping cart page, and the add to cart bar above the product list
@@ -61,124 +74,130 @@
     string ODataElement(TableModel t) => $"<Suspense fallback={{null}}><{ReactNames.ODataPageName(t, Project)} /></Suspense>";
     if (Project.ManufacturerNumberTables.Length > 0 || viewPlans.Count > 0)
         Line("import type { ReactNode } from 'react';");
-    if (odataScreens.Count > 0)
-        Line("import { Suspense, lazy } from 'react';");
+    if (speed || odataScreens.Count > 0)
+        Line($"import {{ {(odataScreens.Count > 0 ? "Suspense, " : "")}lazy }} from 'react';");
     bool approvals = ApprovalScreens.For(Database, Project).Count > 0;
     if (approvals)
-        Line($"import {{ ApprovalsPage }} from './{pagesFolder}/ApprovalsPage';");
+        ImportPage("ApprovalsPage");
     if (Project.Dashboard)
-        Line($"import {{ DashboardPage }} from './{pagesFolder}/DashboardPage';");
+        ImportPage("DashboardPage");
     if (stripTables.Count > 0)
         Line($"import {{ DashboardStrip }} from './{componentsFolder}/DashboardStrip';");
     foreach (var t in screens.Where(t => !Replaced(t)))
-        Line($"import {{ {PageName(t)} }} from './{pagesFolder}/{PageName(t)}';");
+        ImportPage(PageName(t));
     foreach (var t in junctions)
-        Line($"import {{ {JunctionPlan.ReactPage(t.TableName)} }} from './{pagesFolder}/{JunctionPlan.ReactPage(t.TableName)}';");
+        ImportPage(JunctionPlan.ReactPage(t.TableName));
     foreach (var view in viewPlans)
-        Line($"import {{ {CatalogViewReact.PageName(view)} }} from './{pagesFolder}/{CatalogViewReact.PageName(view)}';");
+        ImportPage(CatalogViewReact.PageName(view));
     if (home is { HasHome: true })
-        Line($"import {{ {CatalogHomeReact.HomeName} }} from './{pagesFolder}/{CatalogHomeReact.HomeName}';");
+        ImportPage(CatalogHomeReact.HomeName);
     if (home is { Manufacturers: true })
-        Line($"import {{ {CatalogHomeReact.ManufacturersName} }} from './{pagesFolder}/{CatalogHomeReact.ManufacturersName}';");
+        ImportPage(CatalogHomeReact.ManufacturersName);
     bool membersPage = Project.Auth && PeoplePlan.For(Database, Project) is { HasMembers: true };   // administrators say who works in the tenant (TSX_People)
     if (membersPage)
-        Line($"import {{ MembersPage }} from './{pagesFolder}/MembersPage';");
+        ImportPage("MembersPage");
     bool subscriptionPage = SubscriptionFeature.HasPage(Database, Project);   // the administrator sees the plan, the status and the limits (TSX_Subscription)
     if (subscriptionPage)
-        Line($"import {{ SubscriptionPage }} from './{pagesFolder}/SubscriptionPage';");
+        ImportPage("SubscriptionPage");
     bool featuresPage = FeatureScreens.HasPage(Database, Project);   // the administrator switches the flags of the tenant (TSX_Features)
     if (featuresPage)
-        Line($"import {{ FeaturesPage }} from './{pagesFolder}/FeaturesPage';");
+        ImportPage("FeaturesPage");
     var tokenPages = TokenScreens.Pages(Database, Project);   // the administrator sees the sessions and tokens (TSX_Tokens)
     foreach (var tokenPage in tokenPages)
-        Line($"import {{ {tokenPage.Name}Page }} from './{pagesFolder}/{tokenPage.Name}Page';");
+        ImportPage($"{tokenPage.Name}Page");
     var usagePages = UsageScreens.Pages(Database, Project);   // the administrator sees the usage of the tenant (TSX_Usage)
     foreach (var usagePage in usagePages)
-        Line($"import {{ {usagePage.Name}Page }} from './{pagesFolder}/{usagePage.Name}Page';");
-    Line($"import {{ AboutPage }} from './{pagesFolder}/AboutPage';");   // every app has an About page
+        ImportPage($"{usagePage.Name}Page");
+    ImportPage("AboutPage");   // every app has an About page
     if (cart is not null)
     {
-        Line($"import {{ ShoppingCartPage }} from './{pagesFolder}/ShoppingCartPage';");
+        ImportPage("ShoppingCartPage");
         if (cart.HasQuickPage)
-            Line($"import {{ QuickOrderPage }} from './{pagesFolder}/QuickOrderPage';");
+            ImportPage("QuickOrderPage");
         if (screens.Any(HasBar))
-            Line($"import {{ AddToCartBar }} from './{pagesFolder}/AddToCartBar';");
+            Line($"import {{ AddToCartBar }} from './{pagesFolder}/AddToCartBar';");   // a part of the product list's screen, not a page of its own
     }
     bool contacting = ContactPlan.For(Database, Project) is not null;   // BranchTables, SupportMessageTable: the Contact Us page
     bool applying = AccessRequestPlan.For(Database, Project) is not null;   // AccessRequestTables: the Request Access page
     bool quoting = CodeGenNew.Core.Quoting.QuoteRequestPlan.For(Project) is not null;   // QuoteRequestTable: the page a link to a product's quote request opens (no menu entry)
     bool tracking = OrderTrackPlan.For(Database, Project) is not null;   // OrderTrackEmail: the guest Track Order page
     if (contacting)
-        Line($"import {{ {ContactScreens.ReactPageName} }} from './{pagesFolder}/{ContactScreens.ReactPageName}';");
+        ImportPage(ContactScreens.ReactPageName);
     if (applying)
-        Line($"import {{ {AccessRequestScreens.ReactPageName} }} from './{pagesFolder}/{AccessRequestScreens.ReactPageName}';");
+        ImportPage(AccessRequestScreens.ReactPageName);
     if (quoting)
-        Line($"import {{ {CodeGenNew.Core.Quoting.QuoteRequestScreens.ReactPageName} }} from './{pagesFolder}/{CodeGenNew.Core.Quoting.QuoteRequestScreens.ReactPageName}';");
+        ImportPage(CodeGenNew.Core.Quoting.QuoteRequestScreens.ReactPageName);
     if (tracking)
-        Line($"import {{ {OrderTrackScreens.ReactPageName} }} from './{pagesFolder}/{OrderTrackScreens.ReactPageName}';");
+        ImportPage(OrderTrackScreens.ReactPageName);
     Line();
-    // the OData pages are loaded when their route is first opened (a separate chunk each), so they do not add to the first download
+    // the pages are loaded when their route is first opened (a separate chunk each), so they do not add to the first download (WebSpeed); the OData pages always are
+    foreach (string page in lazyPages)
+        foreach (string text in CodeGenNew.Core.Web.ReactWebSpeed.LazyPage(page, pagesFolder))
+            Line(text);
     foreach (var t in odataScreens)
     {
         string page = ReactNames.ODataPageName(t, Project);
-        Line($"const {page} = lazy(() => import('./{pagesFolder}/{page}').then((m) => ({{ default: m.{page} }})));");
+        foreach (string text in CodeGenNew.Core.Web.ReactWebSpeed.LazyPage(page, pagesFolder))
+            Line(text);
     }
-    if (odataScreens.Count > 0)
+    if (lazyPages.Count > 0 || odataScreens.Count > 0)
         Line();
     Line("// Generated by TSX_Screens: one entry per screen, in menu order. Change the list with the Screens project setting and regenerate; App.tsx stays as it is.");
     if (missingChildren.Count > 0)
         Line("// WARNING: these child tables are linked from a master-detail screen but have no screen of their own: " + string.Join(", ", missingChildren) + ".");
     Line("export const screens = [");
     if (home is { HasHome: true })
-        Line($"  {{ path: '{CatalogHomeView.HomePath}', label: '{CatalogHomeView.HomeLabel}', element: <{CatalogHomeReact.HomeName} /> }},");
+        Line($"  {{ path: '{CatalogHomeView.HomePath}', label: '{CatalogHomeView.HomeLabel}', element: <{CatalogHomeReact.HomeName} />{Load(CatalogHomeReact.HomeName)} }},");
     if (home is { Manufacturers: true })
-        Line($"  {{ path: '{CatalogHomeView.ManufacturersPath}', label: '{CatalogHomeView.ManufacturersLabel}', element: <{CatalogHomeReact.ManufacturersName} /> }},");
+        Line($"  {{ path: '{CatalogHomeView.ManufacturersPath}', label: '{CatalogHomeView.ManufacturersLabel}', element: <{CatalogHomeReact.ManufacturersName} />{Load(CatalogHomeReact.ManufacturersName)} }},");
     if (Project.Dashboard)
-        Line("  { path: 'dashboard', label: 'Dashboard', element: <DashboardPage /> },");
+        Line($"  {{ path: 'dashboard', label: 'Dashboard', element: <DashboardPage />{Load("DashboardPage")} }},");
     if (cart is not null)
-        Line($"  {{ path: '{CartScreens.Path}', label: '{CartScreens.Title}', element: <ShoppingCartPage /> }},");
+        Line($"  {{ path: '{CartScreens.Path}', label: '{CartScreens.Title}', element: <ShoppingCartPage />{Load("ShoppingCartPage")} }},");
     if (cart is { HasQuickPage: true })
-        Line($"  {{ path: '{CartScreens.QuickPath}', label: '{CartScreens.QuickTitle}', element: <QuickOrderPage /> }},");
+        Line($"  {{ path: '{CartScreens.QuickPath}', label: '{CartScreens.QuickTitle}', element: <QuickOrderPage />{Load("QuickOrderPage")} }},");
     if (contacting)
-        Line($"  {{ path: '{ContactScreens.Path}', label: '{ContactScreens.Title}', element: <{ContactScreens.ReactPageName} /> }},");
+        Line($"  {{ path: '{ContactScreens.Path}', label: '{ContactScreens.Title}', element: <{ContactScreens.ReactPageName} />{Load(ContactScreens.ReactPageName)} }},");
     if (applying)
-        Line($"  {{ path: '{AccessRequestScreens.Path}', label: '{AccessRequestScreens.Title}', element: <{AccessRequestScreens.ReactPageName} /> }},");
+        Line($"  {{ path: '{AccessRequestScreens.Path}', label: '{AccessRequestScreens.Title}', element: <{AccessRequestScreens.ReactPageName} />{Load(AccessRequestScreens.ReactPageName)} }},");
     if (tracking)
-        Line($"  {{ path: '{OrderTrackScreens.Path}', label: '{OrderTrackScreens.Title}', element: <{OrderTrackScreens.ReactPageName} /> }},");
+        Line($"  {{ path: '{OrderTrackScreens.Path}', label: '{OrderTrackScreens.Title}', element: <{OrderTrackScreens.ReactPageName} />{Load(OrderTrackScreens.ReactPageName)} }},");
+    // a table's own page is what its link loads; the OData page replaces it when ODataScreens=Replace
+    string TableLoad(TableModel t) => Replaced(t) ? CodeGenNew.Core.Web.ReactWebSpeed.LoaderOf(ReactNames.ODataPageName(t, Project)) : Load(PageName(t));
     foreach (var t in screens)
-        Line($"  {{ path: '{ScreenNames.Route(t.TableName)}', label: '{ScreenNames.Label(t.TableName)}', element: {(Replaced(t) ? ODataElement(t) : Element(t))}{RolesOf(t)}{FeatureOf(t)} }},");
+        Line($"  {{ path: '{ScreenNames.Route(t.TableName)}', label: '{ScreenNames.Label(t.TableName)}', element: {(Replaced(t) ? ODataElement(t) : Element(t))}{RolesOf(t)}{FeatureOf(t)}{TableLoad(t)} }},");
     foreach (var t in odataScreens.Where(t => !Replaced(t)))
-        Line($"  {{ path: '{AngularNames.ODataRoute(t.TableName)}', label: '{AngularNames.ODataLabel(t.TableName)}', element: {ODataElement(t)}{RolesOf(t)} }},");
+        Line($"  {{ path: '{AngularNames.ODataRoute(t.TableName)}', label: '{AngularNames.ODataLabel(t.TableName)}', element: {ODataElement(t)}{RolesOf(t)}{CodeGenNew.Core.Web.ReactWebSpeed.LoaderOf(ReactNames.ODataPageName(t, Project))} }},");
     if (approvals)
-        Line($"  {{ path: 'approvals', label: '{ApprovalWords.Title}', element: <ApprovalsPage /> }},");
+        Line($"  {{ path: 'approvals', label: '{ApprovalWords.Title}', element: <ApprovalsPage />{Load("ApprovalsPage")} }},");
     foreach (var t in junctions)
-        Line($"  {{ path: '{JunctionPlan.Route(t.TableName)}', label: '{JunctionPlan.Label(t.TableName)}', element: <{JunctionPlan.ReactPage(t.TableName)} />{JunctionRoles(t)} }},");
+        Line($"  {{ path: '{JunctionPlan.Route(t.TableName)}', label: '{JunctionPlan.Label(t.TableName)}', element: <{JunctionPlan.ReactPage(t.TableName)} />{JunctionRoles(t)}{Load(JunctionPlan.ReactPage(t.TableName))} }},");
     if (membersPage)
     {
         string adminRole = WriteRolePlan.Literal([Project.AuthAdminRole], (char)39);
-        Line($"  {{ path: 'members', label: '{MemberWords.Menu}', element: <MembersPage />, roles: [{adminRole}] }},");
+        Line($"  {{ path: 'members', label: '{MemberWords.Menu}', element: <MembersPage />, roles: [{adminRole}]{Load("MembersPage")} }},");
     }
     if (subscriptionPage)
     {
         string adminRole = WriteRolePlan.Literal([Project.AuthAdminRole], (char)39);
-        Line($"  {{ path: 'subscription', label: '{SubscriptionScreenWords.Menu}', element: <SubscriptionPage />, roles: [{adminRole}] }},");
+        Line($"  {{ path: 'subscription', label: '{SubscriptionScreenWords.Menu}', element: <SubscriptionPage />, roles: [{adminRole}]{Load("SubscriptionPage")} }},");
     }
     if (featuresPage)
     {
         string adminRole = WriteRolePlan.Literal([Project.AuthAdminRole], (char)39);
-        Line($"  {{ path: 'features', label: '{FeatureScreenWords.Menu}', element: <FeaturesPage />, roles: [{adminRole}] }},");
+        Line($"  {{ path: 'features', label: '{FeatureScreenWords.Menu}', element: <FeaturesPage />, roles: [{adminRole}]{Load("FeaturesPage")} }},");
     }
     foreach (var tokenPage in tokenPages)
     {
         string adminRole = WriteRolePlan.Literal([Project.AuthAdminRole], (char)39);
-        Line($"  {{ path: '{tokenPage.Path}', label: '{tokenPage.Label}', element: <{tokenPage.Name}Page />, roles: [{adminRole}] }},");
+        Line($"  {{ path: '{tokenPage.Path}', label: '{tokenPage.Label}', element: <{tokenPage.Name}Page />, roles: [{adminRole}]{Load(tokenPage.Name + "Page")} }},");
     }
     foreach (var usagePage in usagePages)
     {
         string adminRole = WriteRolePlan.Literal([Project.AuthAdminRole], (char)39);
-        Line($"  {{ path: '{usagePage.Path}', label: '{usagePage.Label}', element: <{usagePage.Name}Page />, roles: [{adminRole}] }},");
+        Line($"  {{ path: '{usagePage.Path}', label: '{usagePage.Label}', element: <{usagePage.Name}Page />, roles: [{adminRole}]{Load(usagePage.Name + "Page")} }},");
     }
-    Line($"  {{ path: '{AboutScreens.Route}', label: '{AboutScreens.Title}', element: <AboutPage /> }},");
+    Line($"  {{ path: '{AboutScreens.Route}', label: '{AboutScreens.Title}', element: <AboutPage />{Load("AboutPage")} }},");
     Line("];");
     // ManufacturerNumberTables: <screen>/by/<manufacturer code>/<catalog number> opens the screen on that product; the shell routes these without a menu entry
     if (Project.ManufacturerNumberTables.Length > 0 || viewPlans.Count > 0 || quoting)

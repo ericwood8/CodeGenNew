@@ -1,4 +1,4 @@
-using CodeGenNew.Core;
+﻿using CodeGenNew.Core;
 using CodeGenNew.TemplateEngine;
 using CodeGenNew.Core.Web;
 using CodeGenNew.Core.Junction;
@@ -68,7 +68,7 @@ public class JunctionPlanTests
         string uno = await RunDatabase("UNO_Screens_v1.tt");
 
         Expect.Contains(react, $"path: '{route}', label: '{label}', element: <NameBaseGroupXrefLinksPage />");
-        Expect.Contains(react, "import { NameBaseGroupXrefLinksPage } from './pages/NameBaseGroupXrefLinksPage';");
+        Expect.Contains(react, "const NameBaseGroupXrefLinksPage = lazy(loadNameBaseGroupXrefLinksPage);");
         Expect.Contains(angular, $"path: '{route}', label: '{label}', component: NameBaseGroupXrefLinksComponent");
         Expect.Contains(blazor, $"{route}|{label}");
         Expect.Contains(winui3, $"Content = \"{label}\", Tag = \"NameBaseGroupXrefLinks\"");
@@ -85,7 +85,7 @@ public class JunctionPlanTests
         string react = await RunDatabase("TSX_Screens_v1.tt", roles);
         string angular = await RunDatabase("TS_Screens_v1.tt", roles);
 
-        Expect.Contains(react, "element: <NameBaseGroupXrefLinksPage />, roles: ['Administrator', 'Hr'] }");
+        Expect.Contains(react, "element: <NameBaseGroupXrefLinksPage />, roles: ['Administrator', 'Hr'], load: loadNameBaseGroupXrefLinksPage }");
         Expect.Contains(angular, "component: NameBaseGroupXrefLinksComponent, roles: ['Administrator', 'Hr'] }");
     }
 

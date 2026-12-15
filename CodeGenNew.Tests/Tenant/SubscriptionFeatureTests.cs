@@ -1,4 +1,4 @@
-using CodeGenNew.Core;
+﻿using CodeGenNew.Core;
 using CodeGenNew.Generation;
 using CodeGenNew.SchemaIntrospection;
 using CodeGenNew.Core.Tenant;
@@ -328,7 +328,7 @@ public class SubscriptionFeatureTests
         Assert.IsTrue(success, string.Join(" | ", errors));
         Expect.Contains(read("SubscriptionPage.tsx"), "export function SubscriptionPage()");
         Expect.Contains(read("subscription.ts"), "request<SubscriptionInfo>('/api/subscription')");
-        Expect.Contains(read("screens.tsx"), "{ path: 'subscription', label: 'Subscription', element: <SubscriptionPage />, roles: ['Administrator'] }");
+        Expect.Contains(read("screens.tsx"), "{ path: 'subscription', label: 'Subscription', element: <SubscriptionPage />, roles: ['Administrator'], load: loadSubscriptionPage }");
         Expect.Contains(read("ProjectDetailMasterPage.tsx"), "const planDetail = (error: unknown): string =>");
         Expect.Contains(read("ProjectDetailMasterPage.tsx"), "else if (err instanceof ApiError && err.status === 402) { setError(planDetail(err)); }");
         Expect.Contains(read("MembersPage.tsx"), "error.status === 402");

@@ -286,6 +286,14 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins(<#= origins #>).AllowAnyHeader().AllowAnyMethod()<#= exposed #>));
 
 <#
+        if (CodeGenNew.Core.Web.WebSpeed.Enabled(Project))
+        {
+#>
+// Brotli and gzip for the answers (a list of rows shrinks to about a fifth); WebSpeed=false leaves them as they are. With ApiProduction the production profile below does the same.
+<#= CodeGenNew.Core.Web.WebSpeed.ApiCompressionServices() #>
+
+<#
+        }
     }
     if (Project.ApiTelemetry)
     {
@@ -315,6 +323,12 @@ app.UseApiProblems();
     {
 #>
 app.UseProductionProfile();
+<#
+    }
+    else if (CodeGenNew.Core.Web.WebSpeed.Enabled(Project))
+    {
+#>
+app.UseResponseCompression();
 <#
     }
 #>

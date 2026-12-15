@@ -1,4 +1,4 @@
-using CodeGenNew.Core;
+﻿using CodeGenNew.Core;
 
 namespace CodeGenNew.Tests;
 
@@ -82,7 +82,7 @@ public class ReactFormActionTests
         }
 
         string plain = await App();
-        Expect.Contains(plain, "import { useState } from 'react';");
+        Expect.Contains(plain, "import { Suspense, useState } from 'react';");
         Expect.DoesNotContain(plain, "useEffect");
     }
 
