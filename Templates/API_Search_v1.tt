@@ -45,7 +45,7 @@
     // How the generated code calls the search routine: EXEC of a stored procedure on SQL Server, a function call on PostgreSQL.
     var call = new SearchCall(Model, entity, filters.Select(f => f.Name));
     // With AccessMode=Ef the search is LINQ over the context (the CS_SearchQuery class of this table), not a call to the routines SP_Search writes.
-    bool ef = Project.AccessModeFor(Model.Dialect) == AccessMode.Ef;
+    bool ef = Project.AccessModeFor(Model.Dialect) == DbAccessMode.LinqOverEf;
     // a table the project lists in LogTables also filters by a date range on its timestamp (from, to: the first and last day)
     var log = TableShapes.For(Model, Project).Log;
     var efFilters = string.Concat(filters.Select(f => ", " + f.ParamName).Concat(searchKeys.Select(k => ", " + CSharpIdentifier(LowerFirst(k.Name)))))

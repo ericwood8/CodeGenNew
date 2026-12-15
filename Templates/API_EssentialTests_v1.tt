@@ -40,7 +40,7 @@
         {
             // no script of the project's own: the create script SP_CreateSchema writes from the catalog, then the routines of the SQL folder when the project uses them
             string sqlPath = Path.GetRelativePath(apiFolder, Project.OutputFolderOf("sql")).Replace('\\', '/');
-            schema =Project.AccessModeFor(Project.DatabaseDialect) == AccessMode.Ef ? [sqlPath + "/CreateSchema.sql"] : [sqlPath + "/CreateSchema.sql", sqlPath];
+            schema =Project.AccessModeFor(Project.DatabaseDialect) == DbAccessMode.LinqOverEf ? [sqlPath + "/CreateSchema.sql"] : [sqlPath + "/CreateSchema.sql", sqlPath];
         }
 #>
 @@@FILE <#= projectName #>.Api.Tests.csproj@@@

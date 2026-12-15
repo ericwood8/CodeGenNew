@@ -54,7 +54,7 @@
     // How the generated code calls the routines: EXEC of a stored procedure on SQL Server, a function call on PostgreSQL, CALL on MySQL.
     var call = new JunctionCall(Model, stem, junction.AnchorColumn.Name);
     // With AccessMode=Ef there are no routines to call: the same three operations are LINQ over the context.
-    bool ef = Project.AccessModeFor(Model.Dialect) == AccessMode.Ef;
+    bool ef = Project.AccessModeFor(Model.Dialect) == DbAccessMode.LinqOverEf;
     var efJunction = ef ? new JunctionEf(Model) : null;
     void Emit(List<string> lines)
     {

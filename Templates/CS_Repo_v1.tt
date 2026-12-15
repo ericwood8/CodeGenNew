@@ -46,7 +46,7 @@
         var searchableColumns = Model.SearchableColumns;
         var searchKeys = Model.SearchKeyColumns;
         // With AccessMode=Ef the search, the sort and the clone are LINQ over the context (CS_SearchQuery writes the query), not calls to the routines SP_Search and SP_Clone write.
-        bool ef = Project.AccessModeFor(Model.Dialect) == AccessMode.Ef;
+        bool ef = Project.AccessModeFor(Model.Dialect) == DbAccessMode.LinqOverEf;
         bool nameActive = Model.IsNameActiveTable;
         // the base follows the key (KeyType): GenericRepo<Entity> for an int key, GenericRepo<Entity, string> / <Entity, Guid> / <Entity, long> for the others
         var keyType = Model.PrimaryKeyType;
