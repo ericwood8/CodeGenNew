@@ -184,7 +184,7 @@
         bool servedChild(ChildGrid ch) => odata && ch.KeyJson is not null && ch.TypeJson is null && ODataPlan.ServesByName(ch.Table, Project);
         bool taxChild(ChildGrid ch) => TaxScreens.IsChild(ch.Table, ch.Link.ReferencingColumns[0], Project);   // TaxLines: a line table of this document shows its tax by category and rate under the grid
         bool allowChild(ChildGrid ch) => AllowanceScreens.IsChild(ch.Table, ch.Link.ReferencingColumns[0], Project);   // AllowanceCharges: the allowances, the charges and the net of this document under the grid
-        bool usesRequest = !odata || editableChildren.Count > 0 || gridChildren.Any(ch => ch.KeyJson is not null || ch.Lookups.Count > 0 || !servedChild(ch) || taxChild(ch) || allowChild(ch));
+        bool usesRequest = (!odata && gridChildren.Count > 0) || editableChildren.Count > 0 || gridChildren.Any(ch => ch.KeyJson is not null || ch.Lookups.Count > 0 || !servedChild(ch) || taxChild(ch) || allowChild(ch));
         if (gated || userScreen is not null) T($"import {{ useAuth }} from '../{apiFolder}/auth';");
         if (userScreen is not null) T($"import {{ changePassword }} from '../{apiFolder}/people';");
         if (form.FeatureFlags.Count > 0 || gridChildren.Any(ch => ch.FlaggedJson.Count > 0) || editableChildren.Any(ch => ch.EditFlags.Count > 0)) T($"import {{ useFeature }} from '../{apiFolder}/features';");   // FeatureFields: a field shows only while its flag is on
