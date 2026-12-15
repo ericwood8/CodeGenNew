@@ -88,6 +88,7 @@ public static class ProjectGenerator
         progress?.Invoke("Reading the schema...");
         var database = await provider.BuildAsync(options.DatabaseName, options.Schema, cancellationToken);
         project = project.ForServer(database.ServerVersion);
+        DropForeignKeysToUnreadTables(database, report);
         PolymorphicPlan.ApplyChoices(database, project);
         SnapshotPlan.Remember(database, project);
         PartyPlan.Remember(database, project);
@@ -224,6 +225,27 @@ public static class ProjectGenerator
             report.Essentials = await EssentialsCatalog.GenerateAsync(groups, project, options.OutputDirectory, options.ReplaceEssentials, options.DryRun, options.WithDiff, cancellationToken, cache);
         }
         return report;
+    }
+
+    /// <summary> A foreign key to a table the run did not read (another schema) leaves nothing to point at: the entity would name a type no file declares. The key is dropped from the model and reported. </summary>
+    internal static void DropForeignKeysToUnreadTables(DatabaseModel database, GenerateReport report)
+    {
+        var read = database.Tables.SelectMany(t => new[] { (t.SchemaName, t.TableName), (t.SchemaName, t.DbTableName) }).ToHashSet(new SchemaTableComparer());
+        foreach (var table in database.Tables)
+        {
+            foreach (var fk in table.ForeignKeys.Where(f => !read.Contains((f.ReferencedSchema, f.ReferencedTable)) && !read.Contains((f.ReferencedSchema, f.ReferencedDbTable))).ToList())
+            {
+                report.Warnings.Add($"{table.DbTableName} has a foreign key to [{fk.ReferencedSchema}].[{fk.ReferencedDbTable}], which this run does not read; the key is left out.");
+                table.ForeignKeys.Remove(fk);
+            }
+            table.ChildForeignKeys.RemoveAll(c => !read.Contains((c.ReferencingSchema, c.ReferencingTable)) && !read.Contains((c.ReferencingSchema, c.ReferencingDbTable)));
+        }
+    }
+
+    private sealed class SchemaTableComparer : IEqualityComparer<(string Schema, string Table)>
+    {
+        public bool Equals((string Schema, string Table) x, (string Schema, string Table) y) => x.Schema.EqualsIgnoreCase(y.Schema) && x.Table.EqualsIgnoreCase(y.Table);
+        public int GetHashCode((string Schema, string Table) value) => HashCode.Combine(value.Schema.ToLowerInvariant(), value.Table.ToLowerInvariant());
     }
 
     /// <summary> Applies the project's <c>OnlyTables</c>: every other table is taken out of the model before any template sees it. A kept table with a foreign key to a table that was left out is reported,

@@ -136,6 +136,23 @@ public class FormModelTests
     }
 
     [TestMethod]
+    public void An_all_capitals_name_is_cut_into_words_and_an_acronym_stays_as_written()
+    {
+        Assert.AreEqual("Sales Type Code", Labels.Column("SALESTYPECODE"));
+        Assert.AreEqual("Tax Exempt?", Sample.Column("ISTAXEXEMPT", SqlDbType.Bit).Label);
+        Assert.AreEqual("Non SO Account #", Labels.NumberSign(Labels.Column("NONSOACCTNO")));
+        Assert.AreEqual("Order Status", Labels.Column("ORDER_STATUS"));
+        Assert.AreEqual("Description", Labels.Column("DESCRIPTION"));
+        Assert.AreEqual("Require Customer PO", Labels.Column("RequireCustomerPO"));
+        Assert.AreEqual("ISCF", Labels.Column("ISCF"));
+        Assert.AreEqual("UPCCODE", Labels.Column("UPCCODE"), "a name that does not cut completely is left alone");
+        Assert.AreEqual("PO", Labels.Column("PO"));
+        Assert.AreEqual("Total Balance 1 Label", Labels.Column("TOT_BAL1_LABEL"));
+        Assert.AreEqual("Inside Sales Rep", Labels.Column("INSIDE_SALESREP"));
+        Assert.AreEqual("E-Shop COMP Body Color BG", Labels.Column("ESHOP_COMP_BODY_COLOR_BG"), "a word the list lacks stays as written");
+    }
+
+    [TestMethod]
     public void The_captions_the_stacks_share_come_from_one_place()
     {
         Assert.AreEqual("Customer", Labels.Column("CustomerId"));
