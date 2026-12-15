@@ -28,7 +28,7 @@
             .Select(name => (Name: name, Table: Database.Tables.FirstOrDefault(t => t.TableName.EqualsIgnoreCase(name))))
             .ToList();
         var unknown = listed.Where(l => l.Table is null).Select(l => l.Name).ToList();
-        var unsuitable = listed.Where(l => l.Table is not null && (l.Table.PrimaryKeyShape != PrimaryKeyShape.SingleInt || l.Table.PrimaryKeyColumns[0].IsIdentity)).Select(l => l.Name).ToList();
+        var unsuitable = listed.Where(l => l.Table is not null && (l.Table.PrimaryKeyShape != PrimaryKeyShape.SingleIntPK || l.Table.PrimaryKeyColumns[0].IsIdentity)).Select(l => l.Name).ToList();
         if (unknown.Count > 0)
         {
             Error("KeySequenceTables names " + string.Join(", ", unknown) + ", which " + (unknown.Count == 1 ? "is" : "are") + " not in this database.");

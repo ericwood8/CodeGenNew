@@ -320,12 +320,7 @@ public partial class ProjectSettings
     public string[] NoDashboardTables => Items("NoDashboardTables");
 
     /// <summary> <c>AccessMode=Routines</c> or <c>Ef</c>: how search, sort, paging, clone and the junction editors reach the database. Null when the project does not say; <see cref="AccessModes.For"/> decides then. </summary>
-    public DbAccessMode? AccessModeSetting => Explicit("AccessMode")?.Trim().ToLowerInvariant() switch
-    {
-        "ef" => DbAccessMode.LinqOverEf,
-        "routines" => DbAccessMode.SPsOrFunctions,
-        _ => null
-    };
+    public DbAccessMode? AccessModeSetting => AccessModes.Parse(Explicit("AccessMode"));
 
     /// <summary> The access mode this project uses over the given database. </summary>
     public DbAccessMode AccessModeFor(SqlDialect dialect) => AccessModes.For(this, dialect);

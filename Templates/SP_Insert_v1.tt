@@ -43,7 +43,7 @@
     ColumnModel sequenceKey = null;
     if (usesKeySequence)
     {
-        if (Model.PrimaryKeyShape != PrimaryKeyShape.SingleInt || Model.PrimaryKeyColumns[0].IsIdentity)
+        if (Model.PrimaryKeyShape != PrimaryKeyShape.SingleIntPK || Model.PrimaryKeyColumns[0].IsIdentity)
             Error($"{Model.TableName} is listed in KeySequenceTables but its key is not a single whole-number column without IDENTITY.");
         else
             sequenceKey = Model.PrimaryKeyColumns[0];

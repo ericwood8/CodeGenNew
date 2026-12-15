@@ -290,7 +290,8 @@ public class ApiExtrasTemplateTests
         Expect.Contains(with, "@@@FILE Dockerfile@@@");
         Expect.Contains(with, "@@@FILE .dockerignore@@@");
         Expect.Contains(with, "builder.AddProductionProfile();");
-        Expect.Contains(with, "var app = builder.Build();\napp.UseApiProblems();\napp.UseProductionProfile();\napp.UseCors();\napp.UseRateLimiter();");
+        Expect.Contains(with, "var app = builder.Build();\napp.UseApiProblems();\napp.UseProductionProfile();\n");
+        Expect.Contains(with, "app.UseConditionalGet();\napp.UseCors();\napp.UseRateLimiter();");
         Expect.Contains(with, "app.MapProductionHealth();");
         Expect.Contains(with, "\"RateLimit\": {\n    \"PermitsPerMinute\": 100\n  },");
         Expect.Contains(with, "public class DatabaseHealthCheck(AcmeContext context) : IHealthCheck");

@@ -663,7 +663,7 @@ import { clearRequestCache } from './<#= apiFolder #>/client';
 beforeEach(() => clearRequestCache());
 <# } #>
 
-// Node 25 and later define their own localStorage and sessionStorage globals, which are undefined without a --localstorage-file option and hide the ones jsdom provides:
+// Node 25 and later define their own localStorage and sessionStorage globals, which are undefined unless Node is started with its localstorage file option, and hide the ones jsdom provides:
 // the page tests clear them, so give the test run jsdom's storage back.
 const dom = (globalThis as { jsdom?: { window: Window } }).jsdom;
 for (const name of ['localStorage', 'sessionStorage'] as const) {

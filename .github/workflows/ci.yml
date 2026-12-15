@@ -114,6 +114,12 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install playwright
+      # playwright install --with-deps runs apt-get update, which stops on "The repository https://packages.microsoft.com/ubuntu/24.04/prod noble InRelease is no
+      # longer signed" (403 Forbidden) because the runner image lists that source. The walk needs nothing from it (the .NET SDK comes from setup-dotnet), so the
+      # source is removed first.
+      - name: Remove the Microsoft apt source that answers 403
+        run: |
+          sudo grep -l "packages.microsoft.com" /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
       - run: playwright install --with-deps ${{ matrix.browser }}
       - name: Walk the ${{ matrix.stack }} app in ${{ matrix.browser }}
         run: python Docs/Verification/Test-FrontEndPages.py --stack ${{ matrix.stack }} --browser ${{ matrix.browser }} --build-cli

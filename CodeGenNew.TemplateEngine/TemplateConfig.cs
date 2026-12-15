@@ -275,7 +275,7 @@ public class TemplateConfig
             else if (key.EqualsIgnoreCase("Dialects"))
                 dialects = list;
             else if (key.EqualsIgnoreCase("AccessMode"))
-                accessMode = Enum.TryParse<DbAccessMode>(value, ignoreCase: true, out var mode) ? mode : null;
+                accessMode = AccessModes.Parse(value);   // Ef or Routines, as the configs write it
             else if (key.EqualsIgnoreCase("OutputRoot"))
                 outputRoot = value.Length > 0 ? value : "Stack";
             else if (key.EqualsIgnoreCase("OutputFolder"))
