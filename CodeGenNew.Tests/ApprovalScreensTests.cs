@@ -40,7 +40,7 @@ public class ApprovalScreensTests
         Assert.IsTrue(success, string.Join(" | ", errors));
         Expect.Contains(read("Services/ApprovalsClient.cs"), "public class ApprovalsClient(HttpClient http)");
         Expect.Contains(read("Pages/Approvals.razor"), "@page \"/approvals\"");
-        Expect.Contains(read("Layout/NavMenu.razor"), "<NavLink href=\"approvals\">Approvals</NavLink>");
+        Expect.Contains(read("Layout/NavMenu.razor"), "<NavLink href=\"approvals\" class=\"@Shown(\"Approvals\")\">Approvals</NavLink>");
         Expect.Contains(read("Services/ApiClients.cs"), "services.AddScoped<ApprovalsClient>();");
         Expect.Contains(read("ApprovalsPageTests.cs"), "Api.Answer(\"/timesheets/toapprove\"");
     }

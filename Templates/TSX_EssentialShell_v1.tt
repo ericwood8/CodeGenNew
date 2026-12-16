@@ -114,6 +114,10 @@ function readMenuOpen(): boolean {
 export function App() {
   const auth = useAuth();
   const [menuOpen, setMenuOpen] = useState(readMenuOpen);
+  const [menuSearch, setMenuSearch] = useState('');
+<# if (!tableMenu) { #>
+  const found = (screen: { label: string }) => screen.label.toLowerCase().includes(menuSearch.trim().toLowerCase()); // the menu lists the screens whose title holds what is typed
+<# } #>
   const toggleMenu = () => {
     setMenuOpen(!menuOpen);
     try { localStorage.setItem('menuOpen', String(!menuOpen)); } catch { /* storage unavailable: the choice just is not remembered */ }
@@ -148,13 +152,14 @@ export function App() {
     <div className={menuOpen && auth.isLoggedIn ? 'app' : 'app menu-closed'}>
       {menuOpen && auth.isLoggedIn && (
         <nav className="rail">
+          <input type="search" className="menu-search" placeholder="Search menu" aria-label="Search menu" value={menuSearch} onChange={(event) => setMenuSearch(event.target.value)} />
 <# if (menu) { #>
           <StorefrontMenu />
 <# } #>
 <# if (tableMenu) { #>
-          <TableMenu screens={open}<# if (speed) { #> onReach={warm}<# } #> allows={(row) => (!row.isAdminOnly || auth.hasRole(['<#= Project.AuthAdminRole #>'])) && (!row.isManagerOnly || auth.hasRole(['<#= Project.AuthAdminRole #>', '<#= Project.UserRoleWhenTrue #>']))} />
+          <TableMenu search={menuSearch} screens={open}<# if (speed) { #> onReach={warm}<# } #> allows={(row) => (!row.isAdminOnly || auth.hasRole(['<#= Project.AuthAdminRole #>'])) && (!row.isManagerOnly || auth.hasRole(['<#= Project.AuthAdminRole #>', '<#= Project.UserRoleWhenTrue #>']))} />
 <# } else { #>
-          {open.map((s) => (
+          {open.filter(found).map((s) => (
             <NavLink key={s.path} to={`/${s.path}`}<#= warmAttributes #>>{s.label}</NavLink>
           ))}
 <# } #>
@@ -244,6 +249,10 @@ function readMenuOpen(): boolean {
 
 export function App() {
   const [menuOpen, setMenuOpen] = useState(readMenuOpen);
+  const [menuSearch, setMenuSearch] = useState('');
+<# if (!tableMenu) { #>
+  const found = (screen: { label: string }) => screen.label.toLowerCase().includes(menuSearch.trim().toLowerCase()); // the menu lists the screens whose title holds what is typed
+<# } #>
   const toggleMenu = () => {
     setMenuOpen(!menuOpen);
     try { localStorage.setItem('menuOpen', String(!menuOpen)); } catch { /* storage unavailable: the choice just is not remembered */ }
@@ -253,13 +262,14 @@ export function App() {
     <div className={menuOpen ? 'app' : 'app menu-closed'}>
       {menuOpen && (
         <nav className="rail">
+          <input type="search" className="menu-search" placeholder="Search menu" aria-label="Search menu" value={menuSearch} onChange={(event) => setMenuSearch(event.target.value)} />
 <# if (menu) { #>
           <StorefrontMenu />
 <# } #>
 <# if (tableMenu) { #>
-          <TableMenu screens={screens}<# if (speed) { #> onReach={warm}<# } #> />
+          <TableMenu search={menuSearch} screens={screens}<# if (speed) { #> onReach={warm}<# } #> />
 <# } else { #>
-          {screens.map((s) => (
+          {screens.filter(found).map((s) => (
             <NavLink key={s.path} to={`/${s.path}`}<#= warmAttributes #>>{s.label}</NavLink>
           ))}
 <# } #>
@@ -300,7 +310,7 @@ export type MenuRow = { menuId: number; parent_MenuId?: number | null; menuCapti
 
 // The menu of the <#= Project.MenuTable #> table (MenuTable): a row with children is a group, rows with one parent are in SortOrder (then MenuId) order, a row whose Route is a screen's path (or whose caption is a screen's title) is a link, and a row with
 // IsActive off is hidden. A screen no row names stays above the groups (unless it is a part, reached from its parent), and the screens show as one list when the table cannot be read or is empty.
-export function TableMenu({ screens, allows, onReach }: { screens: readonly MenuScreen[]; allows?: (row: MenuRow) => boolean; onReach?: (screen: MenuScreen) => void }) {
+export function TableMenu({ screens, allows, onReach, search = '' }: { screens: readonly MenuScreen[]; allows?: (row: MenuRow) => boolean; onReach?: (screen: MenuScreen) => void; search?: string }) {
   const [rows, setRows] = useState<MenuRow[] | null>(null);
   const { pathname } = useLocation();
   useEffect(() => {
@@ -308,34 +318,38 @@ export function TableMenu({ screens, allows, onReach }: { screens: readonly Menu
   }, []);
   if (rows === null) return null;
 
+  const term = search.trim().toLowerCase();
+  const found = (text: string) => text.toLowerCase().includes(term);
+
   // onReach: the pointer, a touch or the keyboard is on a link, so its page can start loading
   const link = (s: MenuScreen, label: string) => (
     <NavLink key={s.path} to={`/${s.path}`} onMouseEnter={() => onReach?.(s)} onFocus={() => onReach?.(s)} onTouchStart={() => onReach?.(s)}>{label}</NavLink>
   );
-  if (rows.length === 0) return <>{screens.map((s) => link(s, s.label))}</>;
+  if (rows.length === 0) return <>{screens.filter((s) => found(s.label)).map((s) => link(s, s.label))}</>;
 
   const screenOf = (row: MenuRow) =>
     screens.find((s) => (row.route ? s.path === row.route : s.label.toLowerCase() === row.menuCaption.toLowerCase()));
   const named = new Set(rows.map((row) => screenOf(row)?.path));
   const current = pathname.split('/')[1];
 
-  // a group is open while it holds the screen that shows
-  const draw = (parent: number | null): { nodes: ReactNode[]; holdsCurrent: boolean } => {
+  // a group is open while it holds the screen that shows, or while searching; a group whose own name is found keeps all its links
+  const draw = (parent: number | null, all: boolean): { nodes: ReactNode[]; holdsCurrent: boolean } => {
     const nodes: ReactNode[] = [];
     let holdsCurrent = false;
     for (const row of rows.filter((r) => (r.parent_MenuId ?? null) === parent).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.menuId - b.menuId)) {
       if (row.isActive === false || (allows && !allows(row))) continue;
-      const below = draw(row.menuId);
+      const named = all || (term !== '' && found(row.menuCaption));
+      const below = draw(row.menuId, named);
       const screen = screenOf(row);
       if (below.nodes.length > 0) {
         nodes.push(
-          <details key={row.menuId} open={below.holdsCurrent || undefined}>
+          <details key={row.menuId} open={term !== '' || below.holdsCurrent || undefined}>
             <summary>{row.menuCaption}</summary>
             {below.nodes}
           </details>,
         );
         holdsCurrent ||= below.holdsCurrent;
-      } else if (screen) {
+      } else if (screen && (all || found(row.menuCaption))) {
         nodes.push(link(screen, row.menuCaption));
         holdsCurrent ||= screen.path === current;
       }
@@ -345,8 +359,8 @@ export function TableMenu({ screens, allows, onReach }: { screens: readonly Menu
 
   return (
     <>
-      {screens.filter((s) => !named.has(s.path) && !s.part).map((s) => link(s, s.label))}
-      {draw(null).nodes}
+      {screens.filter((s) => !named.has(s.path) && !s.part && found(s.label)).map((s) => link(s, s.label))}
+      {draw(null, false).nodes}
     </>
   );
 }
@@ -384,6 +398,18 @@ describe('TableMenu', () => {
     show();
     await screen.findByText('Sooner');
     expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Dashboard', 'Sooner', 'Later']);
+  });
+
+  it('lists only what the search finds, with its group open', async () => {
+    vi.mocked(request).mockResolvedValue([
+      { menuId: 1, parent_MenuId: null, menuCaption: 'Group' },
+      { menuId: 2, parent_MenuId: 1, menuCaption: 'Job', route: 'job' },
+      { menuId: 3, parent_MenuId: 1, menuCaption: 'Customer', route: 'customer' },
+    ]);
+    render(<MemoryRouter><TableMenu screens={screens} search="cust" /></MemoryRouter>);
+    await screen.findByText('Group');
+    expect(screen.getAllByRole('link', { hidden: true }).map((a) => a.textContent)).toEqual(['Customer']);
+    expect(screen.getByText('Group').closest('details')).toHaveAttribute('open');
   });
 
   it('lists every screen when the menu table cannot be read', async () => {

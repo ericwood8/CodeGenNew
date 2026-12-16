@@ -104,7 +104,7 @@ public class BlazorAuthODataTests
 
         Expect.Contains(screens, "@if (Session.IsSignedIn)");
         Expect.Contains(screens, "@if (Session.HasRole([\"Administrator\", \"Hr\"]))");
-        Expect.Contains(screens, "<NavLink href=\"country\">Country</NavLink>");
+        Expect.Contains(screens, "<NavLink href=\"country\" class=\"@Shown(\"Country\")\">Country</NavLink>");
         Expect.Contains(screens, "(\"holiday\", [\"Administrator\", \"Hr\"]),");
         Expect.Contains(screens, "(\"country\", null),");
         Expect.Contains(screens, "Navigation.NavigateTo(\"login\", replace: true);");
@@ -181,7 +181,7 @@ public class BlazorAuthODataTests
         string screens = await Run("BLZ_Screens_v1.tt", Database(), OData);
 
         Expect.Contains(screens, "services.AddScoped<HolidayODataClient>();");
-        Expect.Contains(screens, "<NavLink href=\"holiday-odata\">Holiday (OData)</NavLink>");
+        Expect.Contains(screens, "<NavLink href=\"holiday-odata\" class=\"@Shown(\"Holiday (OData)\")\">Holiday (OData)</NavLink>");
         Assert.IsTrue(screens.IndexOf("href=\"country\"", StringComparison.Ordinal) < screens.IndexOf("href=\"holiday-odata\"", StringComparison.Ordinal));
 
         string replaced = await Run("BLZ_Screens_v1.tt", Database(), OData, ("ODataScreens", "Replace"));

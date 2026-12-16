@@ -24,6 +24,7 @@ body { margin: 0; }
 .rail a { flex-shrink: 0; padding: 8px 10px; border-radius: 4px; color: inherit; text-decoration: none; }
 .rail a.active { background: #8883; font-weight: 600; }
 /* a page's own buttons (Add New, Show deleted ...) are as wide as their text, not as wide as the page */
+.rail .menu-search { flex-shrink: 0; padding: 6px 8px; border: 1px solid #8886; border-radius: 4px; background: transparent; color: inherit; font: inherit; }
 <# if (Project.MenuTable.Length > 0) { #>
 .rail details { display: flex; flex-direction: column; }
 .rail summary { cursor: pointer; padding: 8px 10px; font-weight: 600; }

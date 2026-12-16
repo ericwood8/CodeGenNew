@@ -17,7 +17,8 @@
     string imports = "RouterOutlet, RouterLink, RouterLinkActive" + (controlFlow ? "" : ", NgFor, NgIf") + (tenants ? ", TenantSwitcherComponent" : "") + (cartBadge ? ", " + CartAngularCode.BadgeClass : "") + (menu ? ", " + CatalogHomeAngular.MenuClass : "");
     string html = @"<div class=""app"" [class.menu-closed]=""!menuOpen"">
   <nav class=""rail"" *ngIf=""menuOpen"">
-    <a *ngFor=""let screen of screens"" [routerLink]=""'/' + screen.path"" routerLinkActive=""active"">{{ screen.label }}</a>
+    <input type=""search"" class=""menu-search"" placeholder=""Search menu"" aria-label=""Search menu"" [value]=""menuSearch"" (input)=""menuSearch = $any($event.target).value"" />
+    <a *ngFor=""let screen of foundScreens"" [routerLink]=""'/' + screen.path"" routerLinkActive=""active"">{{ screen.label }}</a>
   </nav>
   <!-- The router puts the screen next to the outlet, not inside it: the wrapper is what sits in the second grid column. -->
   <div class=""screen"">
@@ -29,7 +30,8 @@
     if (auth)
         html = @"<div class=""app"" [class.menu-closed]=""!menuOpen || !auth.isLoggedIn()"">
   <nav class=""rail"" *ngIf=""menuOpen && auth.isLoggedIn()"">
-    <a *ngFor=""let screen of screens"" [routerLink]=""'/' + screen.path"" routerLinkActive=""active"">{{ screen.label }}</a>
+    <input type=""search"" class=""menu-search"" placeholder=""Search menu"" aria-label=""Search menu"" [value]=""menuSearch"" (input)=""menuSearch = $any($event.target).value"" />
+    <a *ngFor=""let screen of foundScreens"" [routerLink]=""'/' + screen.path"" routerLinkActive=""active"">{{ screen.label }}</a>
   </nav>
   <!-- The router puts the screen next to the outlet, not inside it: the wrapper is what sits in the second grid column. -->
   <div class=""screen"">
@@ -46,7 +48,7 @@
 </div>
 ";
     if (menu)
-        html = html.Replace("<a *ngFor=\"let screen of screens\"", "<" + "app-" + CatalogHomeAngular.MenuStem + "></app-" + CatalogHomeAngular.MenuStem + ">\n    <a *ngFor=\"let screen of screens\"");
+        html = html.Replace("<a *ngFor=\"let screen of foundScreens\"", "<" + "app-" + CatalogHomeAngular.MenuStem + "></app-" + CatalogHomeAngular.MenuStem + ">\n    <a *ngFor=\"let screen of foundScreens\"");
     html = Project.AdaptAngularHtml(html);
 #>
 @@@FILE src/index.html@@@
@@ -135,6 +137,14 @@ export class App {
 <# } #>
   protected menuOpen = readMenuOpen();
 
+  protected menuSearch = '';
+
+  // the menu lists the screens whose title holds what is typed
+  protected get foundScreens() {
+    const term = this.menuSearch.trim().toLowerCase();
+    return this.screens.filter((s) => s.label.toLowerCase().includes(term));
+  }
+
   protected toggleMenu(): void {
     this.menuOpen = !this.menuOpen;
     try { localStorage.setItem('menuOpen', String(this.menuOpen)); } catch { /* storage unavailable: the choice just is not remembered */ }
@@ -146,6 +156,7 @@ export class App {
 .rail { display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; border-right: 1px solid #8884; position: sticky; top: 0; align-self: start; box-sizing: border-box; height: 100vh; overflow-y: auto; }
 .rail a { flex-shrink: 0; padding: 8px 10px; border-radius: 4px; color: inherit; text-decoration: none; }
 .rail a.active { background: #8883; font-weight: 600; }
+.rail .menu-search { flex-shrink: 0; padding: 6px 8px; border: 1px solid #8886; border-radius: 4px; background: transparent; color: inherit; font: inherit; }
 .screen { min-width: 0; overflow-x: auto; }
 .app.menu-closed { grid-template-columns: 1fr; }
 .hamburger { margin: 8px 24px 0; padding: 4px 10px; font-size: 20px; line-height: 1; background: none; border: 1px solid transparent; border-radius: 4px; color: inherit; cursor: pointer; }

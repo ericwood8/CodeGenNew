@@ -142,8 +142,8 @@ public class BlazorTests
             Expect.DoesNotContain(page, "@page of");   // @page is a Razor directive: the field is pageNumber
 
             string menu = Read("Shop.Blazor/Layout/NavMenu.razor");
-            Expect.Contains(menu, "<NavLink href=\"customer\">Customer</NavLink>");
-            Expect.Contains(menu, "<NavLink href=\"region\">Region</NavLink>");
+            Expect.Contains(menu, "<NavLink href=\"customer\" class=\"@Shown(\"Customer\")\">Customer</NavLink>");
+            Expect.Contains(menu, "<NavLink href=\"region\" class=\"@Shown(\"Region\")\">Region</NavLink>");
             Assert.IsLessThan(menu.IndexOf("region", StringComparison.Ordinal), menu.IndexOf("customer", StringComparison.Ordinal), "the Screens setting orders the menu");
             Expect.Contains(Read("Shop.Blazor/Pages/Home.razor"), "NavigateTo(\"customer\", replace: true)");
 
@@ -260,7 +260,7 @@ public class BlazorTests
             Expect.Contains(page, "private List<PersonLookup> anchors = [];");
             Expect.Contains(page, "<button type=\"button\" title=\"Add selected\" @onclick=\"AddPicked\">&gt;</button>");
 
-            Expect.Contains(Read("Shop.Blazor/Layout/NavMenu.razor"), "<NavLink href=\"person-tag-links\">Person Tag Links</NavLink>");
+            Expect.Contains(Read("Shop.Blazor/Layout/NavMenu.razor"), "<NavLink href=\"person-tag-links\" class=\"@Shown(\"Person Tag Links\")\">Person Tag Links</NavLink>");
             Expect.Contains(Read("Shop.Blazor/Services/ApiClients.cs"), "services.AddScoped<PersonTagJunctionClient>();");
         }
         finally

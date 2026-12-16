@@ -88,6 +88,8 @@ body { margin: 0; }
 .rail { display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; border-right: 1px solid #8884; }
 .rail a { flex-shrink: 0; padding: 8px 10px; border-radius: 4px; color: inherit; text-decoration: none; }
 .rail a.active { background: #8883; font-weight: 600; }
+.rail .menu-search { flex-shrink: 0; padding: 6px 8px; border: 1px solid #8886; border-radius: 4px; background: transparent; color: inherit; font: inherit; }
+.rail a.menu-hidden { display: none; }
 /* the menu keeps its place while the page scrolls, and a long list of screens scrolls inside it */
 .app > nav.rail { position: sticky; top: 0; align-self: start; box-sizing: border-box; height: 100vh; overflow-y: auto; }
 @media (max-width: 640px) { .app > nav.rail { position: static; height: auto; max-height: 50vh; } }

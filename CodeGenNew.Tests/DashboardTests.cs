@@ -447,7 +447,7 @@ public class DashboardTests
             Expect.Contains(Read("ng/src/app/components/dashboard-widget/dashboard-widget.component.css"), ":host(.span-2), :host(.span-3) { grid-column: span 2; }");
             Expect.Contains(Read("App/Views/DashboardWidgetViews.cs"), "money ? \"C2\" : \"#,##0.##\"");
             Expect.Contains(Read("App/Views/DashboardPage.cs"), "VariableSizedWrapGrid.SetColumnSpan");
-            Expect.Contains(Read("blz/Layout/NavMenu.razor"), "<NavLink href=\"dashboard\">Dashboard</NavLink>");
+            Expect.Contains(Read("blz/Layout/NavMenu.razor"), "<NavLink href=\"dashboard\" class=\"@Shown(\"Dashboard\")\">Dashboard</NavLink>");
             Expect.Contains(Read("blz/Services/ApiClients.cs"), "services.AddScoped<DashboardClient>();");
             Expect.Contains(Read("blz/Pages/Home.razor"), "NavigateTo(\"dashboard\"");
             Expect.Contains(Read("blz/Components/DashboardWidgetView.razor"), "CurrencySymbol = \"$\"");
