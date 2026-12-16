@@ -156,6 +156,8 @@ A table whose columns fit a shape one of these keys turns on may be offered with
 | `EntityNamespace` | blank = &lt;ProjectName&gt;.App.Entities |
 | `MinYear` | blank = 2000 |
 | `MaxYear` | blank = 2100 |
+| `MaxChildGrids` | the most child grids a parent's page shows; a parent with more keeps the editable ones, its lines, items and details, those `ChildGridTitles` names and those whose name starts with its own; blank = no limit |
+| `MenuTable` | React: the table the menu is drawn from at run time (`MenuId`, `Parent_MenuId`, `MenuCaption`, `Route`, `IsActive`, `SortOrder`; `IsAdminOnly` and `IsManagerOnly` with sign-in); blank = every screen in one list |
 | `MaxGridColumns` | the most columns a generated grid shows (long text is never shown); blank = 18 |
 | `ViewsFolder` | blank = the template's own folder |
 | `ViewModelsFolder` | blank = the template's own folder |

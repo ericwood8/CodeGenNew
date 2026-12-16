@@ -11,6 +11,7 @@
     bool features = FeatureScreens.Reads(Project);   // the flags are read once after sign-in (and on a switch of tenant); a screen with a feature: in screens.tsx shows only while its flag is on
     bool addresses = Project.ManufacturerNumberTables.Length > 0 || Project.ProductPage;   // screens.tsx also exports the addresses of products by manufacturer and number
     bool tenants = TenantPlan.HasSwitcher(Project);   // the top bar also shows the tenant (a drop-down for a person in several) and every screen is made again on a switch
+    bool tableMenu = Project.MenuTable.Length > 0;   // MenuTable: the links are drawn by TableMenu from the rows of that table
     bool menu = CatalogHomeView.For(Project, "React") is { Menu: true };   // StorefrontHome: the Products menu of the categories at the top of the navigation
     bool cartBadge = Project.Auth && CartScreens.HasHeader(Project);   // CartLineActions: the top bar also has the link to the cart with its count
     // WebSpeed (on unless WebSpeed=false): the pages of screens.tsx are lazy, so the routes wait for a page's chunk behind one Suspense, a menu link starts loading its page when the pointer, a touch or
@@ -55,9 +56,12 @@ createRoot(document.getElementById('root')!).render(
 @@@FILE src/App.tsx@@@
 <# if (Project.Auth) { #>
 import { <# if (speed) { #>Suspense, <# } #><# if (features || cartBadge) { #>useEffect, <# } #>useState } from 'react';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { <# if (!tableMenu) { #>NavLink, <# } #>Navigate, Route, Routes } from 'react-router-dom';
 import { screens<# if (addresses) { #>, addressRoutes<# } #> } from './screens';
 import { useAuth } from './<#= Project.ApiFolder #>/auth';
+<# if (tableMenu) { #>
+import { TableMenu } from './<#= Project.ComponentsFolder #>/TableMenu';
+<# } #>
 <# if (features) { #>
 import { clearFeatures, getFeatures, useFeatureFlags } from './<#= Project.ApiFolder #>/features';
 <# } #>
@@ -147,9 +151,13 @@ export function App() {
 <# if (menu) { #>
           <StorefrontMenu />
 <# } #>
+<# if (tableMenu) { #>
+          <TableMenu screens={open}<# if (speed) { #> onReach={warm}<# } #> allows={(row) => (!row.isAdminOnly || auth.hasRole(['<#= Project.AuthAdminRole #>'])) && (!row.isManagerOnly || auth.hasRole(['<#= Project.AuthAdminRole #>', '<#= Project.UserRoleWhenTrue #>']))} />
+<# } else { #>
           {open.map((s) => (
             <NavLink key={s.path} to={`/${s.path}`}<#= warmAttributes #>>{s.label}</NavLink>
           ))}
+<# } #>
         </nav>
       )}
       <main>
@@ -215,8 +223,11 @@ export function App() {
 }
 <# } else { #>
 import { <# if (speed) { #>Suspense, <# } #>useState } from 'react';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { <# if (!tableMenu) { #>NavLink, <# } #>Navigate, Route, Routes } from 'react-router-dom';
 import { screens<# if (addresses) { #>, addressRoutes<# } #> } from './screens';
+<# if (tableMenu) { #>
+import { TableMenu } from './<#= Project.ComponentsFolder #>/TableMenu';
+<# } #>
 <# if (menu) { #>
 import { StorefrontMenu } from './<#= Project.ComponentsFolder #>/StorefrontMenu';
 <# } #>
@@ -245,9 +256,13 @@ export function App() {
 <# if (menu) { #>
           <StorefrontMenu />
 <# } #>
+<# if (tableMenu) { #>
+          <TableMenu screens={screens}<# if (speed) { #> onReach={warm}<# } #> />
+<# } else { #>
           {screens.map((s) => (
             <NavLink key={s.path} to={`/${s.path}`}<#= warmAttributes #>>{s.label}</NavLink>
           ))}
+<# } #>
         </nav>
       )}
       <main>
@@ -273,4 +288,109 @@ export function App() {
     </div>
   );
 }
+<# } #>
+<# if (tableMenu) { #>
+@@@FILE src/<#= Project.ComponentsFolder #>/TableMenu.tsx@@@
+import { useEffect, useState, type ReactNode } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import { request } from '../<#= Project.ApiFolder #>/client';
+
+export type MenuScreen = { path: string; label: string; part?: boolean };
+export type MenuRow = { menuId: number; parent_MenuId?: number | null; menuCaption: string; sortOrder?: number | null; route?: string | null; isActive?: boolean | null; isAdminOnly?: boolean; isManagerOnly?: boolean };
+
+// The menu of the <#= Project.MenuTable #> table (MenuTable): a row with children is a group, rows with one parent are in SortOrder (then MenuId) order, a row whose Route is a screen's path (or whose caption is a screen's title) is a link, and a row with
+// IsActive off is hidden. A screen no row names stays above the groups (unless it is a part, reached from its parent), and the screens show as one list when the table cannot be read or is empty.
+export function TableMenu({ screens, allows, onReach }: { screens: readonly MenuScreen[]; allows?: (row: MenuRow) => boolean; onReach?: (screen: MenuScreen) => void }) {
+  const [rows, setRows] = useState<MenuRow[] | null>(null);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    request<MenuRow[]>('/api/<#= CodeGenNew.Core.Naming.ScreenNames.ApiRoute(Project.MenuTable) #>').then(setRows).catch(() => setRows([]));
+  }, []);
+  if (rows === null) return null;
+
+  // onReach: the pointer, a touch or the keyboard is on a link, so its page can start loading
+  const link = (s: MenuScreen, label: string) => (
+    <NavLink key={s.path} to={`/${s.path}`} onMouseEnter={() => onReach?.(s)} onFocus={() => onReach?.(s)} onTouchStart={() => onReach?.(s)}>{label}</NavLink>
+  );
+  if (rows.length === 0) return <>{screens.map((s) => link(s, s.label))}</>;
+
+  const screenOf = (row: MenuRow) =>
+    screens.find((s) => (row.route ? s.path === row.route : s.label.toLowerCase() === row.menuCaption.toLowerCase()));
+  const named = new Set(rows.map((row) => screenOf(row)?.path));
+  const current = pathname.split('/')[1];
+
+  // a group is open while it holds the screen that shows
+  const draw = (parent: number | null): { nodes: ReactNode[]; holdsCurrent: boolean } => {
+    const nodes: ReactNode[] = [];
+    let holdsCurrent = false;
+    for (const row of rows.filter((r) => (r.parent_MenuId ?? null) === parent).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.menuId - b.menuId)) {
+      if (row.isActive === false || (allows && !allows(row))) continue;
+      const below = draw(row.menuId);
+      const screen = screenOf(row);
+      if (below.nodes.length > 0) {
+        nodes.push(
+          <details key={row.menuId} open={below.holdsCurrent || undefined}>
+            <summary>{row.menuCaption}</summary>
+            {below.nodes}
+          </details>,
+        );
+        holdsCurrent ||= below.holdsCurrent;
+      } else if (screen) {
+        nodes.push(link(screen, row.menuCaption));
+        holdsCurrent ||= screen.path === current;
+      }
+    }
+    return { nodes, holdsCurrent };
+  };
+
+  return (
+    <>
+      {screens.filter((s) => !named.has(s.path) && !s.part).map((s) => link(s, s.label))}
+      {draw(null).nodes}
+    </>
+  );
+}
+@@@FILE src/<#= Project.ComponentsFolder #>/__tests__/TableMenu.test.tsx@@@
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it, vi } from 'vitest';
+import { request } from '../../<#= Project.ApiFolder #>/client';
+import { TableMenu } from '../TableMenu';
+
+vi.mock('../../<#= Project.ApiFolder #>/client', () => ({ request: vi.fn() }));
+
+const screens = [{ path: 'dashboard', label: 'Dashboard' }, { path: 'customer', label: 'Customer' }, { path: 'job', label: 'Job' }];
+const show = () => render(<MemoryRouter><TableMenu screens={screens} /></MemoryRouter>);
+
+describe('TableMenu', () => {
+  it('groups the screens under their parent rows and hides an inactive one', async () => {
+    vi.mocked(request).mockResolvedValue([
+      { menuId: 1, parent_MenuId: null, menuCaption: 'Sales group' },
+      { menuId: 2, parent_MenuId: 1, menuCaption: 'Buyers', route: 'customer' },
+      { menuId: 3, parent_MenuId: 1, menuCaption: 'Job', route: 'job', isActive: false },
+    ]);
+    show();
+    expect(await screen.findByText('Sales group')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Buyers', hidden: true })).toHaveAttribute('href', '/customer');
+    expect(screen.queryByText('Job')).toBeNull();
+    expect(screen.getByText('Dashboard')).toBeInTheDocument();
+  });
+
+  it('orders the rows that share a parent by SortOrder', async () => {
+    vi.mocked(request).mockResolvedValue([
+      { menuId: 1, parent_MenuId: null, menuCaption: 'Later', route: 'customer', sortOrder: 20 },
+      { menuId: 2, parent_MenuId: null, menuCaption: 'Sooner', route: 'job', sortOrder: 10 },
+    ]);
+    show();
+    await screen.findByText('Sooner');
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Dashboard', 'Sooner', 'Later']);
+  });
+
+  it('lists every screen when the menu table cannot be read', async () => {
+    vi.mocked(request).mockRejectedValue(new Error('down'));
+    show();
+    expect(await screen.findByText('Job')).toBeInTheDocument();
+    expect(screen.getByText('Customer')).toBeInTheDocument();
+  });
+});
 <# } #>

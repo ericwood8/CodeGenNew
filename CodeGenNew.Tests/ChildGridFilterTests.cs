@@ -53,6 +53,29 @@ public class ChildGridFilterTests
     }
 
     [TestMethod]
+    public void Past_MaxChildGrids_a_parent_keeps_the_grids_of_its_own_parts_and_the_named_ones()
+    {
+        static ChildForeignKeyModel Child(string table) => new()
+        {
+            ConstraintName = "FK_" + table,
+            ReferencingSchema = "dbo",
+            ReferencingTable = table,
+            ReferencingColumns = ["LocationId"],
+            ReferencedColumns = ["LocationId"],
+            ReferencingPrimaryKeyColumns = [table + "Id"]
+        };
+        var location = Sample.Table("Location",
+            [Sample.Column("LocationId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1)],
+            childForeignKeys: [Child("Invoice"), Child("LocationContact"), Child("LocationNote"), Child("Order")]);
+        List<string> Grids(params (string, string)[] settings) => ChildGrid.For(location, Project(settings)).Select(g => g.Table).ToList();
+
+        Assert.HasCount(4, Grids(), "no limit");
+        Assert.HasCount(4, Grids(("MaxChildGrids", "4")), "not past the limit");
+        CollectionAssert.AreEqual(new[] { "LocationContact", "LocationNote" }, Grids(("MaxChildGrids", "3")));
+        CollectionAssert.AreEqual(new[] { "LocationContact", "Order" }, Grids(("MaxChildGrids", "2"), ("ChildGridTitles", "Location.Order=Orders here")));
+    }
+
+    [TestMethod]
     public void A_child_grid_filters_by_each_name_it_shows_up_to_three()
     {
         var grid = ChildGrid.For(Invoice(), Project()).Single();

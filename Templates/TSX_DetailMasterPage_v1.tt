@@ -568,6 +568,12 @@
         }
         else
             T($"    if (openId) {apiVar}.getById({(keyType.Kind == KeyKind.Int ? "Number(openId)" : "openId")}).then(edit).catch(() => setError('This {form.Words} no longer exists!'));");
+        if (Project.MenuTable.Length > 0)
+        {
+            T("    // Opened by the Add button of a parent's grid (?new=<column>&of=<parent key>): a new row of that parent");
+            T("    const newOf = searchParams.get('new');");
+            T($"    if (newOf) {{ add(); setSelectedRow((row) => ({{ ...row, [newOf]: JSON.parse(searchParams.get('of') ?? 'null') }}) as {baseName}); }}");
+        }
         T("  }, []);");
         if (makerBox)
             foreach (string line in ManufacturerNumberScreens.ReactAddressEffect(Model, Project, apiVar, ScreenNames.Route(Model.TableName), "edit", form.Words)) T(line);
@@ -974,6 +980,14 @@
                 string childKeyInLink = child.KeyIsText ? $"encodeURIComponent(row['{child.KeyJson}'])" : $"row['{child.KeyJson}']";
                 T($"    navigate(`/{child.PageRoute}?edit=${{{childKeyInLink}}}&back=${{encodeURIComponent(`/{selfRoute}?edit=${{{keyInLink}}}`)}}`);");
                 T("  };");
+                // MenuTable: a child may have no menu entry of its own, so its rows are added from here
+                if (Project.MenuTable.Length > 0 && !child.IsEditable && child.TypeJson is null)
+                {
+                    T();
+                    T($"  const add{child.Name} = () => {{");
+                    T($"    navigate(`/{child.PageRoute}?new={child.ForeignKeyJson}&of=${{encodeURIComponent(JSON.stringify(selectedRow?.{keyProp}))}}&back=${{encodeURIComponent(`/{selfRoute}?edit=${{{keyInLink}}}`)}}`);");
+                    T("  };");
+                }
                 T();
                 T($"  const delete{child.Name} = async (row: any): Promise<void> => {{");
                 T("    if (!confirm('Are you sure you want to delete this?')) return;");
@@ -1464,7 +1478,7 @@
                 // A whole-number column carries the limits its name and SQL type imply (a month 1-12, a year MinYear-MaxYear, ...).
                 if (!ruled && box.Min is { } min) T($"              min=\"{min}\"");
                 if (box.Max is { } max) T($"              max=\"{max}\"");
-                T($"              value={{selectedRow.{prop}}}");
+                T($"              value={{selectedRow.{prop}{(c.IsNullable ? " ?? ''" : "")}}}");
                 T($"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: Number(event.target.value) }})}}");
                 if (formColumn.IsTypedNumberKeyField) T("              readOnly={!adding}");   // the key of a new row is typed; once the row exists it is read-only
                 T($"              placeholder=\"{form.Field(c).Placeholder}\"");
@@ -1481,7 +1495,7 @@
                 T($"            <textarea");
                 T($"              id=\"{id}\"");
                 T($"              aria-label=\"{c.Label}\"");
-                T($"              value={{selectedRow.{prop}}}");
+                T($"              value={{selectedRow.{prop}{(c.IsNullable ? " ?? ''" : "")}}}");
                 T($"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: event.target.value }})}}");
                 T($"              maxLength={{{Chars(c)}}}");
                 T($"              placeholder=\"{form.Field(c).Placeholder}\"");
@@ -1495,7 +1509,7 @@
                 T($"              type=\"{c.InputType(Project, Model.TableName)}\"");
                 if (c.InputPattern(Project, Model.TableName) is { Length: > 0 } pattern) T("              " + pattern);
                 T($"              aria-label=\"{c.Label}\"");
-                T($"              value={{selectedRow.{prop}}}");
+                T($"              value={{selectedRow.{prop}{(c.IsNullable ? " ?? ''" : "")}}}");
                 T($"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: event.target.value }})}}");
                 if (IsText(c) && Chars(c) > 0) T($"              maxLength={{{Chars(c)}}}");
                 T($"              placeholder=\"{form.Field(c).Placeholder}\"");
@@ -1598,6 +1612,8 @@
             T(textKey ? "          {!adding ? (" : $"          {{selectedRow.{keyProp} ? (");
             T("            <div>");
             T($"              <h3>{child.Title}</h3>");
+            if (Project.MenuTable.Length > 0 && !child.IsEditable && child.TypeJson is null && child.KeyJson is not null)
+                T($"              <button type=\"button\" onClick={{add{child.Name}}}>Add {child.Title}</button>");
             foreach (var filter in child.Filters)
             {
                 string value = $"{child.Variable}Filter['{filter.ColumnJson}'] ?? ''";

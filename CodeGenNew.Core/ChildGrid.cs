@@ -93,6 +93,7 @@ public sealed partial class ChildGrid
             // two constraints on the same column (a duplicate foreign key in the database) are one grid, not two grids with the same name
             .DistinctBy(fk => (fk.ReferencingTable.ToUpperInvariant(), fk.ReferencingColumns[0].ToUpperInvariant()))
             .ToList();
+        links = Limited(table, links, project);
 
         string RoleOf(ChildForeignKeyModel fk) => links.Count(o => o.ReferencingTable.Equals(fk.ReferencingTable, StringComparison.OrdinalIgnoreCase)) > 1 ? RoleName(fk.ReferencingColumns[0]) : "";
 
@@ -101,8 +102,29 @@ public sealed partial class ChildGrid
             string role = RoleOf(fk);
             // an extension is one row of the parent, so its heading is not a plural
             string title = project.ChildGridTitle(table.TableName, fk.ReferencingTable, EditableChild.IsExtension(table, fk, project) ? Labels.Words(TemplateHelpers.BaseName(fk.ReferencingTable)) : (fk.IsPolymorphic ? Labels.Words(TemplateHelpers.BaseName(fk.ReferencingTable)).Pluralize() : Labels.Words(TemplateHelpers.BaseName(fk.ReferencingTable))) + (role == "" ? "" : " (" + Labels.Words(role) + ")"));
-            return new ChildGrid(fk, role, title, table, project);
+            return new ChildGrid(fk, role, title, table, project) { IsPart = IsPartOf(table, fk) };
         }).ToList();
+    }
+
+    /// <summary> A line, item or detail of the parent (see <see cref="DetailParts"/>). </summary>
+    public bool IsPart { get; private init; }
+
+    private static bool IsPartOf(TableModel parent, ChildForeignKeyModel fk) =>
+        DetailParts.IsPart(fk.ReferencingTable, parent.TableName, parent.ForeignKeys.Select(f => f.ReferencedTable));
+
+    // MaxChildGrids: a hub table (a branch or a manufacturer that hundreds of tables point at) keeps only the children that are part of it
+    private static List<ChildForeignKeyModel> Limited(TableModel table, List<ChildForeignKeyModel> links, ProjectSettings project)
+    {
+        if (project.MaxChildGrids is not { } max || links.Count <= max)
+            return links;
+        string parent = TemplateHelpers.BaseName(table.TableName);
+        bool Kept(ChildForeignKeyModel fk) => EditableChild.IsEditable(table, fk, project) || EditableChild.IsExtension(table, fk, project)
+            || project.ChildGridTitle(table.TableName, fk.ReferencingTable, "").Length > 0 || IsPartOf(table, fk);
+        var named = links.Where(Kept).ToList();
+        var owned = links.Where(fk => !Kept(fk) && TemplateHelpers.BaseName(fk.ReferencingTable).StartsWith(parent, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(fk => fk.ReferencingTable, StringComparer.OrdinalIgnoreCase).Take(Math.Max(0, max - named.Count));
+        var chosen = named.Concat(owned).ToHashSet();
+        return links.Where(chosen.Contains).ToList();
     }
 
     /// <summary> The child tables a web page can show a grid of: <see cref="For"/> without the children whose API has no plain list to read (a junction or other composite-key table, a table the project gives no repository). </summary>

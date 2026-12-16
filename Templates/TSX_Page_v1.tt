@@ -423,6 +423,12 @@
         if (form.Guards.Count > 0) T($"    {apiVar}.getGuards().then(setGuards).catch(() => {{}});");
         T("    const openId = searchParams.get('edit');");
         T($"    if (openId) {apiVar}.getById({(keyType.Kind == KeyKind.Int ? "Number(openId)" : "openId")}).then(edit).catch(() => setError('This {form.Words} no longer exists!'));");
+        if (Project.MenuTable.Length > 0)
+        {
+            T("    // Opened by the Add button of a parent's grid (?new=<column>&of=<parent key>): a new row of that parent");
+            T("    const newOf = searchParams.get('new');");
+            T($"    if (newOf) {{ add(); setSelectedRow((row) => ({{ ...row, [newOf]: JSON.parse(searchParams.get('of') ?? 'null') }}) as {baseName}); }}");
+        }
         T("  }, []);");
         if (makerBox)
             foreach (string line in ManufacturerNumberScreens.ReactAddressEffect(Model, Project, apiVar, ScreenNames.Route(Model.TableName), "edit", form.Words)) T(line);
@@ -1299,7 +1305,7 @@
                 // A whole-number column carries the limits its name and SQL type imply (a month 1-12, a year MinYear-MaxYear, ...).
                 if (!ruled && box.Min is { } min) T($"              min=\"{min}\"");
                 if (box.Max is { } max) T($"              max=\"{max}\"");
-                T($"              value={{selectedRow.{prop}}}");
+                T($"              value={{selectedRow.{prop}{(c.IsNullable ? " ?? ''" : "")}}}");
                 T($"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: Number(event.target.value) }})}}");
                 if (formColumn.IsTypedNumberKeyField) T("              readOnly={!adding}");   // the key of a new row is typed; once the row exists it is read-only
                 T($"              placeholder=\"{form.Field(c).Placeholder}\"");
@@ -1316,7 +1322,7 @@
                 T($"            <textarea");
                 T($"              id=\"{id}\"");
                 T($"              aria-label=\"{c.Label}\"");
-                T($"              value={{selectedRow.{prop}}}");
+                T($"              value={{selectedRow.{prop}{(c.IsNullable ? " ?? ''" : "")}}}");
                 T($"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: event.target.value }})}}");
                 T($"              maxLength={{{Chars(c)}}}");
                 T($"              placeholder=\"{form.Field(c).Placeholder}\"");
@@ -1330,7 +1336,7 @@
                 T($"              type=\"{c.InputType(Project, Model.TableName)}\"");
                 if (c.InputPattern(Project, Model.TableName) is { Length: > 0 } pattern) T("              " + pattern);
                 T($"              aria-label=\"{c.Label}\"");
-                T($"              value={{selectedRow.{prop}}}");
+                T($"              value={{selectedRow.{prop}{(c.IsNullable ? " ?? ''" : "")}}}");
                 T($"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: event.target.value }})}}");
                 if (IsText(c) && Chars(c) > 0) T($"              maxLength={{{Chars(c)}}}");
                 T($"              placeholder=\"{form.Field(c).Placeholder}\"");

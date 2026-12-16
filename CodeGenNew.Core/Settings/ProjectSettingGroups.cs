@@ -14,7 +14,7 @@ public static class ProjectSettingGroups
     public static readonly IReadOnlyList<ProjectSettingGroup> All =
     [
         new(General, "This tab has the context name, currency, the most grid columns, years, naming style, acronyms, title, app namespace, usings, the red * on required fields, when a parent is found by typing and the tables to generate for.",
-            ["ContextName", "CurrencyCode", "MaxGridColumns", "MinYear", "MaxYear", "NamingStyle", "Acronyms", "ProjectTitle", "AppNamespace", "Usings", "RequiredMarks", "TypeAheadRows", "TypeAheadParents", "OnlyTables"]),
+            ["ContextName", "CurrencyCode", "MaxGridColumns", "MaxChildGrids", "MenuTable", "MinYear", "MaxYear", "NamingStyle", "Acronyms", "ProjectTitle", "AppNamespace", "Usings", "RequiredMarks", "TypeAheadRows", "TypeAheadParents", "OnlyTables"]),
         new("Namespaces", "This tab has the context, API, enum, repo, entity, validator, application, faker, DTO and F# namespaces.",
             ["ContextNamespace", "ApiNamespace", "EnumNamespace", "RepoNamespace", "EntityNamespace", "ValidatorNamespace", "ApplicationNamespace", "FakerNamespace", "DtoNamespace", "FSharpNamespace"]),
         new("Tables", "This tab has screens, enum rules, the \"No...\" lists, base entity, DbSet names, ignored columns, key columns, editable child tables, seed tables and ERD tables.",

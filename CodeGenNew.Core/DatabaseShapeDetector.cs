@@ -42,6 +42,9 @@ public static class DatabaseShapeDetector
                 if (s is not null)
                     yield return new(table.TableName, s);
         }
+        foreach (var table in database.Tables.OrderBy(t => t.TableName, StringComparer.OrdinalIgnoreCase))
+            if (DetailParts.Of(database, table, project).Order(StringComparer.OrdinalIgnoreCase).ToList() is { Count: > 0 } parts)
+                yield return new(table.TableName, new ShapeSuggestion("Master and detail", "", "", true, $"its form holds its parts: {string.Join(", ", parts)}"));
         foreach (var d in new[] { Tenant(database, project), User(database, project), Permissions(database, project), Features(database, project), Subscription(database, project) })
             if (d is not null)
                 yield return d;
