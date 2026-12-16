@@ -1112,7 +1112,11 @@
         {
             T("            <div role=\"tablist\">");
             for (int i = 0; i < formPages.Count; i++)
-                T($"              <button type=\"button\" role=\"tab\" aria-selected={{tab === {i}}} style={{{{ fontWeight: tab === {i} ? 'bold' : 'normal' }}}} onClick={{() => setTab({i})}}>{formPages[i].Header.Replace("&", "&amp;")}</button>");
+            {
+                // the Audit tab holds what the server writes: a row that is not saved yet has none of it
+                bool audit = formPages[i].Header == CodeGenNew.Core.FormPages.AuditHeader;
+                T($"              {(audit ? "{" + (textKey ? "!adding" : $"selectedRow.{keyProp}") + " && " : "")}<button type=\"button\" role=\"tab\" aria-selected={{tab === {i}}} style={{{{ fontWeight: tab === {i} ? 'bold' : 'normal' }}}} onClick={{() => setTab({i})}}>{formPages[i].Header.Replace("&", "&amp;")}</button>{(audit ? "}" : "")}");
+            }
             T("            </div>");
         }
         for (int pageIndex = 0; pageIndex < formPages.Count; pageIndex++)

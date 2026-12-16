@@ -139,7 +139,7 @@
             if (tabbed)
             {
 #>
-                <TabViewItem Header="<#= page.Header #>" IsClosable="False">
+                <TabViewItem Header="<#= page.Header #>" IsClosable="False"<#= page.Header == CodeGenNew.Core.FormPages.AuditHeader ? " Visibility=\"{x:Bind ViewModel.AuditTabVisibility}\"" : "" #>>
                     <StackPanel Spacing="12" Padding="0,8,0,8" MaxWidth="540" HorizontalAlignment="Left">
 <#
             }
@@ -627,6 +627,8 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
     private readonly <#= table #>? _editing;<#= SnapshotPlan.IsListed(Model.TableName, Project) || RateDocumentPlan.IsListed(Model.TableName, Project) || TaxLinePlan.IsListed(Model.TableName, Project) || DocumentTotalsPlan.IsListed(Model.TableName, Project) ? DesktopFormCode.SavedRowVisibilityMember : "" #>
 
     public string DialogTitle => _editing is null ? "Add <#= title #>" : "Edit <#= title #>";
+    // the Audit tab holds what the server writes: a row that is not saved yet has none of it
+    public Microsoft.UI.Xaml.Visibility AuditTabVisibility => _editing is null ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
 <#
         if (textKey)
         {

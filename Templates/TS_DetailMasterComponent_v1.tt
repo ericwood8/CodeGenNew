@@ -411,7 +411,11 @@
         {
             H("            <div role=\"tablist\" class=\"form-tabs\">");
             for (int i = 0; i < formPages.Count; i++)
-                H($"                <button type=\"button\" role=\"tab\" [attr.aria-selected]=\"activeTab === {i}\" [style.font-weight]=\"activeTab === {i} ? 'bold' : 'normal'\" (click)=\"activeTab = {i}\">{formPages[i].Header.Replace("&", "&amp;")}</button>");
+            {
+                // the Audit tab holds what the server writes: a row that is not saved yet has none of it
+                bool audit = formPages[i].Header == CodeGenNew.Core.FormPages.AuditHeader;
+                H($"                <button type=\"button\" role=\"tab\"{(audit ? " *ngIf=\"" + (textKey ? "!adding" : $"selectedRow.{keyProp}") + "\"" : "")} [attr.aria-selected]=\"activeTab === {i}\" [style.font-weight]=\"activeTab === {i} ? 'bold' : 'normal'\" (click)=\"activeTab = {i}\">{formPages[i].Header.Replace("&", "&amp;")}</button>");
+            }
             H("            </div>");
         }
         for (int pageIndex = 0; pageIndex < formPages.Count; pageIndex++)

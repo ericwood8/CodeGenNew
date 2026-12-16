@@ -624,7 +624,11 @@
         {
             L("            <div role=\"tablist\">");
             for (int t = 0; t < formPages.Count; t++)
-                L($"                <button type=\"button\" role=\"tab\" aria-selected=\"@(editTab == {t} ? \"true\" : \"false\")\" @onclick=\"() => editTab = {t}\">{formPages[t].Header.Replace("&", "&amp;")}</button>");
+            {
+                // the Audit tab holds what the server writes: a row that is not saved yet has none of it
+                bool audit = formPages[t].Header == CodeGenNew.Core.FormPages.AuditHeader;
+                L($"                {(audit ? "@if (!isNew) { " : "")}<button type=\"button\" role=\"tab\" aria-selected=\"@(editTab == {t} ? \"true\" : \"false\")\" @onclick=\"() => editTab = {t}\">{formPages[t].Header.Replace("&", "&amp;")}</button>{(audit ? " }" : "")}");
+            }
             L("            </div>");
         }
         for (int pageIndex = 0; pageIndex < formPages.Count; pageIndex++)
