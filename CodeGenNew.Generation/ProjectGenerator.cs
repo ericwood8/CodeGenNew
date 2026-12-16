@@ -82,6 +82,9 @@ public static class ProjectGenerator
     {
         var report = new GenerateReport();
         var project = options.Project;
+        // a project file with no Stacks setting still has stacks: the ones this run was asked for. The derived namespaces depend on them (an API-only run is all <Name>.Api.*).
+        if (project.Stacks is not { Length: > 0 } && options.Stacks.Any())
+            project = project.WithOverrides([new("Stacks", string.Join(",", options.Stacks))]);
         using var ownCache = templateCache is null ? new TemplateCache() : null;
         var cache = templateCache ?? ownCache!;
 
