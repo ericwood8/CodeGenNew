@@ -14,7 +14,7 @@ public class ODataPlanTests
     private static readonly (string, string) Auth = ("ApiAuth", "true");
 
     private static ProjectSettings Project(params (string Key, string Value)[] values) =>
-        ProjectSettings.FromValues(values.Select(v => new KeyValuePair<string, string>(v.Key, v.Value)).Append(new("ProjectName", "Acme")));
+        ProjectSettings.FromValues(values.Select(v => new KeyValuePair<string, string>(v.Key, v.Value)).Prepend(new("AuthProvider", "Local")).Append(new("ProjectName", "Acme")));
 
     private static TableModel TimeSheet() => Sample.Table("TimeSheet",
     [

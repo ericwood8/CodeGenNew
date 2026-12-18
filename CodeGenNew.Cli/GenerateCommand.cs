@@ -44,6 +44,7 @@ public static class GenerateCommand
                 return ExitCodes.Failure;
             }
         }
+        project = options.SignIn.ApplyTo(project);
         if (options.ProjectOverrides.Count > 0)
             project = project.WithOverrides(options.ProjectOverrides);
 
@@ -82,16 +83,22 @@ public static class GenerateCommand
     {
         if (options.Stacks.Count > 0)
             return (null, "--stack and the technology choices (--ui and so on) both say which stacks to generate; use one of them.");
-        var choice = new StrategyChoice(DialectOf(options.Provider), options.Ui, options.Access, options.ApiStyle, options.ApiLanguage);
+        var signIn = options.SignIn;
+        var choice = new StrategyChoice(DialectOf(options.Provider), options.Ui, options.Access, options.ApiStyle, options.ApiLanguage, signIn.ApiSignIn == true, signIn.UiSignIn == true,
+            signIn.Provider ?? ProjectSettings.AuthProviderAuth0, signIn.Domain ?? "", signIn.ClientId ?? "", signIn.Audience ?? "");
         if (StrategyRules.Refusal(choice) is { } refusal)
             return (null, refusal);
         if (StrategyRules.Missing(choice) is { Count: > 0 } missing)
-            return (null, $"Still to choose: {string.Join(", ", missing)} (--ui, --access-mode, --api-style, --api-language).");
+            return (null, $"Still to choose: {string.Join(", ", missing)} ({string.Join(", ", ["--ui", "--access-mode", "--api-style", "--api-language", .. missing.Any(m => m.StartsWith("Auth0")) ? new[] { "--auth0-domain", "--auth0-audience", "--auth0-client-id" } : []])}).");
 
         string projectName = options.Project ?? StrategyProjectFile.NameFor(options.Database);
         string projectsDirectory = options.ProjectsDirectory ?? Path.Combine(baseDirectory, settings.ProjectsDirectory);
         bool isFile = options.Provider == DatabaseProvider.Sqlite;
         var fromChoices = StrategyRules.ToSettings(choice, projectName, options.Database, isFile ? null : options.Server, options.Trusted || isFile ? null : options.UserName);
+        if (signIn.Port is not null && (choice.ApiSignIn || choice.UiSignIn))
+            fromChoices = new SignInOverrides(Port: signIn.Port).ApplyTo(fromChoices);
+        if (AuthProviderPlan.Problems(fromChoices) is { Count: > 0 } signInProblems)
+            return (null, string.Join(" ", signInProblems));
         var saved = StrategyProjectFile.Save(projectsDirectory, projectName, fromChoices, write: !options.DryRun);
         if (saved == StrategySaveResult.Saved && !options.DryRun)
             Console.WriteLine($"Saved project '{projectName}' in {projectsDirectory}");

@@ -46,7 +46,7 @@ public class PythonDashboardTests
     [TestMethod]
     public async Task A_role_that_may_not_read_a_table_gets_a_copy_without_its_widgets()
     {
-        string py = await Run("PY_Dashboard_v1.tt", Database(), ("ApiAuth", "true"), ("TableReadRoles", "Holiday:Hr"));
+        string py = await Run("PY_Dashboard_v1.tt", Database(), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("TableReadRoles", "Holiday:Hr"));
 
         Expect.Contains(py, "from app.auth import CurrentUser, require_user");
         Expect.Contains(py, "\"holiday\": (\"Administrator\", \"Hr\"),");

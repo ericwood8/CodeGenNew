@@ -10,7 +10,7 @@ public class FeatureFlagTablesTests
 {
     private static readonly (string, string)[] Base =
     [
-        ("ApiAuth", "true"), ("UserTable", "Employee"), ("UserNameColumn", "Login"), ("UserOwnerColumn", "EmployeeId"), ("TenantTable", "Tenant"), ("FeatureTables", "Feature,FeatureOverride")
+        ("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee"), ("UserNameColumn", "Login"), ("UserOwnerColumn", "EmployeeId"), ("TenantTable", "Tenant"), ("FeatureTables", "Feature,FeatureOverride")
     ];
 
     private static ProjectSettings Project(params (string Key, string Value)[] values) =>
@@ -143,7 +143,7 @@ public class FeatureFlagTablesTests
         var plans = Project(Base).ImpliedPlanTemplates.ToList();
         CollectionAssert.IsSubsetOf(new[] { "API_Features", "PY_Features", "RS_Features" }, plans);
         CollectionAssert.DoesNotContain(plans, "TSX_Features");
-        CollectionAssert.IsSubsetOf(new[] { "TSX_Features", "TS_Features", "BLZ_Features" }, Project(Base, ("Auth", "true")).ImpliedPlanTemplates.ToList());
-        CollectionAssert.DoesNotContain(Project(Base, ("Auth", "true"), ("FeatureTables", "")).ImpliedPlanTemplates.ToList(), "BLZ_Features");
+        CollectionAssert.IsSubsetOf(new[] { "TSX_Features", "TS_Features", "BLZ_Features" }, Project(Base, ("Auth", "true"), ("AuthProvider", "Local")).ImpliedPlanTemplates.ToList());
+        CollectionAssert.DoesNotContain(Project(Base, ("Auth", "true"), ("AuthProvider", "Local"), ("FeatureTables", "")).ImpliedPlanTemplates.ToList(), "BLZ_Features");
     }
 }

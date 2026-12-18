@@ -83,7 +83,7 @@ public class ODataApiTests
     [TestMethod]
     public async Task A_table_whose_rows_belong_to_a_person_gets_a_scope_and_no_navigation_leads_into_it()
     {
-        string odata = await Render(("OData", "true"), ("ApiAuth", "true"), ("OwnedTables", "TimeSheet"), ("ContextName", "AcmeContext"));
+        string odata = await Render(("OData", "true"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("OwnedTables", "TimeSheet"), ("ContextName", "AcmeContext"));
 
         Expect.Contains(odata, "public sealed class TimeSheetODataRules : ODataRules<TimeSheet, AcmeContext>");
         Expect.Contains(odata, "public override bool Owned => true;");
@@ -110,7 +110,7 @@ public class ODataApiTests
     [TestMethod]
     public async Task A_table_with_gates_or_guards_runs_them_before_it_saves_and_a_table_owned_through_its_parent_scopes_by_the_parent()
     {
-        string gated = await Render(("OData", "true"), ("ApiAuth", "true"), ("GuardedColumns", "Holiday.Name; by Employee.IsManager"), ("ContextName", "AcmeContext"));
+        string gated = await Render(("OData", "true"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("GuardedColumns", "Holiday.Name; by Employee.IsManager"), ("ContextName", "AcmeContext"));
         Expect.Contains(gated, "public sealed class HolidayODataRules : ODataRules<Holiday, AcmeContext>");
         Expect.Contains(gated, "public override Task<IResult?> BeforeSaveAsync(AcmeContext context, ClaimsPrincipal caller, Holiday row, bool isNew) => HolidayGates.CheckAsync(context, caller, row, isNew);");
         Expect.DoesNotContain(gated, "public override bool Owned => true;");
@@ -122,7 +122,7 @@ public class ODataApiTests
     [TestMethod]
     public async Task A_table_listed_in_OwnedTables_that_cannot_be_scoped_is_named_in_a_comment_instead_of_served()
     {
-        string odata = await Render(("OData", "true"), ("ApiAuth", "true"), ("OwnedTables", "Holiday"));
+        string odata = await Render(("OData", "true"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("OwnedTables", "Holiday"));
         Expect.Contains(odata, "// OData: Holiday is not served; it is listed in OwnedTables but has no NOT NULL whole-number owner column");
         Expect.DoesNotContain(odata, "MapSet<Holiday");
         Expect.DoesNotContain(odata, "EntityType<Holiday>");

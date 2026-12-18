@@ -17,7 +17,7 @@ public class GatedChangesTests
     {
         var map = new Dictionary<string, string>
         {
-            ["ProjectName"] = "Shop", ["ContextName"] = "ShopContext", ["ApiAuth"] = "true", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login",
+            ["ProjectName"] = "Shop", ["ContextName"] = "ShopContext", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login",
             ["PasswordHashColumn"] = "PasswordHash", ["UserRoleColumn"] = "IsManager", ["ChangeGates"] = Gate, ["GuardedColumns"] = Guard
         };
         foreach (var (key, value) in values)
@@ -242,7 +242,7 @@ public class GatedChangesTests
         Assert.IsTrue(rust.Success, string.Join(" | ", rust.Errors));
         Expect.Contains(rust.GeneratedText!, "|| user.permissions.iter().any(|held| held == r#\"override_status\"#)");
         Assert.AreEqual("false", new DesktopGateFlavor().HoldsPermission("x", project));
-        Expect.Contains(new DesktopGateFlavor().HoldsPermission("x", Project(("Auth", "true"), ("Stacks", "WinUI3"), ("ChangeGates", ""))), "DesktopSession.User?.Permissions.Contains(\"x\")");
+        Expect.Contains(new DesktopGateFlavor().HoldsPermission("x", Project(("Auth", "true"), ("AuthProvider", "Local"), ("Stacks", "WinUI3"), ("ChangeGates", ""))), "DesktopSession.User?.Permissions.Contains(\"x\")");
     }
 
     [TestMethod]
@@ -437,7 +437,7 @@ public class GatedChangesTests
     [TestMethod]
     public async Task A_Blazor_form_shows_a_guarded_field_as_a_control_only_to_a_person_who_may_change_it()
     {
-        var files = await Written("BLZ_Page_v1.tt", Customer(), Project(("Auth", "true")));
+        var files = await Written("BLZ_Page_v1.tt", Customer(), Project(("Auth", "true"), ("AuthProvider", "Local")));
         string page = Of(files, "CustomerPage.razor");
 
         Expect.Contains(page, "private Dictionary<string, bool> guards = new();");
@@ -449,7 +449,7 @@ public class GatedChangesTests
         Expect.Contains(page, "@(row.IgnoreBadStatusOn?.ToString(\"g\") ?? \"not recorded\")");
         Expect.DoesNotContain(page, "@bind-Value=\"row.IgnoreBadStatusBy\"");
 
-        var plain = Of(await Written("BLZ_Page_v1.tt", Customer(), Project(("Auth", "true"), ("GuardedColumns", ""))), "CustomerPage.razor");
+        var plain = Of(await Written("BLZ_Page_v1.tt", Customer(), Project(("Auth", "true"), ("AuthProvider", "Local"), ("GuardedColumns", ""))), "CustomerPage.razor");
         Expect.DoesNotContain(plain, "guards");
     }
 

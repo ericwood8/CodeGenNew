@@ -142,7 +142,7 @@ public class PythonRustApprovalsTests
         var database = new DatabaseModel { DatabaseName = "Shop", SchemaName = "dbo", Tables = [timeSheet, side, employee] };
         var project = ProjectSettings.FromValues(new Dictionary<string, string>
         {
-            ["ProjectName"] = "Shop", ["ApiAuth"] = "true", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login", ["PasswordHashColumn"] = "PasswordHash", ["UserRoleColumn"] = "IsManager", ["RowApprovals"] = "TimeSheet"
+            ["ProjectName"] = "Shop", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login", ["PasswordHashColumn"] = "PasswordHash", ["UserRoleColumn"] = "IsManager", ["RowApprovals"] = "TimeSheet"
         });
         var plan = new ApprovalPlan([new ApprovalTableShape(timeSheet, timeSheet.Columns[0], side, side.Columns[0], side.Columns[0], side.Columns[0], side.Columns[0], side.Columns[0], side.Columns[0], side.Columns[0], side.Columns[0], side.Columns[0], side.Columns[0])],
             new UserTableShape(employee, employee.Columns[1], employee.Columns[2], null, employee.Columns[3], "Manager", "Employee", null), []);
@@ -187,7 +187,7 @@ public class PythonRustApprovalsTests
         ]);
         var project = ProjectSettings.FromValues(new Dictionary<string, string>
         {
-            ["ProjectName"] = "Shop", ["ApiAuth"] = "true", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login", ["PasswordHashColumn"] = "PasswordHash", ["UserRoleColumn"] = "IsManager", ["RowApprovals"] = "TimeSheet"
+            ["ProjectName"] = "Shop", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login", ["PasswordHashColumn"] = "PasswordHash", ["UserRoleColumn"] = "IsManager", ["RowApprovals"] = "TimeSheet"
         });
         var plan = ApprovalPlan.Resolve(new DatabaseModel { DatabaseName = "Shop", SchemaName = "dbo", Tables = [timeSheet, side, employee] }, project);
         Assert.IsEmpty(plan.Problems, string.Join(" | ", plan.Problems));

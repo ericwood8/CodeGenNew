@@ -13,8 +13,396 @@
     string componentsFolder = Project.ComponentsFolder;
     string storageKey = (Project.ProjectName ?? "app").ToLowerInvariant() + ".auth";
     bool tenants = TenantPlan.HasSwitcher(Project);   // TenantTable and TenantMembership: the top bar shows the tenant and, for a person in several, a drop-down to switch
+    bool auth0 = Project.UsesAuth0;   // AuthProvider=Auth0: a redirect to the Auth0 login page and a callback, no password box
     bool people = Project.UserTable is not null;   // the user table is empty at first: the sign-in offers to create the first administrator (GET and POST api/auth/first-person)
 #>
+<# if (auth0) { #>
+@@@FILE src/<#= apiFolder #>/auth.ts@@@
+import { useSyncExternalStore } from 'react';
+
+// Auth0 does the sign-in (AuthProvider=Auth0): the person goes to the Auth0 Universal Login page (Authorization Code flow with PKCE) and comes back to /callback with a code.
+// The domain, client id and audience are public values; VITE_AUTH0_DOMAIN, VITE_AUTH0_CLIENT_ID and VITE_AUTH0_AUDIENCE override them. No secret is used or kept.
+const DOMAIN: string = import.meta.env.VITE_AUTH0_DOMAIN ?? '<#= Project.Auth0Domain #>';
+const CLIENT_ID: string = import.meta.env.VITE_AUTH0_CLIENT_ID ?? '<#= Project.Auth0ClientId #>';
+const AUDIENCE: string = import.meta.env.VITE_AUTH0_AUDIENCE ?? '<#= Project.Auth0Audience #>';
+const ROLE_CLAIM = '<#= Project.AuthRoleClaim #>';
+const OWNER_CLAIM = '<#= Project.AuthOwnerClaim #>';
+// VITE_AUTH0_ORIGIN puts a test double in place of the tenant (a mock Auth0 on http://localhost, see Docs/Auth0.md). Never set it in a real deployment.
+const ORIGIN: string = import.meta.env.VITE_AUTH0_ORIGIN ?? `https://${DOMAIN}`;
+const flowKey = '<#= storageKey #>.flow';
+
+/** Who is signed in. The name comes from the ID token; the role and the owner id are claims of the access token (an Auth0 Action adds them). */
+export interface AuthUser {
+  name: string;
+  role?: string;
+  roles?: string[];
+  [key: string]: unknown;
+}
+
+/** The session: the access token the API checks, when it stops being good (UTC, ISO 8601) and who it is for. It lives in memory only; a reload signs in again, which Auth0 answers at once while its own session lasts. */
+export interface LoginResponse {
+  token: string;
+  expiresUtc?: string;
+  user: AuthUser;
+}
+
+/** A sign-in that did not complete: the status is the answer of Auth0 (or 400 when the answer does not match the request), the message says why. */
+export class LoginError extends Error {
+  constructor(public status: number, reason = '') {
+    super(reason || `The sign-in answered ${status}.`);
+  }
+}
+
+let session: LoginResponse | null = null;
+const listeners = new Set<() => void>();
+
+/** Keeps the session (null signs out) in memory and tells the components that show it. */
+export function setSession(next: LoginResponse | null): void {
+  session = next;
+  listeners.forEach((listener) => listener());
+}
+
+const expired = (value: LoginResponse): boolean => !!value.expiresUtc && new Date(value.expiresUtc).getTime() <= Date.now();
+
+export const getToken = (): string | null => (session && !expired(session) ? session.token : null);
+
+/** True when the signed-in person has one of these roles (the API compares the role exactly, so does this). */
+export const hasRole = (roles: readonly string[]): boolean => {
+  const user = session && !expired(session) ? session.user : null;
+  if (!user) return false;
+  return roles.some((r) => r === user.role || !!user.roles?.includes(r));
+};
+
+const base64Url = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+const randomText = (length: number): string => base64Url(crypto.getRandomValues(new Uint8Array(length)));
+
+const challengeOf = async (verifier: string): Promise<string> => base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+
+/** The claims of a JWT, read without checking it (the API checks it); an empty object when the text is not a JWT. */
+export function decodeClaims(jwt: string | undefined): Record<string, unknown> {
+  try {
+    const part = jwt?.split('.')[1];
+    if (!part) return {};
+    const binary = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)))) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+const callbackUrl = (): string => `${window.location.origin}/callback`;
+
+/** The Auth0 address that starts a sign-in; keeps the PKCE verifier, the state and where to return in sessionStorage for the callback. */
+export async function authorizeUrl(returnTo = '/'): Promise<string> {
+  const verifier = randomText(48);
+  const state = randomText(16);
+  sessionStorage.setItem(flowKey, JSON.stringify({ verifier, state, returnTo }));
+  const query = new URLSearchParams({
+    response_type: 'code',
+    client_id: CLIENT_ID,
+    redirect_uri: callbackUrl(),
+    scope: 'openid profile email',
+    audience: AUDIENCE,
+    code_challenge: await challengeOf(verifier),
+    code_challenge_method: 'S256',
+    state,
+  });
+  return `${ORIGIN}/authorize?${query}`;
+}
+
+/** Sends the person to the Auth0 login page. */
+export async function login(returnTo = '/'): Promise<void> {
+  window.location.assign(await authorizeUrl(returnTo));
+}
+
+interface TokenAnswer {
+  access_token: string;
+  id_token?: string;
+  expires_in?: number;
+}
+
+function sessionFrom(answer: TokenAnswer): LoginResponse {
+  const access = decodeClaims(answer.access_token);
+  const identity = decodeClaims(answer.id_token);
+  const held = access[ROLE_CLAIM];
+  const roles = (Array.isArray(held) ? held : held === undefined ? [] : [held]).map(String);
+  const name = String(identity['name'] ?? identity['nickname'] ?? identity['email'] ?? access['sub'] ?? 'Signed in');
+  const user: AuthUser = { name, ...(roles.length > 0 ? { role: roles[0], roles } : {}), ...(access[OWNER_CLAIM] === undefined ? {} : { ownerId: access[OWNER_CLAIM] }) };
+  const seconds = answer.expires_in ?? (typeof access['exp'] === 'number' ? access['exp'] - Math.floor(Date.now() / 1000) : undefined);
+  return { token: answer.access_token, expiresUtc: seconds === undefined ? undefined : new Date(Date.now() + seconds * 1000).toISOString(), user };
+}
+
+/** Finishes a sign-in at the callback address: checks the state, trades the code for the tokens and keeps the session. Answers where to go next. */
+export async function completeLogin(search: string): Promise<string> {
+  const params = new URLSearchParams(search);
+  const refused = params.get('error');
+  const saved = sessionStorage.getItem(flowKey);
+  sessionStorage.removeItem(flowKey);
+  if (refused) throw new LoginError(<#= HttpStatus.BadRequest #>, params.get('error_description') ?? refused);
+  const flow = saved ? (JSON.parse(saved) as { verifier: string; state: string; returnTo: string }) : null;
+  const code = params.get('code');
+  if (!flow || !code || params.get('state') !== flow.state) throw new LoginError(<#= HttpStatus.BadRequest #>, 'The sign-in answer does not match the request that was sent. Sign in again.');
+  const response = await fetch(`${ORIGIN}/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ grant_type: 'authorization_code', client_id: CLIENT_ID, code_verifier: flow.verifier, code, redirect_uri: callbackUrl() }),
+  });
+  if (!response.ok) throw new LoginError(response.status);
+  setSession(sessionFrom((await response.json()) as TokenAnswer));
+  return flow.returnTo;
+}
+
+/** Forgets the session in this page and nothing else: for a token the API no longer accepts. */
+export const endSession = (): void => setSession(null);
+
+/** Signs out here and at Auth0 (its /v2/logout, which returns to this site: the address must be in the application's Allowed Logout URLs). */
+export function logout(): void {
+  setSession(null);
+  const query = new URLSearchParams({ client_id: CLIENT_ID, returnTo: window.location.origin });
+  window.location.assign(`${ORIGIN}/v2/logout?${query}`);
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+};
+
+/** The session as a hook: the components that call it draw again when the person signs in or out. */
+export function useAuth() {
+  const current = useSyncExternalStore(subscribe, () => session);
+  const live = current && !expired(current) ? current : null;
+  return { user: live?.user ?? null, isLoggedIn: live !== null, hasRole, login, logout };
+}
+@@@FILE src/<#= apiFolder #>/__tests__/auth.test.ts@@@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LoginError, authorizeUrl, completeLogin, decodeClaims, endSession, getToken, hasRole, setSession } from '../auth';
+import { request } from '../client';
+
+const flowKey = '<#= storageKey #>.flow';
+const part = (value: object) => btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const jwt = (claims: object) => `${part({ alg: 'RS256' })}.${part(claims)}.signature`;
+const answer = { token: 'abc', expiresUtc: '2999-01-01T00:00:00Z', user: { name: 'Pat', role: 'Manager' } };
+
+beforeEach(() => {
+  sessionStorage.clear();
+  setSession(null);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('auth with Auth0', () => {
+  it('starts signed out', () => {
+    expect(getToken()).toBeNull();
+    expect(hasRole(['Manager'])).toBe(false);
+  });
+
+  it('builds the Auth0 address with a code challenge, the audience and a state, and keeps the verifier for the callback', async () => {
+    const url = new URL(await authorizeUrl('/orders'));
+    expect(url.host).toBe('<#= Project.Auth0Domain #>');
+    expect(url.pathname).toBe('/authorize');
+    expect(url.searchParams.get('response_type')).toBe('code');
+    expect(url.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(url.searchParams.get('code_challenge')).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(url.searchParams.get('audience')).toBe('<#= Project.Auth0Audience #>');
+    const flow = JSON.parse(sessionStorage.getItem(flowKey) ?? 'null');
+    expect(flow.state).toBe(url.searchParams.get('state'));
+    expect(flow.returnTo).toBe('/orders');
+    expect(flow.verifier).not.toBe(url.searchParams.get('code_challenge'));
+  });
+
+  it('trades the code for the tokens and keeps the person, the role and the token in memory only', async () => {
+    sessionStorage.setItem(flowKey, JSON.stringify({ verifier: 'v', state: 's', returnTo: '/orders' }));
+    const access = jwt({ sub: 'auth0|1', '<#= Project.AuthRoleClaim #>': ['Manager', 'Clerk'], exp: 4102444800 });
+    const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ access_token: access, id_token: jwt({ name: 'Pat' }), expires_in: 3600 }), { status: <#= HttpStatus.Ok #> }));
+
+    expect(await completeLogin('?code=c&state=s')).toBe('/orders');
+
+    expect(fetched.mock.calls[0][0]).toBe('https://<#= Project.Auth0Domain #>/oauth/token');
+    const sent = JSON.parse(String(fetched.mock.calls[0][1]?.body));
+    expect(sent).toEqual(expect.objectContaining({ grant_type: 'authorization_code', code: 'c', code_verifier: 'v' }));
+    expect(getToken()).toBe(access);
+    expect(hasRole(['Clerk'])).toBe(true);
+    expect(hasRole(['Administrator'])).toBe(false);
+    expect(sessionStorage.getItem(flowKey)).toBeNull();
+    expect(JSON.stringify(Object.entries(sessionStorage))).not.toContain(access);
+  });
+
+  it('refuses an answer whose state is not the one that was sent, without calling Auth0', async () => {
+    sessionStorage.setItem(flowKey, JSON.stringify({ verifier: 'v', state: 's', returnTo: '/' }));
+    const fetched = vi.spyOn(globalThis, 'fetch');
+    await expect(completeLogin('?code=c&state=other')).rejects.toBeInstanceOf(LoginError);
+    expect(fetched).not.toHaveBeenCalled();
+    expect(getToken()).toBeNull();
+  });
+
+  it('refuses an answer with no request behind it, and reports what Auth0 said when it refused the person', async () => {
+    await expect(completeLogin('?code=c&state=s')).rejects.toEqual(expect.objectContaining({ status: <#= HttpStatus.BadRequest #> }));
+    await expect(completeLogin('?error=access_denied&error_description=Not+allowed')).rejects.toEqual(expect.objectContaining({ message: 'Not allowed' }));
+  });
+
+  it('stays signed out when Auth0 refuses the code', async () => {
+    sessionStorage.setItem(flowKey, JSON.stringify({ verifier: 'v', state: 's', returnTo: '/' }));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: <#= HttpStatus.Unauthorized #> }));
+    await expect(completeLogin('?code=c&state=s')).rejects.toEqual(expect.objectContaining({ status: <#= HttpStatus.Unauthorized #> }));
+    expect(getToken()).toBeNull();
+  });
+
+  it('drops a token that has expired', () => {
+    setSession({ ...answer, expiresUtc: '2000-01-01T00:00:00Z' });
+    expect(getToken()).toBeNull();
+    expect(hasRole(['Manager'])).toBe(false);
+  });
+
+  it('reads the claims of a JWT and gives nothing for text that is not one', () => {
+    expect(decodeClaims(jwt({ sub: 'x' }))['sub']).toBe('x');
+    expect(decodeClaims('not a token')).toEqual({});
+    expect(decodeClaims(undefined)).toEqual({});
+  });
+
+  it('sends the token with every call of the shared request helper and ends the session when the API says it is no longer good', async () => {
+    setSession(answer);
+    const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('[]', { status: <#= HttpStatus.Ok #> }));
+    await request('/api/things');
+    expect((fetched.mock.calls[0][1]?.headers as Record<string, string>).Authorization).toBe('Bearer abc');
+
+    fetched.mockResolvedValueOnce(new Response('', { status: <#= HttpStatus.Unauthorized #> }));
+    await expect(request('/api/other')).rejects.toBeTruthy();
+    expect(getToken()).toBeNull();
+  });
+
+  it('forgets the session on endSession', () => {
+    setSession(answer);
+    endSession();
+    expect(getToken()).toBeNull();
+  });
+});
+@@@FILE src/<#= pagesFolder #>/LoginPage.tsx@@@
+import { useState } from 'react';
+import { useAuth } from '../<#= apiFolder #>/auth';
+import '../<#= componentsFolder #>/auth.css';
+
+/** The password is never typed here: the button sends the person to the Auth0 login page. */
+export function LoginPage() {
+  const { login } = useAuth();
+  const [message, setMessage] = useState('');
+
+  const start = async () => {
+    setMessage('');
+    try {
+      await login('/');
+    } catch {
+      setMessage('The Auth0 sign-in could not be started. Check the domain and client id of the project.');
+    }
+  };
+
+  return (
+    <div className="login-container">
+      <h1>Sign in</h1>
+      <p>You sign in on the Auth0 page and come back here.</p>
+      {message && <p className="error" role="alert">{message}</p>}
+      <button type="button" onClick={start}>Sign in with Auth0</button>
+    </div>
+  );
+}
+@@@FILE src/<#= pagesFolder #>/__tests__/LoginPage.test.tsx@@@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LoginPage } from '../LoginPage';
+
+describe('LoginPage with Auth0', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('has no password box and sends the person to Auth0 when the button is pressed', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, origin: 'http://localhost', assign });
+    render(<MemoryRouter><LoginPage /></MemoryRouter>);
+    expect(screen.queryByLabelText(/password/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with Auth0' }));
+
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
+    expect(String(assign.mock.calls[0][0])).toContain('https://<#= Project.Auth0Domain #>/authorize?');
+    vi.unstubAllGlobals();
+  });
+});
+@@@FILE src/<#= pagesFolder #>/AuthCallbackPage.tsx@@@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { completeLogin } from '../<#= apiFolder #>/auth';
+import '../<#= componentsFolder #>/auth.css';
+
+/** The address Auth0 returns to (/callback): trades the code for the session and goes on to where the person was heading. */
+export function AuthCallbackPage() {
+  const navigate = useNavigate();
+  const [message, setMessage] = useState('');
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (started.current) return;   // a code can be spent once, and React may run an effect twice
+    started.current = true;
+    completeLogin(window.location.search)
+      .then((to) => navigate(to, { replace: true }))
+      .catch((error: unknown) => setMessage(error instanceof Error ? error.message : 'The sign-in could not be completed.'));
+  }, [navigate]);
+
+  if (!message) return <p>Signing in...</p>;
+  return (
+    <div className="login-container">
+      <p className="error" role="alert">{message}</p>
+      <Link to="/login">Back to sign in</Link>
+    </div>
+  );
+}
+@@@FILE src/<#= pagesFolder #>/__tests__/AuthCallbackPage.test.tsx@@@
+import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AuthCallbackPage } from '../AuthCallbackPage';
+import { getToken, setSession } from '../../<#= apiFolder #>/auth';
+
+const flowKey = '<#= storageKey #>.flow';
+const part = (value: object) => btoa(JSON.stringify(value)).replace(/=+$/, '');
+const open = () =>
+  render(
+    <MemoryRouter initialEntries={['/callback']}>
+      <Routes>
+        <Route path="/callback" element={<AuthCallbackPage />} />
+        <Route path="/orders" element={<p>orders</p>} />
+        <Route path="/login" element={<p>sign in</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+
+describe('AuthCallbackPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+    setSession(null);
+  });
+
+  it('finishes the sign-in and goes to where the person was heading', async () => {
+    vi.stubGlobal('location', { ...window.location, search: '?code=c&state=s', origin: 'http://localhost' });
+    sessionStorage.setItem(flowKey, JSON.stringify({ verifier: 'v', state: 's', returnTo: '/orders' }));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ access_token: `${part({})}.${part({ sub: 'x' })}.s`, expires_in: 3600 }), { status: <#= HttpStatus.Ok #> }));
+    open();
+    expect(await screen.findByText('orders')).toBeInTheDocument();
+    expect(getToken()).not.toBeNull();
+  });
+
+  it('says why when the sign-in cannot be finished and offers the sign-in page again', async () => {
+    vi.stubGlobal('location', { ...window.location, search: '?error=access_denied&error_description=Not+allowed', origin: 'http://localhost' });
+    open();
+    expect(await screen.findByText('Not allowed')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Back to sign in' })).toBeInTheDocument());
+    expect(getToken()).toBeNull();
+  });
+});
+<# } else { #>
 @@@FILE src/<#= apiFolder #>/auth.ts@@@
 import { useSyncExternalStore } from 'react';
 
@@ -597,6 +985,7 @@ describe('LoginPage', () => {
   });
 <# } #>
 });
+<# } #>
 @@@FILE src/<#= componentsFolder #>/RequireAuth.tsx@@@
 import type { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';

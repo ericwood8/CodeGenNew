@@ -46,8 +46,8 @@ def schema_for(kind, extra):
 
 
 KINDS = {
-    "owner": (OWNER_SQL, ["ApiAuth=true", "OwnedTables=RuleProduct", "OwnerColumn=EmployeeId", "OwnedChildren=false"]),
-    "tenant": (TENANT_SQL, ["ApiAuth=true", "TenantTable=RuleTenant", "TenantColumn=RuleTenantId", "NoTenantTables=RuleCartItem,RulePriceList,RulePrice"]),
+    "owner": (OWNER_SQL, ["ApiAuth=true", "AuthProvider=Local", "OwnedTables=RuleProduct", "OwnerColumn=EmployeeId", "OwnedChildren=false"]),
+    "tenant": (TENANT_SQL, ["ApiAuth=true", "AuthProvider=Local", "TenantTable=RuleTenant", "TenantColumn=RuleTenantId", "NoTenantTables=RuleCartItem,RulePriceList,RulePrice"]),
 }
 
 

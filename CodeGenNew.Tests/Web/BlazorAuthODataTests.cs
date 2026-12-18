@@ -14,7 +14,7 @@ public class BlazorAuthODataTests
     private static readonly (string, string) OData = ("OData", "true");
 
     private static ProjectSettings Project(params (string Key, string Value)[] values) =>
-        ProjectSettings.FromValues(values.Select(v => new KeyValuePair<string, string>(v.Key, v.Value)).Append(new("ProjectName", "Acme")));
+        ProjectSettings.FromValues(values.Select(v => new KeyValuePair<string, string>(v.Key, v.Value)).Prepend(new("AuthProvider", "Local")).Append(new("ProjectName", "Acme")));
 
     private static async Task<string> Run(string template, object model, params (string, string)[] values)
     {

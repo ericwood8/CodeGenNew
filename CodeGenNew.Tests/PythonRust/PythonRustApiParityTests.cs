@@ -161,7 +161,7 @@ public class PythonRustApiParityTests
         {
             var values = new Dictionary<string, string>
             {
-                ["ProjectName"] = "Shop", ["DatabaseProvider"] = "Sqlite", ["DatabaseName"] = "shop.db", ["EnumTables"] = "none", ["Stacks"] = stack, ["ApiAuth"] = "true", ["UserTable"] = "Employee",
+                ["ProjectName"] = "Shop", ["DatabaseProvider"] = "Sqlite", ["DatabaseName"] = "shop.db", ["EnumTables"] = "none", ["Stacks"] = stack, ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["UserTable"] = "Employee",
                 ["UserNameColumn"] = "Login", ["PasswordHashColumn"] = "PwdHash", ["UserAdminColumn"] = "IsAdministrator", ["UserRoleColumn"] = "IsManager",
                 ["ChangeGates"] = "SalesInvoice.InvoiceStatusId; to 2,3,4; when Customer.CustomerStatusId=2; unless Customer.IgnoreBadStatus=1; start 1; message \"Customer is in bad standing.\"",
                 ["GuardedColumns"] = "Customer.IgnoreBadStatus; by Employee.IsManager; stampBy IgnoreBadStatusBy; stampOn IgnoreBadStatusOn",

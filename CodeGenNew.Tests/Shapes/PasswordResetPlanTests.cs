@@ -42,7 +42,7 @@ public class PasswordResetPlanTests
     {
         var values = new Dictionary<string, string>
         {
-            ["AccessMode"] = "Ef", ["DatabaseProvider"] = "SqlServer", ["ApiAuth"] = "true", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login", ["TokenTables"] = "PasswordReset", ["QueueTables"] = "Mail",
+            ["AccessMode"] = "Ef", ["DatabaseProvider"] = "SqlServer", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login", ["TokenTables"] = "PasswordReset", ["QueueTables"] = "Mail",
             ["PasswordResetTable"] = "PasswordReset", ["PasswordResetQueue"] = "Mail:ToAddress:Body"
         };
         foreach (var (key, value) in extra ?? new Dictionary<string, string>())
@@ -97,7 +97,7 @@ public class PasswordResetPlanTests
         CollectionAssert.Contains(plan, "PY_PasswordReset");
         CollectionAssert.Contains(plan, "RS_PasswordReset");
         CollectionAssert.DoesNotContain(plan, "TSX_PasswordReset");
-        var withAuth = Project(new() { ["Auth"] = "true", ["BlazorTests"] = "true" }).ImpliedPlanTemplates.ToList();
+        var withAuth = Project(new() { ["Auth"] = "true", ["AuthProvider"] = "Local", ["BlazorTests"] = "true" }).ImpliedPlanTemplates.ToList();
         foreach (string name in new[] { "TSX_PasswordReset", "TS_PasswordReset", "BLZ_PasswordReset", "BLZ_PasswordResetTest" })
             CollectionAssert.Contains(withAuth, name);
         CollectionAssert.DoesNotContain(Project(new() { ["PasswordResetTable"] = "" }).ImpliedPlanTemplates.ToList(), "API_PasswordReset");

@@ -43,7 +43,7 @@ public class WinUI3GatesTests
             var values = new Dictionary<string, string>
             {
                 ["ProjectName"] = "Shop", ["DatabaseProvider"] = "Sqlite", ["DatabaseName"] = "shop.db", ["EnumTables"] = "none", ["Stacks"] = "WinUI3", ["Dashboard"] = "false",
-                ["ApiAuth"] = "true", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login", ["PasswordHashColumn"] = "PasswordHash", ["UserRoleColumn"] = "IsManager"
+                ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login", ["PasswordHashColumn"] = "PasswordHash", ["UserRoleColumn"] = "IsManager"
             };
             foreach (var (key, value) in extra)
                 values[key] = value;
@@ -69,8 +69,8 @@ public class WinUI3GatesTests
     [TestMethod]
     public void The_gates_template_is_in_the_plan_only_with_a_rule()
     {
-        var with = ProjectSettings.FromValues(new Dictionary<string, string>() { ["ProjectName"] = "Shop", ["ApiAuth"] = "true", ["ChangeGates"] = Gate });
-        var without = ProjectSettings.FromValues(new Dictionary<string, string>() { ["ProjectName"] = "Shop", ["ApiAuth"] = "true" });
+        var with = ProjectSettings.FromValues(new Dictionary<string, string>() { ["ProjectName"] = "Shop", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["ChangeGates"] = Gate });
+        var without = ProjectSettings.FromValues(new Dictionary<string, string>() { ["ProjectName"] = "Shop", ["ApiAuth"] = "true", ["AuthProvider"] = "Local" });
 
         CollectionAssert.Contains(with.ImpliedPlanTemplates.ToList(), "WinUI3_Gates");
         CollectionAssert.DoesNotContain(without.ImpliedPlanTemplates.ToList(), "WinUI3_Gates");

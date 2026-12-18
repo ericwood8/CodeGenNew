@@ -2,6 +2,7 @@
 @schema=cart_auth_custom
 @stack=api,blazor
 Auth=true
+AuthProvider=Local
 ApiAuth=true
 UserTable=Employee
 UserNameColumn=Login

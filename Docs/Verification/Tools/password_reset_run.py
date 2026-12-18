@@ -22,7 +22,7 @@ from live_party_run import TOOLS
 from order_quantity_run import play
 
 NAME = "ResetShop"
-SETTINGS = ["ApiAuth=true", "UserTable=Employee", "UserNameColumn=Login", "UserRoleColumn=IsManager", "UserAdminColumn=IsAdministrator", "TokenTables=PasswordReset:CodeHash:ExpiresOn:UsedOn", "QueueTables=Mail",
+SETTINGS = ["ApiAuth=true", "AuthProvider=Local", "UserTable=Employee", "UserNameColumn=Login", "UserRoleColumn=IsManager", "UserAdminColumn=IsAdministrator", "TokenTables=PasswordReset:CodeHash:ExpiresOn:UsedOn", "QueueTables=Mail",
             "PasswordResetTable=PasswordReset", "PasswordResetEmail=Email", "PasswordResetQueue=Mail:ToAddress:Body", "PasswordResetPerMinute=40", "AccessMode=Ef"]
 FORGOT, REMIND, RESET, LOGIN = "/api/auth/forgot", "/api/auth/remind", "/api/auth/reset", "/api/auth/login"
 SENT = "If that person is known, a message has been sent to them."

@@ -66,6 +66,9 @@ import { TableMenu } from './<#= Project.ComponentsFolder #>/TableMenu';
 import { clearFeatures, getFeatures, useFeatureFlags } from './<#= Project.ApiFolder #>/features';
 <# } #>
 import { LoginPage } from './<#= Project.PagesFolder #>/LoginPage';
+<# if (Project.UsesAuth0) { #>
+import { AuthCallbackPage } from './<#= Project.PagesFolder #>/AuthCallbackPage';
+<# } #>
 <# if (Project.WantsVisitorShop) { #>
 import { ShopPage } from './<#= Project.PagesFolder #>/ShopPage';
 <# } #>
@@ -191,6 +194,9 @@ export function App() {
         <Routes>
 <# } #>
           <Route path="/login" element={<LoginPage />} />
+<# if (Project.UsesAuth0) { #>
+          <Route path="/callback" element={<AuthCallbackPage />} />
+<# } #>
 <# if (Project.WantsVisitorShop) { #>
           <Route path="/shop" element={auth.isLoggedIn ? <Navigate to="/shopping-cart" replace /> : <ShopPage />} />
 <# } #>

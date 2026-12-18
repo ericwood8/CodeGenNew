@@ -9,7 +9,7 @@ namespace CodeGenNew.Tests;
 public class WriteRolesTests
 {
     private static ProjectSettings Project(params (string Key, string Value)[] values) =>
-        ProjectSettings.FromValues(values.Select(v => new KeyValuePair<string, string>(v.Key, v.Value)).Append(new("ProjectName", "Acme")));
+        ProjectSettings.FromValues(values.Select(v => new KeyValuePair<string, string>(v.Key, v.Value)).Prepend(new("AuthProvider", "Local")).Append(new("ProjectName", "Acme")));
 
     private static readonly (string, string) Api = ("ApiAuth", "true");
 
@@ -194,7 +194,7 @@ public class WriteRolesTests
     [TestMethod]
     public async Task The_Angular_screen_hides_the_write_buttons_from_a_role_that_may_not_write()
     {
-        string screen = await Run("TS_Component_v1.tt", Sample.Holiday(), Api, ("Auth", "true"), ("WriteRoles", "Manager"));
+        string screen = await Run("TS_Component_v1.tt", Sample.Holiday(), Api, ("Auth", "true"), ("AuthProvider", "Local"), ("WriteRoles", "Manager"));
 
         Expect.Contains(screen, "import { AuthService } from '../../services/auth.service';");
         Expect.Contains(screen, "private readonly auth = inject(AuthService);");
@@ -203,7 +203,7 @@ public class WriteRolesTests
         Expect.Contains(screen, "<button *ngIf=\"canWrite\" (click)=\"edit(");
         Expect.Contains(screen, "<button *ngIf=\"canWrite\" (click)=\"delete(");
 
-        string open = await Run("TS_Component_v1.tt", Sample.Holiday(), Api, ("Auth", "true"));
+        string open = await Run("TS_Component_v1.tt", Sample.Holiday(), Api, ("Auth", "true"), ("AuthProvider", "Local"));
         Expect.DoesNotContain(open, "canWrite");
         Expect.DoesNotContain(open, "AuthService");
 
@@ -214,11 +214,11 @@ public class WriteRolesTests
     [TestMethod]
     public async Task The_OData_screen_and_the_master_detail_screen_hide_them_too()
     {
-        string odata = await Run("TS_Component_v1.tt", Sample.Holiday(), ("OData", "true"), Api, ("Auth", "true"), ("WriteRoles", "Manager"));
+        string odata = await Run("TS_Component_v1.tt", Sample.Holiday(), ("OData", "true"), Api, ("Auth", "true"), ("AuthProvider", "Local"), ("WriteRoles", "Manager"));
         Expect.Contains(odata, "<button *ngIf=\"canWrite\" (click)=\"add()\"");
         Expect.Contains(odata, "<button *ngIf=\"canWrite\" (click)=\"delete(");
 
-        string detail = await Run("TS_DetailMasterComponent_v1.tt", Sample.TimeSheetWithEmployeeAndDetail(), Api, ("Auth", "true"), ("WriteRoles", "Manager"));
+        string detail = await Run("TS_DetailMasterComponent_v1.tt", Sample.TimeSheetWithEmployeeAndDetail(), Api, ("Auth", "true"), ("AuthProvider", "Local"), ("WriteRoles", "Manager"));
         Expect.Contains(detail, "get canWrite(): boolean { return this.auth.hasRole(['Administrator', 'Manager']); }");
         Expect.Contains(detail, "<button *ngIf=\"canWrite\" (click)=\"add()\"");
     }
@@ -279,7 +279,7 @@ public class WriteRolesTests
     public async Task The_routes_and_the_menu_hide_a_screen_from_a_role_that_may_not_read_it()
     {
         var database = new DatabaseModel { DatabaseName = "Acme", SchemaName = "dbo", Tables = [Sample.Holiday(), Sample.NaturalKey()] };
-        string routes = await Run("TS_Screens_v1.tt", database, ("Auth", "true"), Api, ("TableReadRoles", "Holiday:Hr"));
+        string routes = await Run("TS_Screens_v1.tt", database, ("Auth", "true"), ("AuthProvider", "Local"), Api, ("TableReadRoles", "Holiday:Hr"));
 
         Expect.Contains(routes, "label: 'Holiday', component: HolidayComponent, roles: ['Administrator', 'Hr'] }");
         Expect.Contains(routes, "const canRead: CanActivateFn = (route) => {");
@@ -287,11 +287,11 @@ public class WriteRolesTests
         Expect.Contains(routes, "canActivate: [canRead], data: { roles: s.roles }");
         Expect.Contains(routes, "const first = screens.find((s) => !s.roles || auth.hasRole(s.roles));");
 
-        string open = await Run("TS_Screens_v1.tt", database, ("Auth", "true"), Api);
+        string open = await Run("TS_Screens_v1.tt", database, ("Auth", "true"), ("AuthProvider", "Local"), Api);
         Expect.DoesNotContain(open, "canRead");
         Expect.Contains(open, "canActivate: [authGuard]");
 
-        string shell = await Run("TS_EssentialShell_v1.tt", new object(), ("Auth", "true"));
+        string shell = await Run("TS_EssentialShell_v1.tt", new object(), ("Auth", "true"), ("AuthProvider", "Local"));
         Expect.Contains(shell, "protected get screens() {");
         Expect.Contains(shell, "this.auth.hasRole(roles)");
         Expect.Contains(await Run("TS_EssentialShell_v1.tt", new object()), "protected readonly screens = screens;");
@@ -300,15 +300,15 @@ public class WriteRolesTests
     [TestMethod]
     public async Task The_generated_spec_checks_that_Add_New_is_shown_to_a_listed_role_and_hidden_from_another()
     {
-        string screen = await Run("TS_Component_v1.tt", Sample.Holiday(), Api, ("Auth", "true"), ("WriteRoles", "Manager"));
+        string screen = await Run("TS_Component_v1.tt", Sample.Holiday(), Api, ("Auth", "true"), ("AuthProvider", "Local"), ("WriteRoles", "Manager"));
 
         Expect.Contains(screen, "describe('HolidayComponent write roles', () => {");
         Expect.Contains(screen, "sessionStorage.setItem('acme.auth'");
         Expect.Contains(screen, "expect(hasAdd(await open('Manager'))).toBe(true);");
         Expect.Contains(screen, "expect(hasAdd(await open('NoSuchRole'))).toBe(false);");
-        Expect.DoesNotContain(await Run("TS_Component_v1.tt", Sample.Holiday(), Api, ("Auth", "true")), "write roles");
+        Expect.DoesNotContain(await Run("TS_Component_v1.tt", Sample.Holiday(), Api, ("Auth", "true"), ("AuthProvider", "Local")), "write roles");
 
-        string detail = await Run("TS_DetailMasterComponent_v1.tt", Sample.TimeSheetWithEmployeeAndDetail(), Api, ("Auth", "true"), ("WriteRoles", "Manager"));
+        string detail = await Run("TS_DetailMasterComponent_v1.tt", Sample.TimeSheetWithEmployeeAndDetail(), Api, ("Auth", "true"), ("AuthProvider", "Local"), ("WriteRoles", "Manager"));
         Expect.Contains(detail, "write roles', () => {");
     }
 
@@ -336,7 +336,7 @@ public class WriteRolesTests
     [TestMethod]
     public async Task The_Angular_auth_service_can_say_whether_a_person_has_one_of_the_roles()
     {
-        string auth = await Run("TS_EssentialAuth_v1.tt", new object(), ("Auth", "true"));
+        string auth = await Run("TS_EssentialAuth_v1.tt", new object(), ("Auth", "true"), ("AuthProvider", "Local"));
 
         Expect.Contains(auth, "hasRole(roles: readonly string[]): boolean {");
         Expect.Contains(auth, "return !!role && roles.includes(role);");

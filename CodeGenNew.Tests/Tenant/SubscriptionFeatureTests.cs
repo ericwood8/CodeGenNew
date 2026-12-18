@@ -305,7 +305,7 @@ public class SubscriptionFeatureTests
 
     private static Dictionary<string, string> WithSignIn(Dictionary<string, string>? extra = null)
     {
-        var values = new Dictionary<string, string> { ["Auth"] = "true", ["BlazorTests"] = "true" };
+        var values = new Dictionary<string, string> { ["Auth"] = "true", ["AuthProvider"] = "Local", ["BlazorTests"] = "true" };
         foreach (var (key, value) in extra ?? new Dictionary<string, string>())
             values[key] = value;
         return Values(values);

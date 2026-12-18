@@ -52,8 +52,12 @@
 
     private async Task SignOutAsync()
     {
+<# if (Project.UsesAuth0) { #>
+        await Session.SignOutAsync();   // ends the Auth0 session too and returns to this site
+<# } else { #>
         await Session.LogoutAsync();
         Navigation.NavigateTo("login");
+<# } #>
     }
 
     public void Dispose() => Session.Changed -= Refresh;

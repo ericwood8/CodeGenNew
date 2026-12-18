@@ -87,11 +87,11 @@ public class MoreTableShapeTests
     public void A_table_with_the_owner_column_is_suggested_for_OwnedTables_when_the_API_signs_people_in()
     {
         var note = Sample.Table("Note", [Key("NoteId"), Sample.Column("EmployeeId", SqlDbType.Int, ordinal: 2), Sample.Column("Text", SqlDbType.NVarChar, characters: 200, ordinal: 3)]);
-        var owned = Find(note, "Owned by a person", ("ApiAuth", "true"))!;
+        var owned = Find(note, "Owned by a person", ("ApiAuth", "true"), ("AuthProvider", "Local"))!;
         Assert.IsTrue(owned.Fits, owned.Note);
         Assert.AreEqual("OwnedTables", owned.Setting);
         Assert.IsNull(Find(note, "Owned by a person"), "without ApiAuth nobody is signed in");
-        Assert.IsNull(Find(note, "Owned by a person", ("ApiAuth", "true"), ("OwnedTables", "Note")));
+        Assert.IsNull(Find(note, "Owned by a person", ("ApiAuth", "true"), ("AuthProvider", "Local"), ("OwnedTables", "Note")));
     }
 
     [TestMethod]
@@ -162,19 +162,19 @@ public class MoreTableShapeTests
     public void A_table_with_an_approval_side_table_is_suggested_for_RowApprovals()
     {
         var database = Database(Employee(), Approvable(), ApprovalSideShape());
-        var project = Project(("ApiAuth", "true"), ("UserTable", "Employee"), ("UserRoleColumn", "IsManager"));
+        var project = Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee"), ("UserRoleColumn", "IsManager"));
         var found = DatabaseShapeDetector.Of(database, project).Single(d => d.Suggestion.Shape == "Row approvals");
         Assert.AreEqual("Expense", found.Table);
         Assert.AreEqual("RowApprovals", found.Suggestion.Setting);
         Assert.IsTrue(found.Suggestion.Fits, found.Suggestion.Note);
-        Assert.IsFalse(DatabaseShapeDetector.Of(database, Project(("ApiAuth", "true"), ("UserTable", "Employee"), ("UserRoleColumn", "IsManager"), ("RowApprovals", "Expense"))).Any(d => d.Suggestion.Shape == "Row approvals"));
+        Assert.IsFalse(DatabaseShapeDetector.Of(database, Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee"), ("UserRoleColumn", "IsManager"), ("RowApprovals", "Expense"))).Any(d => d.Suggestion.Shape == "Row approvals"));
         Assert.IsFalse(DatabaseShapeDetector.Of(Database(Employee(), Approvable()), project).Any(d => d.Suggestion.Shape == "Row approvals"), "no side table");
     }
 
     [TestMethod]
     public void Row_approvals_without_a_user_table_only_look_like_it()
     {
-        var found = DatabaseShapeDetector.Of(Database(Approvable(), ApprovalSideShape()), Project(("ApiAuth", "true"))).Single(d => d.Suggestion.Shape == "Row approvals");
+        var found = DatabaseShapeDetector.Of(Database(Approvable(), ApprovalSideShape()), Project(("ApiAuth", "true"), ("AuthProvider", "Local"))).Single(d => d.Suggestion.Shape == "Row approvals");
         Assert.IsFalse(found.Suggestion.Fits);
         StringAssert.Contains(found.Suggestion.Note, "UserTable");
     }
@@ -209,7 +209,7 @@ public class MoreTableShapeTests
     public void A_project_wide_choice_is_offered_on_the_table_that_holds_it()
     {
         var database = Database(Employee());
-        var project = Project(("ApiAuth", "true"));
+        var project = Project(("ApiAuth", "true"), ("AuthProvider", "Local"));
         var user = DatabaseShapeDetector.Of(database, project).Single(d => d.Suggestion.Shape == "User table");
         Assert.AreEqual("Employee", user.Table);
         Assert.IsTrue(user.ProjectWide);
@@ -226,7 +226,7 @@ public class MoreTableShapeTests
         [
             Key("SubscriptionId"), Sample.Column("TenantId", SqlDbType.Int, ordinal: 2), Sample.Column("PlanId", SqlDbType.Int, ordinal: 3), Sample.Column("Status", SqlDbType.NVarChar, characters: 20, ordinal: 4)
         ], [Sample.ForeignKey("TenantId", "Tenant", "TenantId", "Name"), Sample.ForeignKey("PlanId", "Plan", "PlanId", "Name")]);
-        var found = DatabaseShapeDetector.Of(Database(tenant, plan, subscription), Project(("ApiAuth", "true"), ("TenantTable", "Tenant"))).Single(d => d.Suggestion.Shape == "Subscription table");
+        var found = DatabaseShapeDetector.Of(Database(tenant, plan, subscription), Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("TenantTable", "Tenant"))).Single(d => d.Suggestion.Shape == "Subscription table");
         Assert.AreEqual("Subscription", found.Table);
         Assert.IsTrue(found.ProjectWide);
         Assert.IsFalse(found.Suggestion.Fits);

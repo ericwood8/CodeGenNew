@@ -101,7 +101,7 @@ public class GridTestRowTests
     [TestMethod]
     public async Task A_screen_whose_Edit_button_needs_a_sign_in_signs_the_spec_in_first()
     {
-        string spec = await Render("TS_Component_v1.tt", ("ApiAuth", "true"), ("WriteRoles", "Administrator,Manager"), ("Auth", "true"));
+        string spec = await Render("TS_Component_v1.tt", ("ApiAuth", "true"), ("AuthProvider", "Local"), ("WriteRoles", "Administrator,Manager"), ("Auth", "true"), ("AuthProvider", "Local"));
 
         Expect.Contains(spec, "sessionStorage.setItem(");
         Expect.Contains(spec, "role: 'Manager'");
@@ -197,7 +197,7 @@ public class GridTestRowTests
         Expect.Contains(plain, "NavigateTo(\"/account?edit=1\")");
         Expect.DoesNotContain(plain, "SignIn(");
 
-        string signedIn = await Render("BLZ_Test_v1.tt", ("BlazorTests", "true"), ("Auth", "true"), ("ApiAuth", "true"), ("WriteRoles", "Administrator,Manager"));
+        string signedIn = await Render("BLZ_Test_v1.tt", ("BlazorTests", "true"), ("Auth", "true"), ("AuthProvider", "Local"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("WriteRoles", "Administrator,Manager"));
 
         Expect.Contains(signedIn, "SignIn(\"Manager\");");
     }
@@ -332,7 +332,7 @@ public class GridTestRowTests
         Expect.Contains(plain, "The_layout_shows_the_page_beside_the_menu_and_the_hamburger_hides_and_shows_the_menu");
         Expect.DoesNotContain(plain, "SignIn(");
 
-        string signedIn = await Menu(("BlazorTests", "true"), ("Auth", "true"), ("ApiAuth", "true"), ("ReadRoles", "Administrator,Clerk"), ("TableReadRoles", "Account:Administrator"));
+        string signedIn = await Menu(("BlazorTests", "true"), ("Auth", "true"), ("AuthProvider", "Local"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("ReadRoles", "Administrator,Clerk"), ("TableReadRoles", "Account:Administrator"));
         Expect.Contains(signedIn, "[DataRow(\"Administrator\", \"dashboard|Dashboard;account|Account;about|About\")]");
         Expect.Contains(signedIn, "[DataRow(\"NoSuchRole\", \"dashboard|Dashboard;about|About\")]");
         Expect.Contains(signedIn, "A_person_who_is_not_signed_in_sees_no_menu_and_no_hamburger");

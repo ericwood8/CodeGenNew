@@ -23,7 +23,7 @@ from live_party_run import TOOLS
 from rate_auth_run import serve
 
 NAME = "AccessShop"
-SETTINGS = ["CartTable=ShopCart", "CartOrderTable=ShopOrder", "CartOrderLineTable=ShopOrderLine", "AccessMode=Ef", "ApiAuth=true", "UserTable=ShopUser", "UserNameColumn=Login", "UserAdminColumn=IsAdministrator",
+SETTINGS = ["CartTable=ShopCart", "CartOrderTable=ShopOrder", "CartOrderLineTable=ShopOrderLine", "AccessMode=Ef", "ApiAuth=true", "AuthProvider=Local", "UserTable=ShopUser", "UserNameColumn=Login", "UserAdminColumn=IsAdministrator",
             "CartUserBuyerColumn=ShopBuyerId", "TokenTables=PasswordReset", "AssetTables=ShopAsset", "AccessRequestTables=AccessApplicant", "CreditApplicationAsset=ShopAsset:1", "CartVisitorPerMinute=15"]
 ROUTE = "/api/access-request"
 CREDIT = "/api/credit-application"

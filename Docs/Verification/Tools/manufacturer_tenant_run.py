@@ -36,7 +36,7 @@ from live_party_run import TOOLS, tests
 from rate_auth_run import serve
 
 NAME = "MakerTenants"
-SETTINGS = ["ManufacturerNumberTables=ManufacturerProduct", "TenantTable=Tenant", "ApiAuth=true", "OData=true", "AccessMode=Ef"]
+SETTINGS = ["ManufacturerNumberTables=ManufacturerProduct", "TenantTable=Tenant", "ApiAuth=true", "AuthProvider=Local", "OData=true", "AccessMode=Ef"]
 
 class Names:
     """The routes and the JSON names of a product table, its numbers table and the tenant column."""

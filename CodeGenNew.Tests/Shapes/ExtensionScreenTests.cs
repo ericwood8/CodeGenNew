@@ -47,6 +47,7 @@ public class ExtensionScreenTests
         if (tenants)
         {
             values["ApiAuth"] = "true";
+            values["AuthProvider"] = "Local";
             values["TenantTable"] = "Tenant";
         }
         return ProjectSettings.FromValues(values);
@@ -111,7 +112,7 @@ public class ExtensionScreenTests
     public async Task The_ASP_NET_API_stamps_the_tenant_of_a_tenant_owned_extension()
     {
         Expect.Contains(await Run("API_Crud_v1.tt", Customer(), Project(tenants: true)), "new ExtensionRow<int, CustomerProfile>(\"customerProfile\", c => c.CustomerId, c => c.TenantId),");
-        Expect.Contains(await CrudApiTests.Essential(("EditableChildren", "Customer.CustomerProfile"), ("ApiAuth", "true"), ("TenantTable", "Tenant")),
+        Expect.Contains(await CrudApiTests.Essential(("EditableChildren", "Customer.CustomerProfile"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("TenantTable", "Tenant")),
             "public sealed class ExtensionRow<TKey, TChild>(string name, Expression<Func<TChild, TKey>> key, Expression<Func<TChild, int>>? tenantOf = null) : ChildRows<TKey>");
     }
 
@@ -188,7 +189,7 @@ public class ExtensionScreenTests
     [TestMethod]
     public async Task A_child_with_a_rule_of_its_own_is_refused_by_the_Python_and_Rust_generators()
     {
-        var (parent, project) = WithContacts(("SoftDeleteTables", "CustomerContact:FullName"), ("ApiAuth", "true"), ("GuardedColumns", "CustomerContact.FullName; Administrator"));
+        var (parent, project) = WithContacts(("SoftDeleteTables", "CustomerContact:FullName"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("GuardedColumns", "CustomerContact.FullName; Administrator"));
         var save = ChildListSave.Of(parent, project, RatePlan.Remembered(project)).Single();
         Assert.Contains("the Python and Rust APIs do not save such a list", save.Problem ?? "");
 

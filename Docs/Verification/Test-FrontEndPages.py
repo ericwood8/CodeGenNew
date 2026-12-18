@@ -88,7 +88,7 @@ def stop(process):
             os.killpg(os.getpgid(process.pid), signal.SIGTERM)   # the process was started as the leader of its own group, so its children go too
 
 
-OWNER_SETTINGS = ["ApiAuth=true", "Auth=true", "OData=true", "ODataScreens=Replace", "UserTable=Employee", "UserNameColumn=Login", "PasswordHashColumn=PasswordHash",
+OWNER_SETTINGS = ["ApiAuth=true", "AuthProvider=Local", "Auth=true", "OData=true", "ODataScreens=Replace", "UserTable=Employee", "UserNameColumn=Login", "PasswordHashColumn=PasswordHash",
                   "UserOwnerColumn=EmployeeId", "UserAdminColumn=IsAdministrator", "OwnedTables=Expense"]
 OWNER_KEY = "harness-signing-key-0123456789-0123456789-abcdef"
 OWNER_PEOPLE = {"ann": ("Ann", False), "bob": ("Bob", False), "root": ("Root", True)}   # sign-in name: (name, administrator); they are employees 1, 2 and 3

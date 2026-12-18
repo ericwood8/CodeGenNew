@@ -12,7 +12,7 @@ public class ReactAuthTests
     private static readonly (string, string) Api = ("ApiAuth", "true");
 
     private static ProjectSettings Project(params (string Key, string Value)[] values) =>
-        ProjectSettings.FromValues(values.Select(v => new KeyValuePair<string, string>(v.Key, v.Value)).Append(new("ProjectName", "Acme")));
+        ProjectSettings.FromValues(values.Select(v => new KeyValuePair<string, string>(v.Key, v.Value)).Prepend(new("AuthProvider", "Local")).Append(new("ProjectName", "Acme")));
 
     private static async Task<string> Run(string template, object model, params (string, string)[] values)
     {
@@ -106,6 +106,35 @@ public class ReactAuthTests
         Expect.Contains(screens, "{ path: 'country', label: 'Country', element: <CountryPage />, load: loadCountryPage },");
         Expect.DoesNotContain(await Run("TSX_Screens_v1.tt", database, Auth, Api), "roles:");
         Expect.DoesNotContain(await Run("TSX_Screens_v1.tt", database, Api, ("TableReadRoles", "Holiday:Hr")), "roles:");
+    }
+
+    private static TableModel CountryWithTextKey(bool child) => Sample.Table("Country",
+    [
+        Sample.Column("Alpha3Code", System.Data.SqlDbType.Char, primaryKey: true, characters: 3, ordinal: 1),
+        Sample.Column("Name", System.Data.SqlDbType.NVarChar, characters: 60, ordinal: 2)
+    ],
+    childForeignKeys: child ?
+    [
+        new ChildForeignKeyModel
+        {
+            ConstraintName = "FK_CountryCode_Region", ReferencingSchema = "dbo", ReferencingTable = "Region", ReferencingColumns = ["CountryCode"], ReferencedColumns = ["Alpha3Code"],
+            ReferencingPrimaryKeyColumns = ["RegionCode"],
+            ReferencingTableColumns = [Sample.Column("RegionCode", System.Data.SqlDbType.Char, primaryKey: true, characters: 5, ordinal: 1), Sample.Column("CountryCode", System.Data.SqlDbType.Char, characters: 3, ordinal: 2)]
+        }
+    ] : []);
+
+    [TestMethod]
+    public async Task The_test_that_types_the_key_of_a_new_row_signs_in_as_a_role_that_may_write()
+    {
+        foreach (var (template, table) in new[] { ("TSX_Page_v1.tt", CountryWithTextKey(false)), ("TSX_DetailMasterPage_v1.tt", CountryWithTextKey(true)) })
+        {
+            string text = await Run(template, table, Auth, Api, ("WriteRoles", "Manager"));
+            int test = text.IndexOf("lets the person type the key of a new", StringComparison.Ordinal);
+            Assert.IsGreaterThan(0, test, template);
+            string body = text[test..text.IndexOf("\n  });", test, StringComparison.Ordinal)];
+            Expect.Contains(body, "setSession({ token: 'abc', user: { name: 'Pat', role: 'Manager' } });");
+            Assert.IsLessThan(body.IndexOf("findByText('Add New')", StringComparison.Ordinal), body.IndexOf("setSession(", StringComparison.Ordinal), "it signs in before it asks for Add New: " + template);
+        }
     }
 
     [TestMethod]

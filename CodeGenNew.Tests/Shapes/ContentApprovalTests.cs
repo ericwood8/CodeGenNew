@@ -20,7 +20,7 @@ public class ContentApprovalTests
 
     private static ProjectSettings Project(bool approvals = true) => ProjectSettings.FromValues(new Dictionary<string, string>
     {
-        ["ProjectName"] = "Shop", ["ContentTables"] = "Post", ["AccessMode"] = "Ef", ["ApiAuth"] = "true", ["RowApprovals"] = approvals ? "Post" : ""
+        ["ProjectName"] = "Shop", ["ContentTables"] = "Post", ["AccessMode"] = "Ef", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["RowApprovals"] = approvals ? "Post" : ""
     });
 
     [TestMethod]

@@ -1770,6 +1770,7 @@
             S();
             S($"  it('lets the person type the key of a new {form.Words}, does not let them change it afterwards, and shows the child grids only for a saved row', async () => {{");
             S("    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };");
+            if (gated) S($"    setSession({{ token: 'abc', user: {{ name: 'Pat', role: '{(writeRoles.Count > 1 ? writeRoles[1] : writeRoles[0])}' }} }});");   // Add New and Edit show to the roles that may write
             S($"    vi.spyOn({apiVar}, '{(odata ? "queryPage" : "getPage")}').mockResolvedValue({{ items: [{sampleRow}], page: 1, pageSize: {pageSize}, totalCount: 1, totalPages: 1 }});");
             S($"    render(<MemoryRouter><{pageName} /></MemoryRouter>);");
             S($"    fireEvent.click(await screen.findByText('Add New'));");

@@ -67,7 +67,7 @@ public class WebSpeedTests
     [TestMethod]
     public async Task The_shell_waits_for_a_chunk_behind_one_Suspense_and_a_menu_link_loads_its_page_on_hover_focus_and_touch()
     {
-        foreach (var values in new (string, string)[][] { [], [("Auth", "true")] })
+        foreach (var values in new (string, string)[][] { [], [("Auth", "true"), ("AuthProvider", "Local")] })
         {
             string shell = await Run("TSX_EssentialShell_v1.tt", new object(), values);
 
@@ -146,7 +146,7 @@ public class WebSpeedTests
         Expect.Contains(client, "const key = path;");
         Expect.DoesNotContain(client, "getToken");
 
-        string signedIn = await Run("TSX_EssentialSupport_v1.tt", new object(), ("Auth", "true"));
+        string signedIn = await Run("TSX_EssentialSupport_v1.tt", new object(), ("Auth", "true"), ("AuthProvider", "Local"));
         Expect.Contains(signedIn, "const NEVER_KEPT = /\\/(auth|dashboard|");
         Expect.Contains(signedIn, "const key = (getToken() ?? '') + ' ' + path;");   // one person's answers are never given to another
 

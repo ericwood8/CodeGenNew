@@ -13,6 +13,7 @@
     string componentsFolder = Project.ComponentsFolder;
     string storageKey = (Project.ProjectName ?? "app").ToLowerInvariant() + ".auth";
     bool controlFlow = Project.AngularControlFlow;
+    bool auth0 = Project.UsesAuth0;   // AuthProvider=Auth0: a redirect to the Auth0 login page and a callback, no password box
     bool tenants = TenantPlan.HasSwitcher(Project);   // TenantTable and TenantMembership: the top bar shows the tenant and, for a person in several, a drop-down to switch
     bool people = Project.UserTable is not null;   // the user table is empty at first: the sign-in offers to create the first administrator (GET and POST api/auth/first-person)
     string switcherHtml = Project.AdaptAngularHtml(@"<span class=""tenant"" *ngIf=""choices.length === 1"">{{ choices[0].text }}</span>
@@ -62,6 +63,541 @@
 </div>
 ");
 #>
+<# if (auth0) { #>
+@@@FILE src/app/<#= modelsFolder #>/auth.ts@@@
+/** Who is signed in. The name comes from the ID token; the role and the owner id are claims of the access token (an Auth0 Action adds them). */
+export interface AuthUser {
+  name: string;
+  role?: string;
+  roles?: string[];
+  [key: string]: unknown;
+}
+
+/** The session: the access token the API checks, when it stops being good (UTC, ISO 8601) and who it is for. It lives in memory only. */
+export interface LoginResponse {
+  token: string;
+  expiresUtc?: string;
+  user: AuthUser;
+}
+@@@FILE src/app/<#= servicesFolder #>/auth.service.ts@@@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { Observable, catchError, map, tap, throwError } from 'rxjs';
+import { AuthUser, LoginResponse } from '../<#= modelsFolder #>/auth';
+
+// Auth0 does the sign-in (AuthProvider=Auth0): the person goes to the Auth0 Universal Login page (Authorization Code flow with PKCE) and comes back to /callback with a code.
+// The domain, client id and audience are public values; no secret is used or kept.
+export const AUTH0_DOMAIN = '<#= Project.Auth0Domain #>';
+export const AUTH0_CLIENT_ID = '<#= Project.Auth0ClientId #>';
+export const AUTH0_AUDIENCE = '<#= Project.Auth0Audience #>';
+const ROLE_CLAIM = '<#= Project.AuthRoleClaim #>';
+const OWNER_CLAIM = '<#= Project.AuthOwnerClaim #>';
+export const FLOW_KEY = '<#= storageKey #>.flow';
+
+/** A sign-in that did not complete: the status is the answer of Auth0 (<#= HttpStatus.BadRequest #> when the answer does not match the request), the message says why. */
+export class LoginError extends Error {
+  constructor(public status: number, reason = '') {
+    super(reason || `The sign-in answered ${status}.`);
+  }
+}
+
+interface TokenAnswer {
+  access_token: string;
+  id_token?: string;
+  expires_in?: number;
+}
+
+const base64Url = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+const randomText = (length: number): string => base64Url(crypto.getRandomValues(new Uint8Array(length)));
+
+const challengeOf = async (verifier: string): Promise<string> => base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+
+/** The claims of a JWT, read without checking it (the API checks it); an empty object when the text is not a JWT. */
+export function decodeClaims(jwt: string | undefined): Record<string, unknown> {
+  try {
+    const part = jwt?.split('.')[1];
+    if (!part) { return {}; }
+    const binary = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)))) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+function sessionFrom(answer: TokenAnswer): LoginResponse {
+  const access = decodeClaims(answer.access_token);
+  const identity = decodeClaims(answer.id_token);
+  const held = access[ROLE_CLAIM];
+  const roles = (Array.isArray(held) ? held : held === undefined ? [] : [held]).map(String);
+  const name = String(identity['name'] ?? identity['nickname'] ?? identity['email'] ?? access['sub'] ?? 'Signed in');
+  const user: AuthUser = { name, ...(roles.length > 0 ? { role: roles[0], roles } : {}), ...(access[OWNER_CLAIM] === undefined ? {} : { ownerId: access[OWNER_CLAIM] }) };
+  const seconds = answer.expires_in ?? (typeof access['exp'] === 'number' ? access['exp'] - Math.floor(Date.now() / 1000) : undefined);
+  return { token: answer.access_token, expiresUtc: seconds === undefined ? undefined : new Date(Date.now() + seconds * 1000).toISOString(), user };
+}
+
+const expired = (value: LoginResponse): boolean => !!value.expiresUtc && new Date(value.expiresUtc).getTime() <= Date.now();
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private readonly session = signal<LoginResponse | null>(null);
+
+  private live(): LoginResponse | null {
+    const current = this.session();
+    return current && !expired(current) ? current : null;
+  }
+
+  readonly user = computed<AuthUser | null>(() => this.live()?.user ?? null);
+  readonly isLoggedIn = computed(() => this.live() !== null);
+
+  get token(): string | null {
+    return this.live()?.token ?? null;
+  }
+
+  /** True when the signed-in person has one of these roles (the API compares the role exactly, so does this). */
+  hasRole(roles: readonly string[]): boolean {
+    const user = this.live()?.user;
+    if (!user) { return false; }
+    return roles.some((r) => r === user.role || !!user.roles?.includes(r));
+  }
+
+  /** The Auth0 address that starts a sign-in; keeps the PKCE verifier, the state and where to return in sessionStorage for the callback. */
+  async authorizeUrl(returnTo = '/'): Promise<string> {
+    const verifier = randomText(48);
+    const state = randomText(16);
+    sessionStorage.setItem(FLOW_KEY, JSON.stringify({ verifier, state, returnTo }));
+    const query = new URLSearchParams({
+      response_type: 'code',
+      client_id: AUTH0_CLIENT_ID,
+      redirect_uri: `${window.location.origin}/callback`,
+      scope: 'openid profile email',
+      audience: AUTH0_AUDIENCE,
+      code_challenge: await challengeOf(verifier),
+      code_challenge_method: 'S256',
+      state,
+    });
+    return `https://${AUTH0_DOMAIN}/authorize?${query}`;
+  }
+
+  /** Sends the person to the Auth0 login page. */
+  async login(returnTo = '/'): Promise<void> {
+    window.location.assign(await this.authorizeUrl(returnTo));
+  }
+
+  /** Finishes a sign-in at the callback address: checks the state, trades the code for the tokens and keeps the session. Answers where to go next. */
+  completeLogin(params: URLSearchParams): Observable<string> {
+    const refused = params.get('error');
+    const saved = sessionStorage.getItem(FLOW_KEY);
+    sessionStorage.removeItem(FLOW_KEY);
+    if (refused) { return throwError(() => new LoginError(<#= HttpStatus.BadRequest #>, params.get('error_description') ?? refused)); }
+    const flow = saved ? (JSON.parse(saved) as { verifier: string; state: string; returnTo: string }) : null;
+    const code = params.get('code');
+    if (!flow || !code || params.get('state') !== flow.state) {
+      return throwError(() => new LoginError(<#= HttpStatus.BadRequest #>, 'The sign-in answer does not match the request that was sent. Sign in again.'));
+    }
+    return this.http.post<TokenAnswer>(`https://${AUTH0_DOMAIN}/oauth/token`, {
+      grant_type: 'authorization_code', client_id: AUTH0_CLIENT_ID, code_verifier: flow.verifier, code, redirect_uri: `${window.location.origin}/callback`,
+    }).pipe(
+      tap((answer) => this.keep(sessionFrom(answer))),
+      map(() => flow.returnTo),
+      catchError((error: HttpErrorResponse) => throwError(() => new LoginError(error.status))),
+    );
+  }
+
+  /** Keeps a session in memory (nothing is written to storage). */
+  keep(response: LoginResponse): void {
+    this.session.set(response);
+  }
+
+  /** Forgets the session in this page and shows the sign-in page: for a token the API no longer accepts. */
+  endSession(): void {
+    this.session.set(null);
+    this.router.navigate(['/login']);
+  }
+
+  /** Signs out here and at Auth0 (its /v2/logout, which returns to this site: the address must be in the application's Allowed Logout URLs). */
+  logout(): void {
+    this.session.set(null);
+    const query = new URLSearchParams({ client_id: AUTH0_CLIENT_ID, returnTo: window.location.origin });
+    window.location.assign(`https://${AUTH0_DOMAIN}/v2/logout?${query}`);
+  }
+}
+@@@FILE src/app/<#= servicesFolder #>/auth.interceptor.ts@@@
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { catchError, throwError } from 'rxjs';
+import { AuthService } from './auth.service';
+
+/** Sends the token with every call to the API, and ends the session when the API says it is no longer good. */
+export const authInterceptor: HttpInterceptorFn = (request, next) => {
+  const auth = inject(AuthService);
+  const isApiCall = request.url.startsWith('api/') || request.url.startsWith('odata/');
+  const token = auth.token;
+
+  if (isApiCall && token) {
+    request = request.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
+  }
+
+  return next(request).pipe(
+    catchError((error: HttpErrorResponse) => {
+      if (error.status === <#= HttpStatus.Unauthorized #> && isApiCall) {
+        auth.endSession();
+      }
+      return throwError(() => error);
+    })
+  );
+};
+@@@FILE src/app/<#= servicesFolder #>/auth.guard.ts@@@
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { AuthService } from './auth.service';
+
+/** Lets a signed-in person through; anyone else goes to the sign-in page. */
+export const authGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.isLoggedIn() ? true : inject(Router).createUrlTree(['/login']);
+};
+@@@FILE src/app/<#= componentsFolder #>/login/login.component.ts@@@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+<# if (!controlFlow) { #>
+import { NgIf } from '@angular/common';
+<# } #>
+import { AuthService } from '../../<#= servicesFolder #>/auth.service';
+
+/** The password is never typed here: the button sends the person to the Auth0 login page. */
+@Component({
+  selector: 'app-login',
+<# if (Project.AngularStandaloneFlag) { #>
+  standalone: true,
+<# } #>
+  changeDetection: ChangeDetectionStrategy.<#= Project.AngularEagerStrategy #>,
+  imports: [<#= controlFlow ? "" : "NgIf" #>],
+  templateUrl: './login.component.html',
+  styleUrl: './login.component.css'
+})
+export class LoginComponent {
+  private readonly auth = inject(AuthService);
+
+  message = '';
+
+  async start(): Promise<void> {
+    this.message = '';
+    try {
+      await this.auth.login('/');
+    } catch {
+      this.message = 'The Auth0 sign-in could not be started. Check the domain and client id of the project.';
+    }
+  }
+}
+@@@FILE src/app/<#= componentsFolder #>/login/login.component.html@@@
+<#= Project.AdaptAngularHtml(@"<div class=""login-container"">
+  <h1>Sign in</h1>
+  <p>You sign in on the Auth0 page and come back here.</p>
+  <p class=""error"" role=""alert"" *ngIf=""message"">{{ message }}</p>
+  <button type=""button"" class=""btn"" (click)=""start()"">Sign in with Auth0</button>
+</div>
+") #>@@@FILE src/app/<#= componentsFolder #>/login/login.component.css@@@
+.login-container { max-width: 360px; margin: 64px auto; padding: 0 16px; }
+.login-container .error { color: #b00020; margin: 0 0 12px; }
+@@@FILE src/app/<#= componentsFolder #>/auth-callback/auth-callback.component.ts@@@
+import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+<# if (!controlFlow) { #>
+import { NgIf } from '@angular/common';
+<# } #>
+import { ActivatedRoute, Router } from '@angular/router';
+import { AuthService } from '../../<#= servicesFolder #>/auth.service';
+
+/** The address Auth0 returns to (/callback): trades the code for the session and goes on to where the person was heading. */
+@Component({
+  selector: 'app-auth-callback',
+<# if (Project.AngularStandaloneFlag) { #>
+  standalone: true,
+<# } #>
+  changeDetection: ChangeDetectionStrategy.<#= Project.AngularEagerStrategy #>, // plain properties change inside subscribe callbacks
+  imports: [<#= controlFlow ? "" : "NgIf" #>],
+  templateUrl: './auth-callback.component.html',
+  styleUrl: './auth-callback.component.css'
+})
+export class AuthCallbackComponent implements OnInit {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  message = '';
+
+  ngOnInit(): void {
+    const query = this.route.snapshot.queryParamMap;
+    const params = new URLSearchParams();
+    for (const key of ['code', 'state', 'error', 'error_description']) {
+      const value = query.get(key);
+      if (value !== null) { params.set(key, value); }
+    }
+    this.auth.completeLogin(params).subscribe({
+      next: (to) => this.router.navigateByUrl(to, { replaceUrl: true }),
+      error: (error: unknown) => { this.message = error instanceof Error ? error.message : 'The sign-in could not be completed.'; },
+    });
+  }
+}
+@@@FILE src/app/<#= componentsFolder #>/auth-callback/auth-callback.component.html@@@
+<#= Project.AdaptAngularHtml(@"<div class=""login-container"">
+  <p *ngIf=""!message"">Signing in...</p>
+  <p class=""error"" role=""alert"" *ngIf=""message"">{{ message }}</p>
+  <p *ngIf=""message""><a href=""login"">Back to sign in</a></p>
+</div>
+") #>@@@FILE src/app/<#= componentsFolder #>/auth-callback/auth-callback.component.css@@@
+.login-container { max-width: 360px; margin: 64px auto; padding: 0 16px; }
+.login-container .error { color: #b00020; margin: 0 0 12px; }
+@@@FILE src/app/<#= servicesFolder #>/auth.service.spec.ts@@@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
+import { AuthService, FLOW_KEY, LoginError, decodeClaims } from './auth.service';
+
+const part = (value: object) => btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const jwt = (claims: object) => `${part({ alg: 'RS256' })}.${part(claims)}.signature`;
+const response = { token: 'abc', expiresUtc: '2999-01-01T00:00:00Z', user: { name: 'Pat', role: 'Manager' } };
+
+describe('AuthService with Auth0', () => {
+  let http: HttpTestingController;
+  let service: AuthService;
+  let navigated: unknown[][];
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    navigated = [];
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: Router, useValue: { navigate: (commands: unknown[]) => { navigated.push(commands); return Promise.resolve(true); } } }]
+    });
+    http = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(AuthService);
+  });
+
+  afterEach(() => http.verify());
+
+  it('starts signed out', () => {
+    expect(service.isLoggedIn()).toBe(false);
+    expect(service.token).toBeNull();
+    expect(service.hasRole(['Manager'])).toBe(false);
+  });
+
+  it('builds the Auth0 address with a code challenge, the audience and a state, and keeps the verifier for the callback', async () => {
+    const url = new URL(await service.authorizeUrl('/orders'));
+    expect(url.host).toBe('<#= Project.Auth0Domain #>');
+    expect(url.pathname).toBe('/authorize');
+    expect(url.searchParams.get('response_type')).toBe('code');
+    expect(url.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(url.searchParams.get('code_challenge')).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(url.searchParams.get('audience')).toBe('<#= Project.Auth0Audience #>');
+    const flow = JSON.parse(sessionStorage.getItem(FLOW_KEY) ?? 'null');
+    expect(flow.state).toBe(url.searchParams.get('state'));
+    expect(flow.returnTo).toBe('/orders');
+  });
+
+  it('trades the code for the tokens and keeps the person, the role and the token in memory only', () => {
+    sessionStorage.setItem(FLOW_KEY, JSON.stringify({ verifier: 'v', state: 's', returnTo: '/orders' }));
+    const access = jwt({ sub: 'auth0|1', '<#= Project.AuthRoleClaim #>': ['Manager', 'Clerk'], exp: 4102444800 });
+    let next = '';
+    service.completeLogin(new URLSearchParams('code=c&state=s')).subscribe((to) => { next = to; });
+
+    const request = http.expectOne('https://<#= Project.Auth0Domain #>/oauth/token');
+    expect(request.request.body).toEqual(expect.objectContaining({ grant_type: 'authorization_code', code: 'c', code_verifier: 'v' }));
+    request.flush({ access_token: access, id_token: jwt({ name: 'Pat' }), expires_in: 3600 });
+
+    expect(next).toBe('/orders');
+    expect(service.token).toBe(access);
+    expect(service.user()?.name).toBe('Pat');
+    expect(service.hasRole(['Clerk'])).toBe(true);
+    expect(service.hasRole(['Administrator'])).toBe(false);
+    expect(sessionStorage.getItem(FLOW_KEY)).toBeNull();
+    expect(JSON.stringify(Object.entries(sessionStorage))).not.toContain(access);
+  });
+
+  it('refuses an answer whose state is not the one that was sent, without calling Auth0', () => {
+    sessionStorage.setItem(FLOW_KEY, JSON.stringify({ verifier: 'v', state: 's', returnTo: '/' }));
+    let error: unknown;
+    service.completeLogin(new URLSearchParams('code=c&state=other')).subscribe({ error: (e) => { error = e; } });
+    expect(error).toBeInstanceOf(LoginError);
+    expect(service.isLoggedIn()).toBe(false);
+  });
+
+  it('refuses an answer with no request behind it and reports what Auth0 said when it refused the person', () => {
+    let first: unknown;
+    let second: unknown;
+    service.completeLogin(new URLSearchParams('code=c&state=s')).subscribe({ error: (e) => { first = e; } });
+    service.completeLogin(new URLSearchParams('error=access_denied&error_description=Not+allowed')).subscribe({ error: (e) => { second = e; } });
+    expect((first as LoginError).status).toBe(<#= HttpStatus.BadRequest #>);
+    expect((second as LoginError).message).toBe('Not allowed');
+  });
+
+  it('stays signed out when Auth0 refuses the code', () => {
+    sessionStorage.setItem(FLOW_KEY, JSON.stringify({ verifier: 'v', state: 's', returnTo: '/' }));
+    let error: unknown;
+    service.completeLogin(new URLSearchParams('code=c&state=s')).subscribe({ error: (e) => { error = e; } });
+    http.expectOne('https://<#= Project.Auth0Domain #>/oauth/token').flush('', { status: <#= HttpStatus.Unauthorized #>, statusText: 'Unauthorized' });
+    expect((error as LoginError).status).toBe(<#= HttpStatus.Unauthorized #>);
+    expect(service.isLoggedIn()).toBe(false);
+  });
+
+  it('drops a token that has expired', () => {
+    service.keep({ ...response, expiresUtc: '2000-01-01T00:00:00Z' });
+    expect(service.isLoggedIn()).toBe(false);
+    expect(service.token).toBeNull();
+  });
+
+  it('ends the session and shows the sign-in page', () => {
+    service.keep(response);
+    expect(service.isLoggedIn()).toBe(true);
+    service.endSession();
+    expect(service.isLoggedIn()).toBe(false);
+    expect(navigated).toEqual([['/login']]);
+  });
+
+  it('reads the claims of a JWT and gives nothing for text that is not one', () => {
+    expect(decodeClaims(jwt({ sub: 'x' }))['sub']).toBe('x');
+    expect(decodeClaims('not a token')).toEqual({});
+    expect(decodeClaims(undefined)).toEqual({});
+  });
+});
+@@@FILE src/app/<#= servicesFolder #>/auth.interceptor.spec.ts@@@
+import { TestBed } from '@angular/core/testing';
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
+import { authInterceptor } from './auth.interceptor';
+import { AuthService } from './auth.service';
+
+describe('authInterceptor with Auth0', () => {
+  let http: HttpTestingController;
+  let client: HttpClient;
+  let navigated: unknown[][];
+
+  beforeEach(() => {
+    navigated = [];
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(), { provide: Router, useValue: { navigate: (commands: unknown[]) => { navigated.push(commands); return Promise.resolve(true); } } }]
+    });
+    http = TestBed.inject(HttpTestingController);
+    client = TestBed.inject(HttpClient);
+    TestBed.inject(AuthService).keep({ token: 'abc', user: { name: 'Pat' } });
+  });
+
+  afterEach(() => http.verify());
+
+  it('sends the token with every call to the API and with no other call', () => {
+    client.get('api/things').subscribe();
+    expect(http.expectOne('api/things').request.headers.get('Authorization')).toBe('Bearer abc');
+    client.get('https://elsewhere.example/data').subscribe();
+    expect(http.expectOne('https://elsewhere.example/data').request.headers.has('Authorization')).toBe(false);
+  });
+
+  it('ends the session and shows the sign-in page when the API says the token is no longer good', () => {
+    client.get('api/things').subscribe({ error: () => undefined });
+    http.expectOne('api/things').flush('', { status: <#= HttpStatus.Unauthorized #>, statusText: 'Unauthorized' });
+    expect(TestBed.inject(AuthService).isLoggedIn()).toBe(false);
+    expect(navigated).toEqual([['/login']]);
+  });
+});
+@@@FILE src/app/<#= servicesFolder #>/auth.guard.spec.ts@@@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRouteSnapshot, RouterStateSnapshot, Router } from '@angular/router';
+import { authGuard } from './auth.guard';
+import { AuthService } from './auth.service';
+
+describe('authGuard', () => {
+  const run = () => TestBed.runInInjectionContext(() => authGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot));
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: Router, useValue: { createUrlTree: (commands: string[]) => ({ target: commands[0] }) } }]
+    });
+  });
+
+  it('sends a person who is not signed in to the sign-in page', () => {
+    expect(run()).toEqual({ target: '/login' } as never);
+  });
+
+  it('lets a signed-in person through', () => {
+    TestBed.inject(AuthService).keep({ token: 'abc', user: { name: 'Pat' } });
+    expect(run()).toBe(true);
+  });
+});
+@@@FILE src/app/<#= componentsFolder #>/login/login.component.spec.ts@@@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
+import { LoginComponent } from './login.component';
+
+describe('LoginComponent with Auth0', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [LoginComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: Router, useValue: { navigate: () => Promise.resolve(true) } }]
+    });
+  });
+
+  it('has no password box and a button that starts the Auth0 sign-in', () => {
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('input[type="password"]')).toBeNull();
+    expect(element.querySelector('button')?.textContent).toContain('Sign in with Auth0');
+  });
+});
+@@@FILE src/app/<#= componentsFolder #>/auth-callback/auth-callback.component.spec.ts@@@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { AuthCallbackComponent } from './auth-callback.component';
+import { AuthService, FLOW_KEY } from '../../<#= servicesFolder #>/auth.service';
+
+const part = (value: object) => btoa(JSON.stringify(value)).replace(/=+$/, '');
+
+describe('AuthCallbackComponent', () => {
+  let went: string[];
+
+  const open = (query: Record<string, string>) => {
+    went = [];
+    TestBed.configureTestingModule({
+      imports: [AuthCallbackComponent],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(query) } } },
+        { provide: Router, useValue: { navigate: () => Promise.resolve(true), navigateByUrl: (url: string) => { went.push(url); return Promise.resolve(true); } } },
+      ]
+    });
+    const fixture = TestBed.createComponent(AuthCallbackComponent);
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  beforeEach(() => sessionStorage.clear());
+
+  it('finishes the sign-in and goes to where the person was heading', () => {
+    sessionStorage.setItem(FLOW_KEY, JSON.stringify({ verifier: 'v', state: 's', returnTo: '/orders' }));
+    open({ code: 'c', state: 's' });
+    TestBed.inject(HttpTestingController).expectOne('https://<#= Project.Auth0Domain #>/oauth/token').flush({ access_token: `${part({})}.${part({ sub: 'x' })}.s`, expires_in: 3600 });
+    expect(went).toEqual(['/orders']);
+    expect(TestBed.inject(AuthService).isLoggedIn()).toBe(true);
+  });
+
+  it('says why when the sign-in cannot be finished and offers the sign-in page again', () => {
+    const fixture = open({ error: 'access_denied', error_description: 'Not allowed' });
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('Not allowed');
+    expect(element.querySelector('a')?.textContent).toContain('Back to sign in');
+    expect(went).toEqual([]);
+  });
+});
+<# } else { #>
 @@@FILE src/app/<#= modelsFolder #>/auth.ts@@@
 /** Who is signed in. The API sends at least the name; anything else it sends (a role, an employee id) is kept and can be read as `user['role']`. */
 export interface AuthUser {
@@ -708,6 +1244,7 @@ describe('LoginComponent', () => {
   });
 <# } #>
 });
+<# } #>
 <# if (tenants) { #>
 @@@FILE src/app/<#= componentsFolder #>/tenant-switcher/tenant-switcher.component.ts@@@
 import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';

@@ -39,7 +39,7 @@ from rate_auth_run import serve
 
 CARTS = "/api/shopcarts"
 SETTINGS = ["CartTable=ShopCart", "CartOrderTable=ShopOrder", "CartOrderLineTable=ShopOrderLine", "SavedListTables=ShopList:ShopListItem",
-            "PriceListTables=ShopPrice:ShopPriceListId:ShopProductId:MinQuantity:UnitPrice:ShopPriceList", "AccessMode=Ef", "ApiAuth=true", "UserTable=ShopUser", "UserNameColumn=Login", "UserAdminColumn=IsAdministrator"]
+            "PriceListTables=ShopPrice:ShopPriceListId:ShopProductId:MinQuantity:UnitPrice:ShopPriceList", "AccessMode=Ef", "ApiAuth=true", "AuthProvider=Local", "UserTable=ShopUser", "UserNameColumn=Login", "UserAdminColumn=IsAdministrator"]
 KINDS = {
     "person": ["CartUserBuyerColumn=ShopBuyerId", "CartAnonymous=true", "StockTables=ShopStockLevel:ShopProductId"],
     "owner": ["OwnedTables=ShopProduct:SellerId", "UserOwnerColumn=SellerId", "OwnedChildren=false"],

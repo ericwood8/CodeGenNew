@@ -78,7 +78,7 @@ public static class TenantPlan
     /// <summary> Whether the WinUI3 app signs in: <c>Auth</c> with the WinUI3 stack and a user table of the sign-in (<c>ApiAuth</c>). The app reads the database itself, so it checks the password against the user table
     /// and gives the context its tenant scope. </summary>
     public static bool HasDesktopSignIn(ProjectSettings project) =>
-        project.Auth && project.ApiAuth && project.UserTable is not null && project.Stacks.Any(s => s.EqualsIgnoreCase("WinUI3"));
+        project.Auth && project.ApiAuth && (project.UserTable is not null || project.UsesAuth0) && project.Stacks.Any(s => s.EqualsIgnoreCase("WinUI3"));
 
     /// <summary> Whether the WinUI3 screens apply the read and write roles: the app signs in, so the role of the person is known. Only the screens ask; the app reads the database with its own login. </summary>
     public static bool HasDesktopRoles(ProjectSettings project) =>

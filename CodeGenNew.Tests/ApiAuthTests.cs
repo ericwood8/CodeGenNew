@@ -18,7 +18,7 @@ public class ApiAuthTests
     private static readonly (string, string) Owned = ("OwnedTables", "TimeSheet");
 
     private static ProjectSettings Project(params (string Key, string Value)[] values) =>
-        ProjectSettings.FromValues(values.Select(v => new KeyValuePair<string, string>(v.Key, v.Value)).Append(new("ProjectName", "Acme")));
+        ProjectSettings.FromValues(values.Select(v => new KeyValuePair<string, string>(v.Key, v.Value)).Prepend(new("AuthProvider", "Local")).Append(new("ProjectName", "Acme")));
 
     private static async Task<string> RenderProject(string template, params (string Key, string Value)[] values)
     {
@@ -150,7 +150,7 @@ public class ApiAuthTests
     [TestMethod]
     public async Task CrudApi_checks_the_owner_only_with_ApiAuth_and_answers_403_for_another_owners_row()
     {
-        string with = await CrudApiTests.Essential(("ApiAuth", "true"));
+        string with = await CrudApiTests.Essential(("ApiAuth", "true"), ("AuthProvider", "Local"));
         Expect.Contains(with, "protected virtual Expression<Func<TEntity, int>>? Owner => null;");
         Expect.Contains(with, "GetRequiredService<IOwnerScope>().VisibleOwnersAsync(Http.User, Http.RequestAborted)");
         Expect.Contains(with, "private async Task<IResult?> RefuseOtherOwnersAsync(AcmeContext context, TKey id)");
@@ -340,7 +340,7 @@ public class ApiAuthTests
             var values = new Dictionary<string, string>
             {
                 ["ProjectName"] = "Shop", ["DatabaseProvider"] = "Sqlite", ["DatabaseName"] = "shop.db", ["EnumTables"] = "none", ["Stacks"] = "Api", ["ContextName"] = "ShopContext",
-                ["ContextNamespace"] = "Shop.Data", ["EntityNamespace"] = "Shop.Entities", ["ApiAuth"] = "true", ["OwnedTables"] = "TimeSheet"
+                ["ContextNamespace"] = "Shop.Data", ["EntityNamespace"] = "Shop.Entities", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["OwnedTables"] = "TimeSheet"
             };
             foreach (var (key, value) in extra)
                 values[key] = value;
@@ -417,6 +417,16 @@ public class ApiAuthTests
         string plain = Pick(without, "openapi.yaml");
         Expect.DoesNotContain(plain, "bearerAuth");
         Expect.DoesNotContain(plain, "/api/auth/login");
+    }
+
+    [TestMethod]
+    public async Task The_OpenAPI_document_has_the_bearer_scheme_but_no_login_route_for_Auth0()
+    {
+        var generated = await Generate("API_OpenApi", ("ApiDocs", "true"), ("AuthProvider", "Auth0"), ("Auth0Domain", "acme.eu.auth0.com"), ("Auth0Audience", "https://api.acme.test"));
+        string yaml = Pick(generated, "openapi.yaml");
+        Expect.Contains(yaml, "bearerAuth");
+        Expect.DoesNotContain(yaml, "/api/auth/login");
+        Expect.DoesNotContain(yaml, "LoginRequest");
     }
 
     [TestMethod]

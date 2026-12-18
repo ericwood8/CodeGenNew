@@ -149,6 +149,9 @@ public sealed partial class MainPage : Page
         _api.Features.Changed += RebuildMenu;
 <# } #>
         Refresh();
+<# if (Project.UsesAuth0) { #>
+        _ = _session.CompleteFromBrowserAsync();   // the browser head comes back from Auth0 to its own address: finishes the sign-in
+<# } #>
 <# if (features && Project.FeatureRefreshSeconds > 0) { #>
         // FeatureRefreshSeconds: a flag switched by someone else shows without a new sign-in
         var flagTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(<#= Project.FeatureRefreshSeconds #>) };
@@ -241,7 +244,7 @@ public sealed partial class MainPage : Page
             ShowPage(tag);
     }
 
-    private void OnSignOutClick(object sender, RoutedEventArgs e) => _session.Logout();
+    private void OnSignOutClick(object sender, RoutedEventArgs e) => <#= Project.UsesAuth0 ? "_ = _session.SignOutAsync()" : "_session.Logout()" #>;
 <# if (tenants) { #>
 
     // The tenant the person works in: a name when they belong to one, a drop-down when they belong to several.

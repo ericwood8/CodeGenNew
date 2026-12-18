@@ -24,7 +24,7 @@ from common import cli_dir
 from live_party_run import TOOLS
 from rate_auth_run import serve
 
-SETTINGS = ["AllowanceCharges=InvoiceAllowanceCharge:IsCharge:BaseAmount:Percentage:Amount:InvoiceId", "ApiAuth=true", "OwnedTables=InvoiceAllowanceCharge", "UserTable=Employee", "UserNameColumn=Login",
+SETTINGS = ["AllowanceCharges=InvoiceAllowanceCharge:IsCharge:BaseAmount:Percentage:Amount:InvoiceId", "ApiAuth=true", "AuthProvider=Local", "OwnedTables=InvoiceAllowanceCharge", "UserTable=Employee", "UserNameColumn=Login",
             "UserRoleColumn=IsManager", "UserAdminColumn=IsAdministrator", "UserOwnerColumn=EmployeeId"]
 ROUTE = "/api/invoiceallowancecharges"
 failures = []

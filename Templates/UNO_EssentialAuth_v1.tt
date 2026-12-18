@@ -1,6 +1,7 @@
 <#@ template language="C#" #>
 <#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Desktop" #>
 <#
     // ==========================================================================================
     // Generates: Services/AuthSession.cs, Views/LoginPage.xaml and Views/LoginPage.xaml.cs   (written once and kept; a replacing run refreshes them; Auth=true ticks the group)
@@ -10,8 +11,237 @@
     string servicesNamespace = UnoNames.ServicesNamespace(Project);
     string viewNamespace = Project.ViewNamespace ?? Project.AppNamespace + ".Views";
     bool tenants = TenantPlan.HasSignInBox(Project);   // TenantTable and TenantMembership: the sign-in has a box for the tenant to work in
+    bool auth0 = Project.UsesAuth0;   // AuthProvider=Auth0: the system browser and a loopback callback, no password box
     bool people = Project.UserTable is not null;   // the user table is empty at first: the sign-in offers to create the first administrator (GET and POST api/auth/first-person)
 #>
+<# if (auth0) { #>
+@@@FILE Services/Auth0Desktop.cs@@@
+<#= Auth0DesktopCode.Text(servicesNamespace, Project) #>
+@@@FILE Services/AuthSession.cs@@@
+using System.Net;
+
+namespace <#= servicesNamespace #>;
+
+/// <summary> Who is signed in: the name from the ID token and the role, the roles and the owner id from the access token (an Auth0 Action adds them). </summary>
+public record SessionUser(string Name, string? Role, int? OwnerId, string[]? Roles = null);
+
+/// <summary> The session: the access token the API checks, when it ends and who it is for. It lives in memory only and ends with the app. </summary>
+public record SessionData(string Token, DateTime? ExpiresUtc, SessionUser User);
+
+public class AuthSession
+{
+    private readonly Auth0Desktop _auth0 = new();
+
+    public SessionData? Data { get; private set; }
+    public string? Token => IsSignedIn ? Data!.Token : null;
+    public SessionUser? User => IsSignedIn ? Data!.User : null;
+    public bool IsSignedIn => Data is { } data && (data.ExpiresUtc is not { } ends || ends > DateTime.UtcNow);
+
+    /// <summary> Raised when someone signs in or out, so the main page draws its menu again. It can be raised from a call's thread. </summary>
+    public event Action? Changed;
+
+    /// <summary> The reason the last sign-in that came back through the browser page did not complete; the login page shows it once. </summary>
+    public string? TakeError()
+    {
+        string? error = PendingError;
+        PendingError = null;
+        return error;
+    }
+
+    private string? PendingError { get; set; }
+
+    private void Keep(Auth0Session signed)
+    {
+        Data = new SessionData(signed.AccessToken, signed.ExpiresUtc, new SessionUser(signed.Name, signed.Role, signed.OwnerId is { } owner ? (int)owner : null, signed.Roles));
+        Changed?.Invoke();
+    }
+
+#if __WASM__
+    /// <summary> The browser head has no loopback listener: the page itself goes to the Auth0 login page and Auth0 returns to the page's own address (its origin and a slash, which must be in the application's Allowed Callback URLs). </summary>
+    public Task LoginAsync(CancellationToken cancellationToken = default)
+    {
+        string verifier = Auth0Desktop.NewVerifier(), state = Auth0Desktop.NewState();
+        BrowserPage.Set(BrowserPage.FlowKey, verifier + "|" + state);
+        BrowserPage.Go(Auth0Desktop.AuthorizeUrl(BrowserPage.Origin + "/", verifier, state));
+        return Task.CompletedTask;
+    }
+
+    /// <summary> Called when the page starts: when the address carries the answer of Auth0 (a code, or an error), finishes the sign-in and takes the answer off the address. False when it does not. </summary>
+    public async Task<bool> CompleteFromBrowserAsync()
+    {
+        var query = BrowserPage.Query();
+        if (!query.ContainsKey("code") && !query.ContainsKey("error"))
+            return false;
+        string? saved = BrowserPage.Get(BrowserPage.FlowKey);
+        BrowserPage.Remove(BrowserPage.FlowKey);
+        BrowserPage.CleanAddress();
+        try
+        {
+            if (query.TryGetValue("error", out string? refused))
+                throw new Auth0SignInException(query.GetValueOrDefault("error_description") ?? refused);
+            string[] flow = (saved ?? "").Split('|');
+            if (flow.Length != 2 || !query.TryGetValue("code", out string? code) || query.GetValueOrDefault("state") != flow[1])
+                throw new Auth0SignInException("The sign-in answer does not match the request that was sent. Sign in again.");
+            Keep(await _auth0.ExchangeCodeAsync(code, flow[0], BrowserPage.Origin + "/"));
+        }
+        catch (Exception ex) when (ex is Auth0SignInException or HttpRequestException)
+        {
+            PendingError = ex is Auth0SignInException ? ex.Message : "The sign-in could not be completed. Try again.";
+            Changed?.Invoke();
+        }
+        return true;
+    }
+#else
+    /// <summary> Opens the browser on the Auth0 login page and waits for the person to come back. A sign-in that does not complete throws <see cref="Auth0SignInException"/>. </summary>
+    public async Task LoginAsync(CancellationToken cancellationToken = default) => Keep(await _auth0.SignInAsync(cancellationToken));
+
+    /// <summary> Only the browser head signs in through the page itself; the other heads have nothing to finish at start. </summary>
+    public Task<bool> CompleteFromBrowserAsync() => Task.FromResult(false);
+#endif
+
+    /// <summary> Forgets the session in the app and nothing else: for a token the API no longer accepts. </summary>
+    public void Logout()
+    {
+        Data = null;
+        Changed?.Invoke();
+    }
+
+    /// <summary> Signs out in the app and at Auth0 (its /v2/logout in the browser, which returns to <see cref="Auth0Desktop.LoggedOutUrl"/>: the address must be in the application's Allowed Logout URLs). </summary>
+    public async Task SignOutAsync()
+    {
+        Logout();
+#if __WASM__
+        BrowserPage.Go(Auth0Desktop.LogoutUrl(BrowserPage.Origin + "/"));
+        await Task.CompletedTask;
+#else
+        await _auth0.SignOutAsync();
+#endif
+    }
+
+    /// <summary> Whether the signed-in person's role, or one of the roles of the token, is one of <paramref name="roles"/>. </summary>
+    public bool HasRole(IEnumerable<string> roles) => User is { } user && roles.Any(r => r == user.Role || user.Roles?.Contains(r) == true);
+}
+
+#if __WASM__
+/// <summary> The browser page the browser head runs in: its address, its sessionStorage and the move to another address, through the JavaScript of the page. </summary>
+internal static class BrowserPage
+{
+    public const string FlowKey = "<#= Project.ProjectName ?? "app" #>.auth.flow";
+
+    private static string Run(string script) => Uno.Foundation.WebAssemblyRuntime.InvokeJS(script);
+
+    public static string Origin => Run("window.location.origin");
+
+    public static void Go(string url) => Run($"window.location.assign('{url.Replace("\\", "\\\\").Replace("'", "\\'")}')");
+
+    public static string? Get(string key) => Run($"sessionStorage.getItem('{key}') ?? ''") is { Length: > 0 } value ? value : null;
+
+    public static void Set(string key, string value) => Run($"sessionStorage.setItem('{key}', '{value}')");
+
+    public static void Remove(string key) => Run($"sessionStorage.removeItem('{key}')");
+
+    public static void CleanAddress() => Run("window.history.replaceState({}, document.title, window.location.pathname)");
+
+    /// <summary> The query of the address as names and values. </summary>
+    public static Dictionary<string, string> Query()
+    {
+        var values = new Dictionary<string, string>();
+        foreach (string pair in Run("window.location.search").TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] kv = pair.Split('=', 2);
+            values[Uri.UnescapeDataString(kv[0])] = kv.Length > 1 ? Uri.UnescapeDataString(kv[1].Replace('+', ' ')) : "";
+        }
+        return values;
+    }
+}
+#endif
+
+/// <summary> Sends the token with every call to the API and signs the person out when the API answers <#= HttpStatus.Unauthorized #> to a call that carried one. </summary>
+public class AuthHandler : DelegatingHandler
+{
+    private readonly AuthSession session;
+
+    public AuthHandler(AuthSession session)
+    {
+        this.session = session;
+        InnerHandler = new HttpClientHandler();
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        string? token = session.Token;
+        if (token is not null)
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var response = await base.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.Unauthorized && token is not null)
+            session.Logout();
+        return response;
+    }
+}
+@@@FILE Services/DatabaseSetup.cs@@@
+<#= CodeGenNew.Core.Api.DatabaseCheckWriter.ClientCs(servicesNamespace) #>
+@@@FILE Views/LoginPage.xaml@@@
+<UserControl
+    x:Class="<#= viewNamespace #>.LoginPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <StackPanel Width="320" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+            <TextBlock Text="Sign in" Style="{ThemeResource TitleTextBlockStyle}" />
+            <TextBlock Text="A browser window opens on the Auth0 login page. Come back here when you are done." TextWrapping="Wrap" Style="{ThemeResource CaptionTextBlockStyle}" Opacity="0.7" />
+            <InfoBar x:Name="Problem" Severity="Error" IsOpen="False" IsClosable="False" />
+            <Button x:Name="SignInButton" Content="Sign in with Auth0" Style="{ThemeResource AccentButtonStyle}" Click="OnSignInClick" />
+        </StackPanel>
+    </Grid>
+</UserControl>
+@@@FILE Views/LoginPage.xaml.cs@@@
+using <#= servicesNamespace #>;
+using Microsoft.UI.Xaml.Controls;
+
+namespace <#= viewNamespace #>;
+
+public sealed partial class LoginPage : UserControl
+{
+    private readonly AuthSession _session;
+
+    public LoginPage(HttpClient http, AuthSession session)
+    {
+        _session = session;
+        InitializeComponent();
+        if (_session.TakeError() is { } error)
+            Show(error);   // a sign-in that came back through the page of the browser head and did not complete
+    }
+
+    private async void OnSignInClick(object sender, RoutedEventArgs e)
+    {
+        SignInButton.IsEnabled = false;
+        Problem.IsOpen = false;
+        try
+        {
+            await _session.LoginAsync();
+        }
+        catch (Auth0SignInException ex)
+        {
+            Show(ex.Message);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Net.Sockets.SocketException or InvalidOperationException)
+        {
+            Show("The Auth0 sign-in could not be started. Check the domain and client id of the project, and that the callback address is allowed in Auth0.");
+        }
+        finally
+        {
+            SignInButton.IsEnabled = true;
+        }
+    }
+
+    private void Show(string message)
+    {
+        Problem.Message = message;
+        Problem.IsOpen = true;
+    }
+}
+<# } else { #>
 @@@FILE Services/AuthSession.cs@@@
 using System.Net;
 using System.Net.Http.Json;
@@ -318,3 +548,4 @@ public sealed partial class LoginPage : UserControl
 <# } #>
     }
 }
+<# } #>

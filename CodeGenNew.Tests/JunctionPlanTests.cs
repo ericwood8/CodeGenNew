@@ -80,7 +80,7 @@ public class JunctionPlanTests
     [TestMethod]
     public async Task The_roles_that_may_read_a_junction_table_gate_its_entry_on_the_web_stacks()
     {
-        var roles = new[] { ("Auth", "true"), ("ApiAuth", "true"), ("ReadRoles", "Hr") };
+        var roles = new[] { ("Auth", "true"), ("AuthProvider", "Local"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("ReadRoles", "Hr") };
 
         string react = await RunDatabase("TSX_Screens_v1.tt", roles);
         string angular = await RunDatabase("TS_Screens_v1.tt", roles);

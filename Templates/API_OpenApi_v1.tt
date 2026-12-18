@@ -179,7 +179,7 @@
             L("  - bearerAuth: []");
         }
         L("paths:");
-        if (Project.ApiAuth)
+        if (Project.ApiAuth && !Project.UsesAuth0)
         {
             L("  /api/auth/login:");
             L("    post:");
@@ -275,7 +275,7 @@
             L("      bearerFormat: JWT");
         }
         L("  schemas:");
-        if (Project.ApiAuth)
+        if (Project.ApiAuth && !Project.UsesAuth0)
         {
             L("    LoginRequest:");
             L("      type: object");

@@ -31,7 +31,7 @@ public class FeaturePlanAndScreensTests
     {
         var values = new Dictionary<string, string>
         {
-            ["Auth"] = "true", ["UserOwnerColumn"] = "EmployeeId", ["FeatureTables"] = "Feature,FeatureOverride", ["SubscriptionTable"] = "Subscription", ["PlanTable"] = "Plan",
+            ["Auth"] = "true", ["AuthProvider"] = "Local", ["UserOwnerColumn"] = "EmployeeId", ["FeatureTables"] = "Feature,FeatureOverride", ["SubscriptionTable"] = "Subscription", ["PlanTable"] = "Plan",
             ["FeaturePlanTable"] = "PlanFeature", ["FeatureScreens"] = "Project:new-invoice-screen"
         };
         foreach (var (key, value) in extra ?? new Dictionary<string, string>())

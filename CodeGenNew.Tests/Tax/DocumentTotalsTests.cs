@@ -90,7 +90,7 @@ public class DocumentTotalsTests
         var project = ProjectSettings.FromValues(new Dictionary<string, string>
         {
             ["ProjectName"] = "Shop", ["DocumentTotals"] = "Invoice:InvoiceLine:InvoiceId:LineTotal:Lines=ItemsTotal:Tax=TaxTotal:Payable=Payable", ["TaxLines"] = "InvoiceLine:TaxCategoryId:TaxRate:LineTotal:TaxAmount:TaxCategory:Rate",
-            ["AccessMode"] = "Ef", ["ApiAuth"] = "true", ["OwnedTables"] = "Invoice", ["Stacks"] = stack,
+            ["AccessMode"] = "Ef", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["OwnedTables"] = "Invoice", ["Stacks"] = stack,
         });
         var problems = DocumentTotalsPlan.Problems(Database(), project);
         Assert.AreEqual(refused, problems.Any(p => p.Contains("limited to an owner or a tenant")), string.Join(" | ", problems));

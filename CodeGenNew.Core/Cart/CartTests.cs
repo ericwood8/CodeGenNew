@@ -29,7 +29,7 @@ public static class CartApiTests
             .. PlaceValues(plan),
             ("§PARENTLINES", string.Concat(plan.Parents.Select(p => $"        body = body.Replace(\"{p.Token}\", (await ApiFixture.ExistingKeyAsync(\"{p.Route}\", \"{p.KeyJson}\", 1, \"{p.Table}\")).ToString());\n"))),
             .. PriceValues(plan, Quote), ("§CURRENCY", plan.Currency), ("§ORDERROUTE", plan.Settle?.OrderRoute ?? ""), ("§STATUSKEY", plan.Settle?.StatusJson ?? ""), ("§STATUS", plan.Settle?.Status ?? ""),
-            ("§OWNERVALUE", plan.OwnerValue), ("§ISSUER", $"{project.ProjectName ?? "MyApp"}.Api"), ("§AUDIENCE", project.ProjectName ?? "MyApp"), ("§ROLECLAIM", project.AuthRoleClaim), ("§ADMIN", project.AuthAdminRole), ("§OWNERCLAIM", project.AuthOwnerClaim),
+            ("§OWNERVALUE", plan.OwnerValue), ("§ISSUER", AuthProviderPlan.TokenIssuer(project)), ("§AUDIENCE", AuthProviderPlan.TokenAudience(project)), ("§ROLECLAIM", project.AuthRoleClaim), ("§ADMIN", project.AuthAdminRole), ("§OWNERCLAIM", project.AuthOwnerClaim),
         ]) + "\n";
     }
 

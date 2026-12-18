@@ -41,7 +41,7 @@ public class AccessRequestTests
     {
         var values = new Dictionary<string, string>
         {
-            ["ProjectName"] = "Shop", ["AccessMode"] = "Ef", ["ApiAuth"] = "true", ["UserTable"] = "Employee",
+            ["ProjectName"] = "Shop", ["AccessMode"] = "Ef", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["UserTable"] = "Employee",
             ["CartTable"] = "Cart", ["CartOrderTable"] = "ShopOrder", ["CartOrderLineTable"] = "ShopOrderLine", ["CartUserBuyerColumn"] = "CustomerId", ["TokenTables"] = "PasswordReset", ["AssetTables"] = "ShopAsset",
         };
         if (request)

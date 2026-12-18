@@ -11,7 +11,7 @@ public class UserTableTests
 {
     private static readonly (string, string)[] AllSettings =
     [
-        ("ApiAuth", "true"), ("UserTable", "Employee"), ("UserNameColumn", "Login"), ("PasswordHashColumn", "PasswordHash"),
+        ("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee"), ("UserNameColumn", "Login"), ("PasswordHashColumn", "PasswordHash"),
         ("UserOwnerColumn", "EmployeeId"), ("UserRoleColumn", "IsManager")
     ];
 
@@ -43,10 +43,10 @@ public class UserTableTests
     [TestMethod]
     public void Without_a_user_table_there_is_no_plan_and_no_complaint()
     {
-        var (plan, problem) = UserTable.Resolve(Database(Employee()), Project([("ApiAuth", "true")]));
+        var (plan, problem) = UserTable.Resolve(Database(Employee()), Project([("ApiAuth", "true"), ("AuthProvider", "Local")]));
         Assert.IsNull(plan);
         Assert.IsNull(problem);
-        Assert.IsFalse(UserTable.IsConfigured(Project([("ApiAuth", "true")])));
+        Assert.IsFalse(UserTable.IsConfigured(Project([("ApiAuth", "true"), ("AuthProvider", "Local")])));
     }
 
     [TestMethod]
@@ -154,7 +154,7 @@ public class UserTableTests
     [DataRow("LoginName", "Pword", "Admin")]
     public void Left_out_the_user_name_hash_and_administrator_columns_are_found_by_their_usual_names(string name, string hash, string admin)
     {
-        var (plan, problem) = UserTable.Resolve(Database(UserTableNamed(name, hash, admin)), Project([("ApiAuth", "true"), ("UserTable", "Employee")]));
+        var (plan, problem) = UserTable.Resolve(Database(UserTableNamed(name, hash, admin)), Project([("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee")]));
 
         Assert.IsNull(problem);
         Assert.AreEqual(name, plan!.UserName.Name);
@@ -165,28 +165,28 @@ public class UserTableTests
     [TestMethod]
     public void No_administrator_column_means_nobody_is_an_administrator_and_two_candidates_are_an_error()
     {
-        var plain = UserTable.Resolve(Database(UserTableNamed("Login", "PasswordHash", null)), Project([("ApiAuth", "true"), ("UserTable", "Employee")]));
+        var plain = UserTable.Resolve(Database(UserTableNamed("Login", "PasswordHash", null)), Project([("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee")]));
         Assert.IsNull(plain.Problem);
         Assert.IsNull(plain.Plan!.Admin);
 
         var twoText = Employee(change: c => c.Name == "IsManager" ? Sample.Column("UserName", SqlDbType.VarChar, nullable: true, characters: 50, ordinal: 3) : c);
-        var ambiguous = UserTable.Resolve(Database(twoText), Project([("ApiAuth", "true"), ("UserTable", "Employee")]));
+        var ambiguous = UserTable.Resolve(Database(twoText), Project([("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee")]));
         Assert.IsNull(ambiguous.Plan);
         StringAssert.Contains(ambiguous.Problem, "more than one column");
         StringAssert.Contains(ambiguous.Problem, "UserNameColumn");
 
-        var bothFlags = UserTable.Resolve(Database(UserTableNamed("Login", "PasswordHash", "IsAdmin", "IsAdministrator")), Project([("ApiAuth", "true"), ("UserTable", "Employee")]));
+        var bothFlags = UserTable.Resolve(Database(UserTableNamed("Login", "PasswordHash", "IsAdmin", "IsAdministrator")), Project([("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee")]));
         Assert.IsNull(bothFlags.Plan);
         StringAssert.Contains(bothFlags.Problem, "more than one administrator flag");
         Assert.IsNotNull(UserTable.Resolve(Database(UserTableNamed("Login", "PasswordHash", "IsAdmin", "IsAdministrator")),
-            Project([("ApiAuth", "true"), ("UserTable", "Employee"), ("UserAdminColumn", "IsAdministrator")])).Plan, "naming the column settles it");
+            Project([("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee"), ("UserAdminColumn", "IsAdministrator")])).Plan, "naming the column settles it");
     }
 
     [TestMethod]
     public void The_plan_adds_the_directory_only_with_ApiAuth_and_a_user_table()
     {
         CollectionAssert.Contains(Project(AllSettings).ImpliedPlanTemplates.ToArray(), "API_UserDirectory");
-        Assert.IsFalse(Project([("ApiAuth", "true")]).ImpliedPlanTemplates.Contains("API_UserDirectory"));
+        Assert.IsFalse(Project([("ApiAuth", "true"), ("AuthProvider", "Local")]).ImpliedPlanTemplates.Contains("API_UserDirectory"));
         Assert.IsFalse(Project(AllSettings, ("ApiAuth", "false")).ImpliedPlanTemplates.Contains("API_UserDirectory"));
     }
 
@@ -239,7 +239,7 @@ public class UserTableTests
     [TestMethod]
     public async Task Without_UserTable_the_template_writes_nothing()
     {
-        string text = await RenderDirectory(Project([("ApiAuth", "true")]), Employee());
+        string text = await RenderDirectory(Project([("ApiAuth", "true"), ("AuthProvider", "Local")]), Employee());
         Assert.AreEqual("", text.Trim());
     }
 
@@ -254,7 +254,7 @@ public class UserTableTests
         Assert.IsTrue(program.IndexOf("AddTableUserDirectory", StringComparison.Ordinal) < program.IndexOf("builder.AddGeneratedAuth();", StringComparison.Ordinal),
             "the directory is registered before the default one can be added");
 
-        foreach (var plain in new[] { Project([("ApiAuth", "true")]), Project([]) })
+        foreach (var plain in new[] { Project([("ApiAuth", "true"), ("AuthProvider", "Local")]), Project([]) })
         {
             var result = await Repo.Cache.RunAsync(Repo.Template("API_EssentialProgram_v1.tt"), plain);
             string text = GeneratedFiles.Split(result.GeneratedText!).First(f => f.RelativePath.EndsWith("Program.cs")).Content;

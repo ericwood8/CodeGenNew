@@ -13,6 +13,8 @@
     if (Project.ApiTests)
     {
         string projectName = Project.ProjectName ?? "MyApp";
+        bool auth0 = Project.UsesAuth0;   // the API checks Auth0 tokens: the tests make theirs with a test key the API accepts outside production
+        string tokenIssuer = AuthProviderPlan.TokenIssuer(Project), tokenAudience = AuthProviderPlan.TokenAudience(Project);
         string testsFolder = Project.OutputFolderOf("apitests");
         string apiFolder = Project.OutputFolderOf("api");
         string apiPath = Path.GetRelativePath(testsFolder, apiFolder).Replace('\\', '/');
@@ -84,28 +86,53 @@ global using Microsoft.VisualStudio.TestTools.UnitTesting;
 @@@FILE AuthApiTests.cs@@@
 namespace <#= projectName #>.Api.Tests;
 
-/// <summary> The sign-in (ApiAuth=true): a right password gives a token, a wrong one is 401, an empty body is 400. </summary>
+<#
+            if (auth0)
+            {
+#>
+/// <summary> The sign-in is Auth0's: the API has no login route of its own. The per-table tests prove that a call without a token is refused. </summary>
 [TestClass]
 public class AuthApiTests
 {
     [TestMethod]
-    public async Task A_wrong_password_answers_401()
+    public async Task The_local_login_route_does_not_exist()
     {
         ApiFixture.RequireDatabase();
-        using var anonymous = ApiFixture.Anonymous();
-        using var response = await anonymous.PostAsJsonAsync("/api/auth/login", new { userName = "test-admin", password = Guid.NewGuid().ToString("N") });
-        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    [TestMethod]
-    public async Task A_blank_user_name_answers_400()
-    {
-        ApiFixture.RequireDatabase();
-        using var anonymous = ApiFixture.Anonymous();
-        using var response = await anonymous.PostAsJsonAsync("/api/auth/login", new { userName = "", password = "x" });
-        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        // with a valid token the route is simply not there (without one the fallback policy answers 401 first)
+        using var response = await ApiFixture.Client.PostAsJsonAsync("/api/auth/login", new { userName = "test-admin", password = "x" });
+        Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
     }
 }
+<#
+            }
+            else
+            {
+#>
+/// <summary> The sign-in (ApiAuth=true): a right password gives a token, a wrong one is 401, an empty body is 400. </summary>
+[TestClass]
+public class AuthApiTests
+{
+    [TestMethod]
+    public async Task A_wrong_password_answers_401()
+    {
+        ApiFixture.RequireDatabase();
+        using var anonymous = ApiFixture.Anonymous();
+        using var response = await anonymous.PostAsJsonAsync("/api/auth/login", new { userName = "test-admin", password = Guid.NewGuid().ToString("N") });
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task A_blank_user_name_answers_400()
+    {
+        ApiFixture.RequireDatabase();
+        using var anonymous = ApiFixture.Anonymous();
+        using var response = await anonymous.PostAsJsonAsync("/api/auth/login", new { userName = "", password = "x" });
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+}
+<#
+            }
+#>
 <#
         }
 #>
@@ -220,21 +247,35 @@ public static class ApiFixture
         // ApiAuth: a key and an administrator made for this run only, then a real sign-in; every test's client carries the token
         string password = Guid.NewGuid().ToString("N");
         _jwtKey = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
+<#
+            if (auth0)
+            {
+#>
+        // Auth0: the API accepts tokens signed with this key outside production, so no test calls the tenant
+        Environment.SetEnvironmentVariable("Auth0__TestSigningKey", _jwtKey);
+<#
+            }
+            else
+            {
+#>
         Environment.SetEnvironmentVariable("Jwt__Key", _jwtKey);
         Environment.SetEnvironmentVariable("Bootstrap__AdminUserName", AdminUserName);
         Environment.SetEnvironmentVariable("Bootstrap__AdminPassword", password);
+<#
+            }
+#>
         _factory = new WebApplicationFactory<Program>();
         Client = _factory.CreateClient();
 <#
-            if (!tenants && Project.UserTable is not null)
+            if (!tenants && (Project.UserTable is not null || auth0))
             {
 #>
-        // UserTable: the people who sign in are rows of the database, so the tests make their token with the key of the run instead of signing in
+        // UserTable or Auth0: nobody signs in through the API, so the tests make their token with the key of the run
         Client.Dispose();
         Client = ClientInRole("<#= Project.AuthAdminRole #>");
 <#
             }
-            if (!tenants && Project.UserTable is null)
+            if (!tenants && Project.UserTable is null && !auth0)
             {
 #>
         var login = await Client.PostAsJsonAsync("/api/auth/login", new { userName = AdminUserName, password });
@@ -313,8 +354,8 @@ public static class ApiFixture
     {
         string token = new Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler().CreateToken(new Microsoft.IdentityModel.Tokens.SecurityTokenDescriptor
         {
-            Issuer = "<#= projectName #>.Api",
-            Audience = "<#= projectName #>",
+            Issuer = "<#= tokenIssuer #>",
+            Audience = "<#= tokenAudience #>",
             Subject = new System.Security.Claims.ClaimsIdentity([new("sub", name), new("name", name), new("<#= Project.AuthRoleClaim #>", role)<#= tenants ? ", .. (TenantId is int roleTenant ? new[] { new System.Security.Claims.Claim(\"tenant\", roleTenant.ToString()) } : new System.Security.Claims.Claim[0])" : "" #>]),
             Expires = DateTime.UtcNow.AddMinutes(30),
             SigningCredentials = new Microsoft.IdentityModel.Tokens.SigningCredentials(
@@ -346,8 +387,8 @@ public static class ApiFixture
     {
         string token = new Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler().CreateToken(new Microsoft.IdentityModel.Tokens.SecurityTokenDescriptor
         {
-            Issuer = "<#= projectName #>.Api",
-            Audience = "<#= projectName #>",
+            Issuer = "<#= tokenIssuer #>",
+            Audience = "<#= tokenAudience #>",
             Subject = new System.Security.Claims.ClaimsIdentity([new("sub", "platform-test"), new("name", "platform-test"), new("<#= Project.AuthRoleClaim #>", "<#= Project.AuthAdminRole #>")]),
             Expires = DateTime.UtcNow.AddMinutes(30),
             SigningCredentials = new Microsoft.IdentityModel.Tokens.SigningCredentials(
@@ -363,8 +404,8 @@ public static class ApiFixture
     {
         string token = new Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler().CreateToken(new Microsoft.IdentityModel.Tokens.SecurityTokenDescriptor
         {
-            Issuer = "<#= projectName #>.Api",
-            Audience = "<#= projectName #>",
+            Issuer = "<#= tokenIssuer #>",
+            Audience = "<#= tokenAudience #>",
             Subject = new System.Security.Claims.ClaimsIdentity([new("sub", name), new("name", name), new("<#= Project.AuthRoleClaim #>", role), new("tenant", tenantId.ToString())]),
             Expires = DateTime.UtcNow.AddMinutes(30),
             SigningCredentials = new Microsoft.IdentityModel.Tokens.SigningCredentials(

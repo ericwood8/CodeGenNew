@@ -26,9 +26,9 @@ from live_party_run import TOOLS
 from rate_auth_run import serve
 
 PRICES = "PriceListTables=PriceListItem:PriceListId:ItemId:MinQuantity:Price:PriceList:CurrencyCode:ValidFrom:ValidTo:CustomerGroup"
-OWNER = [PRICES, "ApiAuth=true", "OwnedTables=PriceList", "UserTable=Employee", "UserNameColumn=Login", "UserRoleColumn=IsManager", "UserAdminColumn=IsAdministrator", "UserOwnerColumn=EmployeeId"]
-OWNERCOL = [PRICES, "ApiAuth=true", "OwnedTables=PriceList,PriceListItem", "UserTable=Employee", "UserNameColumn=Login", "UserRoleColumn=IsManager", "UserAdminColumn=IsAdministrator", "UserOwnerColumn=EmployeeId"]
-TENANT = [PRICES, "ApiAuth=true", "TenantTable=Tenant", "TenantMembership=EmployeeTenant:EmployeeId:TenantId:Role", "UserTable=Employee", "UserNameColumn=Login", "UserRoleColumn=IsManager", "UserAdminColumn=IsAdministrator"]
+OWNER = [PRICES, "ApiAuth=true", "AuthProvider=Local", "OwnedTables=PriceList", "UserTable=Employee", "UserNameColumn=Login", "UserRoleColumn=IsManager", "UserAdminColumn=IsAdministrator", "UserOwnerColumn=EmployeeId"]
+OWNERCOL = [PRICES, "ApiAuth=true", "AuthProvider=Local", "OwnedTables=PriceList,PriceListItem", "UserTable=Employee", "UserNameColumn=Login", "UserRoleColumn=IsManager", "UserAdminColumn=IsAdministrator", "UserOwnerColumn=EmployeeId"]
+TENANT = [PRICES, "ApiAuth=true", "AuthProvider=Local", "TenantTable=Tenant", "TenantMembership=EmployeeTenant:EmployeeId:TenantId:Role", "UserTable=Employee", "UserNameColumn=Login", "UserRoleColumn=IsManager", "UserAdminColumn=IsAdministrator"]
 failures = []
 
 

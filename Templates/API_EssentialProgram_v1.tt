@@ -233,7 +233,7 @@ builder.Services.AddValidatorsFromAssemblyContaining<Program>();
     if (Project.ApiAuth)
     {
 #>
-// Sign-in (Auth.cs, the Jwt group): the bearer token check and a policy that makes every endpoint but POST /api/auth/login need a token. Jwt:Key comes from the environment variable Jwt__Key.
+<#= Project.UsesAuth0 ? "// Sign-in (Auth.cs, the Jwt group): Auth0 does the sign-in. The API checks the Auth0 access token (Auth0:Domain and Auth0:Audience) and a policy makes every endpoint but the open ones need it." : "// Sign-in (Auth.cs, the Jwt group): the bearer token check and a policy that makes every endpoint but POST /api/auth/login need a token. Jwt:Key comes from the environment variable Jwt__Key." #>
 // A project with its own user table registers its IUserDirectory before this line.
 <#
         if (Project.UserTable is not null)
@@ -352,7 +352,7 @@ app.UseRateLimiter();
 #>
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapAuthEndpoints();   // Auth.cs: POST /api/auth/login
+app.MapAuthEndpoints();   // Auth.cs: <#= Project.UsesAuth0 ? "no route of its own, Auth0 signs people in" : "POST /api/auth/login" #>
 <#
         if (Project.UserTable is not null)
         {
@@ -934,7 +934,7 @@ Dockerfile
 @@@FILE DatabaseCheck.cs@@@
 <#= CodeGenNew.Core.Api.DatabaseCheckWriter.Text(apiNamespace, contextName, dialect, signIn, signIn && Project.TenantTable is not null, Project.ApiAuth) #>
 @@@FILE DEPLOYMENT.md@@@
-<#= CodeGenNew.Core.Api.DatabaseCheckWriter.Deployment(projectName, dialect, server, Project.DatabaseName ?? "", Project.ApiPort, Project.ApiAuth) #>
+<#= CodeGenNew.Core.Api.DatabaseCheckWriter.Deployment(projectName, dialect, server, Project.DatabaseName ?? "", Project.ApiPort, Project.ApiAuth, Project.UsesAuth0) #>
 @@@FILE GlobalUsings.cs@@@
 global using Microsoft.AspNetCore.Mvc;
 global using Microsoft.EntityFrameworkCore;

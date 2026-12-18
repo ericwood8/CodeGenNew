@@ -97,7 +97,23 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
     public bool ApiChoicesEnabled => IsNewProject && SelectedUi is { } ui && ui.Value != (int)StrategyUi.WinUI3;
 
     /// <summary> The sign-in boxes follow the API choices: WinUI3 has no API to sign in to. </summary>
-    public bool SignInChoicesEnabled => ApiChoicesEnabled;
+    public bool SignInChoicesEnabled => IsNewProject ? SelectedUi is not null : SelectedProject.Length > 0;
+
+    public IReadOnlyList<string> AuthProviderChoices { get; } = [ProjectSettings.AuthProviderAuth0, ProjectSettings.AuthProviderLocal];
+
+    /// <summary> Who signs people in is chosen only while a sign-in box is ticked: the provider never turns sign-in on. </summary>
+    public bool ProviderEnabled => SignInChoicesEnabled && (ApiSignIn || UiSignIn);
+
+    public bool Auth0FieldsVisible => ProviderEnabled && SelectedAuthProvider == ProjectSettings.AuthProviderAuth0;
+
+    /// <summary> The loopback port of a desktop app's sign-in: asked for only when the app is a WinUI3 or Uno one. </summary>
+    public bool PortVisible => Auth0FieldsVisible && (IsNewProject ? SelectedUi?.Value is (int)StrategyUi.WinUI3 or (int)StrategyUi.Uno
+        : _savedStacks.Any(s => s.EqualsIgnoreCase("WinUI3") || s.EqualsIgnoreCase("Uno")));
+
+    /// <summary> Why the provider list is off, or what the sign-in still lacks (a refused combination, the missing Auth0 values is in <see cref="MissingText"/>). </summary>
+    public string SignInNote => !SignInChoicesEnabled ? "" : !ProviderEnabled ? "Sign-in is off for this project: tick a box above to choose who signs people in."
+        : IsSavedProject ? SavedProblems() : StrategyRules.Refusal(CurrentChoice()) is { } refusal ? refusal : "";
+    public bool HasSignInNote => SignInNote.Length > 0;
 
     [ObservableProperty]
     private string _selectedProject = "";
@@ -124,6 +140,25 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
     /// <summary> <c>Auth</c>: the UI gets a sign-in screen. It sends the name and password to the API's sign-in, so ticking it ticks <see cref="ApiSignIn"/> too. </summary>
     [ObservableProperty]
     private bool _uiSignIn;
+
+    [ObservableProperty]
+    private string _selectedAuthProvider = ProjectSettings.AuthProviderAuth0;
+
+    [ObservableProperty]
+    private string _auth0DesktopPort = "";
+
+    private ProjectSettings? _savedProject;
+    private string[] _savedStacks = [];
+    private bool _loadingSignIn;
+
+    [ObservableProperty]
+    private string _auth0Domain = "";
+
+    [ObservableProperty]
+    private string _auth0ClientId = "";
+
+    [ObservableProperty]
+    private string _auth0Audience = "";
 
     [ObservableProperty]
     private string _accessHint = "";
@@ -244,7 +279,7 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
         OnPropertyChanged(nameof(HasDiff));
     }
 
-    private StrategyChoice CurrentChoice() => new(_database, Pick<StrategyUi>(SelectedUi), Pick<StrategyAccess>(SelectedAccess), Pick<StrategyStyle>(SelectedStyle), Pick<StrategyLanguage>(SelectedLanguage), ApiSignIn, UiSignIn);
+    private StrategyChoice CurrentChoice() => new(_database, Pick<StrategyUi>(SelectedUi), Pick<StrategyAccess>(SelectedAccess), Pick<StrategyStyle>(SelectedStyle), Pick<StrategyLanguage>(SelectedLanguage), ApiSignIn, UiSignIn, SelectedAuthProvider, Auth0Domain, Auth0ClientId, Auth0Audience);
 
     private static T? Pick<T>(ChoiceRow? row) where T : struct, Enum => row is null ? null : (T)(object)row.Value;
 
@@ -322,7 +357,7 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
         }
         OnPropertyChanged(nameof(ApiChoicesEnabled));
         OnPropertyChanged(nameof(SignInChoicesEnabled));
-        RefreshState();
+        RefreshSignIn();
     }
 
     private void RefreshState()
@@ -338,15 +373,61 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
 
     partial void OnUiSignInChanged(bool value)
     {
-        if (value)
+        if (value && !_loadingSignIn)
             ApiSignIn = true;
-        RefreshState();
+        RefreshSignIn();
     }
 
     partial void OnApiSignInChanged(bool value)
     {
-        if (!value)
+        if (!value && !_loadingSignIn)
             UiSignIn = false;
+        RefreshSignIn();
+    }
+
+    partial void OnSelectedAuthProviderChanged(string value) => RefreshSignIn();
+    partial void OnAuth0DomainChanged(string value) => RefreshSignIn();
+    partial void OnAuth0ClientIdChanged(string value) => RefreshSignIn();
+    partial void OnAuth0AudienceChanged(string value) => RefreshSignIn();
+    partial void OnAuth0DesktopPortChanged(string value) => RefreshSignIn();
+
+    /// <summary> What the saved project's sign-in settings, as they stand in the boxes, would be refused for; empty when nothing. </summary>
+    private string SavedProblems() => _savedProject is null ? "" : string.Join(" ", AuthProviderPlan.Problems(SavedOverrides().ApplyTo(_savedProject)));
+
+    private SignInOverrides SavedOverrides() => new(ApiSignIn, UiSignIn, SelectedAuthProvider, Auth0Domain, Auth0ClientId, Auth0Audience,
+        int.TryParse(Auth0DesktopPort, out int port) ? port : Auth0DesktopPort.Trim().Length == 0 ? null : -1);
+
+    /// <summary> The sign-in boxes show what the chosen project's file says (a new project: the defaults). </summary>
+    private void LoadSignIn(ProjectSettings? project)
+    {
+        _loadingSignIn = true;
+        try
+        {
+            _savedProject = project;
+            _savedStacks = project?.Stacks ?? [];
+            ApiSignIn = project?.ApiAuth ?? false;
+            UiSignIn = project?.Auth ?? false;
+            SelectedAuthProvider = project is { } p && p.AuthProvider is ProjectSettings.AuthProviderAuth0 or ProjectSettings.AuthProviderLocal ? p.AuthProvider : ProjectSettings.AuthProviderAuth0;
+            Auth0Domain = project?.Auth0Domain ?? "";
+            Auth0ClientId = project?.Auth0ClientId ?? "";
+            Auth0Audience = project?.Auth0Audience ?? "";
+            Auth0DesktopPort = project is not null && project.Values.TryGetValue("Auth0DesktopPort", out string? port) ? port : "";
+        }
+        finally
+        {
+            _loadingSignIn = false;
+        }
+        RefreshSignIn();
+    }
+
+    private void RefreshSignIn()
+    {
+        OnPropertyChanged(nameof(ProviderEnabled));
+        OnPropertyChanged(nameof(Auth0FieldsVisible));
+        OnPropertyChanged(nameof(PortVisible));
+        OnPropertyChanged(nameof(SignInChoicesEnabled));
+        OnPropertyChanged(nameof(SignInNote));
+        OnPropertyChanged(nameof(HasSignInNote));
         RefreshState();
     }
     partial void OnOutputDirectoryChanged(string value)
@@ -362,6 +443,8 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
     partial void OnSelectedProjectChanged(string value)
     {
         NeedsProjectName = false;
+        if (value.Length == 0 || value == NewProjectEntry)
+            LoadSignIn(null);
         OnPropertyChanged(nameof(IsNewProject));
         OnPropertyChanged(nameof(IsSavedProject));
         OnPropertyChanged(nameof(ApiChoicesEnabled));
@@ -373,6 +456,7 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
         try
         {
             var project = ProjectSettings.LoadNamed(_projectsDirectory, value);
+            LoadSignIn(project);
             foreach (var row in Stacks)
                 row.IsChecked = project.Stacks.Contains(row.Stack, StringComparer.OrdinalIgnoreCase);
             NoteNewFolders();
@@ -408,6 +492,13 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
         try
         {
             var fromChoices = StrategyRules.ToSettings(choice, name, _databaseName, _databaseServer, _databaseUser);
+            if ((choice.ApiSignIn || choice.UiSignIn) && Auth0DesktopPort.Trim().Length > 0)
+                fromChoices = new SignInOverrides(Port: int.TryParse(Auth0DesktopPort, out int desktopPort) ? desktopPort : -1).ApplyTo(fromChoices);
+            if (AuthProviderPlan.Problems(fromChoices) is { Count: > 0 } signInProblems)
+            {
+                StatusMessage = string.Join(" ", signInProblems);
+                return null;
+            }
             switch (StrategyProjectFile.Save(_projectsDirectory, name, fromChoices, write: !DryRun))
             {
                 case StrategySaveResult.NameTaken:
@@ -432,6 +523,41 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
             StatusMessage = $"Couldn't save project '{name}': {ex.Message}";
             return null;
         }
+    }
+
+    /// <summary> Lays the sign-in boxes over a saved project and, unless this is a dry run, writes what changed into its file, so the next run (and the command line) sees it. False, with the reason in the status line, when the settings cannot be served. </summary>
+    private bool ApplySignIn(ref ProjectSettings project)
+    {
+        var overrides = SavedOverrides();
+        var changes = overrides.ChangesTo(project);
+        var changed = overrides.ApplyTo(project);
+        if (AuthProviderPlan.Problems(changed) is { Count: > 0 } problems)
+        {
+            StatusMessage = string.Join(" ", problems);
+            return false;
+        }
+        if (changes.Count > 0)
+        {
+            if (!DryRun)
+            {
+                try
+                {
+                    SignInOverrides.WriteInto(ProjectSettings.FilePathFor(_projectsDirectory, SelectedProject), changes);
+                    Results.Add(new ResultRow($"Saved the sign-in settings in project '{SelectedProject}': {string.Join(", ", changes.Select(c => c.Key))}."));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    StatusMessage = $"Couldn't save project '{SelectedProject}': {ex.Message}";
+                    return false;
+                }
+            }
+            else
+            {
+                Results.Add(new ResultRow($"The sign-in settings of project '{SelectedProject}' would be saved (dry run): {string.Join(", ", changes.Select(c => c.Key))}."));
+            }
+        }
+        project = changed;
+        return true;
     }
 
     private string FreeName(string name)
@@ -487,6 +613,8 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
                 StatusMessage = $"Couldn't read project '{SelectedProject}': {ex.Message}";
                 return false;
             }
+            if (!ApplySignIn(ref project))
+                return false;
         }
 
         // the tables' files alone do not build: a stack with no project yet gets its essentials even when the box was not ticked

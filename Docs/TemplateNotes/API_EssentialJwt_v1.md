@@ -45,3 +45,7 @@ The search endpoint (`API_Search`) filters on the owners when `AccessMode=Ef`. T
 **Write roles:** `RoleGate` (`Allows`, `Refusal`, `RequireWriteRoles`) is written here for the REST and OData write routes (`WriteRoles`, `TableWriteRoles`).
 
 **Read roles:** `RequireReadRoles` is written here beside `RequireWriteRoles`.
+
+## AuthProvider=Auth0
+
+With `AuthProvider=Auth0` (the default for `ApiAuth`) `Apis/Auth.cs` is a different file: `Auth0Options` (domain and audience written from the project, overridable by `Auth0__Domain` and `Auth0__Audience`), `AuthNames`, `RoleGate`, `AuthSetup.AddGeneratedAuth` (JWT bearer with the tenant as authority and the audience, a fallback policy, the Administrator policy, `IOwnerScope`) and an empty `MapAuthEndpoints`. There is no login route, `PasswordService`, `IUserDirectory` or `Jwt:Key`. `Auth0__TestSigningKey` makes the API accept tokens signed with that key for the generated tests; the API throws at start-up when it is set in production or shorter than 32 characters. See [Auth0.md](../Auth0.md).

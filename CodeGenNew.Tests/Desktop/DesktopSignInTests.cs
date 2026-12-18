@@ -11,7 +11,7 @@ public class DesktopSignInTests
 {
     private static Dictionary<string, string> Winui(Dictionary<string, string>? extra = null)
     {
-        var values = new Dictionary<string, string> { ["Stacks"] = "winui3", ["Auth"] = "true" };
+        var values = new Dictionary<string, string> { ["Stacks"] = "winui3", ["Auth"] = "true", ["AuthProvider"] = "Local" };
         foreach (var (key, value) in extra ?? [])
             values[key] = value;
         return values;
@@ -23,7 +23,7 @@ public class DesktopSignInTests
         ProjectSettings Project(params (string, string)[] values) =>
             ProjectSettings.FromValues(values.Select(v => new KeyValuePair<string, string>(v.Item1, v.Item2)));
 
-        var all = new[] { ("Auth", "true"), ("ApiAuth", "true"), ("UserTable", "Employee"), ("Stacks", "api,winui3") };
+        var all = new[] { ("Auth", "true"), ("AuthProvider", "Local"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee"), ("Stacks", "api,winui3") };
         Assert.IsTrue(TenantPlan.HasDesktopSignIn(Project(all)));
         foreach (string missing in new[] { "Auth", "ApiAuth", "UserTable" })
             Assert.IsFalse(TenantPlan.HasDesktopSignIn(Project(all.Where(v => v.Item1 != missing).ToArray())), missing);

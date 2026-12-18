@@ -47,7 +47,7 @@ public static class DatabaseCheckWriter
     }
 
     /// <summary> DEPLOYMENT.md of the API: the checklist of a new machine, each step with its command. </summary>
-    public static string Deployment(string projectName, SqlDialect dialect, string server, string database, int apiPort, bool auth)
+    public static string Deployment(string projectName, SqlDialect dialect, string server, string database, int apiPort, bool auth, bool auth0 = false)
     {
         string engine = dialect switch
         {
@@ -56,7 +56,7 @@ public static class DatabaseCheckWriter
             SqlDialect.Sqlite => "1. SQLite needs no server: copy the database file beside the API and name it in the connection string.",
             _ => SqlServerSteps
         };
-        return DeploymentText.Replace("§ENGINE", engine).Replace("§AUTH", auth ? AuthPart : "").Replace("§PROJECT", projectName).Replace("§DB", database)
+        return DeploymentText.Replace("§ENGINE", engine).Replace("§AUTH", auth ? (auth0 ? Auth0Part : AuthPart) : "").Replace("§PROJECT", projectName).Replace("§DB", database)
             .Replace("§SERVER", server).Replace("§PORT", apiPort.ToString(System.Globalization.CultureInfo.InvariantCulture)).Replace("§ARG", Argument).Replace("§ROUTE", Route);
     }
 
@@ -112,6 +112,16 @@ The API listens on http://localhost:§PORT.
    ```
    sqlcmd -S localhost -E -d §DB -Q "SELECT @@SERVERNAME, DB_NAME()"
    ```
+""";
+
+    private const string Auth0Part = """
+## Signing in
+
+- **Auth0 does the sign-in.** The API checks the Auth0 access token: the tenant domain and the API's audience are written into `Apis/Auth.cs`, and the environment variables `Auth0__Domain` and `Auth0__Audience` override them. There is no signing key to set here: the tenant publishes its keys.
+- **`Auth0__TestSigningKey`** is for the generated tests only. The API refuses to start with it when it runs in production.
+- **A 401 with a token** means the token's issuer or audience is not this API's: the application asked Auth0 for a token for another API, or the audience here is not the identifier of the Auth0 API. People and their roles live in Auth0.
+
+
 """;
 
     private const string AuthPart = """

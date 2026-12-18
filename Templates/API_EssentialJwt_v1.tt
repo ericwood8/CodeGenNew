@@ -3,7 +3,7 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // Generates: Apis/Auth.cs and Apis/OwnerScope.cs   (no table, no database: an essentials group, not ticked by default; ApiAuth=true in the project turns it on)
+    // Generates: Apis/Auth.cs and Apis/OwnerScope.cs   (no table, no database: an essentials group, not ticked by default; ApiAuth=true in the project turns it on; AuthProvider=Auth0 writes the Auth0 token check instead of the login route)
     // The API half of the sign-in: the login route, JWT bearer wiring, a fallback policy that makes every other endpoint need a token, and IOwnerScope (whose rows a caller may see).
     // User storage is deliberately not generated: implement IUserDirectory (the default is one administrator from Bootstrap:AdminUserName and Bootstrap:AdminPassword). The signing key is Jwt:Key, from the environment, never a file.
     // Full notes: Docs/TemplateNotes/API_EssentialJwt_v1.md
@@ -14,8 +14,127 @@
     string ownerClaim = Project.AuthOwnerClaim;
     string adminRole = Project.AuthAdminRole;
     string minimumKeyLength = "32";
+    bool auth0 = Project.UsesAuth0;   // AuthProvider=Auth0: the API checks the tenant's token and has no login route, password check or key of its own
+    string auth0Domain = Project.Auth0Domain;
+    string auth0Audience = Project.Auth0Audience;
 #>
 @@@FILE Apis/Auth.cs@@@
+<# if (auth0) { #>
+namespace <#= apiNamespace #>;
+
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.IdentityModel.Tokens;
+
+/// <summary> The Auth0 section of the configuration. Domain and Audience are public values written from the project (AuthProvider=Auth0); the environment variables <c>Auth0__Domain</c> and <c>Auth0__Audience</c> override them. </summary>
+public class Auth0Options
+{
+    public const int MinimumTestKeyLength = 32;
+
+    public string Domain { get; set; } = "<#= auth0Domain #>";
+    public string Audience { get; set; } = "<#= auth0Audience #>";
+
+    /// <summary> Only for the generated tests: tokens signed with this key are accepted instead of the tenant's. The API refuses to start with it in production. </summary>
+    public string? TestSigningKey { get; set; }
+
+    public string Authority => $"https://{Domain}/";
+
+    public void Validate(bool production)
+    {
+        if (string.IsNullOrWhiteSpace(Domain) || string.IsNullOrWhiteSpace(Audience))
+            throw new InvalidOperationException("Auth0:Domain and Auth0:Audience are needed. Set them in the project (Auth0Domain, Auth0Audience) and regenerate, or in the environment variables Auth0__Domain and Auth0__Audience.");
+        if (string.IsNullOrEmpty(TestSigningKey))
+            return;
+        if (production)
+            throw new InvalidOperationException("Auth0:TestSigningKey is for tests and is not accepted in production. Remove the environment variable Auth0__TestSigningKey.");
+        if (TestSigningKey.Length < MinimumTestKeyLength)
+            throw new InvalidOperationException($"Auth0:TestSigningKey must be at least {MinimumTestKeyLength} characters.");
+    }
+}
+
+/// <summary> The claim names and the role the API reads from the Auth0 access token (the project's AuthRoleClaim, AuthOwnerClaim and AuthAdminRole settings). Auth0 only adds a custom claim that is a web address, so these are usually names like https://example.com/roles, added by an Auth0 Action. </summary>
+public static class AuthNames
+{
+    public const string RoleClaim = "<#= roleClaim #>";
+    public const string OwnerClaim = "<#= ownerClaim #>";
+    public const string NameClaim = "name";
+    public const string AdminRole = "<#= adminRole #>";
+    public const string AdministratorPolicy = "Administrator";
+}
+
+/// <summary> The role rules of a table (the project's ReadRoles, TableReadRoles, WriteRoles and TableWriteRoles): only the roles a rule names, and the administrator role, may read or create, change and delete rows. </summary>
+public static class RoleGate
+{
+    public static bool Allows(ClaimsPrincipal caller, IReadOnlyList<string> roles) => roles.Count == 0 || roles.Any(caller.IsInRole);
+
+    public static IResult Refusal() => Results.Problem(statusCode: <#= HttpStatus.Forbidden #>, type: "<#= ProblemTypes.RoleNotAllowed #>", title: "Not allowed", detail: "Your role may read this table but not change it.");
+
+    public static IResult ReadRefusal() => Results.Problem(statusCode: <#= HttpStatus.Forbidden #>, type: "<#= ProblemTypes.RoleNotAllowed #>", title: "Not allowed", detail: "Your role may not read this table.");
+
+    /// <summary> Refuses a read from a role that is not in <paramref name="roles"/> (403 role-not-allowed); an empty list lets every signed-in person read. </summary>
+    public static TBuilder RequireReadRoles<TBuilder>(this TBuilder builder, IReadOnlyList<string> roles) where TBuilder : IEndpointConventionBuilder =>
+        roles.Count == 0 ? builder : builder.AddEndpointFilter(async (context, next) => Allows(context.HttpContext.User, roles) ? await next(context) : ReadRefusal());
+
+    /// <summary> Refuses a write from a role that is not in <paramref name="roles"/> (403 role-not-allowed); an empty list lets every signed-in person write. </summary>
+    public static TBuilder RequireWriteRoles<TBuilder>(this TBuilder builder, IReadOnlyList<string> roles) where TBuilder : IEndpointConventionBuilder =>
+        roles.Count == 0 ? builder : builder.AddEndpointFilter(async (context, next) => Allows(context.HttpContext.User, roles) ? await next(context) : Refusal());
+}
+
+/// <summary> The bearer wiring: the check of the Auth0 access token (issuer, audience and the signing keys the tenant publishes), a fallback policy that makes every endpoint need a signed-in caller (an endpoint marked AllowAnonymous excepted) and the Administrator policy. </summary>
+public static class AuthSetup
+{
+    /// <summary> Call it in Program.cs. </summary>
+    public static WebApplicationBuilder AddGeneratedAuth(this WebApplicationBuilder builder)
+    {
+        var auth0 = builder.Configuration.GetSection("Auth0").Get<Auth0Options>() ?? new Auth0Options();
+        auth0.Validate(builder.Environment.IsProduction());
+        var services = builder.Services;
+        services.AddSingleton(auth0);
+
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
+        {
+            options.MapInboundClaims = false;
+            var parameters = new TokenValidationParameters
+            {
+                ValidIssuer = auth0.Authority,
+                ValidAudience = auth0.Audience,
+                NameClaimType = AuthNames.NameClaim,
+                RoleClaimType = AuthNames.RoleClaim,
+                ClockSkew = TimeSpan.FromMinutes(1)
+            };
+            if (string.IsNullOrEmpty(auth0.TestSigningKey))
+            {
+                options.Authority = auth0.Authority;
+                options.Audience = auth0.Audience;
+            }
+            else
+            {
+                parameters.IssuerSigningKey = new SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(auth0.TestSigningKey));
+            }
+            options.TokenValidationParameters = parameters;
+        });
+        services.AddAuthorization(options =>
+        {
+            options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+            options.AddPolicy(AuthNames.AdministratorPolicy, policy => policy.RequireRole(AuthNames.AdminRole));
+        });
+
+        services.AddHttpContextAccessor();
+        services.TryAddScoped<IOwnerScope, ClaimsOwnerScope>();
+        return builder;
+    }
+}
+
+/// <summary> Auth0 does the sign-in, so the API has no login route; the method stays so Program.cs reads the same in both modes. </summary>
+public static class AuthEndpoints
+{
+    public static void MapAuthEndpoints(this WebApplication app)
+    {
+    }
+}
+<# } else { #>
 namespace <#= apiNamespace #>;
 
 using System.Collections.Concurrent;
@@ -313,6 +432,7 @@ public static class AuthEndpoints
 <# } #>
     }
 }
+<# } #>
 @@@FILE Apis/OwnerScope.cs@@@
 namespace <#= apiNamespace #>;
 

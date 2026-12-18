@@ -27,7 +27,7 @@ public class HiddenPriceTests
     [TestMethod]
     public void The_settings_give_the_text_the_roles_and_the_group()
     {
-        var access = PriceAccessPlan.For(Database(), Project(Lists, ("ApiAuth", "true"), ("HiddenPriceText", "Call for price"), ("PriceViewRoles", "Pricing"), ("PriceGroupColumn", "Customer.CustomerGroup")))!;
+        var access = PriceAccessPlan.For(Database(), Project(Lists, ("ApiAuth", "true"), ("AuthProvider", "Local"), ("HiddenPriceText", "Call for price"), ("PriceViewRoles", "Pricing"), ("PriceGroupColumn", "Customer.CustomerGroup")))!;
 
         Assert.AreEqual("Call for price", access.HiddenText);
         CollectionAssert.AreEqual(new[] { "Administrator", "Pricing" }, access.Roles.ToArray());
@@ -38,7 +38,7 @@ public class HiddenPriceTests
     [TestMethod]
     public void The_price_tables_are_read_by_the_price_roles_unless_they_have_roles_of_their_own()
     {
-        var project = Project(Lists, ("ApiAuth", "true"), ("HiddenPriceText", "Call"), ("PriceViewRoles", "Pricing"), ("TableReadRoles", "PriceList:Billing"));
+        var project = Project(Lists, ("ApiAuth", "true"), ("AuthProvider", "Local"), ("HiddenPriceText", "Call"), ("PriceViewRoles", "Pricing"), ("TableReadRoles", "PriceList:Billing"));
 
         CollectionAssert.AreEqual(new[] { "Administrator", "Pricing" }, WriteRolePlan.ReadFor(project, "PriceLine").ToArray());
         CollectionAssert.AreEqual(new[] { "Administrator", "Billing" }, WriteRolePlan.ReadFor(project, "PriceList").ToArray());
@@ -62,7 +62,7 @@ public class HiddenPriceTests
     ] };
 
     private static ProjectSettings Priced(params (string Key, string Value)[] more) =>
-        Project([("ApiAuth", "true"), ("HiddenPriceText", "Call"), ("PriceViewRoles", "Pricing"), ("PriceColumns", "Product.ListPrice"), .. more]);
+        Project([("ApiAuth", "true"), ("AuthProvider", "Local"), ("HiddenPriceText", "Call"), ("PriceViewRoles", "Pricing"), ("PriceColumns", "Product.ListPrice"), .. more]);
 
     [TestMethod]
     public void A_table_with_a_price_column_is_changed_by_price_roles_only()

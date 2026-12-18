@@ -83,7 +83,7 @@ public class TemplateDecisionTests
         Assert.IsNotNull(plan.Search);
         Assert.AreEqual(0, plan.Children.Count + plan.Editable.Count);
 
-        var signedIn = BlazorTestPlan.For(Customer(), Project(("Auth", "true"), ("ApiAuth", "true"), ("WriteRoles", "Administrator,Manager")));
+        var signedIn = BlazorTestPlan.For(Customer(), Project(("Auth", "true"), ("AuthProvider", "Local"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("WriteRoles", "Administrator,Manager")));
         Assert.AreEqual("Manager", signedIn.Role);
         Assert.AreEqual("        SignIn(\"Manager\");\n", signedIn.SignIn);
     }
@@ -150,7 +150,7 @@ public class TemplateDecisionTests
             Sample.Column("Opened", SqlDbType.Date, ordinal: 4),
             Sample.Column("Note", SqlDbType.NVarChar, characters: 50, nullable: true, ordinal: 5)
         ]);
-        var plan = CrudApiPlan.For(table, Project(("WriteRoles", "Administrator,Manager"), ("ApiAuth", "true")));
+        var plan = CrudApiPlan.For(table, Project(("WriteRoles", "Administrator,Manager"), ("ApiAuth", "true"), ("AuthProvider", "Local")));
 
         Assert.IsTrue(plan.Supported);
         Assert.IsNull(plan.Refusal);
@@ -191,7 +191,7 @@ public class TemplateDecisionTests
         Assert.AreEqual("rows", plain.MapAll("rows"));
         Assert.AreEqual("Acme.ApiService.Apis", plain.ApiNamespace);
 
-        var dtos = CrudApiOptions.Of(Project(("Dtos", "true"), ("ApiValidation", "true"), ("ApiAuth", "true"), ("EditableChildren", "Project.Task")));
+        var dtos = CrudApiOptions.Of(Project(("Dtos", "true"), ("ApiValidation", "true"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("EditableChildren", "Project.Task")));
         Assert.AreEqual(("TInput", "TOutput", ", [FromServices] IValidator<TEntity>? validator", ", validator"), (dtos.Input, dtos.Output, dtos.ValidatorParameter, dtos.ValidatorArgument));
         Assert.AreEqual("ToOutput(row)", dtos.Map("row"));
         Assert.AreEqual("rows.Select(ToOutput).ToList()", dtos.MapAll("rows"));

@@ -143,7 +143,7 @@ public class TableShapesTests
         ]
     };
 
-    private static ProjectSettings TenantProject() => Project(("ApiAuth", "true"), ("TenantTable", "Tenant"), ("TenantMembership", "UserTenant:UserId:TenantId"), ("SoftDeleteTables", "Project"));
+    private static ProjectSettings TenantProject() => Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("TenantTable", "Tenant"), ("TenantMembership", "UserTenant:UserId:TenantId"), ("SoftDeleteTables", "Project"));
 
     [TestMethod]
     public void A_tenant_owned_table_is_also_soft_deleted_and_has_a_name_and_an_active_flag()
@@ -211,7 +211,7 @@ public class TableShapesTests
         ]
     };
 
-    private static ProjectSettings ApprovalProject() => Project(("ApiAuth", "true"), ("UserTable", "Employee"), ("UserRoleColumn", "IsManager"), ("RowApprovals", "Project"));
+    private static ProjectSettings ApprovalProject() => Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee"), ("UserRoleColumn", "IsManager"), ("RowApprovals", "Project"));
 
     [TestMethod]
     public void An_approval_table_and_its_side_table_are_told_apart()

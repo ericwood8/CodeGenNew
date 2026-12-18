@@ -98,7 +98,7 @@ public class CredentialColumnsTests
         Expect.DoesNotContain(api, "LastAdministrator");
         Expect.DoesNotContain(api, "BeforeDeleteAsync");
 
-        string noRole = await Render("API_Crud_v1.tt", Employee(), [("ApiAuth", "true"), ("UserTable", "Employee")]);
+        string noRole = await Render("API_Crud_v1.tt", Employee(), [("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee")]);
         Expect.DoesNotContain(noRole, "IsManager");
         Expect.Contains(noRole, "IsAdministrator");
     }
@@ -122,7 +122,7 @@ public class CredentialColumnsTests
             Sample.Column("PasswordHash", SqlDbType.VarChar, nullable: true, characters: 200, ordinal: 5),
             Sample.Column("IsAdmin", SqlDbType.Bit, ordinal: 6)
         ]);
-        string api = await Render("API_Crud_v1.tt", table, [("ApiAuth", "true"), ("UserTable", "Employee")]);
+        string api = await Render("API_Crud_v1.tt", table, [("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee")]);
 
         Expect.Contains(api, ": NameActiveCrudApi<Employee, EmployeeRepo>");
         Expect.Contains(api, "BeforeSaveAsync(ShopContext context, Employee row, bool isNew)");
@@ -134,7 +134,7 @@ public class CredentialColumnsTests
     [TestMethod]
     public async Task Both_api_bases_offer_the_hooks_only_with_ApiAuth()
     {
-        var withAuth = await Repo.Cache.RunAsync(Repo.Template("API_EssentialCrudApi_v1.tt"), Project(("ApiAuth", "true")));
+        var withAuth = await Repo.Cache.RunAsync(Repo.Template("API_EssentialCrudApi_v1.tt"), Project(("ApiAuth", "true"), ("AuthProvider", "Local")));
         Assert.IsTrue(withAuth.Success, string.Join(" | ", withAuth.Errors));
         string text = withAuth.GeneratedText!.ReplaceLineEndings("\n");
         Assert.AreEqual(2, text.Split("protected virtual Task<IResult?> BeforeSaveAsync").Length - 1, "CrudApi and NameActiveCrudApi");
@@ -158,7 +158,7 @@ public class CredentialColumnsTests
             Sample.Column("Login", SqlDbType.VarChar, nullable: true, characters: 50, ordinal: 3),
             Sample.Column("Pword", SqlDbType.VarChar, nullable: true, characters: 200, ordinal: 4)
         ]);
-        var project = Project(("ApiAuth", "true"), ("UserTable", "Employee"));
+        var project = Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee"));
 
         Assert.IsFalse(table.Columns.Single(c => c.Name == "Pword").IsCredentialColumn, "by its name alone it looks ordinary");
         Assert.IsTrue(FormModel.For(table, project).Columns.Any(c => c.Name == "Pword"));
@@ -170,7 +170,7 @@ public class CredentialColumnsTests
         Assert.IsFalse(form.GridColumns.Any(c => c.Name == "Pword"), "not a grid column");
         Assert.IsFalse(table.SearchableColumns.Any(c => c.Name == "Pword"), "not searched");
 
-        UserTable.MarkCredentials(table, Project(("ApiAuth", "true")));
+        UserTable.MarkCredentials(table, Project(("ApiAuth", "true"), ("AuthProvider", "Local")));
         Assert.IsFalse(table.Columns.Single(c => c.Name == "Pword").IsCredentialColumn, "another project starts clean");
     }
 
@@ -207,6 +207,6 @@ public class CredentialColumnsTests
         var team = Sample.Table("Team", [Sample.Column("EmployeeId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1)], childForeignKeys:
             [Child("Employee", Sample.Column("Pword", SqlDbType.VarChar, characters: 200, ordinal: 3))]);
 
-        Assert.Contains("Pword", ChildGrid.For(team, Project(("ApiAuth", "true"), ("UserTable", "Employee"))).Single().HiddenColumns.ToList());
+        Assert.Contains("Pword", ChildGrid.For(team, Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee"))).Single().HiddenColumns.ToList());
     }
 }

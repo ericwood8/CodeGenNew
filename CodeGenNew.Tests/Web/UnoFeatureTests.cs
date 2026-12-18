@@ -89,7 +89,7 @@ public class UnoFeatureTests
     [TestMethod]
     public async Task Auth_shows_the_sign_in_first_and_leaves_out_what_the_role_may_not_use()
     {
-        await GenerateAsync(new() { ["Auth"] = "true", ["ApiAuth"] = "true", ["WriteRoles"] = "Administrator", ["TableReadRoles"] = "Tag:Administrator" }, (read, files) =>
+        await GenerateAsync(new() { ["Auth"] = "true", ["AuthProvider"] = "Local", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["WriteRoles"] = "Administrator", ["TableReadRoles"] = "Tag:Administrator" }, (read, files) =>
         {
             foreach (string expected in new[] { "Shop.Uno/Services/AuthSession.cs", "Shop.Uno/Views/LoginPage.xaml", "Shop.Uno/Views/LoginPage.xaml.cs" })
                 CollectionAssert.Contains(files, expected);
@@ -134,7 +134,7 @@ public class UnoFeatureTests
     [TestMethod]
     public async Task A_guarded_column_is_disabled_for_a_person_the_api_says_may_not_change_it()
     {
-        await GenerateAsync(new() { ["ApiAuth"] = "true", ["GuardedColumns"] = "Customer.CreditLimit; by Employee.IsManager" }, (read, _) =>
+        await GenerateAsync(new() { ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["GuardedColumns"] = "Customer.CreditLimit; by Employee.IsManager" }, (read, _) =>
         {
             Expect.Contains(read("Shop.Uno/Services/CustomerClient.cs"), "public async Task<Dictionary<string, bool>> GetGuardsAsync()");
             string dialog = read("Shop.Uno/Views/CustomerDetailDialog.xaml");
@@ -151,7 +151,7 @@ public class UnoFeatureTests
     [TestMethod]
     public async Task The_master_detail_dialog_handles_a_guarded_column_like_the_plain_one()
     {
-        await GenerateAsync(new() { ["ApiAuth"] = "true", ["GuardedColumns"] = "Region.Name; by Employee.IsManager" }, (read, _) =>
+        await GenerateAsync(new() { ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["GuardedColumns"] = "Region.Name; by Employee.IsManager" }, (read, _) =>
         {
             Expect.Contains(read("Shop.Uno/Views/RegionDetailMasterDialog.xaml"), "<ContentControl HorizontalContentAlignment=\"Stretch\" IsEnabled=\"{x:Bind ViewModel.NameAllowed, Mode=OneWay}\">");
             string model = read("Shop.Uno/ViewModels/RegionDetailMasterViewModel.cs");

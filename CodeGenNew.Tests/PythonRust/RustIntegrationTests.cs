@@ -58,7 +58,7 @@ public class RustIntegrationTests
         Assert.AreEqual("", (await Run("RS_EssentialTests_v1.tt", new object(), ("DatabaseProvider", "Sqlite"))).Trim());
         Assert.AreEqual("", (await Run("RS_TestJunction_v1.tt", AccountTag(), ("DatabaseProvider", "Sqlite"))).Trim());
         foreach (string template in new[] { "RS_TestDashboard_v1.tt", "RS_TestCsv_v1.tt", "RS_TestGates_v1.tt" })
-            Assert.AreEqual("", (await Run(template, Database(Account(), Status(), Tag(), AccountTag()), ("DatabaseProvider", "Sqlite"), ("ApiCsv", "true"), ("ApiAuth", "true"), ("ChangeGates", "Account.StatusId; to 2; when Balance=0"))).Trim(), template);
+            Assert.AreEqual("", (await Run(template, Database(Account(), Status(), Tag(), AccountTag()), ("DatabaseProvider", "Sqlite"), ("ApiCsv", "true"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("ChangeGates", "Account.StatusId; to 2; when Balance=0"))).Trim(), template);
     }
 
     [TestMethod]
@@ -82,7 +82,7 @@ public class RustIntegrationTests
     [TestMethod]
     public async Task Validation_and_sign_in_add_their_tests()
     {
-        string test = await Run("RS_Test_v1.tt", Account(), On(("ApiValidation", "true"), ("ApiAuth", "true"), ("WriteRoles", "Administrator,Manager"), ("ReadRoles", "Administrator,Clerk")));
+        string test = await Run("RS_Test_v1.tt", Account(), On(("ApiValidation", "true"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("WriteRoles", "Administrator,Manager"), ("ReadRoles", "Administrator,Clerk")));
 
         Expect.Contains(test, "async fn text_longer_than_the_column_is_refused()");
         Expect.Contains(test, "\"x\".repeat(21)");
@@ -138,7 +138,7 @@ public class RustIntegrationTests
         Expect.DoesNotContain(plain, "csv_routes");
         Expect.DoesNotContain(plain, "gate_routes");
 
-        string all = await Run("RS_TestBodies_v1.tt", database, On(("ApiAuth", "true"), ("ApiCsv", "true"), ("ChangeGates", "Account.StatusId; to 2; when Balance=0; start 1")));
+        string all = await Run("RS_TestBodies_v1.tt", database, On(("ApiAuth", "true"), ("AuthProvider", "Local"), ("ApiCsv", "true"), ("ChangeGates", "Account.StatusId; to 2; when Balance=0; start 1")));
         Expect.Contains(all, "mod csv_routes;");
         Expect.Contains(all, "mod dashboard_routes;");
         Expect.Contains(all, "mod gate_routes;");
@@ -147,7 +147,7 @@ public class RustIntegrationTests
     [TestMethod]
     public async Task A_junction_gets_tests_of_its_list_link_and_unlink()
     {
-        string test = await Run("RS_TestJunction_v1.tt", AccountTag(), On(("ApiAuth", "true"), ("WriteRoles", "Administrator,Manager"), ("ReadRoles", "Administrator,Clerk")));
+        string test = await Run("RS_TestJunction_v1.tt", AccountTag(), On(("ApiAuth", "true"), ("AuthProvider", "Local"), ("WriteRoles", "Administrator,Manager"), ("ReadRoles", "Administrator,Clerk")));
 
         Expect.Contains(test, "@@@FILE tests/api/account_tag_junction.rs@@@");
         Expect.Contains(test, "const ROUTE: &str = \"/api/accounttags\";");
@@ -177,7 +177,7 @@ public class RustIntegrationTests
         Expect.Contains(test, "async fn a_table_without_a_strip_answers_no_widget()");
         Expect.DoesNotContain(test, "without_a_token");
 
-        string signedIn = await Run("RS_TestDashboard_v1.tt", database, On(("ApiAuth", "true"), ("ReadRoles", "Administrator,Clerk")));
+        string signedIn = await Run("RS_TestDashboard_v1.tt", database, On(("ApiAuth", "true"), ("AuthProvider", "Local"), ("ReadRoles", "Administrator,Clerk")));
         Expect.Contains(signedIn, "async fn without_a_token_the_dashboard_answers_401()");
         Expect.Contains(signedIn, "const LIMITED: &[&str] = &[\"Account\", \"Status\"];");
         Expect.Contains(signedIn, "async fn a_role_the_read_rules_do_not_list_gets_no_widget_of_a_limited_table()");
@@ -202,7 +202,7 @@ public class RustIntegrationTests
         Expect.DoesNotContain(test, "without_a_token");
         Expect.DoesNotContain(test, "only_an_administrator");
 
-        string owned = await Run("RS_TestCsv_v1.tt", Database(Account(), Status()), On(("ApiCsv", "true"), ("ApiAuth", "true"), ("OwnedTables", "Account"), ("OwnerColumn", "Balance")));
+        string owned = await Run("RS_TestCsv_v1.tt", Database(Account(), Status()), On(("ApiCsv", "true"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("OwnedTables", "Account"), ("OwnerColumn", "Balance")));
         Expect.Contains(owned, "async fn without_a_token_the_csv_routes_answer_401()");
         Expect.Contains(owned, "async fn only_an_administrator_uses_the_csv_routes_of_this_table()");
 
@@ -212,7 +212,7 @@ public class RustIntegrationTests
     [TestMethod]
     public async Task The_gate_tests_set_the_condition_through_the_apis_and_check_the_409()
     {
-        string test = await Run("RS_TestGates_v1.tt", Database(Account(), Status()), On(("ApiAuth", "true"), ("ChangeGates", "Account.StatusId; to 2; when Balance=0; unless Name=Free; start 1")));
+        string test = await Run("RS_TestGates_v1.tt", Database(Account(), Status()), On(("ApiAuth", "true"), ("AuthProvider", "Local"), ("ChangeGates", "Account.StatusId; to 2; when Balance=0; unless Name=Free; start 1")));
 
         Expect.Contains(test, "@@@FILE tests/api/gate_routes.rs@@@");
         Expect.Contains(test, "mod account {");
@@ -225,16 +225,16 @@ public class RustIntegrationTests
         Expect.Contains(test, "assert_eq!(held.status, StatusCode::CONFLICT");
         Expect.Contains(test, "/problems/change-not-allowed");
 
-        string parent = await Run("RS_TestGates_v1.tt", Database(Account(), Status()), On(("ApiAuth", "true"), ("ChangeGates", "Account.Balance; to 1; when Status.Description=Bad")));
+        string parent = await Run("RS_TestGates_v1.tt", Database(Account(), Status()), On(("ApiAuth", "true"), ("AuthProvider", "Local"), ("ChangeGates", "Account.Balance; to 1; when Status.Description=Bad")));
         Expect.Contains(parent, "set_other(&api, \"/api/status\", &segment(&row[\"statusId\"]), \"description\", json!(\"Bad\"), &mut undo).await?;");
 
-        Assert.AreEqual("", (await Run("RS_TestGates_v1.tt", Database(Account(), Status()), On(("ApiAuth", "true")))).Trim());
+        Assert.AreEqual("", (await Run("RS_TestGates_v1.tt", Database(Account(), Status()), On(("ApiAuth", "true"), ("AuthProvider", "Local")))).Trim());
     }
 
     [TestMethod]
     public async Task A_table_scoped_to_a_person_gets_tests_of_the_owner_rule()
     {
-        string test = await Run("RS_Test_v1.tt", Account(), On(("ApiAuth", "true"), ("OwnedTables", "Account"), ("OwnerColumn", "Balance")));
+        string test = await Run("RS_Test_v1.tt", Account(), On(("ApiAuth", "true"), ("AuthProvider", "Local"), ("OwnedTables", "Account"), ("OwnerColumn", "Balance")));
 
         Expect.Contains(test, "const PLAIN_ROLE: &str = \"Member\";");
         Expect.Contains(test, "row[\"balance\"].as_i64()");
@@ -243,13 +243,13 @@ public class RustIntegrationTests
         Expect.Contains(test, "api.in_owner(PLAIN_ROLE, owner + 1)");
         Expect.Contains(test, "/problems/not-your-row");
 
-        string roles = await Run("RS_Test_v1.tt", Account(), On(("ApiAuth", "true"), ("OwnedTables", "Account"), ("OwnerColumn", "Balance"), ("WriteRoles", "Administrator,Manager"), ("ReadRoles", "Administrator,Manager,Clerk")));
+        string roles = await Run("RS_Test_v1.tt", Account(), On(("ApiAuth", "true"), ("AuthProvider", "Local"), ("OwnedTables", "Account"), ("OwnerColumn", "Balance"), ("WriteRoles", "Administrator,Manager"), ("ReadRoles", "Administrator,Manager,Clerk")));
         Expect.Contains(roles, "const PLAIN_ROLE: &str = \"Manager\";");
 
-        string apart = await Run("RS_Test_v1.tt", Account(), On(("ApiAuth", "true"), ("OwnedTables", "Account"), ("OwnerColumn", "Balance"), ("WriteRoles", "Administrator,Manager"), ("ReadRoles", "Administrator,Clerk")));
+        string apart = await Run("RS_Test_v1.tt", Account(), On(("ApiAuth", "true"), ("AuthProvider", "Local"), ("OwnedTables", "Account"), ("OwnerColumn", "Balance"), ("WriteRoles", "Administrator,Manager"), ("ReadRoles", "Administrator,Clerk")));
         Expect.DoesNotContain(apart, "PLAIN_ROLE");
 
-        string open = await Run("RS_Test_v1.tt", Account(), On(("ApiAuth", "true")));
+        string open = await Run("RS_Test_v1.tt", Account(), On(("ApiAuth", "true"), ("AuthProvider", "Local")));
         Expect.DoesNotContain(open, "PLAIN_ROLE");
     }
 
@@ -285,12 +285,12 @@ public class RustIntegrationTests
     [TestMethod]
     public async Task With_sign_in_the_helper_signs_in_as_a_bootstrap_administrator_or_a_named_user()
     {
-        string bootstrap = await Run("RS_EssentialTests_v1.tt", new object(), On(("ApiAuth", "true")));
+        string bootstrap = await Run("RS_EssentialTests_v1.tt", new object(), On(("ApiAuth", "true"), ("AuthProvider", "Local")));
         Expect.Contains(bootstrap, "Bootstrap__AdminUserName");
         Expect.Contains(bootstrap, "pub fn in_role(&self, role: &str) -> Client");
         Expect.Contains(bootstrap, "ACME_TEST_USER");
 
-        string users = await Run("RS_EssentialTests_v1.tt", new object(), On(("ApiAuth", "true"), ("UserTable", "Employee")));
+        string users = await Run("RS_EssentialTests_v1.tt", new object(), On(("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee")));
         Expect.Contains(users, "the sign-in reads the user table");
         Expect.DoesNotContain(users, "settings().1.clone()");
     }
@@ -304,7 +304,7 @@ public class RustIntegrationTests
         CollectionAssert.DoesNotContain(plain, "RS_TestDashboard");
         CollectionAssert.DoesNotContain(plain, "RS_TestCsv");
         CollectionAssert.DoesNotContain(plain, "RS_TestGates");
-        var every = Project(("RustTests", "true"), ("ApiCsv", "true"), ("ApiAuth", "true"), ("GuardedColumns", "Customer.Flag; by Employee.IsManager")).ImpliedPlanTemplates.ToArray();
+        var every = Project(("RustTests", "true"), ("ApiCsv", "true"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("GuardedColumns", "Customer.Flag; by Employee.IsManager")).ImpliedPlanTemplates.ToArray();
         CollectionAssert.IsSubsetOf(new[] { "RS_TestDashboard", "RS_TestCsv", "RS_TestGates" }, every);
         Assert.IsFalse(TemplateCatalog.Discover(Repo.TemplatesDirectory).Where(t => t.Name.StartsWith("RS_Test")).Any(t => t.Config.InPlan));
     }

@@ -25,6 +25,7 @@ BlazorTests=true
 DesktopTests=true
 ReactTests=true
 ApiAuth=true
+AuthProvider=Local
 TenantTable=Tenant
 TenantMembership=EmployeeTenant:EmployeeId:TenantId:Role
 UserTable=Employee

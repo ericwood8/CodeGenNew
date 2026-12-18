@@ -9,7 +9,7 @@ public class TenantSwitcherTests
 {
     private static readonly (string, string)[] Tenants =
     [
-        ("Auth", "true"), ("ApiAuth", "true"), ("TenantTable", "Tenant"), ("TenantMembership", "EmployeeTenant:EmployeeId:TenantId:Role"), ("UserTable", "Employee"), ("BlazorTests", "true")
+        ("Auth", "true"), ("AuthProvider", "Local"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("TenantTable", "Tenant"), ("TenantMembership", "EmployeeTenant:EmployeeId:TenantId:Role"), ("UserTable", "Employee"), ("BlazorTests", "true")
     ];
 
     private static async Task<string> Run(string template, params (string, string)[] values)

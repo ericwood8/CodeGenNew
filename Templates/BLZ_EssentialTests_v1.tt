@@ -152,7 +152,11 @@ public abstract class PageTestContext : BunitContext
     protected void SignIn(string role)
     {
         Api.Role = role;
+<# if (Project.UsesAuth0) { #>
+        Services.GetRequiredService<AuthSession>().KeepAsync(new SessionData("test-token", null, new SessionUser("Pat", role, null))).GetAwaiter().GetResult();   // Auth0: nobody signs in through the API
+<# } else { #>
         Services.GetRequiredService<AuthSession>().LoginAsync(Services.GetRequiredService<HttpClient>(), "pat", "secret").GetAwaiter().GetResult();
+<# } #>
     }
 <# } #>
 
@@ -213,6 +217,119 @@ public class DashboardPageTests : PageTestContext
         Api.Fail("/api/dashboard", HttpStatusCode.InternalServerError);
         var page = Render<Dashboard>();
         page.WaitForAssertion(() => StringAssert.Contains(page.Markup, "Failed to load the dashboard."));
+    }
+}
+<#
+    }
+    if (Project.BlazorTests && Project.UsesAuth0)
+    {
+        string ns4 = BlazorNames.Namespace(Project);
+        string flowKey = BlazorNames.SessionKey(Project) + ".flow";
+#>
+@@@FILE Auth0SessionTests.cs@@@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using Bunit;
+using Microsoft.Extensions.DependencyInjection;
+using <#= ns4 #>.Pages;
+using <#= ns4 #>.Services;
+
+namespace <#= ns4 #>.Tests;
+
+/// <summary> The Auth0 sign-in (AuthProvider=Auth0): the address that starts it, the finish at the callback with the state checked, and a login page with no password box. </summary>
+[TestClass]
+public class Auth0SessionTests : PageTestContext
+{
+    private const string FlowKey = "<#= flowKey #>";
+
+    private static string B64(object value) => Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(value)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    private static string Jwt(object claims) => $"{B64(new { alg = "RS256" })}.{B64(claims)}.signature";
+
+    private sealed class Answer(HttpStatusCode status, string body) : HttpMessageHandler
+    {
+        public string? Sent { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Sent = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        }
+    }
+
+    private void Flow(string state) => JSInterop.Setup<string?>("sessionStorage.getItem", FlowKey).SetResult("{\"verifier\":\"v\",\"state\":\"" + state + "\",\"returnTo\":\"/orders\"}");
+
+    [TestMethod]
+    public void The_address_has_PKCE_the_audience_and_the_callback()
+    {
+        string url = AuthSession.AuthorizeUrl("http://localhost/callback", "verifier", "state1");
+        StringAssert.StartsWith(url, "https://<#= Project.Auth0Domain #>/authorize?");
+        StringAssert.Contains(url, "code_challenge_method=S256");
+        StringAssert.Contains(url, "audience=" + Uri.EscapeDataString("<#= Project.Auth0Audience #>"));
+        StringAssert.Contains(url, "redirect_uri=" + Uri.EscapeDataString("http://localhost/callback"));
+    }
+
+    [TestMethod]
+    public async Task The_callback_trades_the_code_and_keeps_the_person_and_the_token_in_memory()
+    {
+        Flow("s");
+        string access = Jwt(new Dictionary<string, object> { ["sub"] = "auth0|1", ["<#= Project.AuthRoleClaim #>"] = new[] { "Clerk", "<#= Project.AuthAdminRole #>" }, ["<#= Project.AuthOwnerClaim #>"] = "42", ["exp"] = 4102444800L });
+        var answer = new Answer(HttpStatusCode.OK, JsonSerializer.Serialize(new { access_token = access, id_token = Jwt(new { name = "Pat" }), expires_in = 3600 }));
+        var session = Services.GetRequiredService<AuthSession>();
+
+        string to = await session.CompleteLoginAsync("c", "s", null, null, answer);
+
+        Assert.AreEqual("/orders", to);
+        Assert.AreEqual(access, session.Token);
+        Assert.AreEqual("Pat", session.User!.Name);
+        Assert.AreEqual(42, session.User.OwnerId);
+        Assert.IsTrue(session.HasRole(["<#= Project.AuthAdminRole #>"]));
+        Assert.IsFalse(session.HasRole(["Nobody"]));
+        StringAssert.Contains(answer.Sent!, "\"code\":\"c\"");
+        StringAssert.Contains(answer.Sent!, "code_verifier");
+        Assert.IsFalse(answer.Sent!.Contains("client_secret"));
+    }
+
+    [TestMethod]
+    public async Task A_state_that_is_not_the_one_sent_is_refused_without_calling_Auth0()
+    {
+        Flow("s");
+        var untouched = new Answer(HttpStatusCode.OK, "{}");
+        var session = Services.GetRequiredService<AuthSession>();
+        await Assert.ThrowsExactlyAsync<LoginException>(() => session.CompleteLoginAsync("c", "other", null, null, untouched));
+        Assert.IsNull(untouched.Sent);
+        Assert.IsFalse(session.IsSignedIn);
+    }
+
+    [TestMethod]
+    public async Task What_Auth0_says_when_it_refuses_the_person_is_reported_and_a_refused_code_leaves_nobody_signed_in()
+    {
+        var session = Services.GetRequiredService<AuthSession>();
+        var refused = await Assert.ThrowsExactlyAsync<LoginException>(() => session.CompleteLoginAsync(null, null, "access_denied", "Not allowed"));
+        Assert.AreEqual("Not allowed", refused.Message);
+
+        Flow("s");
+        var denied = await Assert.ThrowsExactlyAsync<LoginException>(() => session.CompleteLoginAsync("c", "s", null, null, new Answer(HttpStatusCode.Unauthorized, "{}")));
+        Assert.AreEqual(<#= HttpStatus.Unauthorized #>, denied.Status);
+        Assert.IsFalse(session.IsSignedIn);
+    }
+
+    [TestMethod]
+    public async Task A_token_that_has_ended_is_no_longer_a_sign_in()
+    {
+        var session = Services.GetRequiredService<AuthSession>();
+        await session.KeepAsync(new SessionData("old", DateTime.UtcNow.AddMinutes(-1), new SessionUser("Pat", null, null)));
+        Assert.IsFalse(session.IsSignedIn);
+        Assert.IsNull(session.Token);
+    }
+
+    [TestMethod]
+    public void The_login_page_has_a_button_for_Auth0_and_no_password_box()
+    {
+        var page = Render<Login>();
+        StringAssert.Contains(page.Markup, "Sign in with Auth0");
+        Assert.IsFalse(page.Markup.Contains("type=\"password\""));
     }
 }
 <#

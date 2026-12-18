@@ -73,6 +73,8 @@
     if (auth)
     {
         Line($"import {{ LoginComponent }} from './{componentsFolder}/login/login.component';");
+        if (Project.UsesAuth0)
+            Line($"import {{ AuthCallbackComponent }} from './{componentsFolder}/auth-callback/auth-callback.component';");
         Line($"import {{ authGuard }} from './{Project.ServicesFolder}/auth.guard';");
         if (anyRoles)
             Line($"import {{ AuthService }} from './{Project.ServicesFolder}/auth.service';");
@@ -211,7 +213,11 @@
     }
     Line("export const routes: Routes = [");
     if (auth)
+    {
         Line("  { path: 'login', component: LoginComponent },");
+        if (Project.UsesAuth0)
+            Line("  { path: 'callback', component: AuthCallbackComponent },   // the address Auth0 returns to");
+    }
     if (contacting)
         Line($"  {{ path: '{ContactScreens.Path}', component: {ContactScreens.AngularClass} }},   // no sign-in: Contact Us (BranchTables, SupportMessageTable)");
     if (forgetting)

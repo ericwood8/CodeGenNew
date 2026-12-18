@@ -29,7 +29,7 @@ public class UsageScreensTests
     {
         var values = new Dictionary<string, string>
         {
-            ["AccessMode"] = "Ef", ["DatabaseProvider"] = "SqlServer", ["ApiAuth"] = "true", ["Auth"] = "true", ["TenantTable"] = "Tenant", ["UsageTables"] = "UsageEvent", ["UserTable"] = "Employee", ["Stacks"] = "React,Angular,Blazor,Uno,WinUI3"
+            ["AccessMode"] = "Ef", ["DatabaseProvider"] = "SqlServer", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["Auth"] = "true", ["AuthProvider"] = "Local", ["TenantTable"] = "Tenant", ["UsageTables"] = "UsageEvent", ["UserTable"] = "Employee", ["Stacks"] = "React,Angular,Blazor,Uno,WinUI3"
         };
         foreach (var (key, value) in extra ?? new Dictionary<string, string>())
             values[key] = value;

@@ -109,6 +109,13 @@ public static class ProjectGenerator
             return report;
         }
 
+        var authProblems = AuthProviderPlan.Problems(project);
+        if (authProblems.Count > 0)
+        {
+            report.Errors.AddRange(authProblems);
+            return report;
+        }
+
         // an enum table has no entity class, so its columns cannot clash with anything
         var withEntity = database.Tables.Where(t => project.NoRepository(t.TableName, t.LookupShape) != true).ToList();
         foreach (var table in withEntity)

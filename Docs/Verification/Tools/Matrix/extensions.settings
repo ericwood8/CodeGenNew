@@ -3,6 +3,7 @@
 @schema=extensions
 @stack=api,python,rust,react,angular,blazor,winui3,uno
 ApiAuth=true
+AuthProvider=Local
 Auth=true
 TenantTable=Tenant
 TenantMembership=EmployeeTenant:EmployeeId:TenantId:Role

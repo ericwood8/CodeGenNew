@@ -176,6 +176,9 @@ public sealed partial class MainWindow : Window
 <# if (session) { #>
         DesktopSession.User = null;
 <# } #>
+<# if (Project.UsesAuth0) { #>
+        _ = new Auth0Desktop().SignOutAsync();   // ends the Auth0 session in the browser too
+<# } #>
 <# if (caller) { #>
         DesktopCaller.Name = Environment.UserName;
 <# } #>

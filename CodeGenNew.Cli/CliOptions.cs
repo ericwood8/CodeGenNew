@@ -28,6 +28,8 @@ public class CliOptions
     public StrategyAccess? Access { get; set; }
     public StrategyStyle? ApiStyle { get; set; }
     public StrategyLanguage? ApiLanguage { get; set; }
+    /// <summary> --api-sign-in, --ui-sign-in, --auth-provider, --auth0-domain, --auth0-client-id, --auth0-audience and --auth0-port: the sign-in settings of the run, laid over the project (or part of the technology choices). </summary>
+    public SignInOverrides SignIn { get; set; } = new();
     public bool HasStrategy => Ui is not null || Access is not null || ApiStyle is not null || ApiLanguage is not null;
     /// <summary> --essentials: a whole-project generate also writes the essentials groups. </summary>
     public bool Essentials { get; set; }

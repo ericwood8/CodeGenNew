@@ -8,7 +8,7 @@ namespace CodeGenNew.Tests.Shapes;
 public class DatabaseShapeDetectorTests
 {
     private static ProjectSettings Project(params (string Key, string Value)[] values) =>
-        ProjectSettings.FromValues(new Dictionary<string, string> { ["ProjectName"] = "Shop", ["AccessMode"] = "Ef", ["ApiAuth"] = "true" }.Concat(values.Select(v => KeyValuePair.Create(v.Key, v.Value))).ToDictionary());
+        ProjectSettings.FromValues(new Dictionary<string, string> { ["ProjectName"] = "Shop", ["AccessMode"] = "Ef", ["ApiAuth"] = "true", ["AuthProvider"] = "Local" }.Concat(values.Select(v => KeyValuePair.Create(v.Key, v.Value))).ToDictionary());
 
     private static ColumnModel Key(string name) => Sample.Column(name, SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1);
 

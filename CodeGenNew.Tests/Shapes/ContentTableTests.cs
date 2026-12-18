@@ -124,7 +124,7 @@ public class ContentTableTests
         Expect.DoesNotContain(open, "RequireAuthorization");
         Expect.DoesNotContain(open, "AllowAnonymous");
 
-        string signedIn = Written(Post(), Project(("ApiAuth", "true")));
+        string signedIn = Written(Post(), Project(("ApiAuth", "true"), ("AuthProvider", "Local")));
         Expect.Contains(signedIn, "SetStatusAsync(context, id, \"published\"))" + ".RequireAuthorization();");
         Expect.Contains(signedIn, "PublicBySlugAsync(context, slug)).AllowAnonymous();");
     }
@@ -149,18 +149,18 @@ public class ContentTableTests
     [TestMethod]
     public void A_tenant_owned_table_needs_a_host_column_for_the_public_routes()
     {
-        string problem = ContentPlan.Problem(TenantPost(), Project(("ApiAuth", "true"), ("TenantTable", "Tenant")))!;
+        string problem = ContentPlan.Problem(TenantPost(), Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("TenantTable", "Tenant")))!;
         Assert.Contains("belongs to a tenant", problem);
         Assert.Contains("TenantHostColumn", problem);
-        Assert.IsNull(ContentPlan.For(TenantPost(), Project(("ApiAuth", "true"), ("TenantTable", "Tenant"))));
-        Assert.IsNull(ContentPlan.Problem(TenantPost(), Project(("ApiAuth", "true"), ("TenantTable", "Tenant"), ("TenantHostColumn", "Slug"))));
-        Assert.IsNull(ContentPlan.Problem(TenantPost(), Project(("ApiAuth", "true"), ("TenantTable", "Tenant"), ("NoTenantTables", "Post"))));
+        Assert.IsNull(ContentPlan.For(TenantPost(), Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("TenantTable", "Tenant"))));
+        Assert.IsNull(ContentPlan.Problem(TenantPost(), Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("TenantTable", "Tenant"), ("TenantHostColumn", "Slug"))));
+        Assert.IsNull(ContentPlan.Problem(TenantPost(), Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("TenantTable", "Tenant"), ("NoTenantTables", "Post"))));
     }
 
     [TestMethod]
     public void The_public_routes_of_a_tenant_owned_table_read_the_tenant_of_the_host()
     {
-        var project = Project(("ApiAuth", "true"), ("TenantTable", "Tenant"), ("TenantHostColumn", "Slug"));
+        var project = Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("TenantTable", "Tenant"), ("TenantHostColumn", "Slug"));
         Assert.AreEqual("TenantId", ContentPlan.For(TenantPost(), project)!.TenantColumn!.Name);
         string text = Written(TenantPost(), project);
         Expect.Contains(text, "PublicListAsync(ShopContext context, HttpContext http, int? pageNumber, int? pageSize)");
@@ -179,7 +179,7 @@ public class ContentTableTests
     {
         var table = TenantPost();
         table.Columns.Add(Sample.Column("IsDeleted", SqlDbType.Bit, ordinal: 6));
-        var project = Project(("ApiAuth", "true"), ("TenantTable", "Tenant"), ("TenantHostColumn", "Slug"), ("SoftDeleteTables", "Post"));
+        var project = Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("TenantTable", "Tenant"), ("TenantHostColumn", "Slug"), ("SoftDeleteTables", "Post"));
         Expect.Contains(Written(table, project), ".Where(x => x.TenantId == tenant && !x.IsDeleted)");
     }
 

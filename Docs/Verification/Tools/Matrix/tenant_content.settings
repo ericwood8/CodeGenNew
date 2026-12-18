@@ -2,6 +2,7 @@
 @schema=tenants_content
 @stack=api
 ApiAuth=true
+AuthProvider=Local
 TenantTable=Tenant
 TenantMembership=EmployeeTenant:EmployeeId:TenantId:Role
 TenantHostColumn=Slug

@@ -31,7 +31,7 @@ public class UsagePlanTests
     {
         var values = new Dictionary<string, string>
         {
-            ["AccessMode"] = "Ef", ["DatabaseProvider"] = "SqlServer", ["ApiAuth"] = "true", ["TenantTable"] = "Tenant", ["UsageTables"] = usage
+            ["AccessMode"] = "Ef", ["DatabaseProvider"] = "SqlServer", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["TenantTable"] = "Tenant", ["UsageTables"] = usage
         };
         foreach (var (key, value) in extra ?? new Dictionary<string, string>())
             values[key] = value;
@@ -196,7 +196,7 @@ public class UsagePlanTests
         Assert.IsFalse(Monthly().HasCrudApi(project));
         Assert.AreEqual(45, project.UsageRollupDays);
         Assert.AreEqual(60, Project().UsageRollupDays, "the default");
-        Assert.Contains("needs UsageTables", UsagePlan.Problems(Database(Tenant(), Monthly()), ProjectSettings.FromValues(new Dictionary<string, string> { ["ApiAuth"] = "true", ["TenantTable"] = "Tenant", ["UsageRollup"] = "UsageMonthly" })).Single());
+        Assert.Contains("needs UsageTables", UsagePlan.Problems(Database(Tenant(), Monthly()), ProjectSettings.FromValues(new Dictionary<string, string> { ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["TenantTable"] = "Tenant", ["UsageRollup"] = "UsageMonthly" })).Single());
         Assert.Contains("Missing is not a table", UsagePlan.Problems(Database(Tenant(), Decimals()), Project(extra: new() { ["UsageRollup"] = "Missing" })).Single());
         Assert.Contains("other column that cannot be NULL", UsagePlan.Problems(Database(Tenant(), Decimals(), Monthly(extraRequired: true)), project).Single());
         Assert.Contains("decimal column like the ledger's", UsagePlan.Problems(Database(Tenant(), Decimals(), Sample.Table("UsageMonthly",

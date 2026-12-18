@@ -29,7 +29,7 @@ SETTINGS = [
     "DocumentTotals=Invoice:InvoiceLine:InvoiceId:LineTotal:Lines=ItemsTotal:Allowances=AllowanceTotal:Charges=ChargeTotal:TaxExclusive=TaxExclusive:Tax=TaxTotal:TaxInclusive=TaxInclusive:Prepaid=Prepaid:Payable=Payable:AllowanceTax=TaxAmount",
     "TaxLines=InvoiceLine:TaxCategoryId:TaxRate:LineTotal:TaxAmount:TaxCategory:Rate,InvoiceAllowanceCharge:TaxCategoryId:TaxRate:Amount:TaxAmount:TaxCategory:Rate:ValidFrom:ValidTo",
     "AllowanceCharges=InvoiceAllowanceCharge:IsCharge:BaseAmount:Percentage:Amount:InvoiceId",
-    "ApiAuth=true", "OwnedTables=Invoice", "UserTable=Employee", "UserNameColumn=Login", "UserRoleColumn=IsManager", "UserAdminColumn=IsAdministrator",
+    "ApiAuth=true", "AuthProvider=Local", "OwnedTables=Invoice", "UserTable=Employee", "UserNameColumn=Login", "UserRoleColumn=IsManager", "UserAdminColumn=IsAdministrator",
     "UserOwnerColumn=EmployeeId"]
 INVOICES, LINES, EXTRAS, CATEGORIES = "/api/invoices", "/api/invoicelines", "/api/invoiceallowancecharges", "/api/taxcategories"
 failures = []

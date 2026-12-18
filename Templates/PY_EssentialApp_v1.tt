@@ -391,7 +391,7 @@ from app import health, routes
     if (auth)
     {
 #>
-from app.auth import auth_router, require_user, signing_key
+from app.auth import auth_router, <#= Project.UsesAuth0 ? "check_configuration, " : "" #>require_user<#= Project.UsesAuth0 ? "" : ", signing_key" #>
 <# if (auth && TenantPlan.HasApiTenancy(Project)) { #>
 from app.routes.tenancy import public_router as tenancy_public_router
 <# } #>
@@ -416,7 +416,7 @@ from app.support import register_error_handlers
     if (auth)
     {
 #>
-signing_key()   # stops the start-up when Jwt__Key is missing or shorter than 32 characters
+<#= Project.UsesAuth0 ? "check_configuration()   # stops the start-up when the Auth0 domain or audience is missing, or a test key is set in production" : "signing_key()   # stops the start-up when Jwt__Key is missing or shorter than 32 characters" #>
 
 <#
     }

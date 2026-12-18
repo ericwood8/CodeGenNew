@@ -118,7 +118,7 @@ public class ManufacturerNumberTests
     }
 
     private static ProjectSettings TenantProject() => ProjectSettings.FromValues(new Dictionary<string, string>
-        { ["ProjectName"] = "Shop", ["ManufacturerNumberTables"] = "ManufacturerProduct", ["AccessMode"] = "Ef", ["ApiAuth"] = "true", ["TenantTable"] = "Tenant" });
+        { ["ProjectName"] = "Shop", ["ManufacturerNumberTables"] = "ManufacturerProduct", ["AccessMode"] = "Ef", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["TenantTable"] = "Tenant" });
 
     [TestMethod]
     public void A_tenant_owned_pair_is_held_within_its_tenant()

@@ -2,6 +2,7 @@
 @schema=features
 @stack=api,blazor,uno,winui3
 Auth=true
+AuthProvider=Local
 ApiAuth=true
 TenantTable=Tenant
 TenantMembership=EmployeeTenant:EmployeeId:TenantId:Role

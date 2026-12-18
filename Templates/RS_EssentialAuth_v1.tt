@@ -7,11 +7,218 @@
     // The Rust half of the sign-in, with the same token and password hash as the other APIs so one user table serves them all. The signing key is Jwt__Key from the environment, never a file.
     // ==========================================================================================
     string projectName = Project.ProjectName ?? "MyApp";
+    bool auth0 = Project.UsesAuth0;   // AuthProvider=Auth0: Auth0 makes the token, this API only checks it
     bool table = Project.UserTable is not null;
     bool hosts = TenantPlan.HasApiTenancy(Project) && Project.TenantHostColumn is not null;   // TenantHostColumn: a token works only on its own tenant's host name
     bool tenants = TenantPlan.HasApiTenancy(Project);   // TenantTable: the tenant is a claim of the token (src/tenancy.rs, RS_Tenants)
     bool permissions = PermissionTables.IsConfigured(Project);   // PermissionTables: the roles and permissions of the person travel in the token
 #>
+<# if (auth0) { #>
+@@@FILE src/auth.rs@@@
+// Sign-in with Auth0: the bearer check every route needs (Auth0 makes the token), the owner scope and the role rules. There is no login route. Written by RS_EssentialAuth; yours to change.
+use std::sync::RwLock;
+use std::time::{Duration, Instant};
+
+use axum::{Router, extract::Request, http::header, middleware::Next, response::Response};
+use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header, jwk::JwkSet};
+
+use crate::support::{ApiError, Pool};
+
+pub const ROLE_CLAIM: &str = "<#= Project.AuthRoleClaim #>";
+pub const OWNER_CLAIM: &str = "<#= Project.AuthOwnerClaim #>";
+pub const NAME_CLAIM: &str = "name";
+pub const ADMIN_ROLE: &str = "<#= Project.AuthAdminRole #>";
+
+// public values written from the project; the environment variables Auth0__Domain and Auth0__Audience override them
+const DEFAULT_DOMAIN: &str = "<#= Project.Auth0Domain #>";
+const DEFAULT_AUDIENCE: &str = "<#= Project.Auth0Audience #>";
+
+const MINIMUM_TEST_KEY_LENGTH: usize = 32;
+const CLOCK_SKEW_SECONDS: u64 = 60;
+/// How long the tenant's signing keys are kept, and how soon after a look an unknown key id makes another one.
+const KEYS_KEPT: Duration = Duration::from_secs(600);
+const KEYS_RECHECK: Duration = Duration::from_secs(60);
+
+pub const PROBLEM_NOT_YOURS: &str = "/problems/not-your-row";
+pub const PROBLEM_COLUMN_NOT_YOURS: &str = "<#= ProblemTypes.ColumnNotYours #>";
+pub const PROBLEM_ROLE_NOT_ALLOWED: &str = "<#= ProblemTypes.RoleNotAllowed #>";
+pub const PROBLEM_DUPLICATE_VALUE: &str = "<#= ProblemTypes.DuplicateValue #>";
+pub const PROBLEM_LAST_ADMINISTRATOR: &str = "<#= ProblemTypes.LastAdministrator #>";
+
+fn setting(name: &str, default: &str) -> String {
+    std::env::var(name).ok().filter(|value| !value.trim().is_empty()).unwrap_or_else(|| default.to_string()).trim().to_string()
+}
+
+fn domain() -> String {
+    setting("Auth0__Domain", DEFAULT_DOMAIN)
+}
+
+fn audience() -> String {
+    setting("Auth0__Audience", DEFAULT_AUDIENCE)
+}
+
+fn issuer() -> String {
+    format!("https://{}/", domain())
+}
+
+fn in_production() -> bool {
+    // an unset environment counts as production, as it does for the ASP.NET API
+    std::env::var("APP_ENV").or_else(|_| std::env::var("ASPNETCORE_ENVIRONMENT")).unwrap_or_else(|_| "Production".to_string()).trim().eq_ignore_ascii_case("production")
+}
+
+/// A key only for tests: tokens signed with it (HS256) are accepted instead of the tenant's. Never in production.
+fn test_key() -> Option<String> {
+    std::env::var("Auth0__TestSigningKey").ok().filter(|key| !key.is_empty())
+}
+
+/// Stops the start-up when the Auth0 domain or audience is missing, or a test key is set where it must not be.
+pub fn check_configuration() -> Result<(), String> {
+    if domain().is_empty() || audience().is_empty() {
+        return Err("Auth0__Domain and Auth0__Audience are needed. Set them in the project (Auth0Domain, Auth0Audience) and regenerate, or in the environment.".to_string());
+    }
+    let Some(key) = test_key() else { return Ok(()) };
+    if in_production() {
+        return Err("Auth0__TestSigningKey is for tests and is not accepted in production. Remove the environment variable (or set APP_ENV=Development).".to_string());
+    }
+    if key.len() < MINIMUM_TEST_KEY_LENGTH {
+        return Err(format!("Auth0__TestSigningKey must be at least {MINIMUM_TEST_KEY_LENGTH} characters."));
+    }
+    Ok(())
+}
+
+/// The signed-in caller, as the Auth0 access token says. The middleware puts it in the request, a handler takes it as Extension&lt;CurrentUser&gt;.
+#[derive(Debug, Clone)]
+pub struct CurrentUser {
+    #[allow(dead_code)] // for a handler that records who did it
+    pub name: String,
+    /// The first role of the token.
+    pub role: Option<String>,
+    /// Every role of the token.
+    pub roles: Vec<String>,
+    pub owner_id: Option<i64>,
+}
+
+/// Which owners' rows a caller may read and change in an owned table.
+pub enum Scope {
+    /// Every owner (the administrator).
+    All,
+    /// Only the rows of this owner.
+    Owner(i64),
+    /// A caller with no owner id: no row.
+    Nobody,
+}
+
+impl CurrentUser {
+    pub fn is_admin(&self) -> bool {
+        self.role.as_deref() == Some(ADMIN_ROLE) || self.roles.iter().any(|role| role == ADMIN_ROLE)
+    }
+
+    pub fn scope(&self) -> Scope {
+        if self.is_admin() {
+            Scope::All
+        } else {
+            self.owner_id.map_or(Scope::Nobody, Scope::Owner)
+        }
+    }
+}
+
+/// A route layer: only a caller whose role is in `roles` (the administrator role is among them) gets through; ReadRoles and WriteRoles of the project.
+pub async fn check_roles(roles: &'static [&'static str], write: bool, request: Request, next: Next) -> Result<Response, ApiError> {
+    let allowed = request.extensions().get::<CurrentUser>().is_some_and(|user| roles.iter().any(|entry| user.role.as_deref() == Some(*entry) || user.roles.iter().any(|held| held == entry)));
+    if !allowed {
+        let detail = if write { "Your role may read this table but not change it." } else { "Your role may not read this table." };
+        return Err(ApiError::Problem(<#= HttpStatus.Forbidden #>, PROBLEM_ROLE_NOT_ALLOWED, "Not allowed", Some(detail)));
+    }
+    Ok(next.run(request).await)
+}
+
+pub fn not_yours() -> ApiError {
+    ApiError::Problem(<#= HttpStatus.Forbidden #>, PROBLEM_NOT_YOURS, "Not your row", Some("That row belongs to someone you may not act for."))
+}
+
+struct KeySet {
+    keys: JwkSet,
+    at: Instant,
+}
+
+static KEYS: RwLock<Option<KeySet>> = RwLock::new(None);
+
+fn kept_key(id: &str) -> Option<DecodingKey> {
+    let guard = KEYS.read().ok()?;
+    let set = guard.as_ref().filter(|set| set.at.elapsed() < KEYS_KEPT)?;
+    DecodingKey::from_jwk(set.keys.find(id)?).ok()
+}
+
+/// The tenant's signing key of that id: kept for ten minutes, and asked for again when the id is not known, but not more than once a minute.
+async fn key_for(id: &str) -> Option<DecodingKey> {
+    if let Some(key) = kept_key(id) {
+        return Some(key);
+    }
+    if KEYS.read().ok()?.as_ref().is_some_and(|set| set.at.elapsed() < KEYS_RECHECK) {
+        return None;
+    }
+    let keys: JwkSet = reqwest::get(format!("{}.well-known/jwks.json", issuer())).await.ok()?.error_for_status().ok()?.json().await.ok()?;
+    let key = keys.find(id).and_then(|jwk| DecodingKey::from_jwk(jwk).ok());
+    *KEYS.write().ok()? = Some(KeySet { keys, at: Instant::now() });
+    key
+}
+
+/// The claims of an Auth0 access token that is signed by the tenant (or by the test key outside production), made for this API and not expired; None for anything else.
+async fn read_token(token: &str) -> Option<serde_json::Value> {
+    let header = decode_header(token).ok()?;
+    let (algorithm, key) = match test_key() {
+        Some(secret) if !in_production() => (Algorithm::HS256, DecodingKey::from_secret(secret.as_bytes())),
+        _ => (Algorithm::RS256, key_for(header.kid.as_deref()?).await?),
+    };
+    if header.alg != algorithm {
+        return None;
+    }
+    let mut validation = Validation::new(algorithm);
+    validation.set_audience(&[audience()]);
+    validation.set_issuer(&[issuer()]);
+    validation.leeway = CLOCK_SKEW_SECONDS;
+    validation.validate_nbf = true;
+    decode::<serde_json::Value>(token, &key, &validation).ok().map(|data| data.claims)
+}
+
+fn roles_of(value: &serde_json::Value) -> Vec<String> {
+    match value {
+        serde_json::Value::String(role) => vec![role.clone()],
+        serde_json::Value::Array(items) => items.iter().filter_map(|item| item.as_str().map(str::to_string)).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The signed-in caller; a missing, bad or expired token is a 401. lib.rs puts this on every router.
+pub async fn require_user(mut request: Request, next: Next) -> Result<Response, ApiError> {
+    let token = request
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split_once(' '))
+        .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
+        .map(|(_, token)| token.trim().to_string());
+    let claims = match token {
+        Some(token) => read_token(&token).await,
+        None => None,
+    }
+    .ok_or(ApiError::Unauthorized)?;
+    let roles = roles_of(&claims[ROLE_CLAIM]);
+    let user = CurrentUser {
+        name: claims[NAME_CLAIM].as_str().or_else(|| claims["sub"].as_str()).unwrap_or_default().to_string(),
+        role: roles.first().cloned(),
+        roles,
+        owner_id: claims[OWNER_CLAIM].as_i64().or_else(|| claims[OWNER_CLAIM].as_str().and_then(|owner| owner.parse().ok())),
+    };
+    request.extensions_mut().insert(user);
+    Ok(next.run(request).await)
+}
+
+/// Auth0 does the sign-in: no route of its own, the function stays so lib.rs reads the same in both modes.
+pub fn router() -> Router<Pool> {
+    Router::new()
+}
+<# } else { #>
 @@@FILE src/auth.rs@@@
 // Sign-in: POST /api/auth/login, the bearer check every other route needs, password hashing and the owner scope. Written by RS_EssentialAuth; yours to change.
 use std::collections::HashMap;
@@ -437,3 +644,4 @@ pub fn session_response(user: &DirectoryUser<#= tenants ? ", tenant: Option<i32>
         "user": { "name": user.user_name, "role": user.role, "ownerId": user.owner_id<#= tenants ? ", \"tenantId\": tenant" : "" #><#= permissions ? ", \"roles\": user.roles, \"permissions\": user.permissions" : "" #> },
     })))
 }
+<# } #>

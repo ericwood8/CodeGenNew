@@ -11,7 +11,7 @@ public class FlagStampTests
     {
         var map = new Dictionary<string, string>
         {
-            ["ProjectName"] = "Shop", ["ContextName"] = "ShopContext", ["ApiAuth"] = "true", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login",
+            ["ProjectName"] = "Shop", ["ContextName"] = "ShopContext", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login",
             ["PasswordHashColumn"] = "PasswordHash", ["FlagStamps"] = "Summary"
         };
         foreach (var (key, value) in values)

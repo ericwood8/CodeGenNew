@@ -41,7 +41,7 @@ public class TenantPlanTests
         var values = new Dictionary<string, string>
         {
             ["ProjectName"] = "Shop", ["DatabaseProvider"] = "Sqlite", ["DatabaseName"] = "shop.db", ["EnumTables"] = "none", ["Stacks"] = "api", ["Dashboard"] = "false", ["AccessMode"] = "Ef",
-            ["ApiAuth"] = "true", ["TenantTable"] = "Tenant", ["TenantMembership"] = "EmployeeTenant:EmployeeId:TenantId:Role", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login", ["UserRoleColumn"] = "IsManager",
+            ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["TenantTable"] = "Tenant", ["TenantMembership"] = "EmployeeTenant:EmployeeId:TenantId:Role", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login", ["UserRoleColumn"] = "IsManager",
             ["UserAdminColumn"] = "IsAdministrator", ["SoftDeleteTables"] = "Project", ["NoTenantTables"] = "Country", ["ApiTests"] = "true", ["ApiCsv"] = "true", ["ApiHttp"] = "true"
         };
         foreach (var (key, value) in extra ?? new Dictionary<string, string>())

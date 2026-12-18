@@ -28,3 +28,7 @@ While the user table has no rows the sign-in turns into "Create the first admini
 ## Why nobody can sign in
 
 The sign-in page reads the database check of the API (`GET /api/health/database`) through `Services/DatabaseSetup.cs` (`DatabaseCheckWriter.ClientCs` in Core) when it opens and after a sign-in fails, and shows why nobody can sign in, or that the API does not answer.
+
+## AuthProvider=Auth0
+
+With `AuthProvider=Auth0` the group writes an `AuthSession` that does Authorization Code with PKCE itself (`LoginAsync`, `CompleteLoginAsync`, `SignOutAsync`; the session is in memory only and the PKCE flow is kept in sessionStorage for the callback), a `Login` page with one button and no password box, a `Callback` page for `/callback` and the same authentication state provider and handler as before. The Blazor app does not use the OIDC authentication library: one small implementation serves the Blazor, React and Angular apps alike. `BlazorTests` also writes `Auth0SessionTests`. See [Auth0.md](../Auth0.md).

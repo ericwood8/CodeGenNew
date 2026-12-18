@@ -44,6 +44,9 @@ dotenvy = "0.15.7"
     {
 #>
 hmac = "0.12"
+<# if (Project.UsesAuth0 && Project.ApiAuth) { #>
+jsonwebtoken = "9"
+<# } #>
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 <#
     }
@@ -59,7 +62,7 @@ rust_decimal = { version = "1.43.0", features = ["serde-with-float"] }
 <# if (Project.QuickOrderExcel && Project.CartTable.Length > 0) { #>
 rust_xlsxwriter = "0.105.0"
 <# } #>
-<# if (CodeGenNew.Core.Quoting.QuoteIntakePlan.Names(Project) && Project.QuoteRequestBotCheck.Length > 0) { #>
+<# if ((CodeGenNew.Core.Quoting.QuoteIntakePlan.Names(Project) && Project.QuoteRequestBotCheck.Length > 0) || (Project.UsesAuth0 && Project.ApiAuth)) { #>
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 <# } #>
 serde = { version = "1.0.229", features = ["derive"] }
@@ -111,10 +114,16 @@ PORT=<#= Project.RustPort #>
     if (Project.ApiAuth)
     {
 #>
+<# if (Project.UsesAuth0) { #>
+# sign-in (ApiAuth with Auth0): the domain and audience are written from the project; these override them
+# Auth0__Domain=
+# Auth0__Audience=
+<# } else { #>
 # sign-in (ApiAuth): the signing key, at least 32 characters; set it in the environment, never in a file
 # Jwt__Key=
+<# } #>
 <#
-        if (Project.UserTable is null)
+        if (Project.UserTable is null && !Project.UsesAuth0)
         {
 #>
 # the one user who can sign in without a user table

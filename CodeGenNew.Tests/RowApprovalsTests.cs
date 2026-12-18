@@ -45,7 +45,7 @@ public class RowApprovalsTests
             var values = new Dictionary<string, string>
             {
                 ["ProjectName"] = "Shop", ["DatabaseProvider"] = "Sqlite", ["DatabaseName"] = "shop.db", ["EnumTables"] = "none", ["Stacks"] = stacks, ["Dashboard"] = "false", ["AccessMode"] = "Ef",
-                ["ApiAuth"] = "true", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login", ["PasswordHashColumn"] = "PasswordHash", ["UserRoleColumn"] = "IsManager", ["UserAdminColumn"] = "IsAdministrator",
+                ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["UserTable"] = "Employee", ["UserNameColumn"] = "Login", ["PasswordHashColumn"] = "PasswordHash", ["UserRoleColumn"] = "IsManager", ["UserAdminColumn"] = "IsAdministrator",
                 ["RowApprovals"] = "TimeSheet"
             };
             if (gates.Length > 0)
@@ -118,7 +118,7 @@ public class RowApprovalsTests
     {
         var project = ProjectSettings.FromValues(new Dictionary<string, string>
         {
-            ["ProjectName"] = "Shop", ["ApiAuth"] = "true", ["ChangeGates"] = "TimeSheet.IsPaid; to 1; when Hours>0; approval"
+            ["ProjectName"] = "Shop", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["ChangeGates"] = "TimeSheet.IsPaid; to 1; when Hours>0; approval"
         });
 
         CollectionAssert.DoesNotContain(project.ImpliedPlanTemplates.ToList(), "API_Approvals");

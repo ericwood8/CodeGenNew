@@ -8,6 +8,7 @@ SavedListTables=ShopList:ShopListItem
 PriceListTables=ShopPrice:ShopPriceListId:ShopProductId:MinQuantity:UnitPrice:ShopPriceList:CurrencyCode:ValidFrom:ValidTo:CustomerGroup
 AccessMode=Ef
 ApiAuth=true
+AuthProvider=Local
 Auth=true
 UserTable=ShopUser
 UserNameColumn=Login

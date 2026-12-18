@@ -74,7 +74,7 @@ public class ForeignRowTests
         var database = new DatabaseModel { DatabaseName = "Shop", SchemaName = "dbo", Tables = [Tenant(), employee, membership] };
         var project = ProjectSettings.FromValues(new Dictionary<string, string>
         {
-            ["ProjectName"] = "Shop", ["ApiAuth"] = "true", ["TenantTable"] = "Tenant", ["TenantMembership"] = "EmployeeTenant:EmployeeId:TenantId",
+            ["ProjectName"] = "Shop", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["TenantTable"] = "Tenant", ["TenantMembership"] = "EmployeeTenant:EmployeeId:TenantId",
             ["UserTable"] = "Employee", ["UserNameColumn"] = "Login", ["PasswordHashColumn"] = "PasswordHash", ["AccessMode"] = "Ef",
         });
         var row = ForeignRowPlan.For(membership, project, database).Single();

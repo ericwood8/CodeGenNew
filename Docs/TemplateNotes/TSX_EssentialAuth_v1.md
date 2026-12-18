@@ -27,3 +27,7 @@ While the user table has no rows the sign-in turns into "Create the first admini
 ## Why nobody can sign in
 
 The sign-in page reads the database check of the API (`GET /api/health/database`, `DatabaseCheckWriter` in Core) when it opens and after a sign-in fails, and shows why nobody can sign in: the database cannot be opened, the login is refused, the tables are missing, nobody has a password, no tenant is active, or the API does not answer. The sentences with the fix come from the API in Development; otherwise the page points at the API window.
+
+## AuthProvider=Auth0
+
+With `AuthProvider=Auth0` the group writes a different `auth.ts` (Authorization Code with PKCE: `authorizeUrl`, `login`, `completeLogin`, `logout`, `endSession`; the session is in memory only and the PKCE flow is kept in sessionStorage for the callback), a `LoginPage` with one button and no password box, an `AuthCallbackPage` for `/callback` (the shell adds the route and `client.ts` calls `endSession` on a 401), and tests for each. See [Auth0.md](../Auth0.md).

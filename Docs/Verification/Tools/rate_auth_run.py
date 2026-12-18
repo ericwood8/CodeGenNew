@@ -22,7 +22,7 @@ import httpx
 from common import cli_dir
 from live_party_run import CARGO, TOOLS
 
-SETTINGS = ["RateTables=ExchangeRate", "ApiAuth=true", "UserTable=Employee", "UserNameColumn=Login", "UserRoleColumn=IsManager", "UserAdminColumn=IsAdministrator", "OData=true"]
+SETTINGS = ["RateTables=ExchangeRate", "ApiAuth=true", "AuthProvider=Local", "UserTable=Employee", "UserNameColumn=Login", "UserRoleColumn=IsManager", "UserAdminColumn=IsAdministrator", "OData=true"]
 
 
 def serve(stack, work, port, python, environment):

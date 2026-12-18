@@ -11,7 +11,7 @@ public class UserScreenTests
 {
     private static Dictionary<string, string> Winui(Dictionary<string, string>? extra = null)
     {
-        var values = new Dictionary<string, string> { ["Stacks"] = "winui3", ["Auth"] = "true" };
+        var values = new Dictionary<string, string> { ["Stacks"] = "winui3", ["Auth"] = "true", ["AuthProvider"] = "Local" };
         foreach (var (key, value) in extra ?? [])
             values[key] = value;
         return values;
@@ -153,7 +153,7 @@ public class UserScreenTests
 
     private static Dictionary<string, string> Web(string stack, Dictionary<string, string>? extra = null)
     {
-        var values = new Dictionary<string, string> { ["Stacks"] = stack, ["Auth"] = "true" };
+        var values = new Dictionary<string, string> { ["Stacks"] = stack, ["Auth"] = "true", ["AuthProvider"] = "Local" };
         foreach (var (key, value) in extra ?? [])
             values[key] = value;
         return values;

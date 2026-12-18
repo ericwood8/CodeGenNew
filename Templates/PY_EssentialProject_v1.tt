@@ -23,6 +23,9 @@ fastapi>=0.115,<1
 uvicorn>=0.30,<1
 sqlalchemy>=2.0,<2.1
 pydantic>=2.8,<3
+<# if (Project.UsesAuth0 && Project.ApiAuth) { #>
+PyJWT[crypto]>=2.8,<3
+<# } #>
 <# if (Project.AssetTables.Length > 0 || (Project.QuickOrderExcel && Project.CartTable.Length > 0)) { #>
 python-multipart>=0.0.9,<1
 <# } #>
@@ -86,10 +89,16 @@ DB_USER=<#= user #>
     if (Project.ApiAuth)
     {
 #>
+<# if (Project.UsesAuth0) { #>
+# sign-in (ApiAuth with Auth0): the domain and audience are written from the project; these override them
+# Auth0__Domain=
+# Auth0__Audience=
+<# } else { #>
 # sign-in (ApiAuth): the signing key, at least 32 characters; set it in the environment, never in a file
 # Jwt__Key=
+<# } #>
 <#
-        if (Project.UserTable is null)
+        if (Project.UserTable is null && !Project.UsesAuth0)
         {
 #>
 # the one user who can sign in without a user table
@@ -129,6 +138,11 @@ The interactive documentation is at `/docs`. The routes are the ones the other s
     {
 #>
 
+<# if (Project.UsesAuth0) { #>
+## Sign-in
+
+Auth0 does the sign-in. This API has no login route: every route needs `Authorization: Bearer <token>`, an Auth0 access token for the API `<#= Project.Auth0Audience #>` of the tenant `<#= Project.Auth0Domain #>`. The domain and audience are written from the project; `Auth0__Domain` and `Auth0__Audience` override them. For tests only, `Auth0__TestSigningKey` (32 characters or more, with `APP_ENV=Development`) makes the API accept tokens signed with that key; it is refused in production.
+<# } else { #>
 ## Sign-in
 
 `POST /api/auth/login` takes `{ "userName", "password" }` and answers a bearer token; every other route needs `Authorization: Bearer <token>`. Set the signing key in the environment before you start (`Jwt__Key`, at least 32 characters; never in a file).
@@ -145,5 +159,8 @@ The people who sign in are the rows of `<#= userTable #>`. Set a password with `
 The one user is `Bootstrap__AdminUserName` with `Bootstrap__AdminPassword` (environment variables).
 <#
         }
+#>
+<# } #>
+<#
     }
 #>

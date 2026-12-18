@@ -44,7 +44,7 @@ public class RustAuthTests
         {
             var map = new Dictionary<string, string>
             {
-                ["ProjectName"] = "Shop", ["DatabaseProvider"] = "Sqlite", ["DatabaseName"] = "shop.db", ["EnumTables"] = "none", ["Stacks"] = "Rust", ["RustPort"] = "6002", ["ApiAuth"] = "true"
+                ["ProjectName"] = "Shop", ["DatabaseProvider"] = "Sqlite", ["DatabaseName"] = "shop.db", ["EnumTables"] = "none", ["Stacks"] = "Rust", ["RustPort"] = "6002", ["ApiAuth"] = "true", ["AuthProvider"] = "Local"
             };
             foreach (var (key, value) in settings)
                 map[key] = value;

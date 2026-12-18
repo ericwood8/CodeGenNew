@@ -12,8 +12,311 @@
     string ns = BlazorNames.Namespace(Project);
     string storageKey = BlazorNames.SessionKey(Project);
     bool tenants = TenantPlan.HasSwitcher(Project);   // TenantTable and TenantMembership: the top bar shows the tenant and, for a person in several, a drop-down to switch
+    bool auth0 = Project.UsesAuth0;   // AuthProvider=Auth0: a redirect to the Auth0 login page and a callback, no password box
     bool people = Project.UserTable is not null;   // the user table is empty at first: the sign-in offers to create the first administrator (GET and POST api/auth/first-person)
 #>
+<# if (auth0) { #>
+@@@FILE Services/AuthSession.cs@@@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.JSInterop;
+
+namespace <#= ns #>.Services;
+
+/// <summary> Who is signed in: the name from the ID token, and the role, the roles and the owner id from the access token (an Auth0 Action adds them). </summary>
+public record SessionUser(string Name, string? Role, int? OwnerId, string[]? Roles = null);
+
+/// <summary> The session: the access token the API checks, when it ends and who it is for. It lives in memory only; a reload signs in again, which Auth0 answers at once while its own session lasts. </summary>
+public record SessionData(string Token, DateTime? ExpiresUtc, SessionUser User);
+
+/// <summary> A sign-in that did not complete: the status is the answer of Auth0 (<#= HttpStatus.BadRequest #> when the answer does not match the request), the message says why. </summary>
+public class LoginException(int status, string? reason = null) : Exception(reason ?? $"The sign-in answered {status}.")
+{
+    public int Status => status;
+}
+
+/// <summary> Auth0 does the sign-in (AuthProvider=Auth0): the person goes to the Auth0 login page (Authorization Code flow with PKCE) and comes back to /callback with a code. The domain, client id and audience are public values; no secret is used or kept. </summary>
+public class AuthSession(IJSRuntime js, NavigationManager navigation)
+{
+    public const string Domain = "<#= Project.Auth0Domain #>";
+    public const string ClientId = "<#= Project.Auth0ClientId #>";
+    public const string Audience = "<#= Project.Auth0Audience #>";
+    private const string RoleClaim = "<#= Project.AuthRoleClaim #>";
+    private const string OwnerClaim = "<#= Project.AuthOwnerClaim #>";
+    private const string FlowKey = "<#= storageKey #>.flow";
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
+    private record Flow(string Verifier, string State, string ReturnTo);
+
+    public SessionData? Data { get; private set; }
+    public string? Token => IsSignedIn ? Data!.Token : null;
+    public SessionUser? User => IsSignedIn ? Data!.User : null;
+    public bool IsSignedIn => Data is { } data && (data.ExpiresUtc is not { } ends || ends.ToUniversalTime() > DateTime.UtcNow);
+
+    /// <summary> Raised when someone signs in or out, so the menu and the layout draw again. </summary>
+    public event Action? Changed;
+
+    /// <summary> Nothing is saved between visits, so there is nothing to read; the method stays so the pages read the same in both modes. </summary>
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    private static string RandomText(int length) => Base64Url(RandomNumberGenerator.GetBytes(length));
+
+    /// <summary> The Auth0 address that starts a sign-in. </summary>
+    public static string AuthorizeUrl(string callback, string verifier, string state)
+    {
+        string challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+        var query = new Dictionary<string, string>
+        {
+            ["response_type"] = "code", ["client_id"] = ClientId, ["redirect_uri"] = callback, ["scope"] = "openid profile email", ["audience"] = Audience,
+            ["code_challenge"] = challenge, ["code_challenge_method"] = "S256", ["state"] = state
+        };
+        return $"https://{Domain}/authorize?" + string.Join("&", query.Select(pair => $"{pair.Key}={Uri.EscapeDataString(pair.Value)}"));
+    }
+
+    private string CallbackUrl => navigation.ToAbsoluteUri("callback").ToString();
+
+    /// <summary> Sends the person to the Auth0 login page; the PKCE verifier, the state and where to return are kept in sessionStorage for the callback. </summary>
+    public async Task LoginAsync(string returnTo = "/")
+    {
+        string verifier = RandomText(48), state = RandomText(16);
+        await js.InvokeVoidAsync("sessionStorage.setItem", FlowKey, JsonSerializer.Serialize(new Flow(verifier, state, returnTo), Web));
+        navigation.NavigateTo(AuthorizeUrl(CallbackUrl, verifier, state), forceLoad: true);
+    }
+
+    /// <summary> Finishes a sign-in at the callback address: checks the state, trades the code for the tokens and keeps the session. Answers where to go next. </summary>
+    public async Task<string> CompleteLoginAsync(string? code, string? state, string? error, string? errorDescription, HttpMessageHandler? handler = null)
+    {
+        string? saved = await js.InvokeAsync<string?>("sessionStorage.getItem", FlowKey);
+        await js.InvokeVoidAsync("sessionStorage.removeItem", FlowKey);
+        if (!string.IsNullOrEmpty(error))
+            throw new LoginException(<#= HttpStatus.BadRequest #>, errorDescription ?? error);
+        var flow = saved is null ? null : JsonSerializer.Deserialize<Flow>(saved, Web);
+        if (flow is null || string.IsNullOrEmpty(code) || state != flow.State)
+            throw new LoginException(<#= HttpStatus.BadRequest #>, "The sign-in answer does not match the request that was sent. Sign in again.");
+
+        using var http = handler is null ? new HttpClient() : new HttpClient(handler);
+        var response = await http.PostAsJsonAsync($"https://{Domain}/oauth/token", new Dictionary<string, string>
+        {
+            ["grant_type"] = "authorization_code", ["client_id"] = ClientId, ["code_verifier"] = flow.Verifier, ["code"] = code, ["redirect_uri"] = CallbackUrl
+        });
+        if (!response.IsSuccessStatusCode)
+            throw new LoginException((int)response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        await KeepAsync(SessionFrom(body.RootElement));
+        return flow.ReturnTo;
+    }
+
+    /// <summary> The claims of a JWT, read without checking it (the API checks it); an empty value when the text is not a JWT. </summary>
+    public static JsonElement Claims(string? jwt)
+    {
+        try
+        {
+            string? part = jwt?.Split('.').ElementAtOrDefault(1);
+            if (part is null)
+                return default;
+            part = part.Replace('-', '+').Replace('_', '/');
+            part = part.PadRight(part.Length + (4 - part.Length % 4) % 4, '=');
+            return JsonDocument.Parse(Convert.FromBase64String(part)).RootElement.Clone();
+        }
+        catch (Exception ex) when (ex is FormatException or JsonException)
+        {
+            return default;
+        }
+    }
+
+    private static JsonElement? Claim(JsonElement claims, string name) =>
+        claims.ValueKind == JsonValueKind.Object && claims.TryGetProperty(name, out var value) ? value : null;
+
+    public static SessionData SessionFrom(JsonElement answer)
+    {
+        string access = answer.GetProperty("access_token").GetString() ?? "";
+        var accessClaims = Claims(access);
+        var identity = Claims(answer.TryGetProperty("id_token", out var id) ? id.GetString() : null);
+        var held = Claim(accessClaims, RoleClaim);
+        string[] roles = held is { ValueKind: JsonValueKind.Array } list ? [.. list.EnumerateArray().Select(r => r.GetString() ?? "").Where(r => r.Length > 0)]
+            : held is { ValueKind: JsonValueKind.String } one && one.GetString() is { Length: > 0 } text ? [text] : [];
+        string name = new[] { "name", "nickname", "email" }.Select(n => Claim(identity, n)?.GetString()).FirstOrDefault(n => !string.IsNullOrEmpty(n))
+            ?? Claim(accessClaims, "sub")?.GetString() ?? "Signed in";
+        int? owner = Claim(accessClaims, OwnerClaim) is { } o ? o.ValueKind == JsonValueKind.Number ? o.GetInt32() : int.TryParse(o.GetString(), out int parsed) ? parsed : null : null;
+        double? seconds = answer.TryGetProperty("expires_in", out var expires) ? expires.GetDouble()
+            : Claim(accessClaims, "exp") is { ValueKind: JsonValueKind.Number } exp ? exp.GetDouble() - DateTimeOffset.UtcNow.ToUnixTimeSeconds() : null;
+        return new SessionData(access, seconds is { } s ? DateTime.UtcNow.AddSeconds(s) : null, new SessionUser(name, roles.FirstOrDefault(), owner, roles));
+    }
+
+    /// <summary> Keeps a session in memory and tells the layout. </summary>
+    public Task KeepAsync(SessionData data)
+    {
+        Data = data;
+        Changed?.Invoke();
+        return Task.CompletedTask;
+    }
+
+    /// <summary> Forgets the session in the app and nothing else: for a token the API no longer accepts. </summary>
+    public Task LogoutAsync()
+    {
+        Data = null;
+        Changed?.Invoke();
+        return Task.CompletedTask;
+    }
+
+    /// <summary> Signs out in the app and at Auth0 (its /v2/logout, which returns to this site: the address must be in the application's Allowed Logout URLs). </summary>
+    public async Task SignOutAsync()
+    {
+        await LogoutAsync();
+        navigation.NavigateTo($"https://{Domain}/v2/logout?client_id={Uri.EscapeDataString(ClientId)}&returnTo={Uri.EscapeDataString(navigation.BaseUri)}", forceLoad: true);
+    }
+
+    /// <summary> Whether the signed-in person's role, or one of the roles of the token, is one of <paramref name="roles"/>. </summary>
+    public bool HasRole(IEnumerable<string> roles) => User is { } user && roles.Any(r => r == user.Role || user.Roles?.Contains(r) == true);
+}
+
+/// <summary> The authentication state that <c>[Authorize]</c> and <c>AuthorizeView</c> read, made from the session. </summary>
+public class SessionAuthenticationStateProvider : AuthenticationStateProvider, IDisposable
+{
+    private readonly AuthSession session;
+
+    public SessionAuthenticationStateProvider(AuthSession session)
+    {
+        this.session = session;
+        session.Changed += Refresh;
+    }
+
+    private void Refresh() => NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
+
+    public override Task<AuthenticationState> GetAuthenticationStateAsync()
+    {
+        if (session.User is not { } user)
+            return Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
+        var claims = new List<Claim> { new(ClaimTypes.Name, user.Name) };
+        claims.AddRange((user.Roles is { Length: > 0 } ? user.Roles : user.Role is { Length: > 0 } role ? [role] : []).Select(held => new Claim(ClaimTypes.Role, held)));
+        return Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity(claims, "jwt"))));
+    }
+
+    public void Dispose() => session.Changed -= Refresh;
+}
+
+/// <summary> Sends the token with every call to the API and signs the person out when the API answers <#= HttpStatus.Unauthorized #> to a call that carried one. </summary>
+public class AuthHandler : DelegatingHandler
+{
+    private readonly AuthSession session;
+
+    public AuthHandler(AuthSession session)
+    {
+        this.session = session;
+        InnerHandler = new HttpClientHandler();
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        string? token = session.Token;
+        if (token is not null)
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var response = await base.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.Unauthorized && token is not null)
+            await session.LogoutAsync();
+        return response;
+    }
+}
+@@@FILE Services/DatabaseSetup.cs@@@
+<#= CodeGenNew.Core.Api.DatabaseCheckWriter.ClientCs(ns + ".Services") #>
+@@@FILE Pages/Login.razor@@@
+@page "/login"
+@inject AuthSession Session
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in</PageTitle>
+
+<h1>Sign in</h1>
+<p>You sign in on the Auth0 page and come back here.</p>
+@if (message.Length > 0)
+{
+    <p class="error" role="alert">@message</p>
+}
+<button type="button" class="btn" @onclick="StartAsync">Sign in with Auth0</button>
+
+@code {
+    private string message = "";
+
+    // the password is never typed here: the button sends the person to the Auth0 login page
+    private async Task StartAsync()
+    {
+        message = "";
+        try
+        {
+            await Session.LoginAsync("/");
+        }
+        catch (JSDisconnectedException)
+        {
+            message = "The Auth0 sign-in could not be started. Check the domain and client id of the project.";
+        }
+    }
+}
+@@@FILE Pages/Callback.razor@@@
+@page "/callback"
+@inject AuthSession Session
+@inject NavigationManager Navigation
+
+<PageTitle>Signing in</PageTitle>
+
+@if (message.Length == 0)
+{
+    <p>Signing in...</p>
+}
+else
+{
+    <div class="login-container">
+        <p class="error" role="alert">@message</p>
+        <p><a href="login">Back to sign in</a></p>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery] public string? Code { get; set; }
+    [SupplyParameterFromQuery] public string? State { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery(Name = "error_description")] public string? ErrorDescription { get; set; }
+
+    private string message = "";
+    private bool started;
+
+    // the address Auth0 returns to: trades the code for the session and goes on to where the person was heading
+    protected override async Task OnInitializedAsync()
+    {
+        if (started)
+            return;   // a code can be spent once
+        started = true;
+        try
+        {
+            string to = await Session.CompleteLoginAsync(Code, State, Error, ErrorDescription);
+            Navigation.NavigateTo(to, replace: true);
+        }
+        catch (LoginException ex)
+        {
+            message = ex.Message;
+        }
+        catch (HttpRequestException)
+        {
+            message = "The sign-in could not be completed. Try again.";
+        }
+    }
+}
+@@@FILE Components/RedirectToStart.razor@@@
+@inject AuthSession Session
+@inject NavigationManager Navigation
+
+@code {
+    // A person who is not signed in goes to the sign-in page; one who is signed in but may not read this page goes to the start page, which opens the first screen their role may read.
+    protected override void OnInitialized() => Navigation.NavigateTo(Session.IsSignedIn ? "/" : "login", replace: true);
+}
+<# } else { #>
 @@@FILE Services/AuthSession.cs@@@
 using System.Net;
 using System.Net.Http.Json;
@@ -424,4 +727,5 @@ else if (choices.Count > 1)
         }
     }
 }
+<# } #>
 <# } #>

@@ -64,7 +64,7 @@ public class StrategyTests
     [TestMethod]
     public void Sign_in_choices_write_ApiAuth_and_Auth_and_the_screen_needs_the_api_sign_in()
     {
-        var react = new StrategyChoice(SqlDialect.SqlServer, StrategyUi.React, StrategyAccess.Ef, StrategyStyle.Rest, StrategyLanguage.CSharp);
+        var react = new StrategyChoice(SqlDialect.SqlServer, StrategyUi.React, StrategyAccess.Ef, StrategyStyle.Rest, StrategyLanguage.CSharp, AuthProvider: "Local");
         Assert.IsFalse(StrategyRules.ToSettings(react, "Acme", "acme").Values.ContainsKey("ApiAuth"));
         Assert.IsFalse(StrategyRules.ToSettings(react, "Acme", "acme").Values.ContainsKey("Auth"));
 
@@ -82,17 +82,52 @@ public class StrategyTests
     }
 
     [TestMethod]
-    public void WinUI3_has_no_api_to_sign_in_to_and_narrowing_to_it_clears_both_sign_in_choices()
+    public void Auth0_sign_in_needs_the_three_values_writes_them_and_is_accepted_for_every_ui()
     {
-        var winui3 = new StrategyChoice(SqlDialect.SqlServer, StrategyUi.WinUI3);
-        Assert.AreEqual(StrategyRules.WinUi3SignInNeedsUserTable, StrategyRules.Refusal(winui3 with { ApiSignIn = true }));
-        Assert.AreEqual(StrategyRules.WinUi3SignInNeedsUserTable, StrategyRules.Refusal(winui3 with { ApiSignIn = true, UiSignIn = true }));
+        var react = new StrategyChoice(SqlDialect.SqlServer, StrategyUi.React, StrategyAccess.Ef, StrategyStyle.Rest, StrategyLanguage.CSharp, ApiSignIn: true, UiSignIn: true);
+        CollectionAssert.AreEqual(new[] { "Auth0 domain", "Auth0 audience", "Auth0 client id" }, StrategyRules.Missing(react).ToArray());
+        CollectionAssert.AreEqual(new[] { "Auth0 domain", "Auth0 audience" }, StrategyRules.Missing(react with { UiSignIn = false }).ToArray());
+        Assert.HasCount(0, StrategyRules.Missing(react with { AuthProvider = "Local" }));
+        Assert.HasCount(0, StrategyRules.Missing(react with { ApiSignIn = false, UiSignIn = false }), "no sign-in: nothing of Auth0 is needed");
 
-        var picked = new StrategyChoice(SqlDialect.SqlServer, StrategyUi.React, StrategyAccess.Ef, StrategyStyle.Rest, StrategyLanguage.CSharp, ApiSignIn: true, UiSignIn: true);
+        var filled = react with { Auth0Domain = "acme.eu.auth0.com", Auth0Audience = "https://api.acme.test", Auth0ClientId = "client123" };
+        Assert.HasCount(0, StrategyRules.Missing(filled));
+        var values = StrategyRules.ToSettings(filled, "Acme", "acme").Values;
+        Assert.AreEqual("Auth0", values["AuthProvider"]);
+        Assert.AreEqual("acme.eu.auth0.com", values["Auth0Domain"]);
+        Assert.AreEqual("https://api.acme.test", values["Auth0Audience"]);
+        Assert.AreEqual("client123", values["Auth0ClientId"]);
+
+        var local = StrategyRules.ToSettings(filled with { AuthProvider = "Local" }, "Acme", "acme").Values;
+        Assert.AreEqual("Local", local["AuthProvider"]);
+        Assert.AreEqual("acme.eu.auth0.com", local["Auth0Domain"], "the Auth0 values stay in the file when the provider is Local");
+        Assert.IsFalse(StrategyRules.ToSettings(react with { AuthProvider = "Local", ApiSignIn = false, UiSignIn = false }, "Acme", "acme").Values.ContainsKey("AuthProvider"));
+
+        Assert.IsNull(StrategyRules.Refusal(filled));
+        Assert.IsNull(StrategyRules.Refusal(filled with { Ui = StrategyUi.Blazor }), "every UI is written for Auth0");
+        Assert.IsNull(StrategyRules.Refusal(filled with { Access = StrategyAccess.OwnSql, Language = StrategyLanguage.Python }), "the Python API checks Auth0 tokens");
+        Assert.IsNull(StrategyRules.Refusal(filled with { Ui = StrategyUi.Blazor, AuthProvider = "Local" }));
+        Assert.IsNull(StrategyRules.Refusal(filled with { Ui = StrategyUi.Blazor, UiSignIn = false }), "a Blazor app with no sign-in screen only meets the API's token check");
+    }
+
+    [TestMethod]
+    public void WinUI3_signs_in_through_Auth0_only_and_narrowing_to_it_clears_the_sign_in_choices_of_the_Local_provider()
+    {
+        var winui3 = new StrategyChoice(SqlDialect.SqlServer, StrategyUi.WinUI3, ApiSignIn: true, UiSignIn: true);
+        Assert.AreEqual(StrategyRules.WinUi3SignInNeedsUserTable, StrategyRules.Refusal(winui3 with { AuthProvider = "Local" }));
+        Assert.IsNull(StrategyRules.Refusal(winui3));
+        CollectionAssert.AreEqual(new[] { "Auth0 domain", "Auth0 audience", "Auth0 client id" }, StrategyRules.Missing(winui3).ToArray());
+        var values = StrategyRules.ToSettings(winui3 with { Auth0Domain = "acme.eu.auth0.com", Auth0Audience = "https://api.acme.test", Auth0ClientId = "client123" }, "Acme", "acme").Values;
+        Assert.AreEqual("WinUI3", values["Stacks"]);
+        Assert.AreEqual("true", values["ApiAuth"]);
+        Assert.AreEqual("Auth0", values["AuthProvider"]);
+
+        var picked = new StrategyChoice(SqlDialect.SqlServer, StrategyUi.React, StrategyAccess.Ef, StrategyStyle.Rest, StrategyLanguage.CSharp, ApiSignIn: true, UiSignIn: true, AuthProvider: "Local");
         var narrowed = StrategyRules.Narrow(picked with { Ui = StrategyUi.WinUI3 });
         Assert.IsFalse(narrowed.ApiSignIn);
         Assert.IsFalse(narrowed.UiSignIn);
         Assert.IsNull(StrategyRules.Refusal(narrowed));
+        Assert.IsTrue(StrategyRules.Narrow(picked with { Ui = StrategyUi.WinUI3, AuthProvider = "Auth0" }).UiSignIn, "Auth0 keeps the sign-in of a WinUI3 app");
     }
 
     [TestMethod]

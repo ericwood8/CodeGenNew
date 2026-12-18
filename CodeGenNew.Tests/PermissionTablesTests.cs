@@ -13,7 +13,7 @@ public class PermissionTablesTests
 
     private static readonly (string, string)[] Settings =
     [
-        ("ApiAuth", "true"), ("UserTable", "Employee"), ("UserNameColumn", "Login"), ("PermissionTables", "Role,Permission,RolePermission,UserRole")
+        ("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee"), ("UserNameColumn", "Login"), ("PermissionTables", "Role,Permission,RolePermission,UserRole")
     ];
 
     private static TableModel Keyed(string name, params ColumnModel[] more) => Sample.Table(name,
@@ -70,16 +70,16 @@ public class PermissionTablesTests
             CollectionAssert.AreEqual(new[] { "Administrator" }, WriteRolePlan.For(project, table).ToArray());
         Assert.IsEmpty(WriteRolePlan.For(project, "Customer"));
         CollectionAssert.AreEqual(new[] { "Administrator", "Hr" }, WriteRolePlan.For(Project([.. Settings, ("TableWriteRoles", "UserRole:Hr")]), "UserRole").ToArray());
-        Assert.IsEmpty(WriteRolePlan.For(Project(("ApiAuth", "true")), "Role"));
+        Assert.IsEmpty(WriteRolePlan.For(Project(("ApiAuth", "true"), ("AuthProvider", "Local")), "Role"));
     }
 
     [TestMethod]
     public void A_setting_that_does_not_fit_the_database_says_why()
     {
-        Assert.AreEqual((null, null), PermissionTables.Resolve(Database(), Project(("ApiAuth", "true"))));
+        Assert.AreEqual((null, null), PermissionTables.Resolve(Database(), Project(("ApiAuth", "true"), ("AuthProvider", "Local"))));
         Assert.Contains("ApiAuth", PermissionTables.Resolve(Database(), Project(("PermissionTables", "Role,Permission,RolePermission,UserRole"))).Problem!);
-        Assert.Contains("four tables", PermissionTables.Resolve(Database(), Project(("ApiAuth", "true"), ("UserTable", "Employee"), ("UserNameColumn", "Login"), ("PermissionTables", "Role,Permission"))).Problem!);
-        Assert.Contains("not a table", PermissionTables.Resolve(Database(), Project(("ApiAuth", "true"), ("UserTable", "Employee"), ("UserNameColumn", "Login"), ("PermissionTables", "Role,Permission,RolePermission,Nope"))).Problem!);
+        Assert.Contains("four tables", PermissionTables.Resolve(Database(), Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee"), ("UserNameColumn", "Login"), ("PermissionTables", "Role,Permission"))).Problem!);
+        Assert.Contains("not a table", PermissionTables.Resolve(Database(), Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("UserTable", "Employee"), ("UserNameColumn", "Login"), ("PermissionTables", "Role,Permission,RolePermission,Nope"))).Problem!);
         Assert.Contains("UserRole needs exactly one foreign key to Role", PermissionTables.Resolve(Database(userRoleLinksRole: false), Project(Settings)).Problem!);
     }
 
@@ -88,7 +88,7 @@ public class PermissionTablesTests
     {
         var withTables = Project([.. Settings, ("Permissions", "edit_billing:Billing"), ("WriteRoles", "Manager,@edit_billing")]);
         CollectionAssert.AreEqual(new[] { "Administrator", "Manager", "Billing", "@edit_billing" }, WriteRolePlan.For(withTables, "Invoice").ToArray());
-        var withoutTables = Project(("ApiAuth", "true"), ("Permissions", "edit_billing:Billing"), ("WriteRoles", "Manager,@edit_billing"));
+        var withoutTables = Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("Permissions", "edit_billing:Billing"), ("WriteRoles", "Manager,@edit_billing"));
         CollectionAssert.AreEqual(new[] { "Administrator", "Manager", "Billing" }, WriteRolePlan.For(withoutTables, "Invoice").ToArray());
     }
 
@@ -212,7 +212,7 @@ public class PermissionTablesTests
     [TestMethod]
     public async Task The_Blazor_Uno_and_WinUI3_apps_read_at_names_from_the_roles_and_permissions_of_the_sign_in()
     {
-        var project = Project([.. Settings, ("Auth", "true")]);
+        var project = Project([.. Settings, ("Auth", "true"), ("AuthProvider", "Local")]);
         foreach (string template in new[] { "BLZ_EssentialAuth_v1.tt", "UNO_EssentialAuth_v1.tt" })
         {
             var auth = await Repo.Cache.RunAsync(Repo.Template(template), project);
@@ -222,14 +222,14 @@ public class PermissionTablesTests
         }
         var blazor = await Repo.Cache.RunAsync(Repo.Template("BLZ_EssentialAuth_v1.tt"), project);
         Expect.Contains(blazor.GeneratedText!, "new Claim(ClaimTypes.Role, \"@\" + held)");
-        Expect.DoesNotContain((await Repo.Cache.RunAsync(Repo.Template("BLZ_EssentialAuth_v1.tt"), Project([.. Settings.Where(s => s.Item1 != "PermissionTables"), ("Auth", "true")]))).GeneratedText!, "Permissions");
+        Expect.DoesNotContain((await Repo.Cache.RunAsync(Repo.Template("BLZ_EssentialAuth_v1.tt"), Project([.. Settings.Where(s => s.Item1 != "PermissionTables"), ("Auth", "true"), ("AuthProvider", "Local")]))).GeneratedText!, "Permissions");
 
         string desktop = DesktopSignInCode.Session(Database(), project, "AcmeContext", [], "Acme");
         Expect.Contains(desktop, "public sealed record SignedInUser(string Name, string? Role, int? OwnerId, string[] HeldRoles, string[] Permissions)");
         Expect.Contains(desktop, "roles.Any(r => r.StartsWith('@') ? user.Permissions.Contains(r[1..]) : r == user.Role || user.HeldRoles.Contains(r))");
         Expect.Contains(desktop, "public static async Task<(string[] Roles, string[] Permissions)> HeldAsync(AcmeContext context, string userName, int? tenantId");
         Expect.Contains(desktop, "var (heldRoles, heldPermissions) = await HeldAsync(context, name, null, cancellationToken);");
-        Expect.DoesNotContain(DesktopSignInCode.Session(Database(), Project([.. Settings.Where(s => s.Item1 != "PermissionTables"), ("Auth", "true")]), "AcmeContext", [], "Acme"), "HeldAsync");
+        Expect.DoesNotContain(DesktopSignInCode.Session(Database(), Project([.. Settings.Where(s => s.Item1 != "PermissionTables"), ("Auth", "true"), ("AuthProvider", "Local")]), "AcmeContext", [], "Acme"), "HeldAsync");
     }
 
     [TestMethod]
@@ -251,7 +251,7 @@ public class PermissionTablesTests
         Expect.Contains(jwt.GeneratedText!, "public const string PermissionClaim = \"permission\";");
         Expect.Contains(jwt.GeneratedText!, "GetServices<ITenantLoginClaims>()");
         Expect.Contains(jwt.GeneratedText!, "role.StartsWith('@') ? caller.HasClaim(AuthNames.PermissionClaim, role[1..]) : caller.IsInRole(role)");
-        var plainJwt = await Repo.Cache.RunAsync(Repo.Template("API_EssentialJwt_v1.tt"), Project(("ApiAuth", "true")));
+        var plainJwt = await Repo.Cache.RunAsync(Repo.Template("API_EssentialJwt_v1.tt"), Project(("ApiAuth", "true"), ("AuthProvider", "Local")));
         Expect.DoesNotContain(plainJwt.GeneratedText!, "PermissionClaim");
     }
 }

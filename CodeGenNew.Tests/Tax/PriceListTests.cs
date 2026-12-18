@@ -192,7 +192,7 @@ public class PriceListTests
     }
 
     private static ProjectSettings Owned(string owned, string setting = "PriceListItem") =>
-        ProjectSettings.FromValues(new Dictionary<string, string> { ["ProjectName"] = "Shop", ["PriceListTables"] = setting, ["AccessMode"] = "Ef", ["ApiAuth"] = "true", ["OwnedTables"] = owned });
+        ProjectSettings.FromValues(new Dictionary<string, string> { ["ProjectName"] = "Shop", ["PriceListTables"] = setting, ["AccessMode"] = "Ef", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["OwnedTables"] = owned });
 
     private static TableModel OwnedLists() => Sample.Table("PriceList",
     [

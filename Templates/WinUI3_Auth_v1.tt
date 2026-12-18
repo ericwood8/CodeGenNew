@@ -3,6 +3,7 @@
 <#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
 <#@ import namespace="System.Linq" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Desktop" #>
 <#
     // ==========================================================================================
     // PROJECT SETTINGS - the lines to change to use this template in your own project (namespaces, names).
@@ -26,8 +27,21 @@
     // Desktop sign-in against the user table with the API's password hash. A check in the client only: the API is where rules are enforced.
     // Full notes: Docs/TemplateNotes/WinUI3_Auth_v1.md
     // ==========================================================================================
-    var (plan, problem) = UserTable.Resolve(Database, Project);
-    if (problem != null)
+    var (plan, problem) = Project.UsesAuth0 ? (null, null) : UserTable.Resolve(Database, Project);
+    if (Project.UsesAuth0)
+    {
+#>
+@@@FILE Repositories/Auth0Desktop.cs@@@
+<#= Auth0DesktopCode.Text(repositoryNamespace, Project) #>
+@@@FILE Repositories/DesktopSignIn.cs@@@
+<#= Auth0DesktopCode.WinUi3Session(repositoryNamespace) #>
+@@@FILE <#= viewsFolder #>/LoginView.xaml@@@
+<#= Auth0DesktopCode.WinUi3LoginXaml(viewNamespace) #>
+@@@FILE <#= viewsFolder #>/LoginView.xaml.cs@@@
+<#= Auth0DesktopCode.WinUi3LoginCode(viewNamespace, repositoryNamespace) #>
+<#
+    }
+    else if (problem != null)
         Error(problem);
     else if (plan != null)
     {

@@ -40,7 +40,7 @@ public class TokenPlanTests
 
     private static ProjectSettings Project(string tokens = "Session", Dictionary<string, string>? extra = null)
     {
-        var values = new Dictionary<string, string> { ["AccessMode"] = "Ef", ["DatabaseProvider"] = "SqlServer", ["ApiAuth"] = "true", ["UserTable"] = "Employee", ["TokenTables"] = tokens };
+        var values = new Dictionary<string, string> { ["AccessMode"] = "Ef", ["DatabaseProvider"] = "SqlServer", ["ApiAuth"] = "true", ["AuthProvider"] = "Local", ["UserTable"] = "Employee", ["TokenTables"] = tokens };
         foreach (var (key, value) in extra ?? new Dictionary<string, string>())
             values[key] = value;
         return ProjectSettings.FromValues(values);
@@ -161,8 +161,8 @@ public class TokenPlanTests
     [TestMethod]
     public void A_sign_in_front_end_gets_a_page_for_each_token_table_with_a_sign_out_when_a_person_is_named()
     {
-        var project = Project(extra: new() { ["Auth"] = "true" });
-        var pages = TokenScreens.Pages(Database(Session(), Reset()), Project("Session, PasswordReset:CodeHash:ExpiresOn:IsUsed", new() { ["Auth"] = "true" }));
+        var project = Project(extra: new() { ["Auth"] = "true", ["AuthProvider"] = "Local" });
+        var pages = TokenScreens.Pages(Database(Session(), Reset()), Project("Session, PasswordReset:CodeHash:ExpiresOn:IsUsed", new() { ["Auth"] = "true", ["AuthProvider"] = "Local" }));
 
         Assert.HasCount(2, pages);
         var session = pages.Single(p => p.Name == "SessionTokens");
@@ -182,7 +182,7 @@ public class TokenPlanTests
     [TestMethod]
     public void The_desktop_pages_ask_the_api_in_uno_and_the_database_in_winui3()
     {
-        var project = Project(extra: new() { ["Auth"] = "true" });
+        var project = Project(extra: new() { ["Auth"] = "true", ["AuthProvider"] = "Local" });
         var page = TokenScreens.Pages(Database(Session()), project).Single();
         string uno = TokenDesktopCode.UnoPage("Shop.Views", "Shop.Services", page);
         string winui = TokenDesktopCode.DesktopPage("Shop.Views", "Shop.Repositories", "ShopContext", [], page);

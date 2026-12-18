@@ -23,6 +23,9 @@ public static class ArgumentParser
         StrategyAccess? access = null;
         StrategyStyle? apiStyle = null;
         StrategyLanguage? apiLanguage = null;
+        bool? apiSignIn = null, uiSignIn = null;
+        string? authProvider = null, auth0Domain = null, auth0ClientId = null, auth0Audience = null;
+        int? auth0Port = null;
         bool essentials = false, replace = false, dryRun = false, list = false, deleteStale = false, build = false, test = false, diff = false, force = false, writeBeside = false;
 
         for (int i = 0; i < args.Length; i++)
@@ -69,6 +72,19 @@ public static class ArgumentParser
                 case "--api-language":
                     string languageText = Value();
                     apiLanguage = StrategyRules.TryParseLanguage(languageText, out var parsedLanguage) ? parsedLanguage : throw new ArgumentParseException($"Unknown --api-language '{languageText}'. Valid values: CSharp, Rust, Python.");
+                    break;
+                case "--api-sign-in": apiSignIn = true; break;
+                case "--ui-sign-in": uiSignIn = true; break;
+                case "--auth-provider":
+                    string authProviderText = Value();
+                    authProvider = SignInOverrides.ProviderFrom(authProviderText) ?? throw new ArgumentParseException($"Unknown --auth-provider '{authProviderText}'. Valid values: auth0, local.");
+                    break;
+                case "--auth0-domain": auth0Domain = Value(); break;
+                case "--auth0-client-id": auth0ClientId = Value(); break;
+                case "--auth0-audience": auth0Audience = Value(); break;
+                case "--auth0-port":
+                    string portText = Value();
+                    auth0Port = int.TryParse(portText, out int parsedPort) ? parsedPort : throw new ArgumentParseException($"--auth0-port '{portText}' is not a number.");
                     break;
                 case "--groups": groups.AddRange(Value().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)); break;
                 case "--only": only.AddRange(Value().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)); break;
@@ -151,7 +167,8 @@ public static class ArgumentParser
             Ui = ui,
             Access = access,
             ApiStyle = apiStyle,
-            ApiLanguage = apiLanguage
+            ApiLanguage = apiLanguage,
+            SignIn = new SignInOverrides(apiSignIn, uiSignIn, authProvider, auth0Domain, auth0ClientId, auth0Audience, auth0Port)
         };
         foreach (var (key, value) in overrides)
             options.ProjectOverrides[key] = value;
@@ -186,6 +203,9 @@ public static class ArgumentParser
                        [--dry-run] [--diff] [--delete-stale] [--force | --write-beside] [--build] [--test]
               Instead of --stack, the technologies can be chosen: --ui winui3|react|angular|blazor|uno, and unless the UI is winui3 also
                        --access-mode routines|ef|ownsql  --api-style rest|odata  --api-language csharp|rust|python
+              Sign-in (ApiAuth and Auth): --api-sign-in (the API needs a token), --ui-sign-in (the UI has a sign-in screen; it needs --api-sign-in), --auth-provider auth0|local (default auth0),
+                       --auth0-domain <tenant domain> --auth0-audience <API identifier> --auth0-client-id <application client id> [--auth0-port <WinUI3 and Uno callback port>].
+                       They are part of the choices, or, with --project, laid over that project for this run (nothing is written to its file). Auth0 needs the domain and audience, and the client id for a sign-in screen.
               A combination the rules refuse (Rust with OData, routines on SQLite ...) stops before any file is written. The choices are saved as the project file named by
               --project (default: the database name) unless one of that name exists; an existing project keeps its settings and the choices win for this run.
               A file you edited since the last run, or one no earlier run recorded, is kept and reported (Edited / Unknown).

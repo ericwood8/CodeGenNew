@@ -10,6 +10,8 @@ See **[Docs/specs.md](Docs/specs.md)** for what the product promises and decides
 
 **[Docs/QuickStart.md](Docs/QuickStart.md)** covers installing, building and running the command-line tool and the desktop app: every option, generating a whole project, essentials, project settings and the screen settings. **[Docs/Details.md](Docs/Details.md)** covers the per-stack notes (Blazor, Uno, Python, Rust), the dashboard, access mode, SQLite, names, passwords, security and the drop-downs for listed values. **[Docs/OwnProject.md](Docs/OwnProject.md)** shows how to use the templates in your own project: the block of project settings at the top of each template, what each setting changes, and what the templates assume about your plumbing.
 
+**[Docs/Auth0.md](Docs/Auth0.md)** covers `AuthProvider=Auth0`, the default sign-in: the settings, what to set up in Auth0 and which stacks are written.
+
 ## Status
 <img width="126" height="20" alt="image" src="https://github.com/user-attachments/assets/3ea8d6d1-74b0-4b49-9821-5daf70302241" />
 Project is actively being worked on. Issues and Pull Requests are welcomed.  We welcome contributions.

@@ -169,7 +169,7 @@ public class ApiTestsTemplateTests
         Expect.Contains(tests, "targetId = int.MaxValue");
         Expect.DoesNotContain(tests, "Without_a_token");
 
-        var signedIn = await Repo.Cache.RunAsync(Repo.Template("API_JunctionTest_v1.tt"), CustomerTag(), Project(("ApiAuth", "true"), ("WriteRoles", "Administrator,Manager")));
+        var signedIn = await Repo.Cache.RunAsync(Repo.Template("API_JunctionTest_v1.tt"), CustomerTag(), Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("WriteRoles", "Administrator,Manager")));
         Assert.IsTrue(signedIn.Success, string.Join(" | ", signedIn.Errors));
         Expect.Contains(signedIn.GeneratedText!, "Without_a_token_the_junction_answers_401");
         Expect.Contains(signedIn.GeneratedText!, "A_role_the_write_rule_does_not_list_cannot_link");

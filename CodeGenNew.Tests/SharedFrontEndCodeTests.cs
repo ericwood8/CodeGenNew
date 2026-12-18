@@ -108,14 +108,14 @@ public class SharedFrontEndCodeTests
         await WithTablesAsync(async table =>
         {
             var customer = await table("Customer");
-            var form = FormModel.For(customer, Project(("ApiAuth", "true"), ("GuardedColumns", "Customer.CreditLimit; by Employee.IsManager")));
+            var form = FormModel.For(customer, Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("GuardedColumns", "Customer.CreditLimit; by Employee.IsManager")));
             string properties = DesktopFormCode.GuardProperties(form);
             StringAssert.Contains(properties, "private bool _creditLimitAllowed;");
             StringAssert.Contains(properties, "public Visibility CreditLimitNoteVisibility => CreditLimitAllowed ? Visibility.Collapsed : Visibility.Visible;");
             string load = DesktopFormCode.GuardLoadLines(form, "Customer");
             StringAssert.Contains(load, "var guards = await _api.Customer.GetGuardsAsync();");
             StringAssert.Contains(load, "CreditLimitAllowed = guards.GetValueOrDefault(\"creditLimit\");");
-            string xaml = DesktopFormXaml.Field(form, Project(("ApiAuth", "true"), ("GuardedColumns", "Customer.CreditLimit; by Employee.IsManager")), customer, customer.Columns.First(c => c.Name == "CreditLimit"), textKey: false, withGuards: true);
+            string xaml = DesktopFormXaml.Field(form, Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("GuardedColumns", "Customer.CreditLimit; by Employee.IsManager")), customer, customer.Columns.First(c => c.Name == "CreditLimit"), textKey: false, withGuards: true);
             StringAssert.Contains(xaml, "<ContentControl HorizontalContentAlignment=\"Stretch\" IsEnabled=\"{x:Bind ViewModel.CreditLimitAllowed, Mode=OneWay}\">");
 
             var plain = FormModel.For(customer, Project());
@@ -199,7 +199,7 @@ public class SharedFrontEndCodeTests
             StringAssert.Contains(uno, "public class CustomerClient(HttpClient http)");
             StringAssert.Contains(uno, "public record CustomerLookup(int Id, string Name, bool? IsActive = null);");
             Assert.IsFalse(uno.Contains("GetGuardsAsync"));
-            StringAssert.Contains(ApiClientCode.Client(customer, Project(("ApiAuth", "true"), ("GuardedColumns", "Customer.CreditLimit; by Employee.IsManager")), "M", "S"), "GetGuardsAsync");
+            StringAssert.Contains(ApiClientCode.Client(customer, Project(("ApiAuth", "true"), ("AuthProvider", "Local"), ("GuardedColumns", "Customer.CreditLimit; by Employee.IsManager")), "M", "S"), "GetGuardsAsync");
 
             string model = ApiClientCode.Model(customer, project, "Shop.App.Models", tinyIntAsShort: false);
             StringAssert.Contains(model, "namespace Shop.App.Models;");
@@ -220,7 +220,7 @@ public class SharedFrontEndCodeTests
             CollectionAssert.AreEqual(new[] { "Region", "Customer" }, plain.Select(e => e.Label).ToArray());
             Assert.IsTrue(plain.All(e => e.Kind == ScreenMenuKind.Screen && e.Roles.Count == 0));
 
-            var project = Project(("Dashboard", "true"), ("Auth", "true"), ("ApiAuth", "true"), ("TableReadRoles", "Customer:Administrator"));
+            var project = Project(("Dashboard", "true"), ("Auth", "true"), ("AuthProvider", "Local"), ("ApiAuth", "true"), ("AuthProvider", "Local"), ("TableReadRoles", "Customer:Administrator"));
             var full = ScreenMenu.For(project, [region, customer], [customer]);
             CollectionAssert.AreEqual(new[] { "Dashboard", "Region", "Customer", "Customer (OData)" }, full.Select(e => e.Label).ToArray());
             CollectionAssert.AreEqual(new[] { ScreenMenuKind.Dashboard, ScreenMenuKind.Screen, ScreenMenuKind.Screen, ScreenMenuKind.OData }, full.Select(e => e.Kind).ToArray());

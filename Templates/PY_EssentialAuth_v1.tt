@@ -8,11 +8,134 @@
     // ==========================================================================================
     string projectName = Project.ProjectName ?? "MyApp";
     string Str(string text) => PythonNames.Str(text);
+    bool auth0 = Project.UsesAuth0;   // AuthProvider=Auth0: Auth0 makes the token, this API only checks it
     bool table = Project.UserTable is not null;
     bool hosts = PythonTenantWriter.Applies(Project) && Project.TenantHostColumn is not null;   // TenantHostColumn: a token works only on its own tenant's host name
     bool tenants = PythonTenantWriter.Applies(Project);   // TenantTable: the tenant is a claim of the token (app/routes/tenancy.py, PY_Tenants)
     bool permissions = PermissionTables.IsConfigured(Project);   // PermissionTables: the roles and permissions of the person travel in the token
 #>
+<# if (auth0) { #>
+@@@FILE app/auth.py@@@
+"""Sign-in with Auth0: the bearer check every route needs (Auth0 makes the token), the owner scope and the role rules. There is no login route."""
+import os
+from dataclasses import dataclass
+from functools import cache
+
+import jwt
+from fastapi import APIRouter, Depends, Request
+from jwt import PyJWKClient
+
+from app.support import ApiError
+
+ROLE_CLAIM = <#= Str(Project.AuthRoleClaim) #>
+OWNER_CLAIM = <#= Str(Project.AuthOwnerClaim) #>
+NAME_CLAIM = "name"
+ADMIN_ROLE = <#= Str(Project.AuthAdminRole) #>
+
+# public values written from the project; the environment variables Auth0__Domain and Auth0__Audience override them
+AUTH0_DOMAIN = (os.environ.get("Auth0__Domain") or <#= Str(Project.Auth0Domain) #>).strip()
+AUTH0_AUDIENCE = (os.environ.get("Auth0__Audience") or <#= Str(Project.Auth0Audience) #>).strip()
+ISSUER = f"https://{AUTH0_DOMAIN}/"
+
+MINIMUM_TEST_KEY_LENGTH = 32
+CLOCK_SKEW_SECONDS = 60
+
+PROBLEM_NOT_YOURS = "/problems/not-your-row"
+PROBLEM_ROLE_NOT_ALLOWED = "<#= ProblemTypes.RoleNotAllowed #>"
+
+
+@dataclass(frozen=True)
+class CurrentUser:
+    """The signed-in caller, as the Auth0 access token says."""
+
+    name: str
+    role: str | None
+    owner_id: int | None
+    roles: tuple[str, ...] = ()   # every role of the token; role is the first
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role == ADMIN_ROLE or ADMIN_ROLE in self.roles
+
+
+def not_yours() -> ApiError:
+    return ApiError(<#= HttpStatus.Forbidden #>, "Not your row", problem_type=PROBLEM_NOT_YOURS, detail="That row belongs to someone you may not act for.")
+
+
+def _in_production() -> bool:
+    # an unset environment counts as production, as it does for the ASP.NET API
+    return (os.environ.get("APP_ENV") or os.environ.get("ASPNETCORE_ENVIRONMENT") or "Production").strip().lower() == "production"
+
+
+def _test_key() -> str:
+    """A key only for tests: tokens signed with it (HS256) are accepted instead of the tenant's. Never in production."""
+    return os.environ.get("Auth0__TestSigningKey") or ""
+
+
+def check_configuration() -> None:
+    """Stops the start-up when the Auth0 domain or audience is missing, or a test key is set where it must not be."""
+    if not AUTH0_DOMAIN or not AUTH0_AUDIENCE:
+        raise RuntimeError("Auth0__Domain and Auth0__Audience are needed. Set them in the project (Auth0Domain, Auth0Audience) and regenerate, or in the environment.")
+    key = _test_key()
+    if not key:
+        return
+    if _in_production():
+        raise RuntimeError("Auth0__TestSigningKey is for tests and is not accepted in production. Remove the environment variable (or set APP_ENV=Development).")
+    if len(key) < MINIMUM_TEST_KEY_LENGTH:
+        raise RuntimeError(f"Auth0__TestSigningKey must be at least {MINIMUM_TEST_KEY_LENGTH} characters.")
+
+
+@cache
+def _keys() -> PyJWKClient:
+    # the tenant's published signing keys, kept by the client between calls
+    return PyJWKClient(f"{ISSUER}.well-known/jwks.json", cache_keys=True)
+
+
+def read_token(token: str) -> dict | None:
+    """The claims of an Auth0 access token that is signed by the tenant (or by the test key outside production), made for this API and not expired; None for anything else."""
+    try:
+        test_key = _test_key()
+        if test_key and not _in_production():
+            return jwt.decode(token, test_key, algorithms=["HS256"], audience=AUTH0_AUDIENCE, issuer=ISSUER, leeway=CLOCK_SKEW_SECONDS)
+        signing = _keys().get_signing_key_from_jwt(token)
+        return jwt.decode(token, signing.key, algorithms=["RS256"], audience=AUTH0_AUDIENCE, issuer=ISSUER, leeway=CLOCK_SKEW_SECONDS)
+    except jwt.PyJWTError:
+        return None
+
+
+def require_user(request: Request) -> CurrentUser:
+    """The signed-in caller; a missing, bad or expired token is a 401. main.py puts this on every router."""
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    claims = read_token(token.strip()) if scheme.lower() == "bearer" and token.strip() else None
+    if claims is None:
+        raise ApiError(<#= HttpStatus.Unauthorized #>, "Sign in first.", headers={"WWW-Authenticate": "Bearer"})
+    try:
+        owner = int(claims[OWNER_CLAIM]) if OWNER_CLAIM in claims else None
+    except (TypeError, ValueError):
+        owner = None
+    held = claims.get(ROLE_CLAIM)
+    roles = tuple(r for r in held if isinstance(r, str)) if isinstance(held, list) else ((held,) if isinstance(held, str) else ())
+    return CurrentUser(str(claims.get(NAME_CLAIM) or claims.get("sub") or ""), roles[0] if roles else None, owner, roles)
+
+
+def visible_owners(user: CurrentUser) -> list[int] | None:
+    """The owner ids whose rows the caller may read and change in an owned table; None means every owner (the administrator). A caller with no owner id sees nothing."""
+    if user.is_admin:
+        return None
+    return [] if user.owner_id is None else [user.owner_id]
+
+
+def require_roles(roles: tuple[str, ...], write: bool):
+    """A route dependency: only these roles (the administrator role is among them) may call the route; ReadRoles and WriteRoles of the project."""
+    def check(user: CurrentUser = Depends(require_user)) -> None:
+        if user.role not in roles and not any(r in roles for r in user.roles):
+            detail = "Your role may read this table but not change it." if write else "Your role may not read this table."
+            raise ApiError(<#= HttpStatus.Forbidden #>, "Not allowed", problem_type=PROBLEM_ROLE_NOT_ALLOWED, detail=detail)
+    return check
+
+
+auth_router = APIRouter()   # Auth0 does the sign-in: no route of its own, the name stays so main.py reads the same in both modes
+<# } else { #>
 @@@FILE app/auth.py@@@
 """Sign-in: POST /api/auth/login, the bearer check every other route needs, password hashing and the owner scope."""
 import base64
@@ -374,4 +497,5 @@ def login(body: LoginRequest, request: Request, session: Session = Depends(get_s
 <# } else { #>
     _throttle.succeeded(key)
     return session_response(user)
+<# } #>
 <# } #>

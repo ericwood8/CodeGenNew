@@ -17,6 +17,7 @@
         string connectionVariable = prefix + "_TEST_CONNECTION";
         string crate = Project.RustCrateName;
         bool auth = Project.ApiAuth;
+        bool auth0 = Project.UsesAuth0;   // the application checks Auth0 tokens: the tests make theirs with a test key it accepts outside production
         bool userTable = auth && Project.UserTable is not null;
         bool tenants = TenantPlan.HasApiTenancy(Project);
         string Str(string text) => "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
@@ -75,8 +76,8 @@ use tower::ServiceExt;
         {
 #>
 const ADMIN_USER: &str = "test-admin";
-const ISSUER: &str = "<#= projectName #>.Api";
-const AUDIENCE: &str = "<#= projectName #>";
+const ISSUER: &str = "<#= AuthProviderPlan.TokenIssuer(Project) #>";
+const AUDIENCE: &str = "<#= AuthProviderPlan.TokenAudience(Project) #>";
 const ROLE_CLAIM: &str = <#= Str(Project.AuthRoleClaim) #>;
 const OWNER_CLAIM: &str = <#= Str(Project.AuthOwnerClaim) #>;
 <#
@@ -172,6 +173,15 @@ impl Client {
 #>
         // the people who sign in are rows of the database, so the tests work with a token of an administrator of the first tenant, made with the key of the run
         let client = client.in_first_tenant().await;
+<#
+        }
+        else if (auth && auth0)
+        {
+#>
+        // Auth0: nobody signs in through the API, so the client carries a token made with the test key of the run
+        let now = chrono::Utc::now().timestamp();
+        let claims = serde_json::json!({ "sub": ADMIN_USER, "name": ADMIN_USER, "iss": ISSUER, "aud": AUDIENCE, "iat": now, "nbf": now, "exp": now + 1800, ROLE_CLAIM: <#= Str(Project.AuthAdminRole) #> });
+        client.token = Some(jsonwebtoken::encode(&jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256), &claims, &jsonwebtoken::EncodingKey::from_secret(settings().0.as_bytes())).expect("a test token"));
 <#
         }
         else if (auth)
@@ -405,9 +415,23 @@ fn settings() -> &'static (String, String) {
         let password = uuid::Uuid::new_v4().simple().to_string();
         // SAFETY: this runs once, before the program under test has read the environment, and nothing else here writes it
         unsafe {
+<#
+        if (auth0)
+        {
+#>
+            std::env::set_var("Auth0__TestSigningKey", &key);
+            std::env::set_var("APP_ENV", "Development");
+<#
+        }
+        else
+        {
+#>
             std::env::set_var("Jwt__Key", &key);
             std::env::set_var("Bootstrap__AdminUserName", ADMIN_USER);
             std::env::set_var("Bootstrap__AdminPassword", &password);
+<#
+        }
+#>
         }
         (key, password)
     })

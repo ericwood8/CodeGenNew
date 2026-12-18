@@ -46,7 +46,7 @@ public class PythonAuthTests
             var map = new Dictionary<string, string>
             {
                 ["ProjectName"] = "Shop", ["DatabaseProvider"] = "Sqlite", ["DatabaseName"] = "shop.db", ["EnumTables"] = "none", ["Stacks"] = "Python,Blazor", ["Screens"] = "Employee",
-                ["ApiPort"] = "6001", ["ApiAuth"] = "true"
+                ["ApiPort"] = "6001", ["ApiAuth"] = "true", ["AuthProvider"] = "Local"
             };
             foreach (var (key, value) in settings)
                 map[key] = value;
