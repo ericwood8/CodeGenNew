@@ -96,6 +96,9 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
     public bool IsSavedProject => !IsNewProject;
     public bool ApiChoicesEnabled => IsNewProject && SelectedUi is { } ui && ui.Value != (int)StrategyUi.WinUI3;
 
+    /// <summary> The sign-in boxes follow the API choices: WinUI3 has no API to sign in to. </summary>
+    public bool SignInChoicesEnabled => ApiChoicesEnabled;
+
     [ObservableProperty]
     private string _selectedProject = "";
 
@@ -113,6 +116,14 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
 
     [ObservableProperty]
     private ChoiceRow? _selectedLanguage;
+
+    /// <summary> <c>ApiAuth</c>: the API gives a token at its sign-in route and every other endpoint needs one. </summary>
+    [ObservableProperty]
+    private bool _apiSignIn;
+
+    /// <summary> <c>Auth</c>: the UI gets a sign-in screen. It sends the name and password to the API's sign-in, so ticking it ticks <see cref="ApiSignIn"/> too. </summary>
+    [ObservableProperty]
+    private bool _uiSignIn;
 
     [ObservableProperty]
     private string _accessHint = "";
@@ -233,7 +244,7 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
         OnPropertyChanged(nameof(HasDiff));
     }
 
-    private StrategyChoice CurrentChoice() => new(_database, Pick<StrategyUi>(SelectedUi), Pick<StrategyAccess>(SelectedAccess), Pick<StrategyStyle>(SelectedStyle), Pick<StrategyLanguage>(SelectedLanguage));
+    private StrategyChoice CurrentChoice() => new(_database, Pick<StrategyUi>(SelectedUi), Pick<StrategyAccess>(SelectedAccess), Pick<StrategyStyle>(SelectedStyle), Pick<StrategyLanguage>(SelectedLanguage), ApiSignIn, UiSignIn);
 
     private static T? Pick<T>(ChoiceRow? row) where T : struct, Enum => row is null ? null : (T)(object)row.Value;
 
@@ -294,6 +305,8 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
             SelectedAccess = AccessChoices.FirstOrDefault(r => r.Value == (int?)choice.Access);
             SelectedStyle = StyleChoices.FirstOrDefault(r => r.Value == (int?)choice.Style);
             SelectedLanguage = LanguageChoices.FirstOrDefault(r => r.Value == (int?)choice.Language);
+            ApiSignIn = choice.ApiSignIn;
+            UiSignIn = choice.UiSignIn;
 
             var open = choice with { Access = null, Style = null, Language = null };
             AccessHint = api ? Hint("How the API reaches the database.", StrategyRules.AccessOptions(open).Select(o => (o.Label, o.WhyNot)))
@@ -308,6 +321,7 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
             _refreshing = false;
         }
         OnPropertyChanged(nameof(ApiChoicesEnabled));
+        OnPropertyChanged(nameof(SignInChoicesEnabled));
         RefreshState();
     }
 
@@ -321,6 +335,20 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
     partial void OnSelectedAccessChanged(ChoiceRow? value) => RefreshChoices();
     partial void OnSelectedStyleChanged(ChoiceRow? value) => RefreshChoices();
     partial void OnSelectedLanguageChanged(ChoiceRow? value) => RefreshChoices();
+
+    partial void OnUiSignInChanged(bool value)
+    {
+        if (value)
+            ApiSignIn = true;
+        RefreshState();
+    }
+
+    partial void OnApiSignInChanged(bool value)
+    {
+        if (!value)
+            UiSignIn = false;
+        RefreshState();
+    }
     partial void OnOutputDirectoryChanged(string value)
     {
         RefreshState();
@@ -337,6 +365,7 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
         OnPropertyChanged(nameof(IsNewProject));
         OnPropertyChanged(nameof(IsSavedProject));
         OnPropertyChanged(nameof(ApiChoicesEnabled));
+        OnPropertyChanged(nameof(SignInChoicesEnabled));
         ApplyDefaultOutputDirectory();
         RefreshState();
         if (value.Length == 0 || value == NewProjectEntry)

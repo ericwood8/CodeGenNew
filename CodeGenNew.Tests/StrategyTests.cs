@@ -62,6 +62,40 @@ public class StrategyTests
     }
 
     [TestMethod]
+    public void Sign_in_choices_write_ApiAuth_and_Auth_and_the_screen_needs_the_api_sign_in()
+    {
+        var react = new StrategyChoice(SqlDialect.SqlServer, StrategyUi.React, StrategyAccess.Ef, StrategyStyle.Rest, StrategyLanguage.CSharp);
+        Assert.IsFalse(StrategyRules.ToSettings(react, "Acme", "acme").Values.ContainsKey("ApiAuth"));
+        Assert.IsFalse(StrategyRules.ToSettings(react, "Acme", "acme").Values.ContainsKey("Auth"));
+
+        var apiOnly = StrategyRules.ToSettings(react with { ApiSignIn = true }, "Acme", "acme");
+        Assert.AreEqual("true", apiOnly.Values["ApiAuth"]);
+        Assert.IsFalse(apiOnly.Values.ContainsKey("Auth"));
+
+        var both = StrategyRules.ToSettings(react with { ApiSignIn = true, UiSignIn = true }, "Acme", "acme");
+        Assert.AreEqual("true", both.Values["ApiAuth"]);
+        Assert.AreEqual("true", both.Values["Auth"]);
+
+        var screenOnly = react with { UiSignIn = true };
+        Assert.AreEqual(StrategyRules.SignInScreenNeedsApiSignIn, StrategyRules.Refusal(screenOnly));
+        Assert.AreEqual(StrategyRules.SignInScreenNeedsApiSignIn, Assert.ThrowsExactly<InvalidOperationException>(() => StrategyRules.ToSettings(screenOnly, "Acme", "acme")).Message);
+    }
+
+    [TestMethod]
+    public void WinUI3_has_no_api_to_sign_in_to_and_narrowing_to_it_clears_both_sign_in_choices()
+    {
+        var winui3 = new StrategyChoice(SqlDialect.SqlServer, StrategyUi.WinUI3);
+        Assert.AreEqual(StrategyRules.WinUi3SignInNeedsUserTable, StrategyRules.Refusal(winui3 with { ApiSignIn = true }));
+        Assert.AreEqual(StrategyRules.WinUi3SignInNeedsUserTable, StrategyRules.Refusal(winui3 with { ApiSignIn = true, UiSignIn = true }));
+
+        var picked = new StrategyChoice(SqlDialect.SqlServer, StrategyUi.React, StrategyAccess.Ef, StrategyStyle.Rest, StrategyLanguage.CSharp, ApiSignIn: true, UiSignIn: true);
+        var narrowed = StrategyRules.Narrow(picked with { Ui = StrategyUi.WinUI3 });
+        Assert.IsFalse(narrowed.ApiSignIn);
+        Assert.IsFalse(narrowed.UiSignIn);
+        Assert.IsNull(StrategyRules.Refusal(narrowed));
+    }
+
+    [TestMethod]
     public void WinUI3_takes_no_api_choice_and_is_complete_with_the_ui_alone()
     {
         foreach (var database in Databases)

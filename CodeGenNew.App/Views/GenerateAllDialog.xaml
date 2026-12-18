@@ -42,6 +42,13 @@
                                       IsEnabled="{x:Bind ViewModel.ApiChoicesEnabled, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ViewModel.StyleHint, Mode=OneWay}" />
                             <ComboBox Header="API language" AccessKey="L" ItemsSource="{x:Bind ViewModel.LanguageChoices}" SelectedItem="{x:Bind ViewModel.SelectedLanguage, Mode=TwoWay}" MinWidth="320"
                                       IsEnabled="{x:Bind ViewModel.ApiChoicesEnabled, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ViewModel.LanguageHint, Mode=OneWay}" />
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Sign-in" FontSize="12" Opacity="0.8" />
+                                <CheckBox Content="API requires sign-in (ApiAuth)" AccessKey="A" IsEnabled="{x:Bind ViewModel.SignInChoicesEnabled, Mode=OneWay}" IsChecked="{x:Bind ViewModel.ApiSignIn, Mode=TwoWay}"
+                                          ToolTipService.ToolTip="The API has a sign-in route that answers a token, and every other endpoint needs that token. The first administrator is set in the API's Bootstrap settings." />
+                                <CheckBox Content="Sign-in screen in the UI (Auth)" AccessKey="S" IsEnabled="{x:Bind ViewModel.SignInChoicesEnabled, Mode=OneWay}" IsChecked="{x:Bind ViewModel.UiSignIn, Mode=TwoWay}"
+                                          ToolTipService.ToolTip="Adds the sign-in screen to the UI: the page that asks for a name and password, the token it keeps, the guard on every screen and Sign out. It sends the password to the API's sign-in, so ticking it ticks API requires sign-in too. WinUI3 has no API: set its sign-in in the project settings." />
+                            </StackPanel>
                             <TextBox Header="Project name" AccessKey="N" Text="{x:Bind ViewModel.NewProjectName, Mode=TwoWay}" Visibility="{x:Bind ViewModel.NeedsProjectName, Mode=OneWay}"
                                      ToolTipService.ToolTip="A project of the database's name exists with other settings; the project is saved under this name." />
                         </StackPanel>

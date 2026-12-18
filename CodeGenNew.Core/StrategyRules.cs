@@ -11,8 +11,10 @@ public enum StrategyStyle { Rest, OData }
 
 public enum StrategyLanguage { CSharp, Rust, Python }
 
-/// <summary> The five decisions that decide a project: the database it reads, and the UI, API access mode, API style and API language the person picks. A field that is not picked yet is null. </summary>
-public sealed record StrategyChoice(SqlDialect Database, StrategyUi? Ui = null, StrategyAccess? Access = null, StrategyStyle? Style = null, StrategyLanguage? Language = null);
+/// <summary> The decisions that decide a project: the database it reads, and the UI, API access mode, API style and API language the person picks. A field that is not picked yet is null.
+/// <see cref="ApiSignIn"/> is <c>ApiAuth</c> (the API needs a token) and <see cref="UiSignIn"/> is <c>Auth</c> (the UI has a sign-in screen). </summary>
+public sealed record StrategyChoice(SqlDialect Database, StrategyUi? Ui = null, StrategyAccess? Access = null, StrategyStyle? Style = null, StrategyLanguage? Language = null,
+    bool ApiSignIn = false, bool UiSignIn = false);
 
 /// <summary> One value of a drop-down: <see cref="WhyNot"/> is the reason an earlier pick rules it out, or null when it is offered. </summary>
 public sealed record StrategyOption<T>(T Value, string Label, string? WhyNot) where T : struct
@@ -30,6 +32,8 @@ public static class StrategyRules
     public const string CSharpUsesRoutinesOrEf = "The C# API reaches the database through stored routines or EF, not by its own SQL.";
     public const string ODataIsCSharpOnly = "OData is served by the C# API only; Rust and Python write no OData.";
     public const string RustCannotReadSqlServer = "Rust (sqlx) cannot read SQL Server.";
+    public const string WinUi3SignInNeedsUserTable = "WinUI3 has no API to sign in to: its sign-in checks a user table, which the project settings name (ApiAuth and UserTable).";
+    public const string SignInScreenNeedsApiSignIn = "The sign-in screen (Auth) sends the name and password to the API's sign-in (ApiAuth), so it needs API sign-in.";
 
     public static readonly IReadOnlyList<StrategyUi> Uis = Enum.GetValues<StrategyUi>();
 
@@ -38,6 +42,10 @@ public static class StrategyRules
     {
         if (choice.Ui == StrategyUi.WinUI3 && (choice.Access is not null || choice.Style is not null || choice.Language is not null))
             return WinUi3NeedsNoApi;
+        if (choice.Ui == StrategyUi.WinUI3 && (choice.ApiSignIn || choice.UiSignIn))
+            return WinUi3SignInNeedsUserTable;
+        if (choice.UiSignIn && !choice.ApiSignIn)
+            return SignInScreenNeedsApiSignIn;
         if (choice.Access == StrategyAccess.Routines && choice.Database == SqlDialect.Sqlite)
             return SqliteHasNoRoutines;
         if (choice.Access is StrategyAccess.Routines or StrategyAccess.Ef && choice.Language is StrategyLanguage.Rust or StrategyLanguage.Python)
@@ -70,7 +78,7 @@ public static class StrategyRules
     public static StrategyChoice Narrow(StrategyChoice choice)
     {
         if (choice.Ui == StrategyUi.WinUI3)
-            return choice with { Access = null, Style = null, Language = null };
+            return choice with { Access = null, Style = null, Language = null, ApiSignIn = false, UiSignIn = false };
         if (choice.Access is { } access && Refusal(choice with { Access = access, Style = null, Language = null }) is not null)
             choice = choice with { Access = null, Style = null, Language = null };
         if (choice.Style is { } style && Refusal(choice with { Style = style, Language = null }) is not null)
@@ -133,6 +141,10 @@ public static class StrategyRules
             values.Add(new("AccessMode", choice.Access.ToString()!));
         if (choice.Style == StrategyStyle.OData)
             values.Add(new("OData", "true"));
+        if (choice.ApiSignIn)
+            values.Add(new("ApiAuth", "true"));
+        if (choice.UiSignIn)
+            values.Add(new("Auth", "true"));
         return ProjectSettings.FromValues(values);
     }
 
