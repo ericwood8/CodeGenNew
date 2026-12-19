@@ -170,7 +170,17 @@ public static class ColumnRules
             return TextShape.Url;
         if (Names(column, "Zip", "PostalCode", "PostCode"))
             return TextShape.Postal;
-        return Names(column, "Ssn", "SocialSecurity") ? TextShape.Ssn : TextShape.None;
+        return NamesSocialSecurity(column.Name) ? TextShape.Ssn : TextShape.None;
+    }
+
+    /// <summary> Whether a name says social security number: SocialSecurity anywhere, or Ssn as a word of its own (EmployeeSsn, EMP_SSN, SSN), not as letters inside a word (the SSN of JobAddreSSName, ClaSSName, PaSSNumber). </summary>
+    public static bool NamesSocialSecurity(string name)
+    {
+        if (name.ContainsIgnoreCase("SocialSecurity"))
+            return true;
+        if (!name.Any(char.IsLower))   // all capitals has no hump to split at: the word is the start, the end or between underscores
+            return name.Split('_', StringSplitOptions.RemoveEmptyEntries).Any(part => part.Equals("SSN", StringComparison.Ordinal)) || name.StartsWith("SSN", StringComparison.Ordinal) || name.EndsWith("SSN", StringComparison.Ordinal);
+        return System.Text.RegularExpressions.Regex.Matches(name, "[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+").Any(word => word.Value.EqualsIgnoreCase("Ssn"));
     }
 
     private static bool Names(ColumnModel column, params string[] words) => words.Any(word => column.Name.ContainsIgnoreCase(word));

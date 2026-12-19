@@ -31,6 +31,16 @@ public class ShapesAndFutureDatesTests
     }
 
     [TestMethod]
+    public void Ssn_is_a_word_of_the_name_and_not_letters_inside_a_word()
+    {
+        foreach (string name in new[] { "Ssn", "EmployeeSsn", "SsnLast4", "TaxSsnNumber", "EMP_SSN", "SSN", "EMPSSN", "SSN_LAST4", "SocialSecurityNumber", "SOCIALSECURITYNO" })
+            Assert.IsTrue(ColumnRules.NamesSocialSecurity(name), name);
+        // the letters s, s, n meet across two words: AddresS + Name, ClasS + Name, PasS + Number
+        foreach (string name in new[] { "JobAddressName", "ShipToAddressName", "ClassName", "PassNumber", "ASSNAME", "ADDRESSNAME", "Assnot", "LossNote" })
+            Assert.IsFalse(ColumnRules.NamesSocialSecurity(name), name);
+    }
+
+    [TestMethod]
     public void The_names_say_the_shape_and_the_project_can_opt_a_column_out()
     {
         var person = Person();
