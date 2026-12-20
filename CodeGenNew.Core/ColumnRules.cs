@@ -148,7 +148,7 @@ public static class ColumnRules
     /// <summary> The HTML attributes a phone number box adds to its type (<c>pattern="..." title="..."</c>, without a leading space), or empty for any other column. </summary>
     public static string InputPattern(this ColumnModel column, ProjectSettings project, string table) =>
         column.RuleOf(project, table)?.Shape is { } shape && PatternOf(shape) is { } pattern
-            ? $"pattern=\"{pattern}\" title=\"{(shape == TextShape.Phone ? "A phone number: digits, spaces and + ( ) - ." : shape == TextShape.Postal ? "A postal code: 3 to 10 letters, digits, spaces or hyphens" : "A social security number: 123-45-6789 or 123456789")}\""
+            ? $"pattern=\"{pattern}\" title=\"{(shape == TextShape.Phone ? "A phone number: digits, spaces and + ( ) - ." : shape == TextShape.Postal ? "A postal code: 3 to 10 letters, digits, spaces or hyphens" : "A SSN: 123-45-6789 or 123456789")}\""
             : "";
 
     /// <summary> The shape a text column's value must have: an email address, phone number, web address, postal code or social security number. The project's <c>EmailColumns</c> and <c>UrlColumns</c> say so
