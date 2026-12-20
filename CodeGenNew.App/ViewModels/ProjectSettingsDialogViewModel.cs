@@ -68,11 +68,15 @@ public partial class ProjectSettingRowViewModel : ObservableObject
     [ObservableProperty]
     private string _value = "";
 
-    /// <summary> The check box of a true or false setting: checked writes "true", unchecked writes "false". </summary>
+    /// <summary> The check box of a true or false setting: checked writes "true", unchecked writes "false". A setting that is on by default reads checked when blank, and checking it writes blank. </summary>
     public bool IsChecked
     {
-        get => Value.Trim().ToLowerInvariant() is "true" or "1" or "yes";
-        set => Value = value ? "true" : "false";
+        get
+        {
+            string text = Value.Trim().ToLowerInvariant();
+            return text.Length == 0 ? ProjectSettingsHints.DefaultOnKeys.Contains(Key) : text is "true" or "1" or "yes";
+        }
+        set => Value = value ? (ProjectSettingsHints.DefaultOnKeys.Contains(Key) ? "" : "true") : "false";
     }
 
     /// <summary> The choice a single-choice setting holds; none when the file holds a value that is not on the list, which stays as it is until another choice is picked. </summary>

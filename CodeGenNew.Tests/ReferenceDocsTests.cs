@@ -23,6 +23,20 @@ public class ReferenceDocsTests
     }
 
     [TestMethod]
+    public void A_setting_read_as_true_false_or_a_number_has_the_matching_field_on_the_settings_screen()
+    {
+        string source = File.ReadAllText(RepositoryFile("CodeGenNew.Core", "ProjectSettings.cs"));
+        var flags = System.Text.RegularExpressions.Regex.Matches(source, @"\bFlag\(""([A-Za-z0-9_]+)""").Select(m => m.Groups[1].Value).Distinct().ToList();
+        var offSwitches = System.Text.RegularExpressions.Regex.Matches(source, @"Explicit\(""([A-Za-z0-9_]+)""\),\s*""false""").Select(m => m.Groups[1].Value).Distinct().ToList();
+        var numbers = System.Text.RegularExpressions.Regex.Matches(source, @"(?:PositiveInt|int\.TryParse\(Explicit)\(""([A-Za-z0-9_]+)""").Select(m => m.Groups[1].Value).Distinct().ToList();
+        var noCheckBox = flags.Concat(offSwitches).Where(k => !ProjectSettingsHints.BooleanKeys.Contains(k)).ToList();
+        var noNumberBox = numbers.Where(k => !ProjectSettingChoices.Numbers.ContainsKey(k)).ToList();
+        Assert.IsEmpty(noCheckBox, "true or false settings with no check box in ProjectSettingsHints.BooleanKeys: " + string.Join(", ", noCheckBox));
+        Assert.IsEmpty(noNumberBox, "whole-number settings with no range in ProjectSettingChoices.Numbers: " + string.Join(", ", noNumberBox));
+        Assert.IsTrue(ProjectSettingsHints.DefaultOnKeys.All(k => ProjectSettingsHints.BooleanKeys.Contains(k)));
+    }
+
+    [TestMethod]
     public void Every_hint_belongs_to_a_known_key()
     {
         var unknown = ProjectSettingsHints.All.Keys.Where(h => !ProjectSettings.Keys.Contains(h, StringComparer.OrdinalIgnoreCase)).ToList();

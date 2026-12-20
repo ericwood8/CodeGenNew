@@ -170,11 +170,11 @@ public static class ColumnRules
             return TextShape.Url;
         if (Names(column, "Zip", "PostalCode", "PostCode"))
             return TextShape.Postal;
-        return NamesSocialSecurity(column.Name) ? TextShape.Ssn : TextShape.None;
+        return IfColumnIsSSN(column.Name) ? TextShape.Ssn : TextShape.None;
     }
 
-    /// <summary> Whether a name says social security number: SocialSecurity anywhere, or Ssn as a word of its own (EmployeeSsn, EMP_SSN, SSN), not as letters inside a word (the SSN of JobAddreSSName, ClaSSName, PaSSNumber). </summary>
-    public static bool NamesSocialSecurity(string name)
+    /// <summary> When Column name is SSN. </summary>
+    public static bool IfColumnIsSSN(string name)
     {
         if (name.ContainsIgnoreCase("SocialSecurity"))
             return true;

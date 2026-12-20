@@ -34,6 +34,28 @@ public static class ProjectSettingChoices
             ["ApiPort"] = (1, HighestPort),
             ["DevPort"] = (1, HighestPort),
             ["RustPort"] = (1, HighestPort),
+            ["Auth0DesktopPort"] = (1024, HighestPort),
+            ["MaxChildGrids"] = (0, 100),
+            ["MaxGridColumns"] = (1, 100),
+            ["AssetMaxBytes"] = (1, int.MaxValue),
+            ["QuickOrderUploadBytes"] = (1, int.MaxValue),
+            ["InboundMaxBytes"] = (1, int.MaxValue),
+            ["InboundClientMaxBytes"] = (1, int.MaxValue),
+            ["InboundToleranceSeconds"] = (1, 86400),
+            ["InboundClientPerMinute"] = (1, 100000),
+            ["CartExpiryDays"] = (1, 3650),
+            ["CartHoldDays"] = (1, 365),
+            ["CartSweepMinutes"] = (1, 10080),
+            ["CartVisitorPerMinute"] = (1, 100000),
+            ["PartitionKeepMonths"] = (1, 1200),
+            ["PartitionMonthsAhead"] = (1, 120),
+            ["PasswordResetMinutes"] = (1, 10080),
+            ["PasswordResetPerMinute"] = (1, 10000),
+            ["StockHoldMinutes"] = (1, 525600),
+            ["StockSweepMinutes"] = (1, 10080),
+            ["SubscriptionPeriodDays"] = (1, 3660),
+            ["UsageRollupDays"] = (1, 3660),
+            ["UsageRollupHours"] = (1, 8760),
         };
 
     public static readonly IReadOnlyDictionary<string, (SettingKind Kind, SettingChoice[] Choices)> All =
@@ -52,6 +74,7 @@ public static class ProjectSettingChoices
             ["ListProtocol"] = (SettingKind.RadioSetting, [NotSet("Columns"), new("Columns", "Columns"), new("Search", "Search")]),
             ["PageBase"] = (SettingKind.RadioSetting, [NotSet("0 for Search"), new("0", "0, a page index"), new("1", "1, a page number")]),
             ["WinUI3Grid"] = (SettingKind.RadioSetting, [NotSet("ListView"), new("ListView", "ListView"), new("TableView", "TableView")]),
-            ["Toasts"] = (SettingKind.RadioSetting, [NotSet("browser dialogs"), new("ngx-toastr", "ngx-toastr")]),
+            ["AuthProvider"] = (SettingKind.RadioSetting, [NotSet("Auth0"), new("Auth0", "Auth0"), new("Local", "Local")]),
+            ["Toasts"] =(SettingKind.RadioSetting, [NotSet("browser dialogs"), new("ngx-toastr", "ngx-toastr")]),
         };
 }

@@ -34,10 +34,10 @@ public class ShapesAndFutureDatesTests
     public void Ssn_is_a_word_of_the_name_and_not_letters_inside_a_word()
     {
         foreach (string name in new[] { "Ssn", "EmployeeSsn", "SsnLast4", "TaxSsnNumber", "EMP_SSN", "SSN", "EMPSSN", "SSN_LAST4", "SocialSecurityNumber", "SOCIALSECURITYNO" })
-            Assert.IsTrue(ColumnRules.NamesSocialSecurity(name), name);
+            Assert.IsTrue(ColumnRules.IfColumnIsSSN(name), name);
         // the letters s, s, n meet across two words: AddresS + Name, ClasS + Name, PasS + Number
         foreach (string name in new[] { "JobAddressName", "ShipToAddressName", "ClassName", "PassNumber", "ASSNAME", "ADDRESSNAME", "Assnot", "LossNote" })
-            Assert.IsFalse(ColumnRules.NamesSocialSecurity(name), name);
+            Assert.IsFalse(ColumnRules.IfColumnIsSSN(name), name);
     }
 
     [TestMethod]

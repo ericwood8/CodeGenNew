@@ -13,7 +13,17 @@ public static class ProjectSettingsHints
     /// <summary> The settings that are true or false: the settings screen shows a check box for each. </summary>
     public static IReadOnlySet<string> BooleanKeys { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "ApiDocs", "ApiHttp", "ApiFakers", "ProjectDocs", "ApiValidation", "ApiCsv", "OData", "EfConfigurations", "ApiProduction", "ApiTelemetry", "ApiTests", "ApiTestContainers", "BlazorTests", "DesktopTests", "RustTests", "PythonTests", "ApiAuth", "Dtos", "Dashboard", "DashboardStrip", "Auth"
+        "ApiDocs", "ApiHttp", "ApiFakers", "ProjectDocs", "ApiValidation", "ApiCsv", "OData", "EfConfigurations", "ApiProduction", "ApiTelemetry", "ApiTests", "ApiTestContainers", "BlazorTests", "DesktopTests", "RustTests", "PythonTests", "ApiAuth", "Dtos", "Dashboard", "DashboardStrip", "Auth",
+        "ApiAnnotations", "AvailabilityBadges", "AvailabilityShowQuantity", "CartAnonymous", "CartLineActions", "CartSaveForLater", "FacetCompare", "FacetFullText", "FacetListControls",
+        "HighlightedPicks", "HomeCarousel", "HomeQuickOrder", "PageStrips", "ProductPage", "QuickOrderChoices", "QuickOrderCustomLines", "QuickOrderExcel", "QuickOrderPage", "RateInverse",
+        "StorefrontHome", "SubscriptionPlanChoice", "SubscriptionRequired", "UsageRefuse",
+        "OwnedChildren", "RequiredMarks", "RequiredParentScreens", "WebSpeed"
+    };
+
+    /// <summary> The true or false settings that are on when the file says nothing: the check box shows checked for a blank value, and checking it writes nothing. </summary>
+    public static IReadOnlySet<string> DefaultOnKeys { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "OwnedChildren", "RequiredMarks", "RequiredParentScreens", "WebSpeed"
     };
 
     /// <summary> The caption of a setting with the words apart: "DashboardStrip" -> "Dashboard Strip". </summary>

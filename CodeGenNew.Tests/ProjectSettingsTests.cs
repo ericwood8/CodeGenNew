@@ -55,7 +55,7 @@ public class ProjectSettingsTests
         {
             Assert.IsTrue(ProjectSettings.Keys.Contains(key), key);
             Assert.IsFalse(ProjectSettingChoices.All.ContainsKey(key) || ProjectSettingsHints.BooleanKeys.Contains(key), key);
-            Assert.IsTrue(min >= 1 && min < max, key);
+            Assert.IsTrue(min >= 0 && min < max, key);
         }
         var none = ProjectSettings.FromValues([]);
         foreach (int value in new[] { none.MinYear, none.MaxYear, none.EnumMaxRows, none.ApiPort, none.RustPort, none.DevPort("React"), none.DevPort("Angular") })
