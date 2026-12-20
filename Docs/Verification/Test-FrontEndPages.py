@@ -151,6 +151,10 @@ def drive(page, prove_failure):
     check("Submit closes the form", closed)
     check("the new row is in the database with what was typed", len(regions()) == before + 1 and len(saved) == 1 and saved[0]["code"] == "HN" and saved[0]["population"] == 1234)
     row = page.locator("table").first.locator("tbody tr", has_text="Harness North")
+    try:
+        row.first.wait_for(timeout=10000)  # the grid is read again after the form closes; a slow browser draws it a moment later
+    except Exception:
+        pass
     check("the new row is in the grid", row.count() == 1)
 
     search_box(page, "Name").fill("Harness")
