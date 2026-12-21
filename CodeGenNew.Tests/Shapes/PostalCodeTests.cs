@@ -71,9 +71,24 @@ public class PostalCodeTests
         Sample.Column("PostalCodeId", SqlDbType.Int, nullable: true, ordinal: 5),
     ], [Sample.ForeignKey("StateProvinceId", "StateProvince", "Id"), Sample.ForeignKey("PostalCodeId", "PostalCode", "Id")]);
 
+    // an address that keeps its postal code only as a key to the postal code table
+    private static TableModel KeyOnlyAddress() => Sample.Table("ProfitCenter",
+    [
+        Sample.Column("Id", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1),
+        Sample.Column("City", SqlDbType.NVarChar, characters: 60, ordinal: 2),
+        Sample.Column("StateProvinceId", SqlDbType.Int, ordinal: 3),
+        Sample.Column("PostalCodeId", SqlDbType.Int, ordinal: 4),
+        Sample.Column("PostalCodeLocalityId", SqlDbType.Int, nullable: true, ordinal: 5),
+        Sample.Column("CountryId", SqlDbType.Int, ordinal: 6),
+    ],
+    [
+        Sample.ForeignKey("StateProvinceId", "StateProvince", "Id"), Sample.ForeignKey("PostalCodeId", "PostalCode", "Id"),
+        Sample.ForeignKey("PostalCodeLocalityId", "PostalCodeLocality", "Id"), Sample.ForeignKey("CountryId", "Country", "Id"),
+    ]);
+
     private static DatabaseModel Database(TableModel? places = null) => new()
     {
-        DatabaseName = "Shop", SchemaName = "dbo", Tables = [Country(), State(), Codes(), places ?? Places(), Order(), Address()]
+        DatabaseName = "Shop", SchemaName = "dbo", Tables = [Country(), State(), Codes(), places ?? Places(), Order(), Address(), KeyOnlyAddress()]
     };
 
     private static ProjectSettings Project(string setting = "PostalCode", string access = "Ef") =>
@@ -121,6 +136,35 @@ public class PostalCodeTests
     }
 
     [TestMethod]
+    public void An_address_that_keeps_its_postal_code_only_as_a_key_is_found_and_its_key_is_the_postal_code_box()
+    {
+        var database = Database();
+        var shape = PostalCodePlan.For(database, Project())!;
+        var address = PostalCodePlan.AddressesOf(database.Tables.Single(t => t.TableName == "ProfitCenter"), shape).Single();
+        Assert.IsTrue(address.KeyOnly);
+        Assert.IsNull(address.PostalText);
+        Assert.AreEqual("PostalCodeId", address.Box.Name);
+        Assert.AreEqual("PostalCodeLocalityId", address.PlaceKey!.Name);
+        Assert.AreEqual("CountryId", address.Country!.Name);
+        Assert.AreEqual("", address.Prefix);
+
+        var project = Project();
+        PostalCodePlan.Remember(database, project);
+        var names = FormModel.For(database.Tables.Single(t => t.TableName == "ProfitCenter"), project).Columns.Select(c => c.Name);
+        Assert.AreEqual("CountryId,PostalCodeId,City,StateProvinceId", string.Join(",", names));   // the key stays: it is the box
+
+        string state = PostalCodeScreens.ReactState([address], "id");
+        Expect.Contains(state, "async function fillAddressFromPostalCode(row: typeof selectedRow, text: string)");
+        Expect.Contains(state, "const code = text.trim();");
+        Expect.Contains(state, "`/api/postal-codes/${id}`");
+        Expect.Contains(string.Join("\n", PostalCodeScreens.ReactKeyBox(address, "profitCenterPostalCodeId", "Postal Code", true)), "value={postalTexts['Address'] ?? ''}");
+        Expect.Contains(PostalCodeScreens.ReactPostalBlur(address), "fillAddressFromPostalCode(selectedRow, postalTexts['Address'] ?? '')");
+
+        string cs = PostalCodeWriter.File(shape, Project(), "ShopContext", []);
+        Expect.Contains(cs, "app.MapGet(\"/api/postal-codes/{id:int}\", CodeOfAsync)");
+    }
+
+    [TestMethod]
     [DataRow("Missing", "Ef", "is not a table of the database")]
     [DataRow("PostalCode:Missing", "Ef", "Missing is not a table of the database")]
     [DataRow("PostalCode:Country", "Ef", "needs exactly one single-column foreign key to PostalCode")]
@@ -154,7 +198,7 @@ public class PostalCodeTests
     {
         var database = Database();
         var ship = PostalCodePlan.AddressesOf(database.Tables.Single(t => t.TableName == "SalesOrder"), PostalCodePlan.For(database, Project())!).Single(a => a.Prefix == "ShipTo");
-        string state = PostalCodeScreens.ReactState([ship]);
+        string state = PostalCodeScreens.ReactState([ship], "id");
         Expect.Contains(state, "async function fillShipToFromPostalCode(row: typeof selectedRow)");
         Expect.Contains(state, "`/api/postal-codes?code=${encodeURIComponent(code)}${(row.shipToCountryId ? `&country=${row.shipToCountryId}` : '')}`");
         Expect.Contains(state, "shipToCity: first.city, shipToStateProvinceId: first.stateId, shipToPostalCodeId: first.postalCodeId, shipToPostalCodeLocalityId: first.placeId");
@@ -162,6 +206,40 @@ public class PostalCodeTests
         Expect.Contains(PostalCodeScreens.ReactPostalBlur(ship), "onBlur={() => void fillShipToFromPostalCode(selectedRow)}");
         Expect.Contains(PostalCodeScreens.ReactCityChange(ship), "...(place ? { shipToStateProvinceId: place.stateId, shipToPostalCodeLocalityId: place.placeId } : { shipToPostalCodeLocalityId: undefined })");
         Expect.Contains(PostalCodeScreens.ReactDatalist(ship), "<datalist id=\"postal-places-shipto\">");
+    }
+
+    [TestMethod]
+    public void An_address_is_filled_in_the_order_country_postal_code_city_state_and_the_keys_the_lookup_fills_are_not_boxes()
+    {
+        var database = Database();
+        var project = Project();
+        PostalCodePlan.Remember(database, project);
+        var order = FormModel.For(database.Tables.Single(t => t.TableName == "SalesOrder"), project);
+        var names = order.Columns.Select(c => c.Name).ToList();
+        Assert.AreEqual("ShipToCountryId,ShipToPostalCode,ShipToCity,ShipToStateProvinceId", string.Join(",", names.Take(4)));
+        CollectionAssert.DoesNotContain(names, "ShipToPostalCodeId");
+        CollectionAssert.DoesNotContain(names, "ShipToPostalCodeLocalityId");
+        Assert.AreEqual("BillToPostalCode,BillToCity,BillToStateProvinceId", string.Join(",", names.Skip(4)));   // an address without a country box starts at the postal code
+    }
+
+    [TestMethod]
+    public void A_country_box_clears_the_state_and_looks_the_code_up_again_and_the_state_box_lists_the_states_of_the_country()
+    {
+        var database = Database();
+        var shape = PostalCodePlan.For(database, Project())!;
+        var ship = PostalCodePlan.AddressesOf(database.Tables.Single(t => t.TableName == "SalesOrder"), shape).Single(a => a.Prefix == "ShipTo");
+        Assert.AreEqual("CountryId", ship.StateCountry!.Name);
+        string change = PostalCodeScreens.ReactCountryChange(ship, "Number(event.target.value)");
+        Expect.Contains(change, "shipToCountryId: Number(event.target.value), shipToStateProvinceId: undefined, shipToPostalCodeId: undefined, shipToPostalCodeLocalityId: undefined");
+        Expect.Contains(change, "void fillShipToFromPostalCode(next)");
+        Assert.AreEqual("(postalStates[selectedRow.shipToCountryId ?? 0] ?? states)", PostalCodeScreens.ReactStateList(ship, "states"));
+        string state = PostalCodeScreens.ReactState([ship], "id");
+        Expect.Contains(state, "`/api/postal-codes/states?country=${country}`");
+
+        string cs = PostalCodeWriter.File(shape, Project(), "ShopContext", []);
+        Expect.Contains(cs, "app.MapGet(\"/api/postal-codes/states\", StatesAsync)");
+        Expect.Contains(cs, ".Where(state => state.CountryId == country)");
+        Expect.Contains(cs, ".OrderBy(state => state.Name)");
     }
 
     [TestMethod]

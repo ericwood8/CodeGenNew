@@ -16,6 +16,8 @@ public static class PostalCodeWords
     public const string InvalidTitle = "Not a valid request";
     public const string NeedsCode = "Give the postal code (code=).";
     public const string NeedsPlace = "Give the city and the state (city=, state=).";
+    public const string NeedsCountry = "Give the country (country=).";
+    public const string StatesRoute = "states";
     public const int MostCodes = 200;
 }
 
@@ -28,15 +30,23 @@ public sealed record PostalLocalityTable(TableModel Table, ColumnModel Key, Colu
     ColumnModel? CityType, TableModel? CityTypeTable, ColumnModel? CityTypeKey, ColumnModel? Offered);
 
 /// <summary> The state or province table the places point at: its key, and its code and name when it has them. </summary>
-public sealed record PostalStateTable(TableModel Table, ColumnModel Key, ColumnModel? Code, ColumnModel? Name);
+public sealed record PostalStateTable(TableModel Table, ColumnModel Key, ColumnModel? Code, ColumnModel? Name, ColumnModel? Country = null, ColumnModel? IsActive = null, ColumnModel? SortOrder = null);
 
 /// <summary> <c>PostalCodeTables=PostalCode[:PostalCodeLocality]</c>: a postal code of a country fills in the city and state of an address. </summary>
 public sealed record PostalCodeShape(PostalCodeTable Codes, PostalLocalityTable Places, PostalStateTable States);
 
 /// <summary> One address in a table: the postal code typed, the city and the key to the state that the lookup fills, and the keys to the postal code, the place and the country when
-/// the table holds them. <see cref="Prefix"/> tells two addresses of one table apart (<c>ShipTo</c> and <c>BillTo</c> of an order; empty for a table with one address). </summary>
-public sealed record PostalAddress(TableModel Table, string Prefix, ColumnModel PostalText, ColumnModel City, ColumnModel State, ColumnModel? PostalCodeKey, ColumnModel? PlaceKey,
-    ColumnModel? Country);
+/// the table holds them. <see cref="Prefix"/> tells two addresses of one table apart (<c>ShipTo</c> and <c>BillTo</c> of an order; empty for a table with one address). An address
+/// that keeps its postal code only as a key to the postal code table has no <see cref="PostalText"/>: the box shows the code of the key, and the key is the postal code column. </summary>
+public sealed record PostalAddress(TableModel Table, string Prefix, ColumnModel? PostalText, ColumnModel City, ColumnModel State, ColumnModel? PostalCodeKey, ColumnModel? PlaceKey,
+    ColumnModel? Country, ColumnModel? StateCountry = null)
+{
+    /// <summary> Whether the postal code is held only as a key (no text column). </summary>
+    public bool KeyOnly => PostalText is null;
+
+    /// <summary> The column the postal code box stands for: the text column, or the key when there is no text. </summary>
+    public ColumnModel Box => PostalText ?? PostalCodeKey!;
+}
 
 public static class PostalCodePlan
 {
@@ -47,6 +57,7 @@ public static class PostalCodePlan
     public static readonly string[] StateCodeNames = ["Code", "StateCode", "ProvinceCode", "Abbreviation"];
     public static readonly string[] StateNameNames = ["Name", "StateName", "ProvinceName"];
     public static readonly string[] OfferedNames = ["IsOfferedToUser", "IsAcceptable", "IsAccepted"];
+    public static readonly string[] PlaceTableWords = ["Locality", "Place"];
     public static readonly string[] AddressCodeSuffixes = ["PostalCode", "ZipCode", "Zip", "PostCode"];
 
     public sealed record Entry(string Codes, string? Places);
@@ -124,6 +135,11 @@ public static class PostalCodePlan
             // an address table also has one key to the postal codes and a city, but it keeps the code it was given as text; the table of places does not
             var candidates = database.Tables.Where(t => !t.TableName.EqualsIgnoreCase(codes.TableName) && LinksTo(t, codes).Count == 1 && Column(t, CityNames) is { IsStringColumn: true }
                 && !t.Columns.Any(c => c.IsStringColumn && AddressCodeSuffixes.Any(s => c.Name.EndsWith(s, StringComparison.OrdinalIgnoreCase)))).ToList();
+            // an address that keeps its postal code as a key looks the same, but it points at the table of places, which the table of places cannot do
+            if (candidates.Count > 1)
+                candidates = candidates.Where(t => !t.ForeignKeys.Any(f => candidates.Any(o => o != t && o.TableName.EqualsIgnoreCase(f.ReferencedTable)))).ToList();
+            if (candidates.Count > 1 && candidates.Where(t => PlaceTableWords.Any(w => t.TableName.Contains(w, StringComparison.OrdinalIgnoreCase))).ToList() is { Count: 1 } named)
+                candidates = named;
             places = candidates.Count == 1 ? candidates[0] : null;
             if (places is null)
             {
@@ -176,8 +192,13 @@ public static class PostalCodePlan
                 break;
             }
         }
+        var stateCountry = countryLink is null ? null : stateTable.ForeignKeys
+            .Where(f => f.ReferencingColumns.Count == 1 && f.ReferencedTable.EqualsIgnoreCase(countryLink.ReferencedTable))
+            .Select(f => Column(stateTable, [f.ReferencingColumns[0]])).OfType<ColumnModel>().FirstOrDefault();
         var states = new PostalStateTable(stateTable, stateKey, Column(stateTable, StateCodeNames) is { IsStringColumn: true } sc ? sc : null,
-            Column(stateTable, StateNameNames) is { IsStringColumn: true } sn ? sn : null);
+            Column(stateTable, StateNameNames) is { IsStringColumn: true } sn ? sn : null, stateCountry,
+            Column(stateTable, ["IsActive"]) is { } active && active.CSharpBase() == "bool" ? active : null,
+            Column(stateTable, ["SortOrder"]) is { IsIntegerColumn: true } order ? order : null);
         return new PostalCodeShape(new PostalCodeTable(codes, codeKey, code, country),
             new PostalLocalityTable(places, placeKey, placeCode, city, state, isDefault, county, cityType, cityTypeTable, cityTypeKey, offered), states);
     }
@@ -192,25 +213,62 @@ public static class PostalCodePlan
         var texts = table.Columns.Where(c => c.IsStringColumn && AddressCodeSuffixes.Any(s => c.Name.EndsWith(s, StringComparison.OrdinalIgnoreCase)))
             .OrderByDescending(c => c.Name.Length).ToList();
         var claimed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var text in texts)
+        var countryLink = shape.Codes.Country is { } codeCountry
+            ? shape.Codes.Table.ForeignKeys.FirstOrDefault(f => f.ReferencingColumns.Count == 1 && f.ReferencingColumns[0].EqualsIgnoreCase(codeCountry.Name))
+            : null;
+
+        PostalAddress? Build(string prefix, ColumnModel? text, ColumnModel? ownKey)
         {
-            string suffix = AddressCodeSuffixes.First(s => text.Name.EndsWith(s, StringComparison.OrdinalIgnoreCase));
-            string prefix = text.Name[..^suffix.Length];
             var city = CityNames.Select(n => table.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(prefix + n) && c.IsStringColumn)).OfType<ColumnModel>().FirstOrDefault();
             var state = KeyTo(table, shape.States.Table, prefix, claimed);
             if (city is null || state is null)
-                continue;
-            var postalKey = KeyTo(table, shape.Codes.Table, prefix, claimed);
+                return null;
+            var postalKey = ownKey ?? KeyTo(table, shape.Codes.Table, prefix, claimed);
             var placeKey = KeyTo(table, shape.Places.Table, prefix, claimed);
-            var country = shape.Codes.Country is { } codeCountry
-                && shape.Codes.Table.ForeignKeys.FirstOrDefault(f => f.ReferencingColumns.Count == 1 && f.ReferencingColumns[0].EqualsIgnoreCase(codeCountry.Name)) is { } countryLink
-                    ? KeyToNamed(table, countryLink.ReferencedTable, prefix, claimed)
-                    : null;
+            var country = countryLink is null ? null : KeyToNamed(table, countryLink.ReferencedTable, prefix, claimed);
+            var stateCountry = country is null ? null : shape.States.Table.ForeignKeys
+                .Where(f => f.ReferencingColumns.Count == 1 && f.ReferencedTable.EqualsIgnoreCase(countryLink!.ReferencedTable))
+                .Select(f => shape.States.Table.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(f.ReferencingColumns[0])))
+                .OfType<ColumnModel>().FirstOrDefault();
             foreach (var used in new[] { state, postalKey, placeKey, country }.OfType<ColumnModel>())
                 claimed.Add(used.Name);
-            found.Add(new PostalAddress(table, prefix, text, city, state, postalKey, placeKey, country));
+            return new PostalAddress(table, prefix, text, city, state, postalKey, placeKey, country, stateCountry);
+        }
+
+        foreach (var text in texts)
+        {
+            string suffix = AddressCodeSuffixes.First(s => text.Name.EndsWith(s, StringComparison.OrdinalIgnoreCase));
+            if (Build(text.Name[..^suffix.Length], text, null) is { } address)
+                found.Add(address);
+        }
+
+        // a postal code kept only as a key to the postal code table: ShipToPostalCodeId with ShipToCity and a key to the state
+        foreach (var key in table.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && f.ReferencedTable.EqualsIgnoreCase(shape.Codes.Table.TableName))
+                     .Select(f => table.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(f.ReferencingColumns[0]))).OfType<ColumnModel>()
+                     .Where(c => !claimed.Contains(c.Name)).OrderByDescending(c => c.Name.Length).ToList())
+        {
+            string? suffix = AddressCodeSuffixes.Select(s => s + "Id").FirstOrDefault(s => key.Name.EndsWith(s, StringComparison.OrdinalIgnoreCase));
+            if (suffix is not null && Build(key.Name[..^suffix.Length], null, key) is { } address)
+                found.Add(address);
         }
         return found.OrderBy(a => a.Prefix.Length).ThenBy(a => a.Prefix, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary> The columns of a form with each address in the order a person fills it: country, postal code, city, state (the four sit where the first of them was). The key to the
+    /// place is left out, and so is the key to the postal code when the address also has the code as text: the postal code box fills them in. </summary>
+    public static List<ColumnModel> Arrange(TableModel table, ProjectSettings project, List<ColumnModel> columns)
+    {
+        foreach (var address in AddressesOf(table, project))
+        {
+            columns.RemoveAll(c => c == address.PlaceKey || (c == address.PostalCodeKey && !address.KeyOnly));
+            var group = new[] { address.Country, address.Box, address.City, address.State }.OfType<ColumnModel>().Where(columns.Contains).ToList();
+            if (group.Count < 2)
+                continue;
+            int at = group.Min(columns.IndexOf);
+            columns.RemoveAll(group.Contains);
+            columns.InsertRange(at, group);
+        }
+        return columns;
     }
 
     private static ColumnModel? KeyTo(TableModel table, TableModel target, string prefix, HashSet<string> claimed) => KeyToNamed(table, target.TableName, prefix, claimed);

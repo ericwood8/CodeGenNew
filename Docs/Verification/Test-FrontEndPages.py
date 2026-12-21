@@ -355,7 +355,7 @@ def drive_more(page, prove_failure):
 def uno_row_action(page, contains, nth, presses=1):
     """A row button on the Uno head. The accessibility page lists a grid row as one element labelled with its cells and no buttons inside it (Uno 7), so the row
     is focused and Tab moves to its nth button (Edit 1, Clone 2, Delete 3), which Enter presses; a second press confirms a Delete."""
-    page.locator(f'[role="option"][aria-label*="{contains}"]').last.focus()
+    page.locator(f'[role="option"][aria-label*="{contains}"]').last.focus(timeout=30000)   # a slow runner draws the grid a moment after the form closes
     page.wait_for_timeout(300)
     for _ in range(nth):
         page.keyboard.press("Tab")
@@ -395,6 +395,14 @@ def drive_uno(page, prove_failure):
         # a grid row is one accessible element labelled with its shown cells (the cell texts are not exposed on their own)
         return page.locator(f'[role="option"][aria-label*="{text}"]').count()
 
+    def until(condition, seconds=30):
+        # the API call, the form closing and the grid being read again take longer on a slow runner than the fixed pauses after a key press
+        for _ in range(int(seconds * 2)):
+            if condition():
+                return True
+            page.wait_for_timeout(500)
+        return condition()
+
     for leftover in [r for r in regions() if r["name"].startswith("Harness") or r["name"] == "Other Region"]:
         urllib.request.urlopen(urllib.request.Request(f"{API}/api/regions/{leftover['regionId']}", method="DELETE"), timeout=10).close()
     post(f"{API}/api/regions", {"regionId": 0, "name": "Other Region", "code": "OR", "population": 5})
@@ -420,32 +428,35 @@ def drive_uno(page, prove_failure):
     type_into(page.locator('input[aria-label="Code"]').last, "HN")
     type_into(page.locator('input[aria-label^="Population"]'), "1234")
     press(button("Save"))
-    page.wait_for_timeout(1000)
+    until(lambda: any(r["name"] == "Harness North" for r in regions()) and page.get_by_role("option", name="Main").count() == 0)
     saved = [r for r in regions() if r["name"] == "Harness North"]
     check("Save closes the form", page.get_by_role("option", name="Main").count() == 0)
     check("the new row is in the database with what was typed", len(regions()) == before + 1 and len(saved) == 1 and saved[0]["code"] == "HN" and saved[0]["population"] == 1234)
+    until(lambda: in_grid("Harness North") >= 1)
     check("the new row is in the grid", in_grid("Harness North") >= 1)
 
     type_into(page.locator('input[aria-label="Name"]').first, "Harness")
     press(button("Search"))
-    page.wait_for_timeout(800)
+    until(lambda: in_grid("Harness North") >= 1 and in_grid("Other Region") == 0)
     check("the search finds the row and leaves the other out", in_grid("Harness North") >= 1 and in_grid("Other Region") == 0)
 
     uno_row_action(page, "Harness North", 1)
     check("Edit opens the form with the saved name", name_box().input_value() == "Harness North")
     type_into(name_box(), "Harness South", replace=True)
     press(button("Save"))
-    page.wait_for_timeout(1000)
+    until(lambda: any(r["name"] == "Harness South" for r in regions()))
     check("the edit reaches the database", any(r["name"] == "Harness South" for r in regions()) and not any(r["name"] == "Harness North" for r in regions()))
 
     uno_row_action(page, "Harness South", 2)
     page.get_by_role("option", name="Main").wait_for(state="attached")
+    until(lambda: sum(r["name"].startswith("Harness South") for r in regions()) == 2)
     check("Clone saves a copy and opens it", sum(r["name"].startswith("Harness South") for r in regions()) == 2, str([r["name"] for r in regions()]))
     press(button("Cancel"))
 
     for _ in range(2):
         uno_row_action(page, "Harness South", 3, presses=2)
         page.wait_for_timeout(800)
+    until(lambda: not any(r["name"].startswith("Harness") for r in regions()))
     check("Delete removes the rows from the database", not any(r["name"].startswith("Harness") for r in regions()) and any(r["name"] == "Other Region" for r in regions()))
     press(button("Refresh"))   # the accessibility page keeps a deleted row's element, so the paging bar's text says the grid is empty
     page.wait_for_timeout(1500)

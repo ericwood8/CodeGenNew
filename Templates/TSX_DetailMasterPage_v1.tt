@@ -380,7 +380,7 @@
                 T($"  const [{ReactNames.ParentList(p)}, {ReactNames.SetList(ReactNames.ParentList(p))}] = useState<{p.ItemType}[]>([]);");
         }
         T($"  const [selectedRow, setSelectedRow] = useState<{baseName} | null>(null);");
-        if (postalAddresses.Count > 0) T(CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactState(postalAddresses).TrimEnd('\n'));
+        if (postalAddresses.Count > 0) T(CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactState(postalAddresses, keyProp).TrimEnd('\n'));
         if (softScreen || validOnScreen) T("  const [shapeView, setShapeView] = useState<'deleted' | 'validOn' | null>(null); // the dialog of the deleted rows, or of the rows valid on a day");
         if (treeScreen is not null) T(CodeGenNew.Core.Trees.TreeScreens.ReactState);
         T("  const formElement = useRef<HTMLFormElement | null>(null);");
@@ -1359,6 +1359,11 @@
                 T("              required");
                 T("            />");
             }
+            else if (CodeGenNew.Core.PostalCode.PostalCodeScreens.KeyBoxOf(postalAddresses, c) is { } keyBox)
+            {
+                // PostalCodeTables: an address that keeps its postal code only as a key has a box for the code, which sets the key
+                foreach (string line in CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactKeyBox(keyBox, id, c.Label, form.Field(c).IsRequired)) T(line);
+            }
             else if (formColumn.IsLookupField)
             {
                 var p = form.ParentOf(c)!;
@@ -1387,7 +1392,9 @@
                 T($"              id=\"{id}\"");
                 T($"              aria-label=\"{c.Label}\"");
                 T($"              value={{selectedRow.{prop} {blankTest} ''}}");
-                T($"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: {numeric} }})}}");
+                var countryHere = CodeGenNew.Core.PostalCode.PostalCodeScreens.CountryOf(postalAddresses, c);   // PostalCodeTables: a new country clears the state and looks the postal code up again
+                var stateHere = CodeGenNew.Core.PostalCode.PostalCodeScreens.StateOf(postalAddresses, c);   // the state box lists the states of the chosen country
+                T(countryHere is not null ? CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactCountryChange(countryHere, numeric) : $"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: {numeric} }})}}");
                 if (formColumn.IsKeyLookupField) T("              disabled={!adding}");   // the key of a saved row is not changed
                 if (form.Field(c).IsRequired) T("              required");
                 bool listHelp = RequiredListHelp.Applies(form, c);   // an empty list says so; the parent's screen opens in a new tab and the list is read again on coming back
@@ -1395,7 +1402,7 @@
                 if (listAdd) T($"              onFocus={{() => {ReactNames.ApiVar(p.Table)}.{p.LoadMethod}().then({ReactNames.SetList(ReactNames.ParentList(p))}).catch(() => {{}})}}");
                 T("            >");
                 T("              <option value=\"\"></option>");
-                T($"              {{{ReactNames.ParentList(p)}.map((p) => (");
+                T($"              {{{(stateHere is not null ? CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactStateList(stateHere, ReactNames.ParentList(p)) : ReactNames.ParentList(p))}.map((p) => (");
                 T($"                <option key={{p.{p.KeyJson}}} value={{p.{p.KeyJson}}}>{{p.{p.DisplayJson}}}</option>");
                 T("              ))}");
                 T("            </select>");

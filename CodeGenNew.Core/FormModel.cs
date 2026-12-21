@@ -31,12 +31,12 @@ public sealed class FormModel
 
         // A typed key is the first field of a new row. Otherwise: not the key, not computed or identity, not a password hash, a type a box can edit, and not a foreign key to a parent the project hides.
         // A column called Name comes first, so the field a person looks for is at the top.
-        Columns = table.Columns
+        Columns = PostalCode.PostalCodePlan.Arrange(table, project, table.Columns
             .Where(c => (TypedKey && c.IsPrimaryKey)
                         || (!c.IsPrimaryKey && !c.IsComputed && !c.IsIdentity && !c.IsCredentialColumn && TemplateHelpers.IsEditableType(c)
                             && !(_foreignKeyByColumn.TryGetValue(c.Name, out var hidden) && IsHiddenParent(hidden.ReferencedTable))))
             .OrderBy(c => TypedKey && c.IsPrimaryKey ? 0 : c.Name == "Name" ? 1 : 2).ThenBy(c => c.OrdinalPosition)
-            .ToList();
+            .ToList());
 
         Parents = Columns.Select(LookupOf).OfType<ForeignKeyModel>()
             .GroupBy(fk => fk.ReferencedTable, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
