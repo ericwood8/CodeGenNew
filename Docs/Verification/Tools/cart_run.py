@@ -27,6 +27,7 @@ from manufacturer_tenant_run import database_environment
 from order_quantity_run import play
 
 NAME = "CartShop"
+STATUS_KEY = False
 TABLES = "ShopBuyer,ShopProduct,ShopPriceList,ShopPrice,ShopOrder,ShopOrderLine,ShopCart,ShopCartItem,ShopList,ShopListItem,ShopStockLevel,ShopStockLedger,ShopStockReservation,ShopCartArchive,ShopCartItemArchive"
 SETTINGS = ["CartTable=ShopCart", "CartOrderTable=ShopOrder", "CartOrderLineTable=ShopOrderLine", "SavedListTables=ShopList:ShopListItem", "OrderQuantityTables=ShopCartItem,ShopOrderLine",
             "PriceListTables=ShopPrice:ShopPriceListId:ShopProductId:MinQuantity:UnitPrice:ShopPriceList", "AccessMode=Ef", "CartExpiryDays=30",
@@ -175,7 +176,7 @@ def checks(stack, base):
             view = client.get(f"{CARTS}/{cart}/view").json()
             check("and the cart shows what an item has over its locations", [line["available"] for line in view["lines"] if line["product"] == 2] == [10], view)
         made = row("shopcarts", cart)
-        check("the cart is converted and names the order", (made["status"], made["shopOrderId"]) == ("converted", order), made)
+        check("the cart is converted and names the order", (made["shopCartStatusId"] if STATUS_KEY else made["status"], made["shopOrderId"]) == (2 if STATUS_KEY else "converted", order), made)
     check("a converted cart takes nothing more", problem(put(1, 10), 409, "cart-closed") and problem(client.post(f"{CARTS}/{cart}/checkout"), 409, "cart-closed"))
     fresh = client.post(f"{CARTS}/open", params={"customer": 1}).json()["id"]
     check("the next open makes a new cart", fresh != cart)
@@ -185,7 +186,7 @@ def checks(stack, base):
     aged = client.post(f"{CARTS}/expire")
     check("a cart nobody touched is abandoned", aged.status_code == 200 and aged.json()["abandoned"] == 1, aged.text)
     archived = client.get(f"/api/shopcartarchives/{fresh}")
-    check("and moved to the archive", aged.json().get("archived") == 1 and client.get(f"/api/shopcarts/{fresh}").status_code == 404 and archived.status_code == 200 and archived.json()["status"] == "abandoned", (aged.text, archived.text))
+    check("and moved to the archive", aged.json().get("archived") == 1 and client.get(f"/api/shopcarts/{fresh}").status_code == 404 and archived.status_code == 200 and (archived.json()["shopCartStatusId"] == 3 if STATUS_KEY else archived.json()["status"] == "abandoned"), (aged.text, archived.text))
 
     # a visitor's cart, known by its session key
     offered = client.get(f"{CARTS}/catalog", params={"search": "wire"})
@@ -210,7 +211,7 @@ def checks(stack, base):
     client.put(f"{CARTS}/{second['cart']['id']}/products/2", json={"quantity": 5}, headers=other).raise_for_status()
     merged = client.post(f"{CARTS}/{second['cart']['id']}/claim", params={"customer": 2}, headers=other)
     check("a second visit is added to the open cart", merged.status_code == 200 and merged.json()["cart"]["id"] == visit and {k: v[0] for k, v in lines(merged.json()["cart"]).items()} == {"NUT-x2/3": 6, "BOLT-1/2": 5}, merged.text)
-    check("and the visitor's cart is closed", row("shopcarts", second["cart"]["id"])["status"] == "abandoned")
+    check("and the visitor's cart is closed", (row("shopcarts", second["cart"]["id"])["shopCartStatusId"] == 3 if STATUS_KEY else row("shopcarts", second["cart"]["id"])["status"] == "abandoned"))
 
     # the status of an order settles the stock held for it
     if bought.status_code == 200:
@@ -283,6 +284,15 @@ def live(args, stacks):
     return 1 if failed else 0
 
 
+def status_key_schema(schema):
+    """cart.sql with the cart's status held as a key to a ShopCartStatus lookup, as the archive keeps it too."""
+    lookup = ("CREATE TABLE ShopCartStatus (\n    ShopCartStatusId INTEGER PRIMARY KEY AUTOINCREMENT,\n    Code VARCHAR(20) NOT NULL,\n    Name VARCHAR(40) NOT NULL\n);\n"
+              "INSERT INTO ShopCartStatus (Code, Name) VALUES ('OPEN', 'Open'), ('CONVERTED', 'Converted'), ('ABANDONED', 'Abandoned');\n")
+    schema = schema.replace("CREATE TABLE ShopCart (", lookup + "CREATE TABLE ShopCart (", 1)
+    schema = schema.replace("    Status VARCHAR(12) NOT NULL DEFAULT 'open',", "    ShopCartStatusId INTEGER NOT NULL DEFAULT 1 REFERENCES ShopCartStatus (ShopCartStatusId),", 1)
+    return schema.replace("    CurrencyCode CHAR(3) NOT NULL,\n    Status VARCHAR(12) NOT NULL,", "    CurrencyCode CHAR(3) NOT NULL,\n    ShopCartStatusId INTEGER NOT NULL,", 1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("kind", nargs="?", choices=list(KINDS), help="a live database; without it a scratch SQLite copy")
@@ -297,13 +307,17 @@ def main():
     parser.add_argument("--no-generate", action="store_true")
     parser.add_argument("--placed", action="store_true", help="stock per location (SQLite only)")
     parser.add_argument("--choices", action="store_true", help="QuickOrderChoices=true: a held line lists its candidates")
+    parser.add_argument("--status-key", action="store_true", help="the cart's status is a key to a ShopCartStatus lookup (OPEN, CONVERTED, ABANDONED), not text (SQLite, ASP.NET API only)")
     args = parser.parse_args()
-    global PLACED, TABLES, CHOICES
+    global PLACED, TABLES, CHOICES, STATUS_KEY
     PLACED = args.placed
+    STATUS_KEY = args.status_key
     CHOICES = args.choices
     if CHOICES:
         SETTINGS.append("QuickOrderChoices=true")
     settings = list(SETTINGS)
+    if args.status_key:
+        TABLES += ",ShopCartStatus"
     if PLACED:
         if args.kind:
             parser.error("--placed runs over SQLite")
@@ -319,11 +333,15 @@ def main():
     schema = (TOOLS / "Schemas" / "cart.sql").read_text(encoding="utf-8")
     if PLACED:
         schema = placed_schema(schema)
+    if args.status_key:
+        if args.kind or PLACED or any(st != "api" for st in stacks):
+            parser.error("--status-key runs over SQLite on the ASP.NET API only")
+        schema = status_key_schema(schema)
     if not args.no_generate:
-        if PLACED:
+        if PLACED or args.status_key:
             work.mkdir(parents=True, exist_ok=True)
             (work / "cart_placed.sql").write_text(schema, encoding="utf-8")
-        command = [sys.executable, str(TOOLS / "new_scratch_project.py"), NAME, "--schema", str(work / "cart_placed.sql") if PLACED else "cart", "--stack", ",".join(stacks), "--dir", str(work), "--build-cli"]
+        command = [sys.executable, str(TOOLS / "new_scratch_project.py"), NAME, "--schema", str(work / "cart_placed.sql") if PLACED or args.status_key else "cart", "--stack", ",".join(stacks), "--dir", str(work), "--build-cli"]
         for setting in settings:
             command += ["--set", setting]
         result = subprocess.run(command, capture_output=True, text=True)

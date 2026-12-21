@@ -11,8 +11,7 @@ public static class OrderTrackWriter
     public static string Records(OrderTrackShape t)
     {
         string text = "/// <summary> One line of the order a guest tracks. </summary>\npublic sealed record OrderTrackLine(string? Description, decimal Quantity, decimal UnitPrice);\n\n";
-        if (t.Shipment is not null)
-            text += "/// <summary> One shipment of the order a guest tracks, with the address of the carrier's page when the carrier has one. </summary>\npublic sealed record OrderTrackShipment(string? Status, string? Carrier, string? Tracking, string? TrackingUrl, DateTime? ShippedOn);\n\n";
+        text += "/// <summary> One shipment of the order a guest tracks, with the address of the carrier's page when the carrier has one. </summary>\npublic sealed record OrderTrackShipment(string? Status, string? Carrier, string? Tracking, string? TrackingUrl, DateTime? ShippedOn);\n\n";
         return text + "/// <summary> The status, lines and shipments of an order. </summary>\npublic sealed record OrderTrackView(string Number, string? Status, DateTime? PlacedOn, string? Currency, decimal? Total, IReadOnlyList<OrderTrackLine> Lines, IReadOnlyList<OrderTrackShipment> Shipments);\n\n";
     }
 

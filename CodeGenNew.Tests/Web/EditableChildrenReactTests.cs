@@ -113,6 +113,17 @@ public class EditableChildrenReactTests
     }
 
     [TestMethod]
+    public async Task The_test_of_the_rows_signs_in_a_role_that_may_write_when_writing_is_limited_to_roles()
+    {
+        var files = await Page(Parent(Task()), Listed, ("ApiAuth", "true"), ("Auth", "true"), ("WriteRoles", "Administrator"));
+        string test = files["ProjectDetailMasterPage.test.tsx"];
+        int start = test.IndexOf("it('adds and removes project task rows in the form'", StringComparison.Ordinal);
+        Assert.IsGreaterThan(-1, start);
+        string body = test[start..];
+        Assert.IsLessThan(body.IndexOf("findByText('Add New')", StringComparison.Ordinal), body.IndexOf("setSession({ token: 'abc', user: { name: 'Pat', role: 'Administrator' } });", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
     public async Task A_child_that_is_not_listed_keeps_its_read_only_grid_beside_the_editable_one()
     {
         var files = await Page(Parent(Task(), Note()), Listed);

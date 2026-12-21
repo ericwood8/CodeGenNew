@@ -1809,6 +1809,7 @@
                 S();
                 S($"  it('adds and removes the {child.Title.ToLowerInvariant()} section in the form', async () => {{");
                 S("    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };");
+                if (gated) S($"    setSession({{ token: 'abc', user: {{ name: 'Pat', role: '{(writeRoles.Count > 1 ? writeRoles[1] : writeRoles[0])}' }} }});");   // Add New shows to the roles that may write
                 S($"    render(<MemoryRouter><{pageName} /></MemoryRouter>);");
                 S($"    fireEvent.click(await screen.findByText('Add New'));");
                 S($"    fireEvent.click(await screen.findByText('Add {child.Words}'));");
@@ -1821,6 +1822,7 @@
             S();
             S($"  it('adds and removes {child.Title.ToLowerInvariant()} rows in the form', async () => {{");
             S("    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };");
+            if (gated) S($"    setSession({{ token: 'abc', user: {{ name: 'Pat', role: '{(writeRoles.Count > 1 ? writeRoles[1] : writeRoles[0])}' }} }});");   // Add New shows to the roles that may write
             S($"    render(<MemoryRouter><{pageName} /></MemoryRouter>);");
             S($"    fireEvent.click(await screen.findByText('Add New'));");
             S($"    fireEvent.click(await screen.findByText('Add {child.Words}'));");

@@ -15,12 +15,31 @@ public sealed record CartOrderShape(TableModel Table, ColumnModel Key, ColumnMod
     public ColumnModel? LineTenant { get; init; }
     public CartThrough? Through { get; init; }
 
+    /// <summary> Order columns that take the value of the cart column of the same name and type at checkout (the profit center, the ship method, the purchase order number). A column that cannot be NULL
+    /// refuses the checkout while the cart has no value for it. </summary>
+    public IReadOnlyList<(ColumnModel Target, ColumnModel Source)> FromCart { get; init; } = [];
+
+    /// <summary> Whole-number columns of the order that cannot be NULL and default to a number in the database (the status a new order starts in): the entity would write 0, so checkout writes the default. </summary>
+    public IReadOnlyList<(ColumnModel Column, string Value)> Defaults { get; init; } = [];
+
+    /// <summary> The same for the order line; <see cref="CartOrderShape.Copies"/> targets are in it too, for the custom lines that copy nothing. </summary>
+    public IReadOnlyList<(ColumnModel Column, string Value)> LineDefaults { get; init; } = [];
+
+    /// <summary> The whole-number <c>LineNumber</c> column of the order line: 1, 2, 3 in the order of the cart's lines. </summary>
+    public ColumnModel? LineNumber { get; init; }
+
     /// <summary> The order line states a quantity in a unit (<c>UnitLineTables</c>): checkout writes the unit and the quantity in it. </summary>
     public Units.UnitLineShape? Units { get; init; }
 }
 
 /// <summary> A table owned through a parent row (<c>OwnedChildren</c>): <c>Link</c> is the table's foreign key, <c>Owner</c> the parent's owner column. </summary>
 public sealed record CartThrough(ColumnModel Link, TableModel Parent, ColumnModel Key, ColumnModel Owner);
+
+/// <summary> A cart status held as a key to a lookup table: <c>Column</c>, the status column of the cart, is a whole-number key to <c>Lookup</c>, and <c>Code</c> is the text of the lookup that names each status (OPEN, CONVERTED, ABANDONED). </summary>
+public sealed record CartStatusKey(ColumnModel Column, TableModel Lookup, ColumnModel Key, ColumnModel Code);
+
+/// <summary> A visitor's cart column that cannot be NULL, taken from the row of <c>Table</c> whose text <c>Host</c> is the host name of the request (the profit center a site belongs to). </summary>
+public sealed record CartHostKey(ColumnModel Target, TableModel Table, ColumnModel Key, ColumnModel Host);
 
 /// <summary> A buyer's saved lists (<c>SavedListTables</c>). </summary>
 public sealed record SavedListShape(TableModel List, ColumnModel Key, ColumnModel Buyer, ColumnModel Name, TableModel Item, ColumnModel ItemKey, ColumnModel ItemList, ColumnModel ItemProduct, ColumnModel Quantity, ColumnModel? Owner)
@@ -55,6 +74,21 @@ public sealed record CartShape(TableModel Cart, ColumnModel Key, ColumnModel Buy
 {
     /// <summary> Whether quantities are whole numbers. </summary>
     public bool WholeQuantities => Quantity.IsIntegerColumn;
+
+    /// <summary> Whole-number columns of the cart that cannot be NULL and default to a number in the database: the entity would write 0, so the cart writes the default. </summary>
+    public IReadOnlyList<(ColumnModel Column, string Value)> Defaults { get; init; } = [];
+
+    /// <summary> The date column that says when the cart was converted (<c>ConvertedOn</c>), which allows NULL: checkout writes it with the status. </summary>
+    public ColumnModel? ConvertedOn { get; init; }
+
+    /// <summary> Cart columns that cannot be NULL and take the value of the buyer's column of the same name and type when the cart is opened (the profit center a customer belongs to). </summary>
+    public IReadOnlyList<(ColumnModel Target, ColumnModel Source)> FromBuyer { get; init; } = [];
+
+    /// <summary> With <c>CartAnonymous</c>: the <see cref="FromBuyer"/> columns of a visitor's cart, taken from the row that names the host of the request (the first row answers a host nobody names). </summary>
+    public IReadOnlyList<CartHostKey> FromHost { get; init; } = [];
+
+    /// <summary> Set when <see cref="Status"/> is a key to a lookup table: the ASP.NET API compares the keys of the status words, which it reads from the lookup once. Null for a text status. </summary>
+    public CartStatusKey? StatusKey { get; init; }
 
     /// <summary> The column that keeps the hash of an anonymous cart's session key; null unless <c>CartAnonymous</c>. </summary>
     public ColumnModel? Session { get; init; }
@@ -117,6 +151,7 @@ public static class CartWords
     public const string ClosedType = ProblemTypes.Prefix + "cart-closed";
     public const string ClosedTitle = "Cart closed";
     public const string InvalidType = ProblemTypes.Prefix + "cart-invalid";
+    public const string NoSite = "No site answers to this address.";
     public const string InvalidTitle = "Not a valid cart request";
     public const string UnknownType = ProblemTypes.Prefix + "cart-unknown";
     public const string UnknownTitle = "Not found";
@@ -225,6 +260,8 @@ public static class CartPlan
 {
     public const int DefaultExpiryDays = 30;
     public const int DefaultHoldDays = 7;
+    private static readonly string[] HostNames = ["HostName", "Host", "Domain"];
+    private static readonly string[] ConvertedNames = ["ConvertedOn", "ConvertedAt"];
     private static readonly string[] SessionNames = ["SessionKey", "SessionToken", "SessionHash"];
 
     internal static readonly string[] StatusNames = ["Status", "CartStatus", "State"];
@@ -278,6 +315,21 @@ public static class CartPlan
 
     // a column an insert must give a value: not null, not an identity, no default and not computed
     internal static bool MustFill(ColumnModel c) => !c.IsNullable && !c.IsIdentity && !c.IsComputed && c.DatabaseDefaultSql is null;
+
+    /// <summary> Whole-number columns that cannot be NULL and have a plain number (not 0) as their database default, left out of <paramref name="written"/>. The generated entity writes 0 for them,
+    /// which a key to a lookup refuses, so the cart writes the default itself. </summary>
+    internal static List<(ColumnModel Column, string Value)> NumberDefaults(TableModel table, IEnumerable<ColumnModel?> written)
+    {
+        var names = written.OfType<ColumnModel>().Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var found = new List<(ColumnModel, string)>();
+        foreach (var c in table.Columns.Where(c => !c.IsNullable && c.IsIntegerColumn && !c.IsIdentity && !c.IsComputed && !c.IsPrimaryKey && !names.Contains(c.Name)))
+        {
+            var match = c.DatabaseDefaultSql is null ? null : System.Text.RegularExpressions.Regex.Match(c.DatabaseDefaultSql.Trim(), @"^\(*(-?\d+)\)*$");
+            if (match is { Success: true } && match.Groups[1].Value != "0")
+                found.Add((c, match.Groups[1].Value));
+        }
+        return found;
+    }
 
     private static string? Unfilled(TableModel table, IEnumerable<ColumnModel?> written)
     {
@@ -376,7 +428,8 @@ public static class CartPlan
         }
 
         var order = orderTable is null ? null : KeyTo(cart, orderTable);
-        var buyerKeys = cart.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && (orderTable is null || !f.ReferencedTable.EqualsIgnoreCase(orderTable.TableName))
+        var keyedStatus = StatusKeyOf(cart, database);
+        var buyerKeys = cart.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && !f.ReferencingColumns[0].EqualsIgnoreCase(keyedStatus?.Column.Name ?? "") && (orderTable is null || !f.ReferencedTable.EqualsIgnoreCase(orderTable.TableName))
             && (project.TenantTable is null || !f.ReferencedTable.EqualsIgnoreCase(project.TenantTable))).ToList();
         var buyerFk = buyerKeys.FirstOrDefault(f => f.ReferencingColumns[0].EqualsIgnoreCase("CustomerId") || f.ReferencingColumns[0].EqualsIgnoreCase("BuyerId")) ?? (buyerKeys.Count == 1 ? buyerKeys[0] : null);
         var buyer = buyerFk is null ? null : cart.FindColumn(buyerFk.ReferencingColumns[0]);
@@ -384,8 +437,16 @@ public static class CartPlan
         if (buyer is null || buyerTable is null || SingleKey(buyerTable) is not { } buyerKey || !buyer.IsIntegerColumn)
             return Fail($"CartTable: {cart.TableName} needs a foreign key to the table of buyers (CustomerId).", out problem);
         var status = Named(cart, StatusNames, c => c.IsStringColumn);
+        CartStatusKey? statusKey = null;
+        if (status is null && keyedStatus is { } keyed)
+        {
+            status = keyed.Column;
+            statusKey = keyed;
+            if (project.Stacks.FirstOrDefault(st => st.EqualsIgnoreCase("WinUI3") || st.EqualsIgnoreCase("Uno") || st.EqualsIgnoreCase("Python") || st.EqualsIgnoreCase("Rust")) is { } unsupported)
+                return Fail($"CartTable: {cart.TableName} holds its status as a key to {keyed.Lookup.TableName}, which the ASP.NET API, React, Angular and Blazor read; the {unsupported} stack does not yet (take it out of Stacks).", out problem);
+        }
         if (status is null)
-            return Fail($"CartTable: {cart.TableName} needs a text column Status.", out problem);
+            return Fail($"CartTable: {cart.TableName} needs a text column Status, or a key CartStatusId to a table with a text Code.", out problem);
         var currency = Named(cart, CurrencyNames, c => c.IsStringColumn);
         var created = Named(cart, CreatedNames, c => c.IsDateColumn);
         var touched = Named(cart, TouchedNames, c => c.IsDateColumn);
@@ -393,7 +454,8 @@ public static class CartPlan
         var itemCart = KeyTo(item, cart);
         var unitTables = Units.UnitPlan.All(database, project).Select(u => u.UnitTable.TableName).ToList();
         var productFk = item.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && !f.ReferencedTable.EqualsIgnoreCase(cart.TableName)
-            && (project.TenantTable is null || !f.ReferencedTable.EqualsIgnoreCase(project.TenantTable)) && !unitTables.Any(t => t.EqualsIgnoreCase(f.ReferencedTable))).ToList() is [var only] ? only : null;
+            && (project.TenantTable is null || !f.ReferencedTable.EqualsIgnoreCase(project.TenantTable)) && !unitTables.Any(t => t.EqualsIgnoreCase(f.ReferencedTable))
+            && !IsUnitLabel(item, f)).ToList() is [var only] ? only : null;
         var itemProduct = productFk is null ? null : item.FindColumn(productFk.ReferencingColumns[0]);
         var product = productFk is null ? null : Table(database, productFk.ReferencedTable);
         var quantity = Named(item, QuantityNames, IsAmount);
@@ -422,7 +484,8 @@ public static class CartPlan
                 return Fail($"CartItemNoteColumn: {item.TableName} needs a text column {project.CartItemNoteColumn} that allows NULL.", out problem);
         }
 
-        var number = Named(product, NumberNames, c => c.IsStringColumn);
+        // the number a buyer sees is the first column of the usual names that always has a value (an alternate item number may be empty)
+        var number = Named(product, NumberNames, c => c.IsStringColumn && !c.IsNullable) ?? Named(product, NumberNames, c => c.IsStringColumn);
         var description = Named(product, DescriptionNames, c => c.IsStringColumn && c != number);
         var price = Named(product, ProductPriceNames, IsAmount);
         var matches = NumberNames.Select(n => product.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(n) && c.IsStringColumn)).OfType<ColumnModel>().ToList();
@@ -465,7 +528,26 @@ public static class CartPlan
         if (personProblem is not null)
             return Fail(personProblem, out problem);
 
-        if (Unfilled(cart, [buyer, status, currency, created, touched, cartOwner, cartTenant, session]) is { } cartMissing)
+        var cartWritten = new[] { buyer, status, currency, created, touched, cartOwner, cartTenant, session, order }.OfType<ColumnModel>().Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var fromBuyer = cart.Columns.Where(c => MustFill(c) && !cartWritten.Contains(c.Name) && !c.IsPrimaryKey && !c.IsDateColumn)
+            .Select(c => (Target: c, Source: buyerTable.Columns.FirstOrDefault(p => p.Name.EqualsIgnoreCase(c.Name) && p.CSharpBase() == c.CSharpBase() && !p.IsPrimaryKey)))
+            .Where(pair => pair.Source is not null).Select(pair => (pair.Target, pair.Source!)).ToList();
+        var fromHost = new List<CartHostKey>();
+        if (project.CartAnonymous)
+        {
+            foreach (var (target, _) in fromBuyer)
+            {
+                var link = cart.ForeignKeys.FirstOrDefault(f => f.ReferencingColumns.Count == 1 && f.ReferencingColumns[0].EqualsIgnoreCase(target.Name));
+                var owner = link is null ? null : Table(database, link.ReferencedTable);
+                var ownerKey = owner is null ? null : SingleKey(owner);
+                var host = owner is null ? null : HostNames.Select(n => owner.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(n) && c.IsStringColumn)).OfType<ColumnModel>().FirstOrDefault();
+                if (owner is null || ownerKey is null || host is null)
+                    return Fail($"CartAnonymous: {cart.TableName}.{target.Name} cannot be NULL and comes from the customer, which a visitor's cart has none of; allow NULL, or make it a key to a table with a text column HostName that names the site.", out problem);
+                fromHost.Add(new CartHostKey(target, owner, ownerKey, host));
+            }
+        }
+        var cartDefaults = NumberDefaults(cart, [buyer, status, currency, created, touched, cartOwner, cartTenant, session, order, .. fromBuyer.Select(c => c.Target)]);
+        if (Unfilled(cart, [buyer, status, currency, created, touched, cartOwner, cartTenant, session, .. fromBuyer.Select(c => c.Target)]) is { } cartMissing)
             return Fail($"CartTable: {cartMissing}.", out problem);
         if (Unfilled(item, [itemCart, itemProduct, quantity, unitPrice, added, itemTenant, custom?.Name, custom?.Maker, custom?.Note, custom?.Image, note]) is { } itemMissing)
             return Fail($"CartItemTable: {itemMissing}.", out problem);
@@ -499,7 +581,13 @@ public static class CartPlan
                 return Fail($"CartOrderTable: {orderTable.TableName} has its own owner column and {cart.TableName} none, so the cart has no owner to give its order.", out problem);
             var orderTenant = TenantOf(orderTable, project);
             var lineTenant = TenantOf(lineTable, project);
-            if (Unfilled(orderTable, [orderBuyer, orderStatus, orderCurrency, total, placedOn, orderOwner, orderTenant]) is { } orderMissing)
+            var orderWritten = new[] { orderBuyer, orderStatus, orderCurrency, total, placedOn, orderOwner, orderTenant }.OfType<ColumnModel>().Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var fromCart = orderTable.Columns.Where(c => !orderWritten.Contains(c.Name) && !c.IsPrimaryKey && !c.IsIdentity && !c.IsComputed && !c.IsDateColumn)
+                .Select(c => (Target: c, Source: cart.Columns.FirstOrDefault(p => p.Name.EqualsIgnoreCase(c.Name) && p.CSharpBase() == c.CSharpBase() && !p.IsPrimaryKey && p != status)))
+                .Where(pair => pair.Source is not null).Select(pair => (pair.Target, pair.Source!)).ToList();
+            var orderDefaults = NumberDefaults(orderTable, [orderBuyer, orderStatus, orderCurrency, total, placedOn, orderOwner, orderTenant, .. fromCart.Select(c => c.Target)]);
+            var lineNumber = lineTable.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase("LineNumber") && c.IsIntegerColumn && !c.IsIdentity);
+            if (Unfilled(orderTable, [orderBuyer, orderStatus, orderCurrency, total, placedOn, orderOwner, orderTenant, .. fromCart.Select(c => c.Target)]) is { } orderMissing)
                 return Fail($"CartOrderTable: {orderMissing}.", out problem);
             var snapshot = SnapshotPlan.For(lineTable, project, database);
             // a snapshot column copied from the product is a copy too (the Rust API fills it from here)
@@ -520,10 +608,10 @@ public static class CartPlan
                 if (copies.Any(c => MustFill(c.Item1) && !c.Item1.IsStringColumn) || snapshot?.Copies.Any(c => c.Parent.TableName.EqualsIgnoreCase(product.TableName)) == true)
                     return Fail($"QuickOrderCustomLines: {lineTable.TableName} has columns copied from the product that a custom line cannot fill; allow NULL, or use text columns.", out problem);
             }
-            if (Unfilled(lineTable, [lineOrder, lineProduct, lineQuantity, linePrice, lineTenant, noteOrder, .. copies.Select(c => c.Target), .. snapshot?.Owned ?? [], customOrder?.Name, customOrder?.Maker, customOrder?.Note, customOrder?.Image]) is { } lineMissing)
+            if (Unfilled(lineTable, [lineOrder, lineProduct, lineQuantity, linePrice, lineTenant, noteOrder, lineNumber, .. copies.Select(c => c.Target), .. snapshot?.Owned ?? [], customOrder?.Name, customOrder?.Maker, customOrder?.Note, customOrder?.Image]) is { } lineMissing)
                 return Fail($"CartOrderLineTable: {lineMissing}.", out problem);
             orders = new CartOrderShape(orderTable, orderKey, orderBuyer, orderStatus, placed, orderCurrency, total, placedOn,
-                lineTable, lineKey, lineOrder, lineProduct, lineQuantity, linePrice, copies, orderOwner) { Tenant = orderTenant, LineTenant = lineTenant, Through = orderThrough, Units = UnitsOf(lineTable, product, project, database) };
+                lineTable, lineKey, lineOrder, lineProduct, lineQuantity, linePrice, copies, orderOwner) { FromCart = fromCart, Defaults = orderDefaults, LineDefaults = NumberDefaults(lineTable, [lineOrder, lineProduct, lineQuantity, linePrice, lineTenant, noteOrder, lineNumber, customOrder?.Name, customOrder?.Maker, customOrder?.Note, customOrder?.Image]), LineNumber = lineNumber, Tenant = orderTenant, LineTenant = lineTenant, Through = orderThrough, Units = UnitsOf(lineTable, product, project, database) };
         }
 
         SavedListShape? lists = null;
@@ -582,6 +670,11 @@ public static class CartPlan
             PageStrips = Catalog.CatalogPlan.ForProduct(product, project, database) is { Home: { PageStrips: true } },
             Carousel = Catalog.CatalogPlan.ForProduct(product, project, database) is { Home: { Carousel: true } },
             Units = UnitsOf(item, product, project, database),
+            FromBuyer = fromBuyer,
+            ConvertedOn = Named(cart, ConvertedNames, c => c.IsDateColumn && c.IsNullable),
+            Defaults = cartDefaults,
+            FromHost = fromHost,
+            StatusKey = statusKey,
             Person = person,
             Custom = custom,
             CustomOrder = customOrder,
@@ -598,6 +691,29 @@ public static class CartPlan
             CommitStatus = commit,
             ReleaseStatus = release,
         };
+    }
+
+    private static readonly string[] UnitLabelNames = ["UnitOfMeasureId", "UnitId"];
+
+    /// <summary> A key on a line to a plain unit lookup (<c>UnitOfMeasureId</c>) that may be NULL: a label of the line, not the product. The cart does not read or write it. </summary>
+    private static bool IsUnitLabel(TableModel line, ForeignKeyModel key) =>
+        line.FindColumn(key.ReferencingColumns[0]) is { IsNullable: true } column && UnitLabelNames.Any(n => column.Name.EndsWith(n, StringComparison.OrdinalIgnoreCase));
+
+    internal static readonly string[] StatusKeyNames = ["CartStatusId", "StatusId"];
+    private static readonly string[] StatusCodeNames = ["Code", "StatusCode"];
+
+    /// <summary> A key to a lookup table with a whole-number key and a text code, named CartStatusId or StatusId (a table prefix is allowed: ShopCartStatusId); null when the cart has none. </summary>
+    internal static CartStatusKey? StatusKeyOf(TableModel cart, DatabaseModel database)
+    {
+        foreach (var link in cart.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && StatusKeyNames.Any(n => f.ReferencingColumns[0].EndsWith(n, StringComparison.OrdinalIgnoreCase))))
+        {
+            if (cart.FindColumn(link.ReferencingColumns[0]) is not { IsIntegerColumn: true, IsNullable: false } column
+                || Table(database, link.ReferencedTable) is not { } lookup || SingleKey(lookup) is not { IsIntegerColumn: true } key)
+                continue;
+            if (StatusCodeNames.Select(n => lookup.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(n) && c.IsStringColumn)).OfType<ColumnModel>().FirstOrDefault() is { } code)
+                return new CartStatusKey(column, lookup, key, code);
+        }
+        return null;
     }
 
     private static CartCustomColumns? CustomOf(TableModel table)

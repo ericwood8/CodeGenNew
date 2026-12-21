@@ -314,7 +314,8 @@ export interface Offered { product: number; number: string; description: string;
 
 export interface Visit { id: number; session: string }
 
-export type VisitCart = Omit<Cart, 'customer'>;
+// a visitor's cart has no line without a product (a custom line comes from a pasted quick order), so the key is always a number
+export type VisitCart = Omit<Cart, 'customer' | 'lines'> & { lines: (Omit<CartLine, 'product'> & { product: number })[] };
 
 export function rememberedVisit(): Visit | null {
   try { return JSON.parse(localStorage.getItem('cartVisit') ?? 'null') as Visit | null; } catch { return null; }
