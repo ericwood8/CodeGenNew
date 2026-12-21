@@ -140,6 +140,11 @@
         Line();
         Line("        ContactRoutes.Register(app);");
     }
+    if (CodeGenNew.Core.PostalCode.PostalCodePlan.For(Database, Project) is not null)
+    {
+        Line();
+        Line("        PostalCodeRoutes.Register(app);");
+    }
     if (CodeGenNew.Core.Quoting.QuoteIntakePlan.For(Database, Project) is not null)
     {
         Line();

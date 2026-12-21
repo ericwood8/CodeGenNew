@@ -96,6 +96,7 @@ public static class ProjectGenerator
         SnapshotPlan.Remember(database, project);
         PartyPlan.Remember(database, project);
         ManufacturerNumberPlan.Remember(database, project);
+        Core.PostalCode.PostalCodePlan.Remember(database, project);
         Core.OrderQuantity.OrderQuantityPlan.Remember(database, project);
         Core.Cart.CartScreens.Remember(database, project);
         RatePlan.Remember(database, project);

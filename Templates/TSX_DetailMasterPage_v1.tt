@@ -189,6 +189,8 @@
         if (userScreen is not null) T($"import {{ changePassword }} from '../{apiFolder}/people';");
         if (form.FeatureFlags.Count > 0 || gridChildren.Any(ch => ch.FlaggedJson.Count > 0) || editableChildren.Any(ch => ch.EditFlags.Count > 0)) T($"import {{ useFeature }} from '../{apiFolder}/features';");   // FeatureFields: a field shows only while its flag is on
         bool childAheads = editableChildren.Any(ch => ch.EditColumns.Any(ch.EditTypeAhead)) || gridChildren.Any(ch => ch.Lookups.Any(l => l.TypeAhead));   // an editable child's cell or a child grid's names asked of a parent with too many rows
+        var postalAddresses = CodeGenNew.Core.PostalCode.PostalCodePlan.AddressesOf(Model, Project);   // PostalCodeTables: the addresses of this table
+        if (postalAddresses.Count > 0) usesRequest = true;
         string clientImport = $"import {{ ApiError{(childAheads ? ", lookupQuery" : "")}{(usesRequest ? ", request" : "")} }} from '../{apiFolder}/client';";
         T(clientImport);
         if (approvalSegment is not null) T("import { ApprovalPanel } from './ApprovalPanel';");
@@ -378,6 +380,7 @@
                 T($"  const [{ReactNames.ParentList(p)}, {ReactNames.SetList(ReactNames.ParentList(p))}] = useState<{p.ItemType}[]>([]);");
         }
         T($"  const [selectedRow, setSelectedRow] = useState<{baseName} | null>(null);");
+        if (postalAddresses.Count > 0) T(CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactState(postalAddresses).TrimEnd('\n'));
         if (softScreen || validOnScreen) T("  const [shapeView, setShapeView] = useState<'deleted' | 'validOn' | null>(null); // the dialog of the deleted rows, or of the rows valid on a day");
         if (treeScreen is not null) T(CodeGenNew.Core.Trees.TreeScreens.ReactState);
         T("  const formElement = useRef<HTMLFormElement | null>(null);");
@@ -1514,11 +1517,16 @@
                 if (c.InputPattern(Project, Model.TableName) is { Length: > 0 } pattern) T("              " + pattern);
                 T($"              aria-label=\"{c.Label}\"");
                 T($"              value={{selectedRow.{prop}{(c.IsNullable ? " ?? ''" : "")}}}");
-                T($"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: event.target.value }})}}");
+                var postalHere = CodeGenNew.Core.PostalCode.PostalCodeScreens.PostalOf(postalAddresses, c);   // PostalCodeTables: the postal code box fills the address
+                var cityHere = CodeGenNew.Core.PostalCode.PostalCodeScreens.CityOf(postalAddresses, c);   // the city box offers the places of the code
+                T(cityHere is not null ? CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactCityChange(cityHere) : $"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: event.target.value }})}}");
+                if (postalHere is not null) T(CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactPostalBlur(postalHere));
+                if (cityHere is not null) T(CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactCityList(cityHere));
                 if (IsText(c) && Chars(c) > 0) T($"              maxLength={{{Chars(c)}}}");
                 T($"              placeholder=\"{form.Field(c).Placeholder}\"");
                 if (form.Field(c).IsRequired) T("              required");
                 T("            />");
+                if (cityHere is not null) T(CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactDatalist(cityHere));
             }
             if (guard is not null)
             {

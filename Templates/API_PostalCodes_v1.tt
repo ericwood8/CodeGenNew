@@ -1,0 +1,34 @@
+<#@ template language="C#" #>
+<#@ parameter name="Database" type="CodeGenNew.Core.DatabaseModel" #>
+<#@ parameter name="Project" type="CodeGenNew.Core.ProjectSettings" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.PostalCode" #>
+<#
+    // ==========================================================================================
+    // PROJECT SETTINGS - the lines to change to use this template in your own project (namespaces, names).
+    // Everything below this block describes and implements the template itself.
+    // ==========================================================================================
+    string contextType = "MyAppContext";
+    string[] usings = { };   // namespaces the generated file must "using" (the context's)
+    // A project settings file (Projects\<ProjectName>.config, chosen with the project CLI parameter or in the app) overrides the values above.
+    contextType = Project.ContextName ?? contextType;
+    usings = Project.Usings ?? usings;
+    // ==========================================================================================
+
+    // ==========================================================================================
+    // Generates: PostalCodeRoutes.cs   (see OutputName in API_PostalCodes_v1.tt.config)
+    // The postal code lookup (PostalCodeTables): GET postal-codes answers the places a code serves, GET postal-codes/codes the codes of a place. Open to anyone.
+    // Full notes: Docs/TemplateNotes/API_PostalCodes_v1.md
+    // ==========================================================================================
+
+    var problems = PostalCodePlan.Problems(Database, Project);
+    if (problems.Count > 0)
+    {
+        Error(string.Join(" | ", problems));
+    }
+    else if (PostalCodePlan.For(Database, Project) is { } shape)
+    {
+        Write(PostalCodeWriter.File(shape, Project, contextType, usings));
+    }
+#>

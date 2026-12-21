@@ -352,6 +352,7 @@ public static class RowShapePlan
         problems.AddRange(Cart.AccessRequestPlan.Problems(database, project));
         problems.AddRange(Reset.PasswordResetPlan.Problems(database, project));
         problems.AddRange(Cart.ContactPlan.Problems(database, project));
+        problems.AddRange(PostalCode.PostalCodePlan.Problems(database, project));
         problems.AddRange(Quoting.QuoteRequestPlan.Problems(project, database));
         problems.AddRange(LedgerPlan.Problems(database, project));
         problems.AddRange(StockPlan.Problems(database, project));

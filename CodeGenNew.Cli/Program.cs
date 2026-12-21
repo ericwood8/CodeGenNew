@@ -150,6 +150,7 @@ public static class Program
         {
             PartyPlan.Remember(pair, project);
             ManufacturerNumberPlan.Remember(pair, project);
+            CodeGenNew.Core.PostalCode.PostalCodePlan.Remember(pair, project);
             CodeGenNew.Core.OrderQuantity.OrderQuantityPlan.Remember(pair, project);
             CodeGenNew.Core.Cart.CartScreens.Remember(pair, project);
         }

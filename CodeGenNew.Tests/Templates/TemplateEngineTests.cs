@@ -409,7 +409,7 @@ public class TemplateCatalogTests
 
         var groups = offered.GroupBy(t => t.SubmenuGroup).ToDictionary(g => g.Key!, g => g.Count());
         Assert.AreEqual(23, groups["SP"]);
-        Assert.AreEqual(42, groups["API"]);
+        Assert.AreEqual(43, groups["API"]);
         Assert.AreEqual(27, groups["CS"]);
         Assert.AreEqual(36, groups["TS"]);
         Assert.AreEqual(30, groups["WinUI3"]);
