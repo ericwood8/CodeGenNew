@@ -678,7 +678,7 @@
         if (tabbed) T("    setTab(0);");
         if (textKey) T("    setAdding(true);");
         T("    storedValues.current = {};");
-        T(adds.Count == 0 ? "    setSelectedRow({});" : $"    setSelectedRow({{ {string.Join(", ", adds)} }});");
+        T(form.AddRowTypeScript.Count == 0 ? "    setSelectedRow({});" : $"    setSelectedRow({{ {string.Join(", ", form.AddRowTypeScript)} }});");
         T("  };");
         T();
         if (treeScreen is not null) foreach (string line in CodeGenNew.Core.Trees.TreeScreens.ReactHandlers(treeScreen)) T(line);

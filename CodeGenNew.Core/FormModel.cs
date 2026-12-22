@@ -65,6 +65,9 @@ public sealed class FormModel
         DateRange = Log is null ? [] : [new SearchField(Log.Timestamp, "From", LogShape.FromParameter, "From", true), new SearchField(Log.Timestamp, "To", LogShape.ToParameter, "To", true)];
         DateColumns = Columns.Where(c => TemplateHelpers.IsDate(c) && !c.IsSystemStampColumn && !IsGuardStamp(c) && !ContentScreens.IsStateColumn(table, project, c) && !SnapshotPlan.IsOwnedColumn(table, project, c) && !RateDocumentPlan.IsOwnedColumn(table, project, c) && !TaxLinePlan.IsOwnedColumn(table, project, c) && !DocumentTotalsPlan.IsOwnedColumn(table, project, c)).ToList();
         NewRowTypeScript = NewRowMembers(table, TypedKey, KeyColumn, KeyType);
+        // a created or updated stamp with a time of day is left to the database: a date sent from the form would be midnight of the person's day
+        var stamps = table.Columns.Where(c => c.IsAuditColumn && c.IsDateTimeColumn).Select(c => JsonNames.Camel(c.Name) + ":").ToList();
+        AddRowTypeScript = NewRowTypeScript.Where(m => !stamps.Any(s => m.StartsWith(s, StringComparison.Ordinal))).ToList();
     }
 
     /// <summary> The model of <paramref name="table"/> for the project's settings. </summary>
@@ -185,6 +188,9 @@ public sealed class FormModel
     /// <summary> What a new row starts with, as members of a TypeScript object literal (<c>name: ''</c>, <c>quantity: 0</c>): a typed key empty, and every required column a starting value (a flag its database
     /// default, a date today, a number 0, anything else empty), a month, year or quarter column today's (<see cref="DatePartDefault"/>), and a column with a plain database default that default (<see cref="ColumnDefault"/>), required or not. Both web stacks write the same row. </summary>
     public IReadOnlyList<string> NewRowTypeScript { get; }
+
+    /// <summary> The members a new row of the add form starts with: <see cref="NewRowTypeScript"/> without the stamps the database writes with a time of day. </summary>
+    public IReadOnlyList<string> AddRowTypeScript { get; }
 
     /// <summary> Today as yyyy-MM-dd in the browser's own time zone. <c>toISOString</c> gives the UTC day, which is tomorrow during the evening west of Greenwich. </summary>
     public const string TodayTypeScript = "new Date().toLocaleDateString('en-CA')";

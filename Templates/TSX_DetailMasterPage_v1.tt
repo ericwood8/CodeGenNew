@@ -745,7 +745,7 @@
         if (tabbed) T("    setTab(0);");
         if (textKey) T("    setAdding(true);");
         T("    storedValues.current = {};");
-        T(adds.Count == 0 ? "    setSelectedRow({});" : $"    setSelectedRow({{ {string.Join(", ", adds)} }});");
+        T(form.AddRowTypeScript.Count == 0 ? "    setSelectedRow({});" : $"    setSelectedRow({{ {string.Join(", ", form.AddRowTypeScript)} }});");
         foreach (var child in children)
         {
             T($"    set{child.Name}Rows([]);");
