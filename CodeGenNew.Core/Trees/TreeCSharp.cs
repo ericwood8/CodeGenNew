@@ -5,7 +5,7 @@ namespace CodeGenNew.Core.Trees;
 public static class TreeCSharp
 {
     /// <summary> The body of a method that returns what refuses a save under the row's parent (each argument is the expression returned), or null. </summary>
-    public static string CheckWalk(string ownParent, string underItself, string tooDeep) => TemplateText.Fill("""
+    public static string CheckWalk(string ownParent, string underItself, string tooDeep, int maxDepth) => WithoutDepthLimit(maxDepth, TemplateText.Fill("""
                 if (row.§P is not { } start)
                     return null;
                 if (start == row.§K)
@@ -37,7 +37,21 @@ public static class TreeCSharp
                         return §REFUSE_DEEP;
                 }
                 return null;
-        """, ("§REFUSE_OWN", ownParent), ("§REFUSE_UNDER", underItself), ("§REFUSE_DEEP", tooDeep));
+        """, ("§REFUSE_OWN", ownParent), ("§REFUSE_UNDER", underItself), ("§REFUSE_DEEP", tooDeep)));
+
+    // a tree with no depth limit has MaxDepth 0, so the compiler sees the depth check as code that never runs: it is left out
+    private static string WithoutDepthLimit(int maxDepth, string walk)
+    {
+        if (maxDepth > 0)
+            return walk;
+        int start = walk.IndexOf("if (MaxDepth > 0)", StringComparison.Ordinal);
+        int end = start < 0 ? -1 : walk.IndexOf("return null;", start, StringComparison.Ordinal);
+        if (start < 0 || end < 0)
+            return walk;
+        start = walk.LastIndexOf('\n', start) + 1;
+        end = walk.LastIndexOf('\n', end) + 1;
+        return walk[..start] + walk[end..];
+    }
 
     /// <summary> The statements that fill <c>result</c> with every row depth first, children after their parent and by name; <paramref name="add"/> adds one row from <c>id</c>, <c>parent</c>, <c>depth</c>,
     /// <c>children</c> and <c>text</c>. </summary>

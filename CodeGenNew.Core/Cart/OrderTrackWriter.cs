@@ -79,7 +79,7 @@ public static class OrderTrackWriter
         if (found is null || !await context.Set<{{buyer}}>().AsNoTracking().AnyAsync(x => x.{{N(t.BuyerKey)}} == found.Buyer && {{emailHas}}))
             return Unknown();
         var lines = await context.Set<{{line}}>().AsNoTracking().Where(x => x.{{N(o.LineOrder)}} == found.Id).OrderBy(x => x.{{N(o.LineKey)}})
-            .Select(x => new OrderTrackLine({{descriptionRead}}, (decimal)x.{{N(o.LineQuantity)}}, (decimal)x.{{N(o.LinePrice)}})).ToListAsync();
+            .Select(x => new OrderTrackLine({{descriptionRead}}, (decimal)x.{{N(o.LineQuantity)}}, {{(o.LinePrice.IsNullable ? "(x." + N(o.LinePrice) + " ?? 0)" : "(decimal)x." + N(o.LinePrice))}})).ToListAsync();
 {{shipmentCode}}        return Results.Ok(new OrderTrackView(found.Number.ToString()!, {{status}}, {{placed}}, {{currency}}, {{total}}, lines, {{shipments}}));
     }
 

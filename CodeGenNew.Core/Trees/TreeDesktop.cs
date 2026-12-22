@@ -17,8 +17,8 @@ public static class TreeDesktop
             ("§KT", keyType), ("§K", key), ("§T", entity));
         static string Quote(string words) => "\"" + words.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
         string problem = "    /// <summary> TreeTables: why the row cannot be saved under its parent (a loop, or deeper than the limit), or null. </summary>\n"
-            + $"    public async Task<string?> TreeProblemAsync({entity} row)\n    {{\n        const int MaxDepth = {tree.MaxDepth};\n        var context = {context};\n"
-            + Fill(TreeCSharp.CheckWalk(Quote(RowShapeWords.OwnParent), Quote(RowShapeWords.UnderItself), Quote(RowShapeWords.TooDeep(tree.MaxDepth)))).TrimEnd() + "\n    }";
+            + $"    public async Task<string?> TreeProblemAsync({entity} row)\n    {{\n{(tree.MaxDepth > 0 ? $"        const int MaxDepth = {tree.MaxDepth};\n" : "")}        var context = {context};\n"
+            + Fill(TreeCSharp.CheckWalk(Quote(RowShapeWords.OwnParent), Quote(RowShapeWords.UnderItself), Quote(RowShapeWords.TooDeep(tree.MaxDepth)), tree.MaxDepth)).TrimEnd() + "\n    }";
         string children = "    /// <summary> A row with children is not deleted: they would be orphaned or refused by the foreign key. </summary>\n"
             + $"    public Task<bool> HasChildrenAsync({keyType} id) => {context}.Set<{entity}>().AsNoTracking().AnyAsync(x => x.{parent} == id);";
         string read = "    /// <summary> Every row depth first (children after their parent, by name) with its level, for the tree view. </summary>\n"

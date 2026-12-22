@@ -133,6 +133,7 @@ public class ApiAuthTests
     {
         string with = await RenderProject("API_EssentialProgram_v1.tt", On, ("ApiProduction", "true"), ("ApiDocs", "true"));
         Expect.Contains(with, "<PackageReference Include=\"Microsoft.AspNetCore.Authentication.JwtBearer\" Version=\"11.0.0\" />");
+        Expect.Contains(with, "<PackageReference Include=\"Microsoft.Bcl.Cryptography\" Version=\"11.0.1\" />");   // the token package pulls in 10.0.2, which has a known vulnerability
         Expect.Contains(with, "builder.AddGeneratedAuth();");
         Expect.Contains(with, "app.UseAuthentication();");
         Expect.Contains(with, "app.UseAuthorization();");

@@ -123,6 +123,8 @@ public static class CartWriter
         string Tenant(ColumnModel? column) => column is null ? "" : $", {column.CSharpName()} = context.CurrentTenantId!.Value";
 
         string N(ColumnModel c) => c.CSharpName();
+        // an amount as a decimal; a column that may be NULL (a line nobody priced yet) counts as 0
+        string Amount(ColumnModel c, string row) => c.IsNullable ? $"({row}.{c.CSharpName()} ?? 0)" : $"(decimal){row}.{c.CSharpName()}";
         // whole-number columns with a database default are written with it: the entity would write 0
         string DefaultsSet(IEnumerable<(ColumnModel Column, string Value)> defaults) => string.Concat(defaults.Select(d => $", {d.Column.CSharpName()} = {d.Value}"));
         // the status words: text, or the key of the word in the lookup table (CartStatuses reads it once)
@@ -836,7 +838,7 @@ public static class CartRoutes
             .Select(x => new { Id = x.{{N(s.ProductKey)}}, Number = {{numberSelect}}, Description = {{descriptionSelect}} }).ToDictionaryAsync(x => x.Id);
 {{available}}{{(s.Availability ? $"        var sentences = {(branch ? $"await {product}Shape.AvailabilityOnAsync(context, http) ? await {product}Shape.AvailabilityByKeyAsync(context, productIds) : new()" : $"await {product}Shape.AvailabilityByKeyAsync(context, productIds)")};\n" : "")}}{{unitNames}}        var views = lines.Select(line =>
         {
-            decimal quantity = (decimal)line.{{N(s.Quantity)}}, price = (decimal)line.{{N(s.UnitPrice)}};
+            decimal quantity = (decimal)line.{{N(s.Quantity)}}, price = {{Amount(s.UnitPrice, "line")}};
 {{ViewLine()}}        }).ToList();
         return new CartView(cart.{{N(s.Key)}}, cart.{{N(s.Buyer)}}, {{StatusText("cart")}}, {{(s.Currency is null ? "null" : $"cart.{N(s.Currency)}?.Trim()")}}, views.Sum(x => x.LineTotal), views);
     }
@@ -1350,7 +1352,7 @@ public static class CartRoutes
             if (o.PlacedOn is not null)
                 orderSet.Add($"{N(o.PlacedOn)} = {Now(o.PlacedOn)}");
             if (o.Total is not null)
-                orderSet.Add($"{N(o.Total)} = ({o.Total.CSharpBase()})lines.Sum(x => (decimal)x.{N(s.Quantity)} * (decimal)x.{N(s.UnitPrice)})");
+                orderSet.Add($"{N(o.Total)} = ({o.Total.CSharpBase()})lines.Sum(x => (decimal)x.{N(s.Quantity)} * {Amount(s.UnitPrice, "x")})");
             if (o.Owner is not null && s.Owner is not null)
                 orderSet.Add($"{N(o.Owner)} = cart.{N(s.Owner)}");
             orderSet.AddRange(o.Defaults.Select(d => $"{N(d.Column)} = {d.Value}"));
@@ -1366,7 +1368,7 @@ public static class CartRoutes
             var lineSet = new List<string>
             {
                 $"{N(o.LineOrder)} = order.{N(o.Key)}", $"{N(o.LineProduct)} = line.{N(s.ItemProduct)}",
-                $"{N(o.LineQuantity)} = ({o.LineQuantity.CSharpBase()})line.{N(s.Quantity)}", $"{N(o.LinePrice)} = ({o.LinePrice.CSharpBase()})line.{N(s.UnitPrice)}"
+                $"{N(o.LineQuantity)} = ({o.LineQuantity.CSharpBase()})line.{N(s.Quantity)}", $"{N(o.LinePrice)} = " + (s.UnitPrice.IsNullable ? (o.LinePrice.IsNullable ? $"line.{N(s.UnitPrice)}" : $"({o.LinePrice.CSharpBase()})(line.{N(s.UnitPrice)} ?? 0)") : $"({o.LinePrice.CSharpBase()})line.{N(s.UnitPrice)}")
             };
             if (o.LineNumber is { } lineNumber)
                 lineSet.Add($"{N(lineNumber)} = ({lineNumber.CSharpBase()})lineNumber");
@@ -1435,7 +1437,7 @@ public static class CartRoutes
         {
 {{(custom is null ? "" : $"            if (line.{N(s.ItemProduct)} is null)\n                continue;\n")}}{{(s.ProductOwner is null && s.ProductThrough is null ? "" : $"            if (!await (await ProductsAsync(context, http)).AnyAsync(x => x.{N(s.ProductKey)} == {Pk($"line.{N(s.ItemProduct)}")}))\n                return Invalid(\"{CartWords.NoProduct}\");\n")}}            if (await PriceAsync(context, http, cart, {{Pk($"line.{N(s.ItemProduct)}")}}, (decimal)line.{{N(s.Quantity)}}) is not { } price)
                 return Invalid("{{CartWords.NoPrice}}");
-            if ((decimal)line.{{N(s.UnitPrice)}} != price)
+            if ({{Amount(s.UnitPrice, "line")}} != price)
             {
                 line.{{N(s.UnitPrice)}} = ({{priceType}})price;
                 changed = true;

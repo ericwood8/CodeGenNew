@@ -108,7 +108,7 @@ public static class RowShapeWriter
             string[] values = ["§P", parent, "§PT", parentType, "§MAX", tree.MaxDepth.ToString(), "§TEXTSELECT", textSelect, "§TEXTVALUE", textValue,
                 "§W_OWN", RowShapeWords.OwnParent, "§W_UNDER", RowShapeWords.UnderItself, "§W_CHILDREN", RowShapeWords.HasChildren, "§W_DEEP", RowShapeWords.TooDeep(tree.MaxDepth)];
             string treeText = Tree.ReplaceLineEndings("\n")
-                .Replace("§TREEWALK", TreeCSharp.CheckWalk("RowShapeProblems.Cycle(\"§W_OWN\")", "RowShapeProblems.Cycle(\"§W_UNDER\")", "RowShapeProblems.TooDeep(\"§W_DEEP\")") + "\n")
+                .Replace("§TREEWALK", TreeCSharp.CheckWalk("RowShapeProblems.Cycle(\"§W_OWN\")", "RowShapeProblems.Cycle(\"§W_UNDER\")", "RowShapeProblems.TooDeep(\"§W_DEEP\")", tree.MaxDepth) + "\n")
                 .Replace("§DEPTHFIRST", TreeCSharp.DepthFirst("result.Add(new TreeNode(id, parent, depth, children.Count > 0, text));") + "\n");
             o.Append(Fill(treeText, Pairs(values)));
             save.Append("        if (await CheckTreeAsync(context, row) is { } treeProblem)\n            return treeProblem;\n");
