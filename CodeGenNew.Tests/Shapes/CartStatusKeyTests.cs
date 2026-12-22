@@ -50,15 +50,19 @@ public class CartStatusKeyTests
     }
 
     [TestMethod]
-    [DataRow("WinUI3")]
-    [DataRow("Uno")]
-    public void A_stack_that_reads_the_status_column_itself_is_refused(string stack)
+    public void Every_stack_reads_a_status_key()
     {
-        var problems = CartPlan.Problems(Shop(), Project(("Stacks", "Api," + stack)));
-        Assert.HasCount(1, problems);
-        Expect.Contains(problems[0], "holds its status as a key to CartStatus");
-        Expect.Contains(problems[0], stack);
-        Assert.HasCount(0, CartPlan.Problems(Shop(), Project(("Stacks", "Api,Python,Rust,React,Angular,Blazor"))));
+        Assert.HasCount(0, CartPlan.Problems(Shop(), Project(("Stacks", "Api,Python,Rust,WinUI3,Uno,React,Angular,Blazor"))));
+    }
+
+    [TestMethod]
+    public void The_winui3_service_reads_the_status_words_from_the_lookup()
+    {
+        string cs = CartDesktopCode.WinUI3Service(Shop(), Project(), "Shop", "ShopContext", [], "Shop.ViewModels");
+        Expect.Contains(cs, "private Dictionary<int, string> StatusWords => _statusWords ??= _context.Set<CartStatus>()");
+        Expect.Contains(cs, "x.CartStatusId == StatusId(\"open\")");
+        Expect.Contains(cs, "StatusWord(cart.CartStatusId)");
+        Expect.DoesNotContain(cs, "== \"open\"");
     }
 
     [TestMethod]

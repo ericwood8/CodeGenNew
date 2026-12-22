@@ -1007,6 +1007,8 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         string cart = s.Cart.TableName, item = s.Item.TableName, product = s.Product.TableName;
         string defaultCurrency = project.CurrencyCode ?? "USD";
         string N(ColumnModel c) => c.CSharpName();
+        // the status words: text, or the key of the word in the lookup table (StatusId and StatusWord read it once)
+        string StatusIs(string word) => s.StatusKey is null ? $"\"{word}\"" : $"StatusId(\"{word}\")";
         string Now(ColumnModel c) => c.CSharpBase() switch { "DateOnly" => "DateOnly.FromDateTime(DateTime.Now)", "DateTimeOffset" => "DateTimeOffset.Now", _ => "DateTime.Now" };
         string Nullable(ColumnModel c) => c.IsNullable ? $".GetValueOrDefault()" : "";
         string Text(ColumnModel? c, string row) => c is null ? "\"\"" : c.IsNullable ? $"{row}.{N(c)} ?? \"\"" : $"{row}.{N(c)}";
@@ -1120,6 +1122,24 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         L($"        return await query.OrderBy(x => x.{N(s.BuyerName ?? s.BuyerKey)}).Take(100).Select(x => new ShoppingCustomer(x.{N(s.BuyerKey)}, {buyerName})).ToListAsync();");
         L("    });");
         L();
+        if (s.StatusKey is { } k)
+        {
+            string keyType = k.Key.CSharpBase();
+            L($"    private Dictionary<{keyType}, string>? _statusWords;");
+            L();
+            L($"    /// <summary> The status words of {cart} as the keys of {k.Lookup.TableName}, matched to its {k.Code.Name} without regard to case and read once. </summary>");
+            L($"    private Dictionary<{keyType}, string> StatusWords => _statusWords ??= _context.Set<{k.Lookup.TableName}>().AsNoTracking().Select(x => new {{ Id = x.{N(k.Key)}, Code = x.{N(k.Code)} }}).ToList().ToDictionary(x => x.Id, x => (x.Code ?? \"\").Trim().ToLowerInvariant());");
+            L();
+            L($"    private {keyType} StatusId(string word)");
+            L("    {");
+            L("        foreach (var (id, text) in StatusWords)");
+            L("            if (text == word)\n                return id;");
+            L($"        throw new InvalidOperationException($\"The status '{{word}}' is not in {k.Lookup.TableName}: add a row whose {k.Code.Name} is {{word.ToUpperInvariant()}}.\");");
+            L("    }");
+            L();
+            L($"    private string StatusWord({keyType} id) => StatusWords.TryGetValue(id, out var word) ? word : \"\";");
+            L();
+        }
         L($"    private async Task<{cart}> FindAsync(int id, bool needOpen)");
         L("    {");
         if (refusesPrices)
@@ -1127,7 +1147,7 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         L($"        var cart = await {carts}.AsNoTracking().FirstOrDefaultAsync(x => x.{N(s.Key)} == id) ?? throw Refuse(\"{CartWords.NoCart}\");");
         if (person is not null)
             L($"        if (await MineAsync() is {{ }} mine && cart.{N(s.Buyer)} != mine)\n            throw Refuse(\"{CartWords.NoCart}\");");
-        L($"        if (needOpen && !string.Equals(cart.{N(s.Status)}?.Trim(), \"{CartWords.Open}\", StringComparison.OrdinalIgnoreCase))");
+        L($"        if (needOpen && {(s.StatusKey is null ? $"!string.Equals(cart.{N(s.Status)}?.Trim(), \"{CartWords.Open}\", StringComparison.OrdinalIgnoreCase)" : $"cart.{N(s.Status)} != {StatusIs(CartWords.Open)}")})");
         L($"            throw Refuse(\"{CartWords.Closed}\");");
         L("        return cart;");
         L("    }");
@@ -1304,7 +1324,7 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         L($"            products.TryGetValue(line.{N(s.ItemProduct)}{Nullable(s.ItemProduct)}, out var named);");
         L($"            return new ShoppingLine(line.{N(s.ItemProduct)}{Nullable(s.ItemProduct)}, named?.Number ?? \"\", named?.Description ?? \"\", quantity, price, quantity * price, {available}{unitValues}{(s.Note is null ? "" : $", line.{N(s.Note)}")}{sentenceValue});");
         L("        }).ToList();");
-        L($"        return new ShoppingCart(id, cart.{N(s.Buyer)}{Nullable(s.Buyer)}, (cart.{N(s.Status)} ?? \"\").Trim(), {(s.Currency is null ? "null" : $"cart.{N(s.Currency)}?.Trim()")}, views.Sum(x => x.LineTotal), views);");
+        L($"        return new ShoppingCart(id, cart.{N(s.Buyer)}{Nullable(s.Buyer)}, {(s.StatusKey is null ? $"(cart.{N(s.Status)} ?? \"\").Trim()" : $"StatusWord(cart.{N(s.Status)})")}, {(s.Currency is null ? "null" : $"cart.{N(s.Currency)}?.Trim()")}, views.Sum(x => x.LineTotal), views);");
         L("    }");
         L();
         if (catalog is not null)
@@ -1321,10 +1341,10 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
             L("        await OnlyMineAsync(customer);");
         if (owned && s.OwnerThrough is not null)
             L($"        if (!await {ownBuyers}.AnyAsync(x => x.{N(s.BuyerKey)} == customer))\n            throw Refuse(\"{CartWords.NoBuyer}\");");
-        L($"        var found = await {carts}.AsNoTracking().Where(x => x.{N(s.Buyer)} == customer && x.{N(s.Status)} == \"{CartWords.Open}\").OrderByDescending(x => x.{N(s.Key)}).FirstOrDefaultAsync();");
+        L($"        var found = await {carts}.AsNoTracking().Where(x => x.{N(s.Buyer)} == customer && x.{N(s.Status)} == {StatusIs(CartWords.Open)}).OrderByDescending(x => x.{N(s.Key)}).FirstOrDefaultAsync();");
         L("        if (found is null)");
         L("        {");
-        var set = new List<string> { $"{N(s.Buyer)} = customer", $"{N(s.Status)} = \"{CartWords.Open}\"" };
+        var set = new List<string> { $"{N(s.Buyer)} = customer", $"{N(s.Status)} = {StatusIs(CartWords.Open)}" };
         if (s.Currency is not null)
             set.Add($"{N(s.Currency)} = \"{defaultCurrency}\"");
         if (s.Created is not null)
@@ -1592,7 +1612,7 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
             }
             L("        await using var transaction = await _context.Database.BeginTransactionAsync();");
             L("        // the guarded update comes first, so two checkouts of one cart make one order");
-            L($"        if (await _context.Set<{cart}>().Where(x => x.{N(s.Key)} == id && x.{N(s.Status)} == \"{CartWords.Open}\").ExecuteUpdateAsync(set => set.SetProperty(x => x.{N(s.Status)}, \"{CartWords.Converted}\")) == 0)");
+            L($"        if (await _context.Set<{cart}>().Where(x => x.{N(s.Key)} == id && x.{N(s.Status)} == {StatusIs(CartWords.Open)}).ExecuteUpdateAsync(set => set.SetProperty(x => x.{N(s.Status)}, {StatusIs(CartWords.Converted)})) == 0)");
             L($"            throw Refuse(\"{CartWords.Closed}\");");
             L($"        var order = new {o.Table.TableName} {{ {string.Join(", ", header)} }};");
             L($"        _context.Set<{o.Table.TableName}>().Add(order);");
