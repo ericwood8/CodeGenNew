@@ -264,7 +264,7 @@ public class HomeExtrasTests
         Assert.Contains("<StripCarousel label=\"Highlighted Picks\" tiles={tiles} render={tile} />", picks);
         Assert.Contains("localStorage.setItem(storeKey", CatalogHomeExtrasReact.Panel());
         Assert.Contains("'quickOrderRows'", CatalogHomeExtrasReact.Panel());
-        Assert.Contains("to=\"/quick-order\"", CatalogHomeExtrasReact.Panel());
+        Assert.Contains("to=\"/quick-order-entry\"", CatalogHomeExtrasReact.Panel());
         var plan = CartScreens.For(Shop(), Project())!;
         Assert.Contains("<HighlightedPicks />", CartReactCode.Page(plan, "api"));
         Assert.Contains("import { HighlightedPicks } from './HighlightedPicks';", CartReactCode.Page(plan, "api"));
@@ -288,7 +288,7 @@ public class HomeExtrasTests
         Assert.Contains("export class HighlightedPicksComponent implements OnInit", picks);
         Assert.Contains("shown('Highlighted Picks', tiles)", picks);
         string panel = Flat(CatalogHomeExtrasAngular.Panel());
-        Assert.Contains("routerLink=\"/quick-order\"", panel);
+        Assert.Contains("routerLink=\"/quick-order-entry\"", panel);
         Assert.Contains("const storeKey = 'quickOrderRows';", panel);
         var plan = CartScreens.For(Shop(), Project())!;
         Assert.Contains("HighlightedPicksComponent", CartAngularCode.Component(plan, "../../services"));
@@ -316,7 +316,7 @@ public class HomeExtrasTests
         Assert.Contains("CatalogFeaturedAsync()", picks);
         string panel = Flat(CatalogHomeExtrasBlazor.Panel("Shop"));
         Assert.Contains("QuickOrderPage.Add(number.Trim(), quantity);", panel);
-        Assert.Contains("href=\"/quick-order\"", panel);
+        Assert.Contains("href=\"/quick-order-entry\"", panel);
         var plan = CartScreens.For(Shop(), Project())!;
         Assert.Contains("<HighlightedPicks />", CartBlazorCode.Page(plan, "Shop"));
         Assert.Contains("public static void Add(string number, string quantity)", CartQuickBlazor.Page(plan, "Shop"));

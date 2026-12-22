@@ -8,7 +8,7 @@ public static class CartQuickBlazor
     public static string Test(CartScreenPlan plan, string ns) => CartBlazorCode.Fill(CartQuickReact.Words(TestText), plan, ns);
 
     private const string PageText = """"
-@page "/quick-order"
+@page "/quick-order-entry"
 @using System.Globalization
 @using System.Text.RegularExpressions
 @using §NS.Services

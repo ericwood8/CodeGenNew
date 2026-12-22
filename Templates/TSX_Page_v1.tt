@@ -179,6 +179,8 @@
             T($"import {{ ColumnPicker, loadColumns, {(odata ? "onlyShown, " : "")}saveColumns{(columnList.Any(c => c.Cut) ? ", shortText" : "")} }} from '../{componentsFolder}/gridColumns';");
             T($"import type {{ GridColumn }} from '../{componentsFolder}/gridColumns';");
         }
+        else if (columnList.Any(c => c.Cut))
+            T($"import {{ shortText }} from '../{componentsFolder}/gridColumns';");
         if (parents.Any(Ahead)) T($"import {{ {(anyBox ? "TypeAheadBox, " : "")}useLookupNames }} from '../{componentsFolder}/TypeAhead';");
         foreach (var p in parents.Where(p => !p.IsSelf))
         {
@@ -671,6 +673,7 @@
         // add(): every required property gets a starting value
         var adds = form.NewRowTypeScript;
         T("  const add = () => {");
+        T("    setError(null);");
         if (userScreen is not null) T("    setNewPassword('');");
         if (tabbed) T("    setTab(0);");
         if (textKey) T("    setAdding(true);");
@@ -680,6 +683,7 @@
         T();
         if (treeScreen is not null) foreach (string line in CodeGenNew.Core.Trees.TreeScreens.ReactHandlers(treeScreen)) T(line);
         T($"  const edit = ({variable}: {baseName}) => {{");
+        T("    setError(null);");
         if (userScreen is not null) T("    setNewPassword('');");
         if (tabbed) T("    setTab(0);");
         if (textKey) T("    setAdding(false);");
@@ -700,6 +704,7 @@
         T("  };");
         T();
         T("  const cancel = () => {");
+        T("    setError(null);");
         T("    setSelectedRow(null);");
         T(oneRow ? "    if (backTo) navigate(backTo); else load(); // Reload: read the row again, dropping what was typed" : "    if (backTo) navigate(backTo);");
         T("  };");
@@ -826,7 +831,7 @@
         if (planned) T($"    else if (err instanceof ApiError && err.status === {HttpStatus.PaymentRequired}) {{ setError(planDetail(err)); }}");
         // a typed key can already be taken: the API answers 409
         if (textKey) T($"    else if (err instanceof ApiError && err.status === {HttpStatus.Conflict}) {{ setError('A {form.Words} with this {Labels.Column(keyColumn.Name).ToLowerInvariant()} already exists!'); }}");
-        if ((odata || nameActive || partyTaken) && !textKey) T($"    else if (err instanceof ApiError && err.status === {HttpStatus.Conflict}) {{ setError({problemCall}(err) ?? 'A row with this value already exists!'); }}");
+        if (!textKey) T($"    else if (err instanceof ApiError && err.status === {HttpStatus.Conflict}) {{ setError({problemCall}(err) ?? 'A row with this value already exists!'); }}");
         T($"    else if (err instanceof ApiError && err.status === {HttpStatus.Forbidden}) {{ setError({problemCall}(err) ?? 'You are not allowed to make this change!'); }}");   // no tenant, a role that may not write: the API says which
         T("    else { setError('Problem while ' + action + '!'); }");
         T("  };");

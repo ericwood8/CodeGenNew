@@ -28,6 +28,8 @@ from order_quantity_run import play
 
 NAME = "CartShop"
 STATUS_KEY = False
+ORDER_NUMBER = False
+SHIP_METHOD = False
 TABLES = "ShopBuyer,ShopProduct,ShopPriceList,ShopPrice,ShopOrder,ShopOrderLine,ShopCart,ShopCartItem,ShopList,ShopListItem,ShopStockLevel,ShopStockLedger,ShopStockReservation,ShopCartArchive,ShopCartItemArchive"
 SETTINGS = ["CartTable=ShopCart", "CartOrderTable=ShopOrder", "CartOrderLineTable=ShopOrderLine", "SavedListTables=ShopList:ShopListItem", "OrderQuantityTables=ShopCartItem,ShopOrderLine",
             "PriceListTables=ShopPrice:ShopPriceListId:ShopProductId:MinQuantity:UnitPrice:ShopPriceList", "AccessMode=Ef", "CartExpiryDays=30",
@@ -85,6 +87,18 @@ def checks(stack, base):
     opened = client.post(f"{CARTS}/open", params={"customer": 1})
     check("a cart is opened", opened.status_code == 200 and opened.json()["lines"] == [], opened.text)
     cart = opened.json()["id"]
+    def choose_ship(cart_id):
+        if SHIP_METHOD:
+            client.put(f"{CARTS}/{cart_id}/needs", json={"field": "shopShipMethodId", "value": 2}).raise_for_status()
+    if SHIP_METHOD:
+        listed = client.get(f"{CARTS}/{cart}/needs")
+        check("the cart lists the choice the order needs, with its options", listed.status_code == 200 and [(n["field"], n["value"], [o["name"] for o in n["options"]]) for n in listed.json()] == [("shopShipMethodId", None, ["Delivery", "Pickup from the store (will call)"])], listed.text)
+        check("a key the lookup does not hold is refused", client.put(f"{CARTS}/{cart}/needs", json={"field": "shopShipMethodId", "value": 99}).status_code == 400)
+        check("a field that is not a choice is refused", client.put(f"{CARTS}/{cart}/needs", json={"field": "status", "value": 1}).status_code == 400)
+        refused_ship = client.post(f"{CARTS}/{cart}/checkout")
+        check("checkout names the missing choice", refused_ship.status_code == 400 or refused_ship.status_code == 409, refused_ship.text)
+        chosen = client.put(f"{CARTS}/{cart}/needs", json={"field": "shopShipMethodId", "value": 2})
+        check("a choice is saved and answered", chosen.status_code == 200 and chosen.json()[0]["value"] == 2, chosen.text)
     check("and the same one is answered again", client.post(f"{CARTS}/open", params={"customer": 1}).json()["id"] == cart)
     check("an unknown customer is 404", problem(client.post(f"{CARTS}/open", params={"customer": 99}), 404, "cart-unknown"))
     check("no customer is 400", problem(client.post(f"{CARTS}/open"), 400, "cart-invalid"))
@@ -120,6 +134,8 @@ def checks(stack, base):
         check("only a held line has candidates", [line for line, found in held.items() if found] == [6], held)
         check("a held line is not in the cart", all(line["number"] != "TWIN" for line in pasted.json()["cart"]["lines"]))
     check("pasting again changes nothing", lines(client.post(f"{CARTS}/{cart}/quick-order", json={"text": PASTE}).json()["cart"]) == expected)
+    zero = client.post(f"{CARTS}/{cart}/quick-order", json={"text": "BOLT-1,0"}).json()
+    check("a pasted line of quantity zero is answered, not dropped", [(u["line"], u["reason"]) for u in zero["unmatched"]] == [(1, "The quantity must be more than zero.")], zero)
     check("too many lines are refused", problem(client.post(f"{CARTS}/{cart}/quick-order", json={"text": "BOLT-1,1\n" * 501}), 400, "cart-invalid"))
 
     for product in (1, 2, 3):
@@ -132,9 +148,12 @@ def checks(stack, base):
     check("a saved list is put in the cart", listed.status_code == 200 and lines(listed.json()["cart"]) == {"WIRE-1/1": (20, 2.00), "NUT-x2/3": (8, 0.25), "BOLT-1/2": (100, 0.30)}, listed.text)
     check("another customer's list is 404", problem(client.post(f"{CARTS}/{cart}/add-list", params={"list": 2}), 404, "cart-unknown"))
     choices = client.get(f"{CARTS}/choices", params={"customer": 1}).json()
+    if ORDER_NUMBER:
+        check("an order is listed by its number", [row.get("number") for row in choices["orders"]] == ["W100001"], choices)
     check("the orders and lists of the customer are named", [row["id"] for row in choices["orders"]] == [1] and [(row["name"], row["lines"]) for row in choices["lists"]] == [("Restock", 2)], choices)
 
     change("shopproducts", 1, listPrice=3.00)
+    choose_ship(cart)
     refused = client.post(f"{CARTS}/{cart}/checkout")
     check("a changed price stops the first checkout", problem(refused, 409, "cart-price-changed"), refused.text)
     check("and the cart now holds today's price", lines(client.get(f"{CARTS}/{cart}/view").json())["WIRE-1/1"] == (20, 3.00))
@@ -162,6 +181,8 @@ def checks(stack, base):
     check("the second checkout makes the order", bought.status_code == 200, bought.text)
     if bought.status_code == 200:
         order = bought.json()["order"]
+        if ORDER_NUMBER:
+            check("checkout answers the number of the order", bought.json().get("number") == f"W{100000 + order}", bought.text)
         header = row("shoporders", order)
         check("the order is placed with its total", (header["shopBuyerId"], header["status"], header["currencyCode"].strip(), bool(header["placedOn"]), round(float(header["total"]), 2)) == (1, "placed", "USD", True, 92.00), header)
         rows = sorted((r for r in client.get("/api/shoporderlines").raise_for_status().json() if r["shopOrderId"] == order), key=lambda r: r["shopProductId"])
@@ -219,6 +240,7 @@ def checks(stack, base):
         check("a shipped order's holds are committed: the stock leaves", [(stock(p)["onHand"], stock(p)["reserved"]) for p in (1, 2, 3)] == [(0, 0), (10, 0), (0, 0)], [stock(p) for p in (1, 2, 3)])
         receive(3, 10)
         again = client.post(f"{CARTS}/open", params={"customer": 1}).json()["id"]
+        choose_ship(again)
         put(3, 4, again).raise_for_status()
         second_order = client.post(f"{CARTS}/{again}/checkout").raise_for_status().json()["order"]
         check("a new order holds its stock", (stock(3)["onHand"], stock(3)["reserved"]) == (10, 4), stock(3))
@@ -293,6 +315,30 @@ def status_key_schema(schema):
     return schema.replace("    CurrencyCode CHAR(3) NOT NULL,\n    Status VARCHAR(12) NOT NULL,", "    CurrencyCode CHAR(3) NOT NULL,\n    ShopCartStatusId INTEGER NOT NULL,", 1)
 
 
+def order_number_schema(schema):
+    """cart.sql with a text OrderNumber on the order that the database fills after the insert, as a sequence would."""
+    schema = schema.replace("    Total DECIMAL(12,2) NOT NULL DEFAULT 0\n);\nCREATE TABLE ShopOrderLine", "    Total DECIMAL(12,2) NOT NULL DEFAULT 0,\n    OrderNumber VARCHAR(20) NULL\n);\n"
+                            "CREATE TRIGGER ShopOrderNumber AFTER INSERT ON ShopOrder BEGIN UPDATE ShopOrder SET OrderNumber = 'W' || (100000 + NEW.ShopOrderId) WHERE ShopOrderId = NEW.ShopOrderId; END;\nCREATE TABLE ShopOrderLine", 1)
+    assert "OrderNumber" in schema
+    return schema
+
+
+def ship_method_schema(schema):
+    """cart.sql with a ship method: a nullable key on the cart that the order cannot do without."""
+    schema = schema.replace("CREATE TABLE ShopPriceList (", "CREATE TABLE ShopShipMethod (\n    ShopShipMethodId INTEGER PRIMARY KEY AUTOINCREMENT,\n    Name VARCHAR(60) NOT NULL\n);\nINSERT INTO ShopShipMethod (Name) VALUES ('Delivery'), ('Pickup from the store (will call)');\nCREATE TABLE ShopPriceList (", 1)
+    schema = schema.replace("    SessionKey VARCHAR(64) NULL,\n", "    SessionKey VARCHAR(64) NULL,\n    ShopShipMethodId INTEGER NULL REFERENCES ShopShipMethod (ShopShipMethodId),\n", 1)
+    schema = schema.replace("    Total DECIMAL(12,2) NOT NULL DEFAULT 0\n);\nCREATE TABLE ShopOrderLine", "    Total DECIMAL(12,2) NOT NULL DEFAULT 0,\n    ShopShipMethodId INTEGER NOT NULL DEFAULT 1 REFERENCES ShopShipMethod (ShopShipMethodId)\n);\nCREATE TABLE ShopOrderLine", 1)
+    assert schema.count("ShopShipMethodId") >= 4
+    return schema
+
+
+def product_name_schema(schema):
+    """cart.sql where the products have a Name and an empty Description: the cart describes a product by its name."""
+    schema = schema.replace("    Description VARCHAR(60) NOT NULL,\n    ListPrice", "    Description VARCHAR(60) NOT NULL,\n    Name VARCHAR(60) NULL,\n    ListPrice", 1)
+    assert "Name VARCHAR(60) NULL" in schema
+    return schema.rstrip() + "\nUPDATE ShopProduct SET Name = Description, Description = '';\n"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("kind", nargs="?", choices=list(KINDS), help="a live database; without it a scratch SQLite copy")
@@ -307,11 +353,18 @@ def main():
     parser.add_argument("--no-generate", action="store_true")
     parser.add_argument("--placed", action="store_true", help="stock per location (SQLite only)")
     parser.add_argument("--choices", action="store_true", help="QuickOrderChoices=true: a held line lists its candidates")
+    parser.add_argument("--order-number", action="store_true", help="the order has a text OrderNumber the database fills, and checkout and the order choices answer it (SQLite only)")
+    parser.add_argument("--ship-method", action="store_true", help="the cart has a ship method the order needs: the needs routes are played (SQLite, ASP.NET API only)")
+    parser.add_argument("--product-name", action="store_true", help="the products have a Name and an empty Description, so the cart shows the name (SQLite only)")
     parser.add_argument("--status-key", action="store_true", help="the cart's status is a key to a ShopCartStatus lookup (OPEN, CONVERTED, ABANDONED), not text (SQLite only)")
     args = parser.parse_args()
-    global PLACED, TABLES, CHOICES, STATUS_KEY
+    global PLACED, TABLES, CHOICES, STATUS_KEY, ORDER_NUMBER, SHIP_METHOD
     PLACED = args.placed
     STATUS_KEY = args.status_key
+    ORDER_NUMBER = args.order_number
+    SHIP_METHOD = args.ship_method
+    if SHIP_METHOD:
+        TABLES += ",ShopShipMethod"
     CHOICES = args.choices
     if CHOICES:
         SETTINGS.append("QuickOrderChoices=true")
@@ -333,15 +386,27 @@ def main():
     schema = (TOOLS / "Schemas" / "cart.sql").read_text(encoding="utf-8")
     if PLACED:
         schema = placed_schema(schema)
+    if args.ship_method:
+        if args.kind or any(st != "api" for st in stacks):
+            parser.error("--ship-method runs over SQLite on the ASP.NET API only")
+        schema = ship_method_schema(schema)
+    if args.product_name:
+        if args.kind:
+            parser.error("--product-name runs over SQLite")
+        schema = product_name_schema(schema)
+    if args.order_number:
+        if args.kind:
+            parser.error("--order-number runs over SQLite")
+        schema = order_number_schema(schema)
     if args.status_key:
         if args.kind or PLACED:
             parser.error("--status-key runs over SQLite only")
         schema = status_key_schema(schema)
     if not args.no_generate:
-        if PLACED or args.status_key:
+        if PLACED or args.status_key or args.order_number or args.product_name or args.ship_method:
             work.mkdir(parents=True, exist_ok=True)
             (work / "cart_placed.sql").write_text(schema, encoding="utf-8")
-        command = [sys.executable, str(TOOLS / "new_scratch_project.py"), NAME, "--schema", str(work / "cart_placed.sql") if PLACED or args.status_key else "cart", "--stack", ",".join(stacks), "--dir", str(work), "--build-cli"]
+        command = [sys.executable, str(TOOLS / "new_scratch_project.py"), NAME, "--schema", str(work / "cart_placed.sql") if PLACED or args.status_key or args.order_number or args.product_name or args.ship_method else "cart", "--stack", ",".join(stacks), "--dir", str(work), "--build-cli"]
         for setting in settings:
             command += ["--set", setting]
         result = subprocess.run(command, capture_output=True, text=True)

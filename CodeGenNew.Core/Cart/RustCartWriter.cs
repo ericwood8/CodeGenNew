@@ -900,7 +900,7 @@ async fn status_id(pool: &Pool, word: &str) -> ApiResult<i64> {
         // ---- view ----
         L("async fn view(pool: &Pool, cart: &CartRow) -> ApiResult<CartView> {");
         string number = s.Number is null ? "''" : $"COALESCE(p.{Q(s.Number)}, '')";
-        string description = s.Description is null ? "''" : $"COALESCE(p.{Q(s.Description)}, '')";
+        string description = s.Description is null ? "''" : s.DescriptionFallback is { } alt ? $"COALESCE(NULLIF(p.{Q(s.Description)}, ''), p.{Q(alt)}, '')" : $"COALESCE(p.{Q(s.Description)}, '')";
         string available = s.Stock is not { } stock ? $"CAST(NULL AS {big})"
             : stock.Place is null
                 ? $"(SELECT CAST(k.{Q(stock.OnHand)} - k.{Q(stock.Reserved)} AS {big}) FROM {RustTable.Of(stock.Level, project).Table} k WHERE k.{Q(stock.Item)} = l.{Q(s.ItemProduct)} LIMIT 1)"
@@ -1049,7 +1049,7 @@ async fn status_id(pool: &Pool, word: &str) -> ApiResult<i64> {
             L();
             listText = HeldChoices(listText);
         }
-        L(TemplateText.FillAll(listText, ("§W_MIXED", CartWords.MixedUnits), ("§W_NOQUANTITY", CartWords.NoQuantity), ("§W_NOMATCH", CartWords.NoMatch), ("§W_MANY", CartWords.ManyMatches), ("§W_TOOMANY", CartWords.TooMany), ("§IN", inner), ("§HAND", hand)));
+        L(TemplateText.FillAll(listText, ("§W_MIXED", CartWords.MixedUnits), ("§W_NOQUANTITY", CartWords.NoQuantity), ("§W_ZEROQUANTITY", CartWords.ZeroQuantity), ("§W_NOMATCH", CartWords.NoMatch), ("§W_MANY", CartWords.ManyMatches), ("§W_TOOMANY", CartWords.TooMany), ("§IN", inner), ("§HAND", hand)));
 
         // ---- routes ----
         // a person who is a buyer acts for that buyer only
@@ -1134,6 +1134,8 @@ async fn status_id(pool: &Pool, word: &str) -> ApiResult<i64> {
         L("#[derive(Serialize)]");
         L($"struct {orderRow} {{");
         L("    id: i64,");
+        L("    #[serde(skip_serializing_if = \"Option::is_none\")]");
+        L("    number: Option<String>,");
         L("    #[serde(rename = \"placedOn\")]");
         L($"    placed_on: Option<{dateType}>,");
         L("    total: Option<f64>,");
@@ -1151,11 +1153,11 @@ async fn status_id(pool: &Pool, word: &str) -> ApiResult<i64> {
             var order = RustTable.Of(o.Table, project);
             string placed = o.PlacedOn is null ? "NULL" : Q(o.PlacedOn);
             string total = o.Total is null ? $"CAST(NULL AS {real})" : Real(o.Total);
-            L($"    let mut builder = {Start($"SELECT {Int(o.Key)}, {placed}, {total} FROM {order.Table} WHERE {Q(o.Buyer)} = ")};");
+            L($"    let mut builder = {Start($"SELECT {Int(o.Key)}, {(o.Number is null ? $"CAST(NULL AS {text})" : Q(o.Number))}, {placed}, {total} FROM {order.Table} WHERE {Q(o.Buyer)} = ")};");
             L("    builder.push_bind(customer);");
             b.Append(Narrow(o.Owner, o.Tenant, via: o.Through));
             L($"    builder{Push($" ORDER BY {Q(o.Key)} DESC LIMIT 50")};");
-            L($"    let orders = builder.build_query_as::<(i64, Option<{dateType}>, Option<f64>)>().fetch_all(&pool).await?.into_iter().map(|(id, placed_on, total)| OrderChoice {{ id, placed_on, total }}).collect();");
+            L($"    let orders = builder.build_query_as::<(i64, Option<String>, Option<{dateType}>, Option<f64>)>().fetch_all(&pool).await?.into_iter().map(|(id, number, placed_on, total)| OrderChoice {{ id, number, placed_on, total }}).collect();");
         }
         else
             L("    let _ = customer;\n    let orders = Vec::new();");
@@ -1480,7 +1482,7 @@ async fn status_id(pool: &Pool, word: &str) -> ApiResult<i64> {
                     L("        builder.push(\", \").push_bind(entered.filter(|held_entered| *held_entered > 0.0).map(|held_entered| money(*price * *quantity / held_entered)));");
             }
             foreach (var copy in o.Copies)
-                L($"        builder{Push($", {(copy.Source.IsNullable && !copy.Target.IsNullable && copy.Target.IsStringColumn ? $"COALESCE({Q(copy.Source)}, '')" : Q(copy.Source))}")};");
+                L($"        builder{Push($", {(s.DescriptionFallback is { } fallback && copy.Source == s.Description ? $"COALESCE(NULLIF({Q(copy.Source)}, ''), {Q(fallback)}, '')" : copy.Source.IsNullable && !copy.Target.IsNullable && copy.Target.IsStringColumn ? $"COALESCE({Q(copy.Source)}, '')" : Q(copy.Source))}")};");
             if (snapshot?.Total is not null)
                 L("        builder.push(\", \").push_bind(money(*quantity * *price));");
             if (s.Note is not null && s.NoteOrder is { } noteValue)
@@ -1538,8 +1540,16 @@ async fn status_id(pool: &Pool, word: &str) -> ApiResult<i64> {
             }
             if (holds is not null)
                 HoldStock();
+            if (o.Number is { } numberColumn)
+            {
+                L($"    let mut builder = {Start($"SELECT {Q(numberColumn)} FROM {order.Table} WHERE {Q(o.Key)} = ")};");
+                L("    builder.push_bind(order);");
+                L("    let number = builder.build_query_scalar::<Option<String>>().fetch_optional(&mut *transaction).await?.flatten();");
+            }
+            else
+                L("    let number: Option<String> = None;");
             L("    transaction.commit().await?;");
-            L("    Ok(Json(Ordered { order }))");
+            L("    Ok(Json(Ordered { order, number }))");
             L("}");
             L();
         }
@@ -1799,7 +1809,7 @@ async fn status_id(pool: &Pool, word: &str) -> ApiResult<i64> {
         {
             var productTable = RustTable.Of(s.Product, project);
             string number = s.Number is null ? "''" : $"COALESCE({Q(s.Number)}, '')";
-            string description = s.Description is null ? "''" : $"COALESCE({Q(s.Description)}, '')";
+            string description = s.Description is null ? "''" : s.DescriptionFallback is { } alt3 ? $"COALESCE(NULLIF({Q(s.Description)}, ''), {Q(alt3)}, '')" : $"COALESCE({Q(s.Description)}, '')";
             var searched = new[] { s.Number, s.Description }.OfType<ColumnModel>().Select(Q).ToList();
             L("#[derive(Serialize)]");
             L("struct Offered {");
@@ -2004,6 +2014,8 @@ struct Choices {
 #[allow(dead_code)]
 struct Ordered {
     order: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    number: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -2199,6 +2211,10 @@ async fn fill_from_paste(pool: &Pool, cart: &CartRow, text: &str§IN) -> ApiResu
             unmatched.push(Unmatched { line, text, reason: "§W_NOQUANTITY".to_string() });
             continue;
         };
+        if quantity <= 0.0 {
+            unmatched.push(Unmatched { line, text, reason: "§W_ZEROQUANTITY".to_string() });
+            continue;
+        }
         let found = matching(pool, &number§HAND).await?;
         match found[..] {
             [product] => wanted.push((line, text, product, quantity)),

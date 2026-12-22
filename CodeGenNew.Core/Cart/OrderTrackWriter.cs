@@ -24,12 +24,12 @@ public static class OrderTrackWriter
         string parse = t.NumberIsText ? "string key = number.Trim();" : $"if (!{numberType}.TryParse(number.Trim(), out {numberType} key))\n            return Unknown();";
         string numberWhere = $"x.{N(t.Number)} == key";
         string emailHas = t.Email.IsNullable ? $"x.{N(t.Email)} != null && x.{N(t.Email)}!.ToLower() == wanted" : $"x.{N(t.Email)}.ToLower() == wanted";
-        string status = o.Status is null ? "null" : "found.Status?.Trim()";
+        string status = o.Status is null && o.StatusLabel is null ? "null" : "found.Status?.Trim()";
         string placed = o.PlacedOn is null ? "null" : "found.PlacedOn";
         string currency = o.Currency is null ? "null" : "found.Currency";
         string total = o.Total is null ? "null" : $"(decimal?)found.Total";
         string orderSelect = $"new {{ Id = x.{N(o.Key)}, Buyer = x.{N(o.Buyer)}, Number = x.{N(t.Number)}"
-            + (o.Status is null ? "" : $", Status = x.{N(o.Status)}")
+            + (o.Status is not null ? $", Status = x.{N(o.Status)}" : o.StatusLabel is { } label ? $", Status = context.Set<{label.Lookup.TableName}>().Where(l => l.{N(label.Key)} == x.{N(label.Column)}).Select(l => l.{N(label.Text)}).FirstOrDefault()" : "")
             + (o.PlacedOn is null ? "" : $", PlacedOn = (DateTime?)x.{N(o.PlacedOn)}")
             + (o.Currency is null ? "" : $", Currency = x.{N(o.Currency)}")
             + (o.Total is null ? "" : $", Total = x.{N(o.Total)}") + " }";

@@ -57,7 +57,7 @@ public class QuickOrderPageTests
         Assert.IsFalse(CartQuickAngular.Spec(plan, "../../services").Contains('§'));
         Assert.IsFalse(CartQuickBlazor.Page(plan, "Shop").Contains('§'));
         Assert.IsFalse(CartQuickBlazor.Test(plan, "Shop").Contains('§'));
-        StringAssert.Contains(CartQuickBlazor.Page(plan, "Shop"), "@page \"/quick-order\"");
+        StringAssert.Contains(CartQuickBlazor.Page(plan, "Shop"), "@page \"/quick-order-entry\"");
     }
 
     [TestMethod]

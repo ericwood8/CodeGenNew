@@ -602,7 +602,7 @@ public class KeyTypeTests
         string tsx = GeneratedFiles.Split(await Render("TSX_Page_v1.tt", Sample.Holiday())).First().Content.ReplaceLineEndings("\n");
         Expect.DoesNotContain(tsx, "adding");
         Expect.DoesNotContain(tsx, "readOnly");
-        Expect.DoesNotContain(tsx, "409");
+        Expect.Contains(tsx, "err.status === 409) { setError(problemDetail(err) ?? 'A row with this value already exists!'); }");   // a duplicate is said with the API's own sentence
         Expect.Contains(tsx, "<h2>{selectedRow.holidayId ? 'Edit' : 'Add'} Holiday</h2>");
         Expect.Contains(tsx, "      if (holiday.holidayId) {\n        await holidayApi.update(holiday.holidayId, holiday);\n      } else {\n        holiday.holidayId = 0;");
         Expect.Contains(tsx, "holidayApi.getById(Number(openId))");

@@ -84,6 +84,7 @@ public class DatabaseModel
     {
         if (project.Screens.Length == 0)
             return (KeyType.StackHandlesEveryKey(stacks) ? AspNetSearchApiTables(project) : SearchApiTables(project))
+                .Concat(BusinessNameActiveScreens(project, stacks))
                 .OrderBy(t => t.TableName, StringComparer.OrdinalIgnoreCase).ToList();
 
         var listed = project.Screens
@@ -94,6 +95,16 @@ public class DatabaseModel
             .Select(name => EntityTablesByName.GetValueOrDefault(name))
             .OfType<TableModel>().Where(t => everyKey ? t.HasCrudApi(project) || t.HasKeyedCrudApi(project) : t.HasCrudApi(project))).ToList();
     }
+
+    /// <summary> A name / active table with many columns of its own (a product, a customer, a profit center) is a business table, not a short list of choices: the React
+    /// screens list it by default, as they do a plain table. A short name / active table (a status, a type) still gets a screen only when <c>Screens</c> lists it. </summary>
+    private IEnumerable<TableModel> BusinessNameActiveScreens(ProjectSettings project, string?[] stacks) =>
+        stacks.Length > 0 && stacks.All(s => string.Equals(s, "React", StringComparison.OrdinalIgnoreCase))
+            ? EntityTables.Where(t => t.HasNameActiveApi(project) && t.Columns.Count(c => !c.IsPrimaryKey && !c.IsAuditColumn) >= BusinessNameActiveColumns)
+            : [];
+
+    /// <summary> How many columns besides the key and the audit stamps make a name / active table a business table. </summary>
+    public const int BusinessNameActiveColumns = 7;
 
     /// <summary> The tables whose CRUD API takes an input type and answers a transfer class (<see cref="DtoShape.Uses"/>): the tables CS_Dto, CS_DtoInput and CS_Mapper run for in the plan. </summary>
     public List<TableModel> DtoTables(ProjectSettings project) => EntityTables.Where(t => DtoShape.Uses(t, project)).ToList();

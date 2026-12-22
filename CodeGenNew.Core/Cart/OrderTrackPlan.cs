@@ -58,7 +58,7 @@ public static class OrderTrackPlan
             problem = $"OrderTrackEmail: {cart.BuyerTable.TableName} has no text column {project.OrderTrackEmail}.";
             return null;
         }
-        var number = project.OrderTrackNumber.Length == 0 ? orders.Key : orders.Table.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(project.OrderTrackNumber));
+        var number = project.OrderTrackNumber.Length == 0 ? orders.Number ?? orders.Key : orders.Table.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(project.OrderTrackNumber));
         if (number is null || !(number.IsIntegerColumn || number.CSharpBase() == "string"))
         {
             problem = $"OrderTrackNumber: {orders.Table.TableName} has no whole number or text column {project.OrderTrackNumber}.";

@@ -21,7 +21,7 @@ public static class CartAngularCode
         text = text.Replace("\r\n", "\n");
         foreach (var (name, keep) in new[]
         {
-            ("NOEXCEL", !plan.HasExcel), ("NOACTIONS", !plan.HasActions), ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("NOVISITORS", !plan.HasVisitors), ("ORDERS", plan.HasOrders), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
+            ("NOEXCEL", !plan.HasExcel), ("NOACTIONS", !plan.HasActions), ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("NOVISITORS", !plan.HasVisitors), ("ORDERS", plan.HasOrders), ("NEEDS", plan.HasNeeds), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
             ("VISITORS", plan.HasVisitors), ("NOCUSTOM", !plan.HasCustom), ("CUSTOM", plan.HasCustom), ("NONOTE", !plan.HasNote), ("NOTE", plan.HasNote), ("PICKS", plan.HasPicks), ("STRIPS", plan.HasPageStrips), ("NOAVAIL", !plan.HasAvailability), ("AVAIL", plan.HasAvailability), ("ACTIONS", plan.HasActions), ("SAVE", plan.HasSave), ("EXCEL", plan.HasExcel),
         })
             text = Block(text, name, keep);
@@ -253,9 +253,14 @@ export interface Cart {
 export interface CartResult { cart: Cart; unmatched: CartUnmatched[] }
 
 export interface CartChoices {
-  orders: { id: number; placedOn: string | null; total: number | null }[];
+  orders: { id: number; number?: string | null; placedOn: string | null; total: number | null }[];
   lists: { id: number; name: string; lines: number }[];
 }
+«NEEDS
+
+/** What the buyer chooses on the cart before checkout (the ship method): the chosen key and the keys to choose from. */
+export interface CartNeed { field: string; label: string; value: number | null; options: { id: number; name: string }[] }
+»NEEDS
 
 /** The sentence of a refusal: the API's problem detail. */
 export function cartProblem(error: unknown): string {
@@ -415,8 +420,14 @@ export class ShoppingCartService {
 
   reorder(cart: number, order: number): Observable<CartResult> { return this.http.post<CartResult>(`${this.url}/${cart}/reorder?order=${order}`, null); }
 
-  checkout(cart: number): Observable<{ order: number }> { return this.http.post<{ order: number }>(`${this.url}/${cart}/checkout`, null); }
+  checkout(cart: number): Observable<{ order: number; number?: string | null }> { return this.http.post<{ order: number; number?: string | null }>(`${this.url}/${cart}/checkout`, null); }
 »ORDERS
+«NEEDS
+
+  needs(cart: number): Observable<CartNeed[]> { return this.http.get<CartNeed[]>(`${this.url}/${cart}/needs`); }
+
+  setNeed(cart: number, field: string, value: number | null): Observable<CartNeed[]> { return this.http.put<CartNeed[]>(`${this.url}/${cart}/needs`, { field, value }); }
+»NEEDS
 «LISTS
 
   addList(cart: number, list: number): Observable<CartResult> { return this.http.post<CartResult>(`${this.url}/${cart}/add-list?list=${list}`, null); }
@@ -454,10 +465,10 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 §PICKSIMPORT§CARTLINEIMPORT«NOVISITORS
-import { Cart, CartChoices, CartResult, CartUnmatched, ShoppingCartService, cartProblem, rememberCustomer, rememberedCustomer } from '§SERVICES/shopping-cart.service';
+import { Cart, CartChoices, CartNeed, CartResult, CartUnmatched, ShoppingCartService, cartProblem, rememberCustomer, rememberedCustomer } from '§SERVICES/shopping-cart.service';
 »NOVISITORS
 «VISITORS
-import { Cart, CartChoices, CartResult, CartUnmatched, ShoppingCartService, cartProblem, rememberCustomer, rememberVisit, rememberedCustomer, rememberedVisit } from '§SERVICES/shopping-cart.service';
+import { Cart, CartChoices, CartNeed, CartResult, CartUnmatched, ShoppingCartService, cartProblem, rememberCustomer, rememberVisit, rememberedCustomer, rememberedVisit } from '§SERVICES/shopping-cart.service';
 »VISITORS
 
 @Component({
@@ -474,6 +485,10 @@ export class ShoppingCartComponent implements OnInit {
   customer: number | null = rememberedCustomer();
   cart: Cart | null = null;
   choices: CartChoices = { orders: [], lists: [] };
+«NEEDS
+  needs: CartNeed[] = [];
+  private needsFor: number | null = null;
+»NEEDS
   quantities: Record<number, number> = {};
 «NOTE
   notes: Record<number, string> = {};
@@ -533,6 +548,10 @@ export class ShoppingCartComponent implements OnInit {
     this.unmatched = [];
     this.message = '';
     this.choices = { orders: [], lists: [] };
+«NEEDS
+    this.needs = [];
+    this.needsFor = null;
+»NEEDS
     const customer = this.customer;
     if (!customer) return;
     this.service.open(customer).subscribe({ next: (cart) => { if (customer === this.customer) this.show(cart); }, error: (error) => (this.message = cartProblem(error)) });
@@ -541,6 +560,13 @@ export class ShoppingCartComponent implements OnInit {
 
   private show(cart: Cart): void {
     this.cart = cart;
+«NEEDS
+    // the choices the order needs (the ship method) are read once for each cart
+    if (this.needsFor !== cart.id) {
+      this.needsFor = cart.id;
+      this.service.needs(cart.id).subscribe({ next: (found) => { if (this.cart?.id === cart.id) this.needs = found; }, error: () => undefined });
+    }
+»NEEDS
 «ACTIONS
     this.service.count(cart.id).subscribe({ next: (found) => (this.count = found), error: () => (this.count = null) });
 »ACTIONS
@@ -561,6 +587,12 @@ export class ShoppingCartComponent implements OnInit {
   }
 
   // every action says what went wrong, and a refused one reads the cart again (its prices may have changed)
+«NEEDS
+  chooseNeed(need: CartNeed, value: number | null): void {
+    this.act(this.service.setNeed(this.cart!.id, need.field, value), (found) => (this.needs = found));
+  }
+
+»NEEDS
   private act<T>(request: Observable<T>, done: (value: T) => void): void {
     this.message = '';
     request.subscribe({
@@ -675,7 +707,7 @@ export class ShoppingCartComponent implements OnInit {
     const customer = this.cart!.customer;
     this.act(this.service.checkout(this.cart!.id), (placed) => {
       this.load();
-      this.message = `Order ${placed.order} was placed.`;
+      this.message = `Order ${placed.number ?? placed.order} was placed.`;
       this.customer = customer;
     });
   }
@@ -806,7 +838,7 @@ export class ShoppingCartComponent implements OnInit {
     <label>§ORDER
       <select [(ngModel)]="order">
         <option [ngValue]="null"></option>
-        <option *ngFor="let o of choices.orders" [ngValue]="o.id">{{ o.id }} {{ o.placedOn | date: 'yyyy-MM-dd' }} {{ o.total | number: '1.2-2' }}</option>
+        <option *ngFor="let o of choices.orders" [ngValue]="o.id">{{ o.number ?? o.id }} {{ o.placedOn | date: 'yyyy-MM-dd' }} {{ o.total | number: '1.2-2' }}</option>
       </select>
     </label>
     <button type="button" [disabled]="!order" (click)="reorder()">§REORDER</button>
@@ -823,6 +855,16 @@ export class ShoppingCartComponent implements OnInit {
     <button type="button" [disabled]="!list" (click)="addList()">§ADDALL</button>
   </p>
 »LISTS
+«NEEDS
+  <p *ngFor="let need of needs">
+    <label>{{ need.label }}
+      <select [ngModel]="need.value" (ngModelChange)="chooseNeed(need, $event)">
+        <option [ngValue]="null"></option>
+        <option *ngFor="let o of need.options" [ngValue]="o.id">{{ o.name }}</option>
+      </select>
+    </label>
+  </p>
+»NEEDS
 «ORDERS
   <button type="button" class="checkout" [disabled]="cart.lines.length === 0" (click)="checkout()">§CHECKOUT</button>
 »ORDERS
@@ -963,6 +1005,9 @@ describe('ShoppingCartComponent', () => {
     http.expectOne((r) => r.url === '§BUYERS/lookup').flush([{ id: 1, name: 'Ace' }]);
     http.expectOne('§ROUTE/open?customer=1').flush(cart(5));
     http.expectOne('§ROUTE/choices?customer=1').flush({ orders: [], lists: [] });
+«NEEDS
+    http.expectOne('§ROUTE/7/needs').flush([{ field: 'shipMethodId', label: 'Ship Method', value: null, options: [{ id: 2, name: 'Pickup' }] }]);
+»NEEDS
     fixture.detectChanges();
     await fixture.whenStable();
     return { fixture, http, element: fixture.nativeElement as HTMLElement };
@@ -998,6 +1043,19 @@ describe('ShoppingCartComponent', () => {
     fixture.detectChanges();
     expect(element.textContent).toContain('The quantity must be greater than zero.');
   });
+«NEEDS
+
+  it('shows the choice the order needs and saves the one the buyer picks', async () => {
+    const { fixture, http, element } = await open();
+    expect(element.textContent).toContain('Ship Method');
+    fixture.componentInstance.chooseNeed(fixture.componentInstance.needs[0], 2);
+    const request = http.expectOne('§ROUTE/7/needs');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ field: 'shipMethodId', value: 2 });
+    request.flush([{ field: 'shipMethodId', label: 'Ship Method', value: 2, options: [{ id: 2, name: 'Pickup' }] }]);
+    expect(fixture.componentInstance.needs[0].value).toBe(2);
+  });
+»NEEDS
 });
 """;
 }

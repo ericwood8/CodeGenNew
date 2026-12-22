@@ -28,6 +28,15 @@ public sealed record CartOrderShape(TableModel Table, ColumnModel Key, ColumnMod
     /// <summary> The whole-number <c>LineNumber</c> column of the order line: 1, 2, 3 in the order of the cart's lines. </summary>
     public ColumnModel? LineNumber { get; init; }
 
+    /// <summary> The text column that holds the number a buyer knows the order by (<c>OrderNumber</c>); the order's key is shown when there is none. </summary>
+    public ColumnModel? Number { get; init; }
+
+    /// <summary> An order status held as a key to a lookup table (<c>OrderStatusId</c>): the order tracker answers the lookup's text, since the order has no text status. </summary>
+    public CartStatusLabel? StatusLabel { get; init; }
+
+    /// <summary> What the buyer has to choose on the cart before it can be checked out: a nullable cart key to a lookup (the ship method) that the order cannot do without. </summary>
+    public IReadOnlyList<CartNeed> Needs { get; init; } = [];
+
     /// <summary> The order line states a quantity in a unit (<c>UnitLineTables</c>): checkout writes the unit and the quantity in it. </summary>
     public Units.UnitLineShape? Units { get; init; }
 }
@@ -37,6 +46,12 @@ public sealed record CartThrough(ColumnModel Link, TableModel Parent, ColumnMode
 
 /// <summary> A cart status held as a key to a lookup table: <c>Column</c>, the status column of the cart, is a whole-number key to <c>Lookup</c>, and <c>Code</c> is the text of the lookup that names each status (OPEN, CONVERTED, ABANDONED). </summary>
 public sealed record CartStatusKey(ColumnModel Column, TableModel Lookup, ColumnModel Key, ColumnModel Code);
+
+/// <summary> A cart column the order needs filled (<c>Column</c> allows NULL on the cart, its order column does not): a key to <c>Lookup</c> whose <c>Text</c> the buyer reads. </summary>
+public sealed record CartNeed(ColumnModel Column, TableModel Lookup, ColumnModel Key, ColumnModel Text);
+
+/// <summary> A status column that is a key to <c>Lookup</c>, whose <c>Text</c> column is what a person reads (the name of the status). </summary>
+public sealed record CartStatusLabel(ColumnModel Column, TableModel Lookup, ColumnModel Key, ColumnModel Text);
 
 /// <summary> A visitor's cart column that cannot be NULL, taken from the row of <c>Table</c> whose text <c>Host</c> is the host name of the request (the profit center a site belongs to). </summary>
 public sealed record CartHostKey(ColumnModel Target, TableModel Table, ColumnModel Key, ColumnModel Host);
@@ -89,6 +104,9 @@ public sealed record CartShape(TableModel Cart, ColumnModel Key, ColumnModel Buy
 
     /// <summary> Set when <see cref="Status"/> is a key to a lookup table: the ASP.NET API compares the keys of the status words, which it reads from the lookup once. Null for a text status. </summary>
     public CartStatusKey? StatusKey { get; init; }
+
+    /// <summary> The product column that describes a product whose <c>Description</c> is empty (its name). </summary>
+    public ColumnModel? DescriptionFallback { get; init; }
 
     /// <summary> The column that keeps the hash of an anonymous cart's session key; null unless <c>CartAnonymous</c>. </summary>
     public ColumnModel? Session { get; init; }
@@ -198,6 +216,7 @@ public static class CartWords
 
     // why a pasted line was not added
     public const string NoQuantity = "No quantity found.";
+    public const string ZeroQuantity = "The quantity must be more than zero.";
     public const string NoMatch = "No product has this number.";
     public const string ManyMatches = "More than one product has this number.";
 
@@ -238,6 +257,8 @@ public static class CartWords
     public const string NoteRoute = "note";
     /// <summary> <c>GET {id}/count</c>: how many lines and how much quantity a cart holds. </summary>
     public const string CountRoute = "count";
+    public const string NeedsRoute = "needs";
+    public const string NoChoice = "There is no such choice.";
     /// <summary> <c>POST {id}/products/{product}/save-for-later</c>: the line moves into the buyer's saved list of this name. </summary>
     public const string SaveRoute = "save-for-later";
     public const string SavedListName = "Saved for later";
@@ -272,6 +293,7 @@ public static class CartPlan
     internal static readonly string[] UnitPriceNames = ["UnitPrice", "Price", "ItemPrice"];
     private static readonly string[] AddedNames = ["AddedOn", "AddedAt", "CreatedOn"];
     private static readonly string[] ProductPriceNames = ["ListPrice", "UnitPrice", "Price", "SellPrice"];
+    internal static readonly string[] OrderNumberNames = ["OrderNumber", "OrderNo", "Number"];
     private static readonly string[] NumberNames = ["ItemNumber", "Sku", "ProductNumber", "PartNumber", "CatalogNumber", "Number", "ProductCode", "ItemCode", "Upc", "AlternatePartNumber", "Barcode", "Gtin", "Ean"];
     private static readonly string[] DescriptionNames = ["Description", "ItemDescription", "ProductName", "Name", "Title"];
     private static readonly string[] BuyerNames = ["Name", "CustomerName", "CompanyName", "Title"];
@@ -431,7 +453,10 @@ public static class CartPlan
         var keyedStatus = StatusKeyOf(cart, database);
         var buyerKeys = cart.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && !f.ReferencingColumns[0].EqualsIgnoreCase(keyedStatus?.Column.Name ?? "") && (orderTable is null || !f.ReferencedTable.EqualsIgnoreCase(orderTable.TableName))
             && (project.TenantTable is null || !f.ReferencedTable.EqualsIgnoreCase(project.TenantTable))).ToList();
-        var buyerFk = buyerKeys.FirstOrDefault(f => f.ReferencingColumns[0].EqualsIgnoreCase("CustomerId") || f.ReferencingColumns[0].EqualsIgnoreCase("BuyerId")) ?? (buyerKeys.Count == 1 ? buyerKeys[0] : null);
+        var buyerFk = buyerKeys.FirstOrDefault(f => f.ReferencingColumns[0].EqualsIgnoreCase("CustomerId") || f.ReferencingColumns[0].EqualsIgnoreCase("BuyerId"))
+            ?? (buyerKeys.Count(f => f.ReferencingColumns[0].EndsWith("CustomerId", StringComparison.OrdinalIgnoreCase) || f.ReferencingColumns[0].EndsWith("BuyerId", StringComparison.OrdinalIgnoreCase)) == 1
+                ? buyerKeys.First(f => f.ReferencingColumns[0].EndsWith("CustomerId", StringComparison.OrdinalIgnoreCase) || f.ReferencingColumns[0].EndsWith("BuyerId", StringComparison.OrdinalIgnoreCase)) : null)
+            ?? (buyerKeys.Count == 1 ? buyerKeys[0] : null);
         var buyer = buyerFk is null ? null : cart.FindColumn(buyerFk.ReferencingColumns[0]);
         var buyerTable = buyerFk is null ? null : Table(database, buyerFk.ReferencedTable);
         if (buyer is null || buyerTable is null || SingleKey(buyerTable) is not { } buyerKey || !buyer.IsIntegerColumn)
@@ -485,6 +510,8 @@ public static class CartPlan
         // the number a buyer sees is the first column of the usual names that always has a value (an alternate item number may be empty)
         var number = Named(product, NumberNames, c => c.IsStringColumn && !c.IsNullable) ?? Named(product, NumberNames, c => c.IsStringColumn);
         var description = Named(product, DescriptionNames, c => c.IsStringColumn && c != number);
+        // a product with a name and no description is described by its name
+        var descriptionFallback = description is null ? null : Named(product, DescriptionNames, c => c.IsStringColumn && c != number && c != description);
         var price = Named(product, ProductPriceNames, IsAmount);
         var matches = NumberNames.Select(n => product.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(n) && c.IsStringColumn)).OfType<ColumnModel>().ToList();
         var makers = ManufacturerNumberPlan.For(product, project, database);
@@ -609,7 +636,7 @@ public static class CartPlan
             if (Unfilled(lineTable, [lineOrder, lineProduct, lineQuantity, linePrice, lineTenant, noteOrder, lineNumber, .. copies.Select(c => c.Target), .. snapshot?.Owned ?? [], customOrder?.Name, customOrder?.Maker, customOrder?.Note, customOrder?.Image]) is { } lineMissing)
                 return Fail($"CartOrderLineTable: {lineMissing}.", out problem);
             orders = new CartOrderShape(orderTable, orderKey, orderBuyer, orderStatus, placed, orderCurrency, total, placedOn,
-                lineTable, lineKey, lineOrder, lineProduct, lineQuantity, linePrice, copies, orderOwner) { FromCart = fromCart, Defaults = orderDefaults, LineDefaults = NumberDefaults(lineTable, [lineOrder, lineProduct, lineQuantity, linePrice, lineTenant, noteOrder, lineNumber, customOrder?.Name, customOrder?.Maker, customOrder?.Note, customOrder?.Image]), LineNumber = lineNumber, Tenant = orderTenant, LineTenant = lineTenant, Through = orderThrough, Units = UnitsOf(lineTable, product, project, database) };
+                lineTable, lineKey, lineOrder, lineProduct, lineQuantity, linePrice, copies, orderOwner) { FromCart = fromCart, Defaults = orderDefaults, LineDefaults = NumberDefaults(lineTable, [lineOrder, lineProduct, lineQuantity, linePrice, lineTenant, noteOrder, lineNumber, customOrder?.Name, customOrder?.Maker, customOrder?.Note, customOrder?.Image]), LineNumber = lineNumber, Number = orderTable.Columns.FirstOrDefault(c => OrderNumberNames.Any(n => c.Name.EqualsIgnoreCase(n)) && c.IsStringColumn), StatusLabel = orderStatus is null ? StatusLabelOf(orderTable, database) : null, Needs = NeedsOf(cart, fromCart, database), Tenant = orderTenant, LineTenant = lineTenant, Through = orderThrough, Units = UnitsOf(lineTable, product, project, database) };
         }
 
         SavedListShape? lists = null;
@@ -673,6 +700,7 @@ public static class CartPlan
             Defaults = cartDefaults,
             FromHost = fromHost,
             StatusKey = statusKey,
+            DescriptionFallback = descriptionFallback,
             Person = person,
             Custom = custom,
             CustomOrder = customOrder,
@@ -701,6 +729,29 @@ public static class CartPlan
     private static readonly string[] StatusCodeNames = ["Code", "StatusCode"];
 
     /// <summary> A key to a lookup table with a whole-number key and a text code, named CartStatusId or StatusId (a table prefix is allowed: ShopCartStatusId); null when the cart has none. </summary>
+    internal static List<CartNeed> NeedsOf(TableModel cart, IEnumerable<(ColumnModel Target, ColumnModel Source)> fromCart, DatabaseModel database)
+    {
+        var needs = new List<CartNeed>();
+        foreach (var (target, source) in fromCart.Where(p => p.Source.IsNullable && !p.Target.IsNullable))
+            if (cart.ForeignKeys.FirstOrDefault(f => f.ReferencingColumns.Count == 1 && f.ReferencingColumns[0].EqualsIgnoreCase(source.Name)) is { } link
+                && Table(database, link.ReferencedTable) is { } lookup && SingleKey(lookup) is { } key
+                && StatusTextNames.Select(n => lookup.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(n) && c.IsStringColumn)).OfType<ColumnModel>().FirstOrDefault() is { } text)
+                needs.Add(new CartNeed(source, lookup, key, text));
+        return needs;
+    }
+
+    internal static readonly string[] StatusTextNames = ["Name", "Description", "Caption", "Code"];
+
+    /// <summary> The status column of a table that is a key to a lookup with a text column to read. </summary>
+    internal static CartStatusLabel? StatusLabelOf(TableModel table, DatabaseModel database)
+    {
+        foreach (var link in table.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && StatusKeyNames.Any(n => f.ReferencingColumns[0].EndsWith(n, StringComparison.OrdinalIgnoreCase))))
+            if (table.FindColumn(link.ReferencingColumns[0]) is { } column && Table(database, link.ReferencedTable) is { } lookup && SingleKey(lookup) is { } key
+                && StatusTextNames.Select(n => lookup.Columns.FirstOrDefault(c => c.Name.EqualsIgnoreCase(n) && c.IsStringColumn)).OfType<ColumnModel>().FirstOrDefault() is { } text)
+                return new CartStatusLabel(column, lookup, key, text);
+        return null;
+    }
+
     internal static CartStatusKey? StatusKeyOf(TableModel cart, DatabaseModel database)
     {
         foreach (var link in cart.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && StatusKeyNames.Any(n => f.ReferencingColumns[0].EndsWith(n, StringComparison.OrdinalIgnoreCase))))

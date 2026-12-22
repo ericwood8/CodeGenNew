@@ -609,7 +609,7 @@ public sealed record CartUnmatched(int Line, string Text, string Reason{{(projec
 {{(project.QuickOrderChoices ? $"\n/// <summary> A product a pasted number names, for the buyer to pick when it names more than one. </summary>\npublic sealed record CartChoice({productType} Product, string Number, string Description, string? Manufacturer);\n" : "")}}
 public sealed record CartResult(CartView Cart, IReadOnlyList<CartUnmatched> Unmatched);
 
-public sealed record CartQuantity(decimal Quantity{{(units is null ? "" : ", string? Unit = null")}});
+{{(o is { Needs.Count: > 0 } ? "public sealed record CartOption(object Id, string Name);\n\n/// <summary> A choice the buyer makes on the cart before checkout: the field, its caption, the chosen key and the keys to choose from. </summary>\npublic sealed record CartNeedView(string Field, string Label, object? Value, List<CartOption> Options);\n\n/// <summary> Sets one choice; a null value clears it. </summary>\npublic sealed record CartNeedBody(string Field, long? Value);\n\n" : "")}}public sealed record CartQuantity(decimal Quantity{{(units is null ? "" : ", string? Unit = null")}});
 
 public sealed record CartPaste(string? Text);
 {{(note is null ? "" : "\n/// <summary> The note on a line; an empty note clears it. </summary>\npublic sealed record CartLineNote(string? Note);\n")}}{{(lineActions ? "\n/// <summary> How many lines a cart has and how much quantity they hold. </summary>\npublic sealed record CartCount(int Lines, decimal Quantity);\n" : "")}}{{(custom is null ? "" : "\n/// <summary> The details of a custom line; a value left out stays as it was. </summary>\npublic sealed record CartCustomBody(decimal? Quantity, string? Name, string? Manufacturer, string? Note, string? Image);\n")}}
@@ -637,6 +637,11 @@ public static class CartRoutes
         }
         if (s.Makers is not null)
             b.Append($"        app.MapPut(\"{route}/{{id}}/{CartWords.ByMakerRoute}/{{code}}/{{number}}\", SetByMakerAsync){open};\n");
+        if (o is { Needs.Count: > 0 })
+        {
+            b.Append($"        app.MapGet(\"{route}/{{id}}/{CartWords.NeedsRoute}\", NeedsAsync){open};\n");
+            b.Append($"        app.MapPut(\"{route}/{{id}}/{CartWords.NeedsRoute}\", SetNeedAsync){open};\n");
+        }
         b.Append($"        app.MapPost(\"{route}/{{id}}/{CartWords.QuickRoute}\", QuickOrderAsync){open};\n");
         if (excel)
         {
@@ -805,7 +810,7 @@ public static class CartRoutes
 
         // ---- view ----
         string numberSelect = s.Number is null ? "\"\"" : s.Number.IsNullable ? $"x.{N(s.Number)} ?? \"\"" : $"x.{N(s.Number)}";
-        string descriptionSelect = s.Description is null ? "\"\"" : s.Description.IsNullable ? $"x.{N(s.Description)} ?? \"\"" : $"x.{N(s.Description)}";
+        string descriptionSelect = s.Description is null ? "\"\"" : s.DescriptionFallback is { } alt ? $"(x.{N(s.Description)} == null || x.{N(s.Description)} == \"\" ? x.{N(alt)} ?? \"\" : x.{N(s.Description)})" : s.Description.IsNullable ? $"x.{N(s.Description)} ?? \"\"" : $"x.{N(s.Description)}";
         string available = "";
         string availableValue = "null";
         if (s.Stock is { } stock)
@@ -868,12 +873,21 @@ public static class CartRoutes
             return Invalid("{{CartWords.NeedsBuyer}}");
 {{(s.OwnerThrough is null ? "" : "        int[]? visible = await VisibleAsync(http);\n")}}        if (!await {{Visible(s.OwnerThrough?.Owner, $"context.Set<{s.BuyerTable.TableName}>()", "visible")}}.AnyAsync(x => x.{{N(s.BuyerKey)}} == buyer))
             return Unknown("{{CartWords.NoBuyer}}");{{(s.Tenant is null ? "" : $"\n        if (context.CurrentTenantId is null)\n            return Invalid(\"{CartWords.NeedsTenant}\");")}}{{sameCurrency}}{{Scope(s.Owner)}}
-        var cart = await {{Visible(s.Owner, $"context.Set<{cart}>()", "visible", s.OwnerThrough)}}.Where(x => x.{{N(s.Buyer)}} == buyer && x.{{N(s.Status)}} == {{StatusIs(CartWords.Open)}}).OrderByDescending(x => x.{{N(s.Key)}}).FirstOrDefaultAsync();
+        var openCarts = {{Visible(s.Owner, $"context.Set<{cart}>()", "visible", s.OwnerThrough)}}.Where(x => x.{{N(s.Buyer)}} == buyer && x.{{N(s.Status)}} == {{StatusIs(CartWords.Open)}}).OrderBy(x => x.{{N(s.Key)}});
+        var cart = await openCarts.FirstOrDefaultAsync();
         if (cart is null)
         {
 {{ownerValue}}{{buyerFrom}}            cart = new {{cart}} { {{N(s.Buyer)}} = buyer, {{N(s.Status)}} = {{StatusIs(CartWords.Open)}}{{buyerSet}}{{DefaultsSet(s.Defaults)}}{{currencySet}}{{(s.Created is null ? "" : $", {N(s.Created)} = {Now(s.Created)}")}}{{(s.Touched is null || s.Touched == s.Created ? "" : $", {N(s.Touched)} = {Now(s.Touched)}")}}{{ownerSet}}{{Tenant(s.Tenant)}} };
             context.Set<{{cart}}>().Add(cart);
             await context.SaveChangesAsync();
+            // two calls at once each made a cart: the oldest stays and the other is dropped
+            var oldest = await openCarts.FirstAsync();
+            if (!oldest.{{N(s.Key)}}.Equals(cart.{{N(s.Key)}}))
+            {
+                context.Set<{{cart}}>().Remove(cart);
+                await context.SaveChangesAsync();
+                cart = oldest;
+            }
         }
         return Results.Ok(await ViewAsync(context, cart));
     }
@@ -978,6 +992,60 @@ public static class CartRoutes
 
 """);
 
+        if (o is not null && s.Number is { } productNumber)
+            b.Append($$"""
+    /// <summary> A refusal of a line, with the number of its product in front, so the buyer knows which line broke the rule. </summary>
+    private static async Task<IResult> NamedAsync({{contextType}} context, IResult refusal, {{productType}}? product)
+    {
+        if (product is not { } key || refusal is not Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult problem)
+            return refusal;
+        string? name = await context.Set<{{s.Product.TableName}}>().AsNoTracking().Where(x => x.{{N(s.ProductKey)}} == key).Select(x => x.{{N(productNumber)}}).FirstOrDefaultAsync();
+        return string.IsNullOrWhiteSpace(name) ? refusal
+            : Results.Problem(statusCode: problem.StatusCode, type: problem.ProblemDetails.Type, title: problem.ProblemDetails.Title, detail: name.Trim() + ": " + problem.ProblemDetails.Detail, extensions: problem.ProblemDetails.Extensions);
+    }
+
+
+""");
+
+        if (o is { Needs.Count: > 0 })
+        {
+            string Field(ColumnModel c) => char.ToLowerInvariant(c.Name[0]) + c.Name[1..];
+            string Label(ColumnModel c) => Regex.Replace(c.Name.EndsWith("Id", StringComparison.Ordinal) ? c.Name[..^2] : c.Name, "(?<=[a-z])(?=[A-Z])", " ");
+            var views = string.Concat(o.Needs.Select(n =>
+                $"        list.Add(new CartNeedView(\"{Field(n.Column)}\", \"{Label(n.Column)}\", cart.{N(n.Column)}, await context.Set<{n.Lookup.TableName}>().AsNoTracking().OrderBy(x => x.{N(n.Text)}).Select(x => new CartOption(x.{N(n.Key)}, x.{N(n.Text)} ?? \"\")).ToListAsync()));\n"));
+            var cases = string.Concat(o.Needs.Select(n =>
+                $"            case \"{Field(n.Column)}\":\n                if (body.Value is {{ }} {Field(n.Column)}Value && !await context.Set<{n.Lookup.TableName}>().AnyAsync(x => x.{N(n.Key)} == ({n.Key.CSharpBase()}){Field(n.Column)}Value))\n                    return Invalid(\"{CartWords.NoChoice}\");\n                cart.{N(n.Column)} = body.Value is {{ }} chosen ? ({n.Column.CSharpBase()})chosen : null;\n                break;\n"));
+            b.Append($$"""
+    /// <summary> What the buyer chooses on the cart before checkout (the ship method), with the choices and the cart's own. </summary>
+    private static async Task<List<CartNeedView>> NeedViewsAsync({{contextType}} context, {{cart}} cart)
+    {
+        var list = new List<CartNeedView>();
+{{views}}        return list;
+    }
+
+    private static async Task<IResult> NeedsAsync({{contextType}} context, HttpContext http, {{idType}} id) =>
+        await FindAsync(context, http, id) is { } cart ? Results.Ok(await NeedViewsAsync(context, cart)) : Unknown("{{CartWords.NoCart}}");
+
+    private static async Task<IResult> SetNeedAsync({{contextType}} context, HttpContext http, {{idType}} id, CartNeedBody body)
+    {
+        if (await FindAsync(context, http, id) is not { } cart)
+            return Unknown("{{CartWords.NoCart}}");
+        if (!IsOpen(cart))
+            return Closed();
+        switch (body.Field)
+        {
+{{cases}}            default:
+                return Invalid("{{CartWords.NoChoice}}");
+        }
+        Touch(cart);
+        await context.SaveChangesAsync();
+        return Results.Ok(await NeedViewsAsync(context, cart));
+    }
+
+
+""");
+        }
+
         if (note is not null)
             b.Append($$"""
     private static string? CutNote(string? text)
@@ -1077,6 +1145,11 @@ public static class CartRoutes
             if (quantity is not { } asked)
             {
                 unmatched.Add(new(line, text, "{{CartWords.NoQuantity}}"));
+                continue;
+            }
+            if (asked <= 0)
+            {
+                unmatched.Add(new(line, text, "{{CartWords.ZeroQuantity}}"));
                 continue;
             }
             var found = await MatchAsync(context, http, number);
@@ -1273,7 +1346,7 @@ public static class CartRoutes
         {
             string date = o.PlacedOn is null ? "(object?)null" : $"x.{N(o.PlacedOn)}";
             string total = o.Total is null ? "(object?)null" : $"x.{N(o.Total)}";
-            orderQuery = $"        var orders = await {Visible(o.Owner, $"context.Set<{o.Table.TableName}>().AsNoTracking()", "visible", o.Through)}.Where(x => x.{N(o.Buyer)} == buyer).OrderByDescending(x => x.{N(o.Key)}).Take(50)\n            .Select(x => new {{ id = x.{N(o.Key)}, placedOn = {date}, total = {total} }}).ToListAsync();\n";
+            orderQuery = $"        var orders = await {Visible(o.Owner, $"context.Set<{o.Table.TableName}>().AsNoTracking()", "visible", o.Through)}.Where(x => x.{N(o.Buyer)} == buyer).OrderByDescending(x => x.{N(o.Key)}).Take(50)\n            .Select(x => new {{ id = x.{N(o.Key)}, {(o.Number is null ? "" : $"number = x.{N(o.Number)}, ")}placedOn = {date}, total = {total} }}).ToListAsync();\n";
             orderChoices = "orders";
         }
         string listQuery = "";
@@ -1308,6 +1381,42 @@ public static class CartRoutes
         return Results.Ok(new CartResult(await ViewAsync(context, cart), unmatched.OrderBy(x => x.Line).ToList()));
 """;
 
+        // a custom line of an earlier order goes back into the cart as a custom line, without the note that it needed a price
+        string reorderCustom = "";
+        if (o is not null && custom is not null && s.CustomOrder is { } onOrder)
+        {
+            var customTake = new List<string> { $"Name = x.{N(onOrder.Name)}", $"Quantity = x.{N(o.LineQuantity)}" };
+            var put = new List<string> { $"{N(s.ItemCart)} = cart.{N(s.Key)}", $"{N(s.ItemProduct)} = null", $"{N(s.Quantity)} = ({s.Quantity.CSharpBase()})row.Quantity", $"{N(s.UnitPrice)} = ({s.UnitPrice.CSharpBase()})0", $"{N(custom.Name)} = row.Name" };
+            if (s.Added is not null)
+                put.Add($"{N(s.Added)} = {Now(s.Added)}");
+            if (onOrder.Maker is not null && custom.Maker is not null)
+            {
+                customTake.Add($"Maker = x.{N(onOrder.Maker)}");
+                put.Add($"{N(custom.Maker)} = row.Maker");
+            }
+            if (onOrder.Note is not null && custom.Note is not null)
+            {
+                customTake.Add($"Note = x.{N(onOrder.Note)}");
+                put.Add($"{N(custom.Note)} = row.Note != null && row.Note.StartsWith(\"{CartWords.NeedsPrice} \") ? row.Note.Substring({CartWords.NeedsPrice.Length + 1}) : row.Note");
+            }
+            if (onOrder.Image is not null && custom.Image is not null)
+            {
+                customTake.Add($"Image = x.{N(onOrder.Image)}");
+                put.Add($"{N(custom.Image)} = row.Image");
+            }
+            reorderCustom = $$"""
+        var customRows = await context.Set<{{o.Line.TableName}}>().AsNoTracking().Where(x => x.{{N(o.LineOrder)}} == from && x.{{N(o.LineProduct)}} == null).OrderBy(x => x.{{N(o.LineKey)}}).Select(x => new { {{string.Join(", ", customTake)}} }).ToListAsync();
+        foreach (var row in customRows)
+            context.Set<{{item}}>().Add(new {{item}} { {{string.Join(", ", put)}}{{Tenant(s.ItemTenant)}} });
+        if (customRows.Count > 0)
+        {
+            Touch(cart);
+            await context.SaveChangesAsync();
+        }
+
+""";
+        }
+
         if (o is not null)
             b.Append($$"""
     /// <summary> Puts the products of an earlier order of the cart's customer in the cart, at today's price. </summary>
@@ -1319,7 +1428,7 @@ public static class CartRoutes
             return Closed();{{NeedsOwnBuyer()}}{{Scope(o.Owner, o.Through)}}
         if (order is not { } from || !await {{Visible(o.Owner, $"context.Set<{o.Table.TableName}>()", "visible", o.Through)}}.AnyAsync(x => x.{{N(o.Key)}} == from && x.{{N(o.Buyer)}} == cart.{{N(s.Buyer)}}{{(s.Buyer.IsNullable && !o.Buyer.IsNullable ? ".GetValueOrDefault()" : "")}}))
             return Unknown("{{CartWords.NoOrder}}");
-{{NamedLines(o.Line.TableName, o.LineOrder, o.LineProduct, o.LineQuantity, o.LineKey, "from", o.Units)}}
+{{reorderCustom}}{{NamedLines(o.Line.TableName, o.LineOrder, o.LineProduct, o.LineQuantity, o.LineKey, "from", o.Units)}}
     }
 
 
@@ -1362,7 +1471,7 @@ public static class CartRoutes
             {
                 bool bare = source.IsNullable && !target.IsNullable;
                 if (bare)
-                    cartNeeds += $"        if (cart.{N(source)} is null)\n            return Invalid(\"The cart has no {Regex.Replace(source.Name, "(?<=[a-z])(?=[A-Z])", " ")} yet: set it before checking out.\");\n";
+                    cartNeeds += $"        if (cart.{N(source)} is null)\n            return Invalid(\"The cart has no {Regex.Replace(source.Name.EndsWith("Id", StringComparison.Ordinal) && source.Name.Length > 2 ? source.Name[..^2] : source.Name, "(?<=[a-z])(?=[A-Z])", " ")} yet: set it before checking out.\");\n";
                 orderSet.Add($"{N(target)} = cart.{N(source)}{(bare ? (source.IsStringColumn ? "!" : ".Value") : "")}");
             }
             var lineSet = new List<string>
@@ -1384,10 +1493,10 @@ public static class CartRoutes
             if (o.LineTenant is not null)
                 lineSet.Add($"{N(o.LineTenant)} = context.CurrentTenantId!.Value");
             lineSet.AddRange(o.LineDefaults.Where(d => o.Copies.All(c => c.Target != d.Column)).Select(d => $"{N(d.Column)} = {d.Value}"));
-            lineSet.AddRange(o.Copies.Select(c => $"{N(c.Target)} = from.{N(c.Source)}{(c.Source.IsNullable && !c.Target.IsNullable && c.Target.IsStringColumn ? " ?? \"\"" : "")}"));
+            lineSet.AddRange(o.Copies.Select(c => s.DescriptionFallback is { } alt && c.Source == s.Description ? $"{N(c.Target)} = string.IsNullOrEmpty(from.{N(c.Source)}) ? from.{N(alt)} ?? \"\" : from.{N(c.Source)}" : $"{N(c.Target)} = from.{N(c.Source)}{(c.Source.IsNullable && !c.Target.IsNullable && c.Target.IsStringColumn ? " ?? \"\"" : "")}"));
             string from = o.Copies.Count == 0 ? "" : $"            var from = await context.Set<{product}>().AsNoTracking().FirstAsync(x => x.{N(s.ProductKey)} == {Pk($"line.{N(s.ItemProduct)}")});\n";
             string lineCheck = RowShapeWriter.HasSaveCheck(o.Line, project)
-                ? $"            if (await {o.Line.TableName}Shape.CheckSaveAsync(context, row, true) is {{ }} refused)\n                return refused;\n" : "";
+                ? $"            if (await {o.Line.TableName}Shape.CheckSaveAsync(context, row, true) is {{ }} refused)\n                return await NamedAsync(context, refused, line.{N(s.ItemProduct)});\n" : "";
             // a custom line has no product: its order line carries the name and a note that it needs a price
             string customLine = "";
             if (custom is not null && s.CustomOrder is { } onLine)
@@ -1414,7 +1523,7 @@ public static class CartRoutes
                     + $"                context.Set<{o.Line.TableName}>().Add(customRow);\n                await context.SaveChangesAsync();\n                continue;\n            }}\n";
             }
             string cartCheck = RowShapeWriter.HasSaveCheck(s.Item, project)
-                ? $"        foreach (var line in lines)\n        {{\n            if (await {item}Shape.CheckSaveAsync(context, line, true) is {{ }} refusedLine)\n                return refusedLine;\n        }}\n" : "";
+                ? $"        foreach (var line in lines)\n        {{\n            if (await {item}Shape.CheckSaveAsync(context, line, true) is {{ }} refusedLine)\n                return await NamedAsync(context, refusedLine, line.{N(s.ItemProduct)});\n        }}\n" : "";
             string link = s.Order is null ? "" : $".SetProperty(x => x.{N(s.Order)}, order.{N(o.Key)})";
             string openCart = $"await context.Set<{cart}>().Where(x => x.{N(s.Key)} == id && x.{N(s.Status)} == {StatusIs(CartWords.Open)})";
             // a cart that names its order is converted and linked in one guarded update after the order is written (a check may demand both at once); the second of two checkouts finds the cart closed and is rolled back
@@ -1462,7 +1571,7 @@ public static class CartRoutes
             await context.SaveChangesAsync();
         }
 {{guardLate}}{{HoldStock()}}        await transaction.CommitAsync();
-        return Results.Ok(new { order = order.{{N(o.Key)}} });
+{{(o.Number is null ? "" : "        // the database numbers the order, so the row is read again\n        await context.Entry(order).ReloadAsync();\n")}}        return Results.Ok(new { order = order.{{N(o.Key)}}{{(o.Number is null ? "" : $", number = order.{N(o.Number)}")}} });
     }
 
 

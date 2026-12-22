@@ -24,7 +24,7 @@ public static class CartDesktopCode
         string text = source.Replace("\r\n", "\n");
         foreach (var (name, keep) in new[]
         {
-            ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("ORDERS", plan.HasOrders), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
+            ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("ORDERS", plan.HasOrders), ("NEEDS", plan.HasNeeds), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
             ("NOCHOICES", !plan.HasChoiceTypes), ("CHOICES", plan.HasChoiceTypes), ("QUICK", plan.HasQuickPage), ("NOTE", plan.HasNote), ("ACTIONS", plan.HasActions), ("SAVE", plan.HasSave),
             ("PICKS", plan.HasPicks), ("STRIPS", plan.HasPageStrips), ("ADDONE", plan.HasPicks || plan.HasPageStrips), ("CAROUSEL", plan.HasCarousel), ("NOCAROUSEL", !plan.HasCarousel),
         })
@@ -85,11 +85,18 @@ public record ShoppingUnmatched(int Line, string Text, string Reason, List<Shopp
 
 public record ShoppingResult(ShoppingCart Cart, List<ShoppingUnmatched> Unmatched);
 
-public record ShoppingOrder(int Id, DateTime? PlacedOn, decimal? Total);
+public record ShoppingOrder(int Id, DateTime? PlacedOn, decimal? Total, string? Number = null);
 
 public record ShoppingList(int Id, string Name, int Lines);
 
 public record ShoppingChoices(List<ShoppingOrder> Orders, List<ShoppingList> Lists);
+«NEEDS
+
+public record ShoppingOption(int Id, string Name);
+
+/// <summary> What the buyer chooses on the cart before checkout (the ship method): the chosen key and the keys to choose from. </summary>
+public record ShoppingNeed(string Field, string Label, int? Value, List<ShoppingOption> Options);
+»NEEDS
 
 public record ShoppingCustomer(int Id, string Name);
 
@@ -154,8 +161,14 @@ public interface IShoppingCart
 «ORDERS
     Task<ShoppingResult> ReorderAsync(int cart, int order);
     /// <summary> Turns the cart into an order and answers its key. </summary>
-    Task<int> CheckoutAsync(int cart);
+    /// <summary> Places the order; answers the number the buyer knows it by. </summary>
+    Task<string> CheckoutAsync(int cart);
 »ORDERS
+«NEEDS
+    /// <summary> The choices the order needs from the buyer (the ship method), with the keys to choose from. </summary>
+    Task<List<ShoppingNeed>> NeedsAsync(int cart);
+    Task<List<ShoppingNeed>> SetNeedAsync(int cart, string field, int? value);
+»NEEDS
 «LISTS
     Task<ShoppingResult> AddListAsync(int cart, int list);
     /// <summary> The customer a saved list belongs to. </summary>
@@ -297,6 +310,11 @@ public sealed class ShoppingCartPage : UserControl
 «ORDERS
     private readonly ComboBox _order = ShoppingControls.Choice("§ORDER", "§ORDER");
 »ORDERS
+«NEEDS
+    private readonly StackPanel _needs = new() { Spacing = 8 };
+    private int? _needsFor;
+    private bool _drawingNeeds;
+»NEEDS
 «LISTS
     private readonly ComboBox _list = ShoppingControls.Choice("§LIST", "§LIST");
 »LISTS
@@ -364,6 +382,9 @@ public sealed class ShoppingCartPage : UserControl
 «LISTS
         _body.Children.Add(ShoppingControls.Row(_list, ShoppingControls.Action("§ADDALL", () => ShoppingControls.Picked(_list) is { } list ? ActAsync(async cart => Filled(await _service.AddListAsync(cart.Id, list))) : Task.CompletedTask)));
 »LISTS
+«NEEDS
+        _body.Children.Add(_needs);
+»NEEDS
 «ORDERS
         _body.Children.Add(ShoppingControls.Action("§CHECKOUT", CheckoutAsync));
 »ORDERS
@@ -434,7 +455,7 @@ public sealed class ShoppingCartPage : UserControl
 »STRIPS
             var choices = await _service.ChoicesAsync(customer);
 «ORDERS
-            ShoppingControls.Fill(_order, choices.Orders.Select(o => (o.Id, o.Id + (o.PlacedOn is { } on ? " " + on.ToString("d", CultureInfo.CurrentCulture) : "") + (o.Total is { } total ? " " + ShoppingControls.Money(total) : ""))));
+            ShoppingControls.Fill(_order, choices.Orders.Select(o => (o.Id, (o.Number ?? o.Id.ToString()) + (o.PlacedOn is { } on ? " " + on.ToString("d", CultureInfo.CurrentCulture) : "") + (o.Total is { } total ? " " + ShoppingControls.Money(total) : ""))));
 »ORDERS
 «LISTS
             ShoppingControls.Fill(_list, choices.Lists.Select(l => (l.Id, l.Name + " (" + l.Lines + ")")));
@@ -442,9 +463,50 @@ public sealed class ShoppingCartPage : UserControl
         });
     }
 
+«NEEDS
+    private async Task ShowNeedsAsync(int cart)
+    {
+        try
+        {
+            DrawNeeds(await _service.NeedsAsync(cart));
+        }
+        catch (Exception ex)
+        {
+            _message.Text = ex.Message;
+        }
+    }
+
+    // a drop-down for each choice the order needs (the ship method); choosing one saves it on the cart
+    private void DrawNeeds(List<ShoppingNeed> found)
+    {
+        _drawingNeeds = true;
+        _needs.Children.Clear();
+        foreach (var need in found)
+        {
+            var box = ShoppingControls.Choice(need.Label, need.Label);
+            ShoppingControls.Fill(box, need.Options.Select(o => (o.Id, o.Name)));
+            box.SelectedItem = box.Items.Cast<ComboBoxItem>().FirstOrDefault(i => i.Tag is int id && id == need.Value);
+            box.SelectionChanged += (_, _) =>
+            {
+                if (!_drawingNeeds)
+                    _ = ActAsync(async cart => DrawNeeds(await _service.SetNeedAsync(cart.Id, need.Field, ShoppingControls.Picked(box))));
+            };
+            _needs.Children.Add(box);
+        }
+        _drawingNeeds = false;
+    }
+
+»NEEDS
     private void Show(ShoppingCart cart)
     {
         _cart = cart;
+«NEEDS
+        if (_needsFor != cart.Id)
+        {
+            _needsFor = cart.Id;
+            _ = ShowNeedsAsync(cart.Id);
+        }
+»NEEDS
 «ACTIONS
         ShoppingChoice.Seen(cart);
 »ACTIONS
@@ -634,7 +696,7 @@ public sealed class ShoppingCartPage : UserControl
 
     private Task CheckoutAsync() => ActAsync(async cart =>
     {
-        int order = await _service.CheckoutAsync(cart.Id);
+        string order = await _service.CheckoutAsync(cart.Id);
         await LoadAsync();
         _message.Text = $"Order {order} was placed.";
         AutomationProperties.SetName(_message, _message.Text);
@@ -905,7 +967,7 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         (await Read<JsonElement>(http.GetAsync($"§LISTROUTE/{list}"))).GetProperty("§LISTBUYER").GetInt32();
 »LISTS
 
-    private record Placed(int Order);
+    private record Placed(int Order, string? Number = null);
 
     private static async Task<T> Read<T>(Task<HttpResponseMessage> call)
     {
@@ -985,8 +1047,14 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
 
     public Task<ShoppingResult> ReorderAsync(int cart, int order) => Read<ShoppingResult>(http.PostAsync($"{Url}/{cart}/reorder?order={order}", null));
 
-    public async Task<int> CheckoutAsync(int cart) => (await Read<Placed>(http.PostAsync($"{Url}/{cart}/checkout", null))).Order;
+    public async Task<string> CheckoutAsync(int cart) { var placed = await Read<Placed>(http.PostAsync($"{Url}/{cart}/checkout", null)); return placed.Number ?? placed.Order.ToString(); }
 »ORDERS
+«NEEDS
+
+    public Task<List<ShoppingNeed>> NeedsAsync(int cart) => Read<List<ShoppingNeed>>(http.GetAsync($"{Url}/{cart}/needs"));
+
+    public Task<List<ShoppingNeed>> SetNeedAsync(int cart, string field, int? value) => Read<List<ShoppingNeed>>(http.PutAsJsonAsync($"{Url}/{cart}/needs", new { field, value }));
+»NEEDS
 «LISTS
 
     public Task<ShoppingResult> AddListAsync(int cart, int list) => Read<ShoppingResult>(http.PostAsync($"{Url}/{cart}/add-list?list={list}", null));
@@ -1489,7 +1557,7 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         {
             string placed = o.PlacedOn is null ? "(DateTime?)null" : o.PlacedOn.CSharpBase() == "DateTime" ? $"(DateTime?)x.{N(o.PlacedOn)}" : "(DateTime?)null";
             string total = o.Total is null ? "(decimal?)null" : $"(decimal?)x.{N(o.Total)}";
-            L($"        var orders = await {orders}.AsNoTracking().Where(x => x.{N(o.Buyer)} == customer).OrderByDescending(x => x.{N(o.Key)}).Take(50).Select(x => new ShoppingOrder(x.{N(o.Key)}, {placed}, {total})).ToListAsync();");
+            L($"        var orders = await {orders}.AsNoTracking().Where(x => x.{N(o.Buyer)} == customer).OrderByDescending(x => x.{N(o.Key)}).Take(50).Select(x => new ShoppingOrder(x.{N(o.Key)}, {placed}, {total}{(o.Number is null ? "" : $", x.{N(o.Number)}")})).ToListAsync();");
         }
         else
             L("        var orders = new List<ShoppingOrder>();");
@@ -1580,7 +1648,43 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
                 columns.Add($"{N(lineTotal.Target)} = ({lineTotal.Target.CSharpBase()})((decimal)line.{N(s.Quantity)} * (decimal)line.{N(s.UnitPrice)})");
             if (s.Note is { } cartNote && s.NoteOrder is { } orderNote)
                 columns.Add($"{N(orderNote)} = line.{N(cartNote)}{(orderNote.IsNullable ? "" : " ?? \"\"")}");
-            L("    public Task<int> CheckoutAsync(int id) => InTurn(async () =>");
+            if (o.Needs.Count > 0)
+            {
+                string Field(ColumnModel c) => char.ToLowerInvariant(c.Name[0]) + c.Name[1..];
+                string Label(ColumnModel c) => System.Text.RegularExpressions.Regex.Replace(c.Name.EndsWith("Id", StringComparison.Ordinal) ? c.Name[..^2] : c.Name, "(?<=[a-z])(?=[A-Z])", " ");
+                L("    private async Task<List<ShoppingNeed>> NeedViewsAsync(" + cart + " cart)");
+                L("    {");
+                L("        var list = new List<ShoppingNeed>();");
+                foreach (var n in o.Needs)
+                    L($"        list.Add(new ShoppingNeed(\"{Field(n.Column)}\", \"{Label(n.Column)}\", (int?)cart.{N(n.Column)}, await _context.Set<{n.Lookup.TableName}>().AsNoTracking().OrderBy(x => x.{N(n.Text)}).Select(x => new ShoppingOption((int)x.{N(n.Key)}, x.{N(n.Text)} ?? \"\")).ToListAsync()));");
+                L("        return list;");
+                L("    }");
+                L();
+                L("    public Task<List<ShoppingNeed>> NeedsAsync(int id) => InTurn(async () => await NeedViewsAsync(await FindAsync(id, false)));");
+                L();
+                L("    public Task<List<ShoppingNeed>> SetNeedAsync(int id, string field, int? value) => InTurn(async () =>");
+                L("    {");
+                L("        var cart = await FindAsync(id, true);");
+                L("        switch (field)");
+                L("        {");
+                foreach (var n in o.Needs)
+                {
+                    string type = n.Column.CSharpBase();
+                    L($"            case \"{Field(n.Column)}\":");
+                    L($"                if (value is {{ }} chosen && !await _context.Set<{n.Lookup.TableName}>().AnyAsync(x => x.{N(n.Key)} == ({n.Key.CSharpBase()})chosen))");
+                    L($"                    throw Refuse(\"{CartWords.NoChoice}\");");
+                    L($"                await {carts}.Where(x => x.{N(s.Key)} == id).ExecuteUpdateAsync(set => set.SetProperty(x => x.{N(n.Column)}, value == null ? ({type}?)null : ({type})value.Value));");
+                    L("                break;");
+                }
+                L("            default:");
+                L($"                throw Refuse(\"{CartWords.NoChoice}\");");
+                L("        }");
+                L("        await TouchAsync(id);");
+                L("        return await NeedViewsAsync(await FindAsync(id, false));");
+                L("    });");
+                L();
+            }
+            L("    public Task<string> CheckoutAsync(int id) => InTurn(async () =>");
             L("    {");
             L("        var cart = await FindAsync(id, true);");
             L($"        var lines = await _context.Set<{item}>().Where(x => x.{N(s.ItemCart)} == id).OrderBy(x => x.{N(s.ItemKey)}).ToListAsync();");
@@ -1632,7 +1736,7 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
             if (s.HoldsStock)
                 HoldStock();
             L("        await transaction.CommitAsync();");
-            L($"        return order.{N(o.Key)};");
+            L(o.Number is null ? $"        return order.{N(o.Key)}.ToString();" : $"        return order.{N(o.Number)} ?? order.{N(o.Key)}.ToString();");
             L("    });");
         }
         if (s.Settles)

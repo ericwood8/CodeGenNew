@@ -8,6 +8,8 @@ public sealed record CartScreenPlan(CartShape Shape, string Route, string BuyerR
 {
     public bool HasOrders => Shape.Orders is not null;
     public bool HasLists => Shape.Lists is not null;
+    /// <summary> The cart has a choice the buyer makes before checkout (the ship method): the page shows a drop-down for it. </summary>
+    public bool HasNeeds => Shape.Orders is { Needs.Count: > 0 };
     /// <summary> A product is put in the cart in one of its units (<c>UnitLineTables</c> names the cart item table): the cart lines state the unit and the quantity in it. </summary>
     public bool HasUnits => Shape.Units is not null;
     /// <summary> Signed-in people can be buyers (CartUserBuyerColumn): their picker offers only themselves. </summary>
@@ -48,7 +50,7 @@ public sealed record CartScreenPlan(CartShape Shape, string Route, string BuyerR
 /// <summary> The button every row of a list gets: on the product list it adds the product, on the saved list it adds the whole list to the cart of the row's buyer. </summary>
 public sealed record CartRowButton(bool IsList, ColumnModel? Buyer);
 
-/// <summary> The words and names of the cart screen, the same in every front end. The page is named "shopping cart" so it does not collide with the screens of a table named Cart. </summary>
+/// <summary> The words and names of the cart screen, the same in every front end. The page is named "shopping cart", and the quick order page "quick order entry", so neither collides with the screens of a table named Cart or QuickOrder. </summary>
 public static class CartScreens
 {
     public const string Title = "Shopping Cart";
@@ -98,7 +100,7 @@ public static class CartScreens
     public const string NoteWord = "Note";
     public const string NoteSave = "Save note";
     public const string QuickTitle = "Quick order";
-    public const string QuickPath = "quick-order";
+    public const string QuickPath = "quick-order-entry";
     public const string QuickAddToCart = "Add to Cart";
     public const string QuickSummary = "lines, total quantity";
     public const string QuickSelect = "Select";

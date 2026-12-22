@@ -30,7 +30,7 @@ public static class CartReactCode
         text = text.Replace("\r\n", "\n");
         foreach (var (name, keep) in new[]
         {
-            ("NOEXCEL", !plan.HasExcel), ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("NOVISITORS", !plan.HasVisitors), ("ORDERS", plan.HasOrders), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
+            ("NOEXCEL", !plan.HasExcel), ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("NOVISITORS", !plan.HasVisitors), ("ORDERS", plan.HasOrders), ("NEEDS", plan.HasNeeds), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
             ("VISITORS", plan.HasVisitors), ("NOCUSTOM", !plan.HasCustom), ("CUSTOM", plan.HasCustom), ("NONOTE", !plan.HasNote), ("NOTE", plan.HasNote), ("PICKS", plan.HasPicks), ("STRIPS", plan.HasPageStrips),("NOAVAIL", !plan.HasAvailability), ("AVAIL", plan.HasAvailability), ("ACTIONS", plan.HasActions), ("SAVE", plan.HasSave), ("EXCEL", plan.HasExcel),
         })
             text = Block(text, name, keep);
@@ -148,9 +148,16 @@ export interface Cart {
 export interface CartResult { cart: Cart; unmatched: CartUnmatched[] }
 
 export interface CartChoices {
-  orders: { id: number; placedOn: string | null; total: number | null }[];
+  orders: { id: number; number?: string | null; placedOn: string | null; total: number | null }[];
   lists: { id: number; name: string; lines: number }[];
 }
+
+«NEEDS
+/** What the buyer chooses on the cart before checkout (the ship method): the chosen key and the keys to choose from. */
+export interface CartNeed { field: string; label: string; value: number | null; options: { id: number; name: string }[] }
+
+»NEEDS
+const opening = new Map<number, Promise<Cart>>();
 
 export const shoppingCartApi = {
 «STAFF
@@ -164,7 +171,15 @@ export const shoppingCartApi = {
     return request<{ id: number; name: string }[]>(`§BUYERS/lookup${lookupQuery(own.customer ? { ids: [own.customer] } : { search, take: 100 })}`);
   },
 »PERSON
-  open: (customer: number) => request<Cart>(`${apiUrl}/open?customer=${customer}`, { method: 'POST' }),
+  // two calls for one customer at once (a page drawn twice) share one request, so one cart is made
+  open: (customer: number) => {
+    let pending = opening.get(customer);
+    if (!pending) {
+      pending = request<Cart>(`${apiUrl}/open?customer=${customer}`, { method: 'POST' }).finally(() => opening.delete(customer));
+      opening.set(customer, pending);
+    }
+    return pending;
+  },
   view: (cart: number) => request<Cart>(`${apiUrl}/${cart}/view`),
 «NOUNITS
   set: (cart: number, product: number, quantity: number) => request<Cart>(`${apiUrl}/${cart}/products/${product}`, { method: 'PUT', body: JSON.stringify({ quantity }) }),
@@ -201,8 +216,12 @@ export const shoppingCartApi = {
   choices: (customer: number) => request<CartChoices>(`${apiUrl}/choices?customer=${customer}`),
 «ORDERS
   reorder: (cart: number, order: number) => request<CartResult>(`${apiUrl}/${cart}/reorder?order=${order}`, { method: 'POST' }),
-  checkout: (cart: number) => request<{ order: number }>(`${apiUrl}/${cart}/checkout`, { method: 'POST' }),
+  checkout: (cart: number) => request<{ order: number; number?: string | null }>(`${apiUrl}/${cart}/checkout`, { method: 'POST' }),
 »ORDERS
+«NEEDS
+  needs: (cart: number) => request<CartNeed[]>(`${apiUrl}/${cart}/needs`),
+  setNeed: (cart: number, field: string, value: number | null) => request<CartNeed[]>(`${apiUrl}/${cart}/needs`, { method: 'PUT', body: JSON.stringify({ field, value }) }),
+»NEEDS
 «LISTS
   addList: (cart: number, list: number) => request<CartResult>(`${apiUrl}/${cart}/add-list?list=${list}`, { method: 'POST' }),
 »LISTS
@@ -318,7 +337,7 @@ import { cartProblem, rememberCustomer, rememberVisit, rememberedCustomer, remem
 «NOVISITORS
 import { cartProblem, rememberCustomer, rememberedCustomer, shoppingCartApi } from '../§API/shoppingCartApi';
 »NOVISITORS
-import type { Cart, CartChoices, CartResult, CartUnmatched } from '../§API/shoppingCartApi';
+import type { Cart, CartChoices, CartNeed, CartResult, CartUnmatched } from '../§API/shoppingCartApi';
 «PICKS
 import { HighlightedPicks } from './HighlightedPicks';
 »PICKS
@@ -337,6 +356,9 @@ export function ShoppingCartPage() {
   const [customer, setCustomer] = useState<number | null>(rememberedCustomer);
   const [cart, setCart] = useState<Cart | null>(null);
   const [choices, setChoices] = useState<CartChoices>({ orders: [], lists: [] });
+«NEEDS
+  const [needs, setNeeds] = useState<CartNeed[]>([]);
+»NEEDS
   const [quantities, setQuantities] = useState<Record<number, string>>({});
 «NOTE
   const [notes, setNotes] = useState<Record<number, string>>({});
@@ -400,6 +422,16 @@ export function ShoppingCartPage() {
 »PERSON
   }, [search]);
 
+«NEEDS
+  // the choices the order needs (the ship method), read again for each cart
+  useEffect(() => {
+    if (!cart) { setNeeds([]); return; }
+    let current = true;
+    shoppingCartApi.needs(cart.id).then((found) => { if (current) setNeeds(found); }, () => undefined);
+    return () => { current = false; };
+  }, [cart?.id]);
+
+»NEEDS
   useEffect(() => {
     setCart(null);
     setUnmatched([]);
@@ -591,7 +623,7 @@ export function ShoppingCartPage() {
             <label>§ORDER{' '}
               <select value={order} onChange={(e) => setOrder(e.target.value)}>
                 <option value="" />
-                {choices.orders.map((o) => <option key={o.id} value={o.id}>{o.id}{o.placedOn ? ` (${o.placedOn.slice(0, 10)})` : ''}{o.total != null ? `: ${money(o.total)}` : ''}</option>)}
+                {choices.orders.map((o) => <option key={o.id} value={o.id}>{o.number ?? o.id}{o.placedOn ? ` (${o.placedOn.slice(0, 10)})` : ''}{o.total != null ? `: ${money(o.total)}` : ''}</option>)}
               </select>
             </label>{' '}
             <button type="button" disabled={!order} onClick={() => act(async () => filled(await shoppingCartApi.reorder(cart.id, Number(order))))}>§REORDER</button>
@@ -608,6 +640,18 @@ export function ShoppingCartPage() {
             <button type="button" disabled={!list} onClick={() => act(async () => filled(await shoppingCartApi.addList(cart.id, Number(list))))}>§ADDALL</button>
           </p>
 »LISTS
+«NEEDS
+          {needs.map((need) => (
+            <p key={need.field}>
+              <label>{need.label}{' '}
+                <select value={need.value ?? ''} onChange={(e) => act(async () => setNeeds(await shoppingCartApi.setNeed(cart.id, need.field, e.target.value === '' ? null : Number(e.target.value))))}>
+                  <option value="" />
+                  {need.options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                </select>
+              </label>
+            </p>
+          ))}
+»NEEDS
 «ORDERS
           <button type="button" disabled={cart.lines.length === 0} onClick={() => act(async () => {
             const placed = await shoppingCartApi.checkout(cart.id);
@@ -615,7 +659,7 @@ export function ShoppingCartPage() {
             show(opened);
             setChoices(found);
             setUnmatched([]);
-            setMessage(`Order ${placed.order} was placed.`);
+            setMessage(`Order ${placed.number ?? placed.order} was placed.`);
           })}>§CHECKOUT</button>
 »ORDERS
         </>

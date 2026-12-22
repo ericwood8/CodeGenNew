@@ -619,7 +619,7 @@ public static class PythonCartWriter
         string UnitView() => units is null ? "" : $", \"unit\": unit_codes.get(line.{I(units.Unit)}), \"unitQuantity\": None if line.{I(units.Entered)} is None else Decimal(str(line.{I(units.Entered)})), "
             + $"\"packPrice\": {(units.PerUnit is null ? "None" : $"None if line.{I(units.PerUnit)} is None else Decimal(str(line.{I(units.PerUnit)}))")}";
         string number = s.Number is null ? "\"\"" : $"row.{P(s.Number)} or \"\"";
-        string description = s.Description is null ? "\"\"" : $"row.{P(s.Description)} or \"\"";
+        string description = s.Description is null ? "\"\"" : s.DescriptionFallback is { } alt ? $"row.{P(s.Description)} or row.{P(alt)} or \"\"" : $"row.{P(s.Description)} or \"\"";
         L($"def view(session: Session, cart: {cart.Class}) -> dict:");
         L($"    lines = session.scalars(select({item.Class}).where({item.Class}.{I(s.ItemCart)} == cart.{C(s.Key)}).order_by({item.Class}.{I(s.ItemKey)})).all()");
         L(custom is null ? $"    ids = [line.{I(s.ItemProduct)} for line in lines]" : $"    ids = [line.{I(s.ItemProduct)} for line in lines if line.{I(s.ItemProduct)} is not None]");
@@ -829,7 +829,7 @@ public static class PythonCartWriter
             Lines(Mine(o.Owner, order, o.Tenant, via: o.Through));
             string placed = o.PlacedOn is null ? "None" : $"row.{F(order, o.PlacedOn)}";
             string total = o.Total is null ? "None" : $"row.{F(order, o.Total)}";
-            L($"    orders = [{{\"id\": row.{F(order, o.Key)}, \"placedOn\": {placed}, \"total\": {total}}} for row in session.scalars(statement)]");
+            L($"    orders = [{{\"id\": row.{F(order, o.Key)}, {(o.Number is null ? "" : $"\"number\": row.{F(order, o.Number)}, ")}\"placedOn\": {placed}, \"total\": {total}}} for row in session.scalars(statement)]");
         }
         if (lists is not null)
         {
@@ -962,6 +962,9 @@ public static class PythonCartWriter
         L(units is null ? "    for line, text, number, quantity in lines:" : "    for line, text, number, quantity, unit in lines:");
         L("        if quantity is None:");
         L($"            unmatched.append({{\"line\": line, \"text\": text, \"reason\": \"{CartWords.NoQuantity}\"}})");
+        L("            continue");
+        L("        if quantity <= 0:");
+        L($"            unmatched.append({{\"line\": line, \"text\": text, \"reason\": \"{CartWords.ZeroQuantity}\"}})");
         L("            continue");
         L($"        found = match(session, number{userArg})");
         if (custom is not null)
@@ -1206,7 +1209,7 @@ public static class PythonCartWriter
             };
             if (units is not null && orderUnits is not null)
                 columns.AddRange([$"{F(orderLine!, orderUnits.Unit)}=line.{I(units.Unit)}", $"{F(orderLine!, orderUnits.Entered)}=line.{I(units.Entered)}"]);
-            columns.AddRange(o.Copies.Select(c => $"{F(orderLine!, c.Target)}=source.{P(c.Source)}{(c.Source.IsNullable && !c.Target.IsNullable && c.Target.IsStringColumn ? " or \"\"" : "")}"));
+            columns.AddRange(o.Copies.Select(c => s.DescriptionFallback is { } alt && c.Source == s.Description ? $"{F(orderLine!, c.Target)}=source.{P(c.Source)} or source.{P(alt)} or \"\"" : $"{F(orderLine!, c.Target)}=source.{P(c.Source)}{(c.Source.IsNullable && !c.Target.IsNullable && c.Target.IsStringColumn ? " or \"\"" : "")}"));
             if (o.LineTenant is not null)
                 columns.Add($"{F(orderLine!, o.LineTenant)}=user.tenant_id");
             if (s.Note is not null && s.NoteOrder is { } orderNote)
@@ -1226,7 +1229,14 @@ public static class PythonCartWriter
             if (holds is not null)
                 HoldStock();
             L("    session.commit()");
-            L("    return {\"order\": key}");
+            if (o.Number is null)
+                L("    return {\"order\": key}");
+            else
+            {
+                // the database may number the order, so it is read again
+                L("    session.refresh(order)");
+                L($"    return {{\"order\": key, \"number\": order.{F(order!, o.Number)}}}");
+            }
             L();
             L();
         }
@@ -1426,7 +1436,7 @@ public static class PythonCartWriter
             }
             if (hides)
                 L($"    sees = sees_prices(session, {asker})");
-            L("    return [{\"product\": row." + P(s.ProductKey) + ", \"number\": " + (s.Number is null ? "\"\"" : $"row.{P(s.Number)} or \"\"") + ", \"description\": " + (s.Description is null ? "\"\"" : $"row.{P(s.Description)} or \"\""));
+            L("    return [{\"product\": row." + P(s.ProductKey) + ", \"number\": " + (s.Number is null ? "\"\"" : $"row.{P(s.Number)} or \"\"") + ", \"description\": " + (s.Description is null ? "\"\"" : s.DescriptionFallback is { } alt2 ? $"row.{P(s.Description)} or row.{P(alt2)} or \"\"" : $"row.{P(s.Description)} or \"\""));
             L($"             , \"price\": price_of(session, cart, row.{P(s.ProductKey)}, Decimal(1){userArg}){(hides ? $" if sees else None, \"priceText\": None if sees else {Rust.RustNames.Str(access!.HiddenText!)}" : "")}}} for row in rows]");
             L();
             L();

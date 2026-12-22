@@ -19,7 +19,7 @@ public static class CartBlazorCode
         text = text.Replace("\r\n", "\n");
         foreach (var (name, keep) in new[]
         {
-            ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("ORDERS", plan.HasOrders), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
+            ("NOUNITS", !plan.HasUnits), ("UNITS", plan.HasUnits), ("ORDERS", plan.HasOrders), ("NEEDS", plan.HasNeeds), ("LISTS", plan.HasLists), ("PERSON", plan.HasPerson), ("STAFF", !plan.HasPerson),
             ("VISITORS", plan.HasVisitors), ("NOCUSTOM", !plan.HasCustom), ("CUSTOM", plan.HasCustom), ("NONOTE", !plan.HasNote), ("NOTE", plan.HasNote), ("PICKS", plan.HasPicks), ("STRIPS", plan.HasPageStrips), ("COMPONENTS", plan.HasPicks || plan.HasPageStrips), ("PANEL", plan.HasPanel),("NOAVAIL", !plan.HasAvailability), ("AVAIL", plan.HasAvailability), ("ACTIONS", plan.HasActions), ("SAVE", plan.HasSave), ("EXCEL", plan.HasExcel),
         })
             text = Block(text, name, keep);
@@ -225,15 +225,22 @@ public record ShoppingCount(int Lines, decimal Quantity);
 
 public record ShoppingResult(ShoppingCart Cart, List<ShoppingUnmatched> Unmatched);
 
-public record ShoppingOrder(int Id, DateTime? PlacedOn, decimal? Total);
+public record ShoppingOrder(int Id, DateTime? PlacedOn, decimal? Total, string? Number = null);
 
 public record ShoppingList(int Id, string Name, int Lines);
 
 public record ShoppingChoices(List<ShoppingOrder> Orders, List<ShoppingList> Lists);
+«NEEDS
+
+public record ShoppingOption(int Id, string Name);
+
+/// <summary> What the buyer chooses on the cart before checkout (the ship method): the chosen key and the keys to choose from. </summary>
+public record ShoppingNeed(string Field, string Label, int? Value, List<ShoppingOption> Options);
+»NEEDS
 
 public record ShoppingCustomer(int Id, string Name);
 
-public record ShoppingPlaced(int Order);
+public record ShoppingPlaced(int Order, string? Number = null);
 
 /// <summary> Keeps the chosen customer in the browser, so a reload keeps the choice; where the browser refuses, it lasts as long as the page. </summary>
 public static class ShoppingCustomerStore
@@ -475,6 +482,12 @@ public class ShoppingCartClient(HttpClient http)
 
     public async Task<ShoppingPlaced> CheckoutAsync(int cart) => await Read<ShoppingPlaced>(await http.PostAsync($"{Url}/{cart}/checkout", null));
 »ORDERS
+«NEEDS
+
+    public async Task<List<ShoppingNeed>> NeedsAsync(int cart) => await Read<List<ShoppingNeed>>(await http.GetAsync($"{Url}/{cart}/needs"));
+
+    public async Task<List<ShoppingNeed>> SetNeedAsync(int cart, string field, int? value) => await Read<List<ShoppingNeed>>(await http.PutAsJsonAsync($"{Url}/{cart}/needs", new { field, value }));
+»NEEDS
 «LISTS
 
     public async Task<ShoppingResult> AddListAsync(int cart, int list) => await Read<ShoppingResult>(await http.PostAsync($"{Url}/{cart}/add-list?list={list}", null));
@@ -644,7 +657,7 @@ public class ShoppingCartClient(HttpClient http)
                 <option value=""></option>
                 @foreach (var o in choices.Orders)
                 {
-                    <option value="@o.Id">@o.Id @o.PlacedOn?.ToString("yyyy-MM-dd") @o.Total?.ToString("N2")</option>
+                    <option value="@o.Id">@(o.Number ?? o.Id.ToString()) @o.PlacedOn?.ToString("yyyy-MM-dd") @o.Total?.ToString("N2")</option>
                 }
             </select>
         </label>
@@ -665,6 +678,22 @@ public class ShoppingCartClient(HttpClient http)
         <button type="button" disabled="@(list.Length == 0)" @onclick="() => ActAsync(async () => Filled(await Client.AddListAsync(cart.Id, int.Parse(list))))">§ADDALL</button>
     </p>
 »LISTS
+«NEEDS
+    @foreach (var need in needs)
+    {
+        <p>
+            <label>@need.Label
+                <select aria-label="@need.Label" @onchange="e => ChooseNeedAsync(need, e.Value?.ToString())">
+                    <option value=""></option>
+                    @foreach (var o in need.Options)
+                    {
+                        <option value="@o.Id" selected="@(o.Id == need.Value)">@o.Name</option>
+                    }
+                </select>
+            </label>
+        </p>
+    }
+»NEEDS
 «ORDERS
     <button type="button" class="checkout" disabled="@(cart.Lines.Count == 0)" @onclick="CheckoutAsync">§CHECKOUT</button>
 »ORDERS
@@ -697,6 +726,10 @@ public class ShoppingCartClient(HttpClient http)
 «ORDERS
     private string order = "";
 »ORDERS
+«NEEDS
+    private List<ShoppingNeed> needs = [];
+    private int? needsFor;
+»NEEDS
 «LISTS
     private string list = "";
 »LISTS
@@ -745,6 +778,10 @@ public class ShoppingCartClient(HttpClient http)
         cart = null;
         unmatched = [];
         choices = new([], []);
+«NEEDS
+        needs = [];
+        needsFor = null;
+»NEEDS
         if (ShoppingCartClient.Chosen is not { } customer)
             return;
         await ActAsync(async () =>
@@ -771,9 +808,37 @@ public class ShoppingCartClient(HttpClient http)
     }
 
 »ACTIONS
+«NEEDS
+    // the choices the order needs (the ship method) are read once for each cart
+    private async Task LoadNeedsAsync(int cartId)
+    {
+        try
+        {
+            var found = await Client.NeedsAsync(cartId);
+            if (cart?.Id == cartId)
+                needs = found;
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            needs = [];
+        }
+        StateHasChanged();
+    }
+
+    private Task ChooseNeedAsync(ShoppingNeed need, string? value) =>
+        ActAsync(async () => needs = await Client.SetNeedAsync(cart!.Id, need.Field, int.TryParse(value, out var chosen) ? chosen : null));
+
+»NEEDS
     private void Show(ShoppingCart next)
     {
         cart = next;
+«NEEDS
+        if (needsFor != next.Id)
+        {
+            needsFor = next.Id;
+            _ = LoadNeedsAsync(next.Id);
+        }
+»NEEDS
 «ACTIONS
         _ = RefreshCountAsync();
 »ACTIONS
@@ -846,7 +911,7 @@ public class ShoppingCartClient(HttpClient http)
     {
         var placed = await Client.CheckoutAsync(cart!.Id);
         await LoadAsync();
-        message = $"Order {placed.Order} was placed.";
+        message = $"Order {placed.Number ?? placed.Order.ToString()} was placed.";
     });
 »ORDERS
 }
@@ -936,12 +1001,27 @@ public class ShoppingCartPageTests : PageTestContext
         Api.Answer("/mine", "{ \"customer\": null }");
 »PERSON
         Api.Answer("/choices", "{ \"orders\": [], \"lists\": [] }");
+«NEEDS
+        Api.Answer("/needs", "[ { \"field\": \"shipMethodId\", \"label\": \"Ship Method\", \"value\": null, \"options\": [ { \"id\": 2, \"name\": \"Pickup\" } ] } ]");
+»NEEDS
         Api.AnswerWrite(HttpMethod.Post, "/open", Cart(5));
         var page = Render<ShoppingCartPage>();
         page.WaitForAssertion(() => StringAssert.Contains(page.Markup, "A-1"));
         return page;
     }
 
+«NEEDS
+    [TestMethod]
+    public void Saves_the_choice_the_order_needs()
+    {
+        Api.AnswerWrite(HttpMethod.Put, "/needs", "[ { \"field\": \"shipMethodId\", \"label\": \"Ship Method\", \"value\": 2, \"options\": [ { \"id\": 2, \"name\": \"Pickup\" } ] } ]");
+        var page = Open();
+        page.WaitForAssertion(() => StringAssert.Contains(page.Markup, "Ship Method"));
+        page.Find("select[aria-label='Ship Method']").Change("2");
+        page.WaitForAssertion(() => Assert.IsTrue(Api.Requests.Any(r => r.Method == HttpMethod.Put && r.Path.EndsWith("/7/needs") && r.Body.Contains("\"value\":2"))));
+    }
+
+»NEEDS
     [TestMethod]
     public void Shows_the_lines_of_the_customer_and_sets_a_new_quantity()
     {
