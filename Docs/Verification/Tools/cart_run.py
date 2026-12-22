@@ -307,7 +307,7 @@ def main():
     parser.add_argument("--no-generate", action="store_true")
     parser.add_argument("--placed", action="store_true", help="stock per location (SQLite only)")
     parser.add_argument("--choices", action="store_true", help="QuickOrderChoices=true: a held line lists its candidates")
-    parser.add_argument("--status-key", action="store_true", help="the cart's status is a key to a ShopCartStatus lookup (OPEN, CONVERTED, ABANDONED), not text (SQLite, ASP.NET API only)")
+    parser.add_argument("--status-key", action="store_true", help="the cart's status is a key to a ShopCartStatus lookup (OPEN, CONVERTED, ABANDONED), not text (SQLite only)")
     args = parser.parse_args()
     global PLACED, TABLES, CHOICES, STATUS_KEY
     PLACED = args.placed
@@ -334,8 +334,8 @@ def main():
     if PLACED:
         schema = placed_schema(schema)
     if args.status_key:
-        if args.kind or PLACED or any(st != "api" for st in stacks):
-            parser.error("--status-key runs over SQLite on the ASP.NET API only")
+        if args.kind or PLACED:
+            parser.error("--status-key runs over SQLite only")
         schema = status_key_schema(schema)
     if not args.no_generate:
         if PLACED or args.status_key:

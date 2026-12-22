@@ -50,11 +50,15 @@ public static class PythonCartWriter
         var ledgerTable = holds is null ? null : PythonTable.Of(holds.Ledger.Table, project);
         var priceList = prices_ is null ? null : PythonTable.Of(prices_.ListTable, project);
         string currencyDefault = project.CurrencyCode ?? "USD";
+        var statusLookup = s.StatusKey is null ? null : PythonTable.Of(s.StatusKey.Lookup, project);
 
         string F(PythonTable table, ColumnModel column) => table.FieldOf(column).Name;
         string C(ColumnModel column) => F(cart, column);
         string I(ColumnModel column) => F(item, column);
         string P(ColumnModel column) => F(product, column);
+        // the status words: text, or the key of the word in the lookup table (status_id reads it)
+        string StatusIs(string word) => statusLookup is null ? $"\"{word}\"" : $"status_id(session, \"{word}\")";
+        string StatusText(string row, bool lower) => statusLookup is null ? $"({row}.{C(s.Status)} or \"\").strip(){(lower ? ".lower()" : "")}" : $"status_word(session, {row}.{C(s.Status)})";
         string Today(ColumnModel column) => column.CSharpBase() == "DateOnly" ? "date.today()" : "datetime.now()";
 
         var models = new List<PythonTable> { cart, item, product, buyer };
@@ -72,7 +76,7 @@ public static class PythonCartWriter
         var orderUnits = o?.Units;
         if (s.ProductThrough is { } productVia)
             models.Add(PythonTable.Of(productVia.Parent, project));
-        models.AddRange(new[] { order, orderLine, list, listItem, level, numbers, packTable, unitTable, userTable, archiveCart, archiveItem, holdTable, ledgerTable, prices_ is null || !(prices_.IsLimited || prices_.Owner is not null || prices_.ListOwner is not null) ? null : priceTable, prices_?.ListOwner is null ? null : priceList }.OfType<PythonTable>());
+        models.AddRange(new[] { order, orderLine, list, listItem, level, numbers, packTable, unitTable, userTable, statusLookup, archiveCart, archiveItem, holdTable, ledgerTable, prices_ is null || !(prices_.IsLimited || prices_.Owner is not null || prices_.ListOwner is not null) ? null : priceTable, prices_?.ListOwner is null ? null : priceList }.OfType<PythonTable>());
 
         if (track is not null)
             models.AddRange(PythonOrderTrack.Models(track, project));
@@ -245,6 +249,23 @@ public static class PythonCartWriter
         L($"    return ApiError(409, \"{CartWords.ClosedTitle}\", problem_type=\"{CartWords.ClosedType}\", detail=\"{CartWords.Closed}\")");
         L();
         L();
+        if (s.StatusKey is { } statusKey && statusLookup is not null)
+        {
+            L("def status_id(session: Session, word: str) -> int:");
+            L($"    \"\"\"The key of a status word in {statusKey.Lookup.TableName}, matched to its {statusKey.Code.Name} without regard to case.\"\"\"");
+            L($"    for key, code in session.execute(select({statusLookup.Class}.{F(statusLookup, statusKey.Key)}, {statusLookup.Class}.{F(statusLookup, statusKey.Code)})).all():");
+            L("        if (code or \"\").strip().lower() == word:");
+            L("            return key");
+            L($"    raise RuntimeError(f\"The status '{{word}}' is not in {statusKey.Lookup.TableName}: add a row whose {statusKey.Code.Name} is {{word.upper()}}.\")");
+            L();
+            L();
+            L("def status_word(session: Session, key: int | None) -> str:");
+            L($"    \"\"\"The word of a status key (in lower case), or empty for a key {statusKey.Lookup.TableName} does not hold.\"\"\"");
+            L($"    code = session.scalar(select({statusLookup.Class}.{F(statusLookup, statusKey.Code)}).where({statusLookup.Class}.{F(statusLookup, statusKey.Key)} == key))");
+            L("    return (code or \"\").strip().lower()");
+            L();
+            L();
+        }
 
         // what every helper is given about the caller, what a signed-in route asks for, and what a route open to visitors asks for
         string userParam = (who ? ", user" : "") + (guests ? ", guest" : "");
@@ -387,7 +408,7 @@ public static class PythonCartWriter
         }
         L("    if cart is None:");
         L($"        raise unknown(\"{CartWords.NoCart}\")");
-        L($"    if need_open and (cart.{C(s.Status)} or \"\").strip().lower() != \"{CartWords.Open}\":");
+        L($"    if need_open and {StatusText("cart", true)} != \"{CartWords.Open}\":");
         L("        raise closed()");
         L("    return cart");
         L();
@@ -634,7 +655,7 @@ public static class PythonCartWriter
         L($"        row = products.get(line.{I(s.ItemProduct)})");
         L($"        views.append({{\"product\": line.{I(s.ItemProduct)}, \"number\": (\"\" if row is None else {number}), \"description\": (\"\" if row is None else {description}),");
         L($"                      \"quantity\": quantity, \"unitPrice\": price, \"lineTotal\": quantity * price, \"available\": {(s.Stock is null ? "None" : $"stock.get(line.{I(s.ItemProduct)})")}{UnitView()}{(custom is null ? "" : ", \"custom\": None")}{(s.Note is null ? "" : $", \"note\": line.{I(s.Note)}")}{(s.Availability ? $", \"availability\": sentences.get(line.{I(s.ItemProduct)})" : "")}}})");
-        L($"    return {{\"id\": cart.{C(s.Key)}, \"customer\": cart.{C(s.Buyer)}, \"status\": (cart.{C(s.Status)} or \"\").strip(), \"currency\": {(s.Currency is null ? "None" : $"(cart.{C(s.Currency)} or \"\").strip()")},");
+        L($"    return {{\"id\": cart.{C(s.Key)}, \"customer\": cart.{C(s.Buyer)}, \"status\": {StatusText("cart", false)}, \"currency\": {(s.Currency is null ? "None" : $"(cart.{C(s.Currency)} or \"\").strip()")},");
         L("            \"total\": sum((line[\"lineTotal\"] for line in views), Decimal(0)), \"lines\": views}");
         L();
         L();
@@ -756,7 +777,7 @@ public static class PythonCartWriter
         else
             L($"    if session.scalar({buyerMissing}) is None:");
         L($"        raise unknown(\"{CartWords.NoBuyer}\")");
-        L($"    statement = select({cart.Class}).where({cart.Class}.{C(s.Buyer)} == customer, {cart.Class}.{C(s.Status)} == \"{CartWords.Open}\").order_by({cart.Class}.{C(s.Key)}.desc())");
+        L($"    statement = select({cart.Class}).where({cart.Class}.{C(s.Buyer)} == customer, {cart.Class}.{C(s.Status)} == {StatusIs(CartWords.Open)}).order_by({cart.Class}.{C(s.Key)}.desc())");
         Lines(Mine(s.Owner, cart, s.Tenant, via: s.OwnerThrough));
         L("    cart = session.scalars(statement).first()");
         L("    if cart is None:");
@@ -765,7 +786,7 @@ public static class PythonCartWriter
             L("        if user.owner_id is None:");
             L("            raise invalid(\"Your sign-in names no owner.\")");
         }
-        var fields = new List<string> { $"{C(s.Buyer)}=customer", $"{C(s.Status)}=\"{CartWords.Open}\"" };
+        var fields = new List<string> { $"{C(s.Buyer)}=customer", $"{C(s.Status)}={StatusIs(CartWords.Open)}" };
         if (s.Currency is not null)
             fields.Add($"{C(s.Currency)}=(currency or \"\").strip().upper() or \"{currencyDefault}\"");
         if (s.Created is not null)
@@ -1131,7 +1152,7 @@ public static class PythonCartWriter
                 L($"        expire_holds(session, line.{I(s.ItemProduct)})");
             }
             L("    # the guarded update comes first, so two checkouts of one cart make one order");
-            L($"    taken = session.execute(update({cart.Class}).where({cart.Class}.{C(s.Key)} == id, {cart.Class}.{C(s.Status)} == \"{CartWords.Open}\").values({C(s.Status)}=\"{CartWords.Converted}\"))");
+            L($"    taken = session.execute(update({cart.Class}).where({cart.Class}.{C(s.Key)} == id, {cart.Class}.{C(s.Status)} == {StatusIs(CartWords.Open)}).values({C(s.Status)}={StatusIs(CartWords.Converted)}))");
             L("    if taken.rowcount == 0:");
             L("        raise closed()");
             var header = new List<string> { $"{F(order!, o.Buyer)}=cart.{C(s.Buyer)}" };
@@ -1224,7 +1245,7 @@ public static class PythonCartWriter
         else
         {
             L($"    before = {Today(stamp)} - timedelta(days=days if days and days > 0 else {project.CartExpiryDays})");
-            L($"    taken = session.execute(update({cart.Class}).where({cart.Class}.{C(s.Status)} == \"{CartWords.Open}\", {cart.Class}.{C(stamp)} < before).values({C(s.Status)}=\"{CartWords.Abandoned}\"))");
+            L($"    taken = session.execute(update({cart.Class}).where({cart.Class}.{C(s.Status)} == {StatusIs(CartWords.Open)}, {cart.Class}.{C(stamp)} < before).values({C(s.Status)}={StatusIs(CartWords.Abandoned)}))");
             L("    session.commit()");
             L(archive is null ? $"    return {{\"abandoned\": taken.rowcount{settled}}}" : $"    return {{\"abandoned\": taken.rowcount, \"archived\": archive_abandoned(session){settled}}}");
         }
@@ -1374,7 +1395,7 @@ public static class PythonCartWriter
 
         void Guests()
         {
-            var fields = new List<string> { $"{C(s.Status)}=\"{CartWords.Open}\"", $"{C(s.Session!)}=hashed(key)" };
+            var fields = new List<string> { $"{C(s.Status)}={StatusIs(CartWords.Open)}", $"{C(s.Session!)}=hashed(key)" };
             if (s.Currency is not null)
                 fields.Add($"{C(s.Currency)}=(currency or \"\").strip().upper() or \"{currencyDefault}\"");
             if (s.Created is not null)
@@ -1429,7 +1450,7 @@ public static class PythonCartWriter
             L($"    visit = find_cart({findArgs})");
             L($"    if visit.{C(s.Buyer)} is not None:");
             L($"        raise invalid(\"{CartWords.NotAnonymous}\")");
-            L($"    if (visit.{C(s.Status)} or \"\").strip().lower() != \"{CartWords.Open}\":");
+            L($"    if {StatusText("visit", true)} != \"{CartWords.Open}\":");
             L("        raise closed()");
             if (person is not null)
                 L("    customer = own_customer(session, user, customer)");
@@ -1437,7 +1458,7 @@ public static class PythonCartWriter
             L($"        raise invalid(\"{CartWords.NeedsBuyer}\")");
             L($"    if session.scalar(select({buyer.Class}.{F(buyer, s.BuyerKey)}).where({buyer.Class}.{F(buyer, s.BuyerKey)} == customer)) is None:");
             L($"        raise unknown(\"{CartWords.NoBuyer}\")");
-            L($"    cart = session.scalars(select({cart.Class}).where({cart.Class}.{C(s.Buyer)} == customer, {cart.Class}.{C(s.Status)} == \"{CartWords.Open}\").order_by({cart.Class}.{C(s.Key)}.desc())).first()");
+            L($"    cart = session.scalars(select({cart.Class}).where({cart.Class}.{C(s.Buyer)} == customer, {cart.Class}.{C(s.Status)} == {StatusIs(CartWords.Open)}).order_by({cart.Class}.{C(s.Key)}.desc())).first()");
             L("    unmatched = []");
             L("    if cart is None:");
             L($"        visit.{C(s.Buyer)} = customer");
@@ -1483,7 +1504,7 @@ public static class PythonCartWriter
             }
             L("            if why is not None:");
             L("                unmatched.append({\"line\": number, \"text\": \"\", \"reason\": why})");
-            L($"        visit.{C(s.Status)} = \"{CartWords.Abandoned}\"");
+            L($"        visit.{C(s.Status)} = {StatusIs(CartWords.Abandoned)}");
             L("        session.commit()");
             L("    return {\"cart\": view(session, cart), \"unmatched\": unmatched}");
             L();
@@ -1499,7 +1520,7 @@ public static class PythonCartWriter
             L();
             L("def archive_abandoned(session: Session) -> int:");
             L($"    \"\"\"Moves the abandoned carts and their lines to {archive!.Cart.TableName} and {archive.Item.TableName}, each cart in its own transaction.\"\"\"");
-            L($"    ids = session.scalars(select({cart.Class}.{C(s.Key)}).where({cart.Class}.{C(s.Status)} == \"{CartWords.Abandoned}\")).all()");
+            L($"    ids = session.scalars(select({cart.Class}.{C(s.Key)}).where({cart.Class}.{C(s.Status)} == {StatusIs(CartWords.Abandoned)})).all()");
             L("    for key in ids:");
             L($"        row = session.scalars(select({cart.Class}).where({cart.Class}.{C(s.Key)} == key)).one()");
             L($"        session.add({archiveCart!.Class}({Set(cart, archiveCart, archive.Copied, archive.Stamp)}))");

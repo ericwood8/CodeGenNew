@@ -69,6 +69,23 @@ public static class RustCartWriter
         // a new builder over a fixed beginning of a statement
         string Start(string sql) => $"sqlx::QueryBuilder::<Db>::new({Raw(sql)})";
         string Push(string sql) => $".push({Raw(sql)})";
+        // the status words: text, or the key of the word in the lookup table (read by a sub-select, or by status_id where a value is bound)
+        var statusLookup = s.StatusKey is null ? null : RustTable.Of(s.StatusKey.Lookup, project);
+        string StatusSql(string word) => s.StatusKey is not { } k ? $"'{word}'" : $"(SELECT {Q(k.Key)} FROM {statusLookup!.Table} WHERE LOWER(TRIM({Q(k.Code)})) = '{word}')";
+        string StatusBind(string word) => s.StatusKey is null ? $"\"{word}\"" : $"status_id(&pool, \"{word}\").await?";
+        string StatusIdText() => s.StatusKey is not { } k ? "" : $$"""
+
+/// The key of a status word in {{k.Lookup.TableName}}, matched to its {{k.Code.Name}} without regard to case.
+async fn status_id(pool: &Pool, word: &str) -> ApiResult<i64> {
+    let rows = {{Start($"SELECT {Int(k.Key)}, {Q(k.Code)} FROM {statusLookup!.Table}")}}.build_query_as::<(i64, Option<String>)>().fetch_all(pool).await?;
+    rows.into_iter()
+        .find(|(_, code)| code.as_deref().unwrap_or_default().trim().eq_ignore_ascii_case(word))
+        .map(|(id, _)| id)
+        .ok_or_else(|| ApiError::Rejected(500, "about:blank", "Cart status missing", format!("The status '{word}' is not in {{k.Lookup.TableName}}: add a row whose {{k.Code.Name}} is {}.", word.to_uppercase())))
+}
+
+""";
+        string StatusRead() => s.StatusKey is not { } k ? Q(s.Status) : $"(SELECT LOWER(TRIM({Q(k.Code)})) FROM {statusLookup!.Table} WHERE {statusLookup.Table}.{Q(k.Key)} = {cart.Table}.{Q(s.Status)})";
 
         string Bare(string type) => type.StartsWith("Option<", StringComparison.Ordinal) ? type["Option<".Length..^1] : type;
         string Now(RustTable table, ColumnModel column) => Bare(table.FieldOf(column).Type) switch
@@ -281,7 +298,7 @@ public static class RustCartWriter
         void Guests()
         {
             var columns = new List<ColumnModel> { s.Status, s.Session! };
-            var values = new List<string> { $"\"{CartWords.Open}\"", "hashed(&key)" };
+            var values = new List<string> { StatusBind(CartWords.Open), "hashed(&key)" };
             if (s.Currency is not null)
             {
                 columns.Add(s.Currency);
@@ -322,7 +339,7 @@ public static class RustCartWriter
             BuyerExists();
             L($"    if builder.build_query_scalar::<i64>().fetch_one(&pool).await? == 0 {{\n        return Err(unknown(\"{CartWords.NoBuyer}\"));\n    }}");
             L($"    let mut builder = {Start($"SELECT {Int(s.Key)} FROM {cart.Table} WHERE {Q(s.Buyer)} = ")};");
-            L($"    builder.push_bind(customer){Push($" AND {Q(s.Status)} = '{CartWords.Open}' ORDER BY {Q(s.Key)} DESC LIMIT 1")};");
+            L($"    builder.push_bind(customer){Push($" AND {Q(s.Status)} = {StatusSql(CartWords.Open)} ORDER BY {Q(s.Key)} DESC LIMIT 1")};");
             L("    let Some(open) = builder.build_query_scalar::<i64>().fetch_optional(&pool).await? else {");
             L($"        let mut builder = {Start($"UPDATE {cart.Table} SET {Q(s.Session!)} = NULL, {Q(s.Buyer)} = ")};");
             L($"        builder.push_bind(customer){Push($" WHERE {Q(s.Key)} = ")}.push_bind(id);");
@@ -396,7 +413,7 @@ public static class RustCartWriter
                 L("        builder.build().execute(&pool).await?;");
                 L("    }");
             }
-            L($"    let mut builder = {Start($"UPDATE {cart.Table} SET {Q(s.Status)} = '{CartWords.Abandoned}' WHERE {Q(s.Key)} = ")};");
+            L($"    let mut builder = {Start($"UPDATE {cart.Table} SET {Q(s.Status)} = {StatusSql(CartWords.Abandoned)} WHERE {Q(s.Key)} = ")};");
             L("    builder.push_bind(id);");
             L("    builder.build().execute(&pool).await?;");
             L("    Ok(Json(CartResult { cart: view(&pool, &target).await?, unmatched }))");
@@ -423,7 +440,7 @@ public static class RustCartWriter
             L();
             L($"/// Moves the abandoned carts and their lines to {archive.Cart.TableName} and {archive.Item.TableName}, each cart in its own transaction.");
             L("async fn archive_abandoned(pool: &Pool) -> ApiResult<usize> {");
-            L($"    let ids = {Start($"SELECT {Int(s.Key)} FROM {cart.Table} WHERE {Q(s.Status)} = '{CartWords.Abandoned}'")}.build_query_scalar::<i64>().fetch_all(pool).await?;");
+            L($"    let ids = {Start($"SELECT {Int(s.Key)} FROM {cart.Table} WHERE {Q(s.Status)} = {StatusSql(CartWords.Abandoned)}")}.build_query_scalar::<i64>().fetch_all(pool).await?;");
             L("    for key in &ids {");
             L("        let key = *key;");
             L("        let mut transaction = pool.begin().await?;");
@@ -592,7 +609,7 @@ public static class RustCartWriter
             Callers();
 
         L(TemplateText.FillAll(SharedText, ("§INVALIDTITLE", CartWords.InvalidTitle), ("§INVALIDTYPE", CartWords.InvalidType), ("§UNKNOWNTITLE", CartWords.UnknownTitle), ("§UNKNOWNTYPE", CartWords.UnknownType),
-            ("§CLOSEDTITLE", CartWords.ClosedTitle), ("§CLOSEDTYPE", CartWords.ClosedType), ("§CLOSED", CartWords.Closed),
+            ("§CLOSEDTITLE", CartWords.ClosedTitle), ("§CLOSEDTYPE", CartWords.ClosedType), ("§STATUSID", StatusIdText()), ("§CLOSED", CartWords.Closed),
             ("§UNITFIELDS", units is null ? "" : "    unit: Option<String>,\n    #[serde(rename = \"unitQuantity\")]\n    unit_quantity: Option<f64>,\n    #[serde(rename = \"packPrice\")]\n    pack_price: Option<f64>,\n"),
             ("§UNITBODY", units is null ? "" : "    unit: Option<String>,\n"),
             ("§HELDFIELD", project.QuickOrderChoices ? "\n    #[serde(skip_serializing_if = \"Option::is_none\")]\n    choices: Option<Vec<Choice>>," : ""),
@@ -655,7 +672,7 @@ public static class RustCartWriter
         if (hides)
             L("    need_prices(pool, caller.user.as_ref()).await?;");
         string keyColumn = guests ? Q(s.Session!) : "CAST(NULL AS CHAR(64))";
-        L($"    let mut builder = {Start($"SELECT {Int(s.Key)}, {Int(s.Buyer)}, {Q(s.Status)}, {currencySelect}, {keyColumn} FROM {cart.Table} WHERE {Q(s.Key)} = ")};");
+        L($"    let mut builder = {Start($"SELECT {Int(s.Key)}, {Int(s.Buyer)}, {StatusRead()}, {currencySelect}, {keyColumn} FROM {cart.Table} WHERE {Q(s.Key)} = ")};");
         L("    builder.push_bind(id);");
         b.Append(Narrow(s.Owner, s.Tenant, via: s.OwnerThrough));
         L("    let found = builder.build_query_as::<(i64, Option<i64>, Option<String>, String, Option<String>)>().fetch_optional(pool).await?;");
@@ -1059,7 +1076,7 @@ public static class RustCartWriter
         BuyerExists();
         L($"    if builder.build_query_scalar::<i64>().fetch_one(&pool).await? == 0 {{\n        return Err(unknown(\"{CartWords.NoBuyer}\"));\n    }}");
         L($"    let mut builder = {Start($"SELECT {Int(s.Key)} FROM {cart.Table} WHERE {Q(s.Buyer)} = ")};");
-        L($"    builder.push_bind(customer){Push($" AND {Q(s.Status)} = '{CartWords.Open}'")};");
+        L($"    builder.push_bind(customer){Push($" AND {Q(s.Status)} = {StatusSql(CartWords.Open)}")};");
         b.Append(Narrow(s.Owner, s.Tenant, via: s.OwnerThrough));
         L($"    builder{Push($" ORDER BY {Q(s.Key)} DESC LIMIT 1")};");
         L("    let id = match builder.build_query_scalar::<i64>().fetch_optional(&pool).await? {");
@@ -1068,7 +1085,7 @@ public static class RustCartWriter
         if (s.Owner is not null)
             L("            let Some(owner) = caller.user()?.owner_id else { return Err(invalid(\"Your sign-in names no owner.\")) };");
         var cartColumns = new List<ColumnModel> { s.Buyer, s.Status };
-        var cartValues = new List<string> { "customer", $"\"{CartWords.Open}\"" };
+        var cartValues = new List<string> { "customer", StatusBind(CartWords.Open) };
         if (s.Currency is not null)
         {
             cartColumns.Add(s.Currency);
@@ -1400,8 +1417,8 @@ public static class RustCartWriter
                 L($"    for (_, product, ..) in &lines {{\n        crate::routes::{RustTable.Of(holds.Ledger.Table, project).Module}::expire_holds(&pool, Some(*product)).await?;\n    }}");
             L("    let mut transaction = pool.begin().await?;");
             L("    // the guarded update comes first, so two checkouts of one cart make one order");
-            L($"    let mut builder = {Start($"UPDATE {cart.Table} SET {Q(s.Status)} = '{CartWords.Converted}' WHERE {Q(s.Key)} = ")};");
-            L($"    builder.push_bind(cart.id){Push($" AND {Q(s.Status)} = '{CartWords.Open}'")};");
+            L($"    let mut builder = {Start($"UPDATE {cart.Table} SET {Q(s.Status)} = {StatusSql(CartWords.Converted)} WHERE {Q(s.Key)} = ")};");
+            L($"    builder.push_bind(cart.id){Push($" AND {Q(s.Status)} = {StatusSql(CartWords.Open)}")};");
             L("    if builder.build().execute(&mut *transaction).await?.rows_affected() == 0 {\n        return Err(closed());\n    }");
             var headColumns = new List<ColumnModel> { o.Buyer };
             var headValues = new List<string> { "cart.buyer" };
@@ -1545,7 +1562,7 @@ public static class RustCartWriter
         {
             L($"    let days = query.days.filter(|d| *d > 0).unwrap_or({project.CartExpiryDays});");
             L($"    let before = {Now(cart, stamp)} - chrono::Duration::days(days);");
-            L($"    let mut builder = {Start($"UPDATE {cart.Table} SET {Q(s.Status)} = '{CartWords.Abandoned}' WHERE {Q(s.Status)} = '{CartWords.Open}' AND {Q(stamp)} < ")};");
+            L($"    let mut builder = {Start($"UPDATE {cart.Table} SET {Q(s.Status)} = {StatusSql(CartWords.Abandoned)} WHERE {Q(s.Status)} = {StatusSql(CartWords.Open)} AND {Q(stamp)} < ")};");
             L("    builder.push_bind(before);");
             if (archive is null && !s.Settles)
                 L("    Ok(Json(Abandoned { abandoned: builder.build().execute(&pool).await?.rows_affected() }))");
@@ -2035,7 +2052,7 @@ fn unknown(detail: &str) -> ApiError {
 fn closed() -> ApiError {
     ApiError::Rejected(409, "§CLOSEDTYPE", "§CLOSEDTITLE", "§CLOSED".to_string())
 }
-
+§STATUSID
 /// An amount rounded to four places, so a sum of doubles does not print its error.
 fn money(value: f64) -> f64 {
     (value * 10000.0).round() / 10000.0

@@ -442,8 +442,8 @@ public static class CartPlan
         {
             status = keyed.Column;
             statusKey = keyed;
-            if (project.Stacks.FirstOrDefault(st => st.EqualsIgnoreCase("WinUI3") || st.EqualsIgnoreCase("Uno") || st.EqualsIgnoreCase("Python") || st.EqualsIgnoreCase("Rust")) is { } unsupported)
-                return Fail($"CartTable: {cart.TableName} holds its status as a key to {keyed.Lookup.TableName}, which the ASP.NET API, React, Angular and Blazor read; the {unsupported} stack does not yet (take it out of Stacks).", out problem);
+            if (project.Stacks.FirstOrDefault(st => st.EqualsIgnoreCase("WinUI3") || st.EqualsIgnoreCase("Uno")) is { } unsupported)
+                return Fail($"CartTable: {cart.TableName} holds its status as a key to {keyed.Lookup.TableName}, which the ASP.NET API, Python, Rust, React, Angular and Blazor read; the {unsupported} stack does not yet (take it out of Stacks).", out problem);
         }
         if (status is null)
             return Fail($"CartTable: {cart.TableName} needs a text column Status, or a key CartStatusId to a table with a text Code.", out problem);

@@ -52,15 +52,13 @@ public class CartStatusKeyTests
     [TestMethod]
     [DataRow("WinUI3")]
     [DataRow("Uno")]
-    [DataRow("Python")]
-    [DataRow("Rust")]
     public void A_stack_that_reads_the_status_column_itself_is_refused(string stack)
     {
         var problems = CartPlan.Problems(Shop(), Project(("Stacks", "Api," + stack)));
         Assert.HasCount(1, problems);
         Expect.Contains(problems[0], "holds its status as a key to CartStatus");
         Expect.Contains(problems[0], stack);
-        Assert.HasCount(0, CartPlan.Problems(Shop(), Project(("Stacks", "Api,React,Angular,Blazor"))));
+        Assert.HasCount(0, CartPlan.Problems(Shop(), Project(("Stacks", "Api,Python,Rust,React,Angular,Blazor"))));
     }
 
     [TestMethod]
@@ -84,5 +82,25 @@ public class CartStatusKeyTests
         Expect.Contains(cs, "x.Status == \"open\"");
         Expect.Contains(cs, "string.Equals(cart.Status?.Trim(), \"open\", StringComparison.OrdinalIgnoreCase)");
         Expect.DoesNotContain(cs, "CartStatuses");
+    }
+
+    [TestMethod]
+    public void The_python_routes_read_the_status_words_from_the_lookup()
+    {
+        string py = PythonCartWriter.File(Shop(), Project());
+        Expect.Contains(py, "def status_id(session: Session, word: str) -> int:");
+        Expect.Contains(py, "status_word(session, cart.cart_status_id) != \"open\"");
+        Expect.Contains(py, "Cart.cart_status_id == status_id(session, \"open\")");
+        Expect.DoesNotContain(py, "== \"open\")");
+    }
+
+    [TestMethod]
+    public void The_rust_routes_read_the_status_words_from_the_lookup()
+    {
+        string rs = RustCartWriter.File(Shop(), Project());
+        Expect.Contains(rs, "async fn status_id(pool: &Pool, word: &str) -> ApiResult<i64>");
+        Expect.Contains(rs, "WHERE LOWER(TRIM(");
+        Expect.Contains(rs, "= (SELECT ");
+        Expect.DoesNotContain(rs, "' WHERE");
     }
 }

@@ -442,10 +442,14 @@ def drive_uno(page, prove_failure):
 
     uno_row_action(page, "Harness North", 1)
     check("Edit opens the form with the saved name", name_box().input_value() == "Harness North")
-    type_into(name_box(), "Harness South", replace=True)
+    # a slow runner may not have selected the old text yet when the new text arrives: type again until the box holds exactly the new name
+    for _ in range(3):
+        type_into(name_box(), "Harness South", replace=True)
+        if until(lambda: name_box().input_value() == "Harness South", 3):
+            break
     press(button("Save"))
     until(lambda: any(r["name"] == "Harness South" for r in regions()))
-    check("the edit reaches the database", any(r["name"] == "Harness South" for r in regions()) and not any(r["name"] == "Harness North" for r in regions()))
+    check("the edit reaches the database", any(r["name"] == "Harness South" for r in regions()) and not any(r["name"] == "Harness North" for r in regions()), str([r["name"] for r in regions()]))
 
     uno_row_action(page, "Harness South", 2)
     page.get_by_role("option", name="Main").wait_for(state="attached")
