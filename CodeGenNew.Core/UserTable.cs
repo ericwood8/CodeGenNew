@@ -46,7 +46,10 @@ public static class UserTable
     {
         string? hash = PlanOf(table, project)?.PasswordHash.Name;
         foreach (var column in table.Columns)
-            column.IsUserCredential = hash is not null && column.Name.EqualsIgnoreCase(hash);
+        {
+            column.IsUserCredential = (hash is not null && column.Name.EqualsIgnoreCase(hash)) || project.IsHiddenColumn(table.TableName, column.Name);
+            column.IsNotCredential = project.IsNotCredential(table.TableName, column.Name);
+        }
     }
 
     /// <summary> <see cref="MarkCredentials(TableModel, ProjectSettings)"/> for every table. </summary>

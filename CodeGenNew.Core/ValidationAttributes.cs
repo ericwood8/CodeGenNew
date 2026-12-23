@@ -7,7 +7,7 @@ namespace CodeGenNew.Core;
 /// the metadata class of an entity (CS_Validation) and on the request type of a table (CS_DtoInput). The classification is <see cref="ColumnRules.RuleOf"/>, the one every validator reads. </summary>
 public static class ValidationAttributes
 {
-    public static IReadOnlyList<string> Of(ColumnModel column, ProjectSettings project, string table)
+    public static IReadOnlyList<string> Of(ColumnModel column, ProjectSettings project, string table, bool fileOwned = false)
     {
         var attributes = new List<string>();
         string words = CSharpText.Escape(column.FlagWords);
@@ -16,7 +16,7 @@ public static class ValidationAttributes
         var rule = column.RuleOf(project, table);
 
         if (!column.IsNullable)
-            attributes.Add(column.SetValues is null ? "[Required]" : "[Required(AllowEmptyStrings = true)]");   // no member chosen is an empty set, a value
+            attributes.Add(column.SetValues is null && !fileOwned ? "[Required]" : "[Required(AllowEmptyStrings = true)]");   // no member chosen is an empty set, a value
         attributes.Add($"[Display(Name = \"{words}\", Description = \"{words}\")]");
         if (isText && chars > 0)
             attributes.Add($"[StringLength({chars})]");

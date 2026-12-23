@@ -106,6 +106,16 @@ public static class FormLayout
         yield return line;
     }
 
+    /// <summary> The day, month and year (or any two of them) that share a name before the part (<c>ExpiryMonth</c> and <c>ExpiryYear</c>), or null. </summary>
+    private static List<ColumnModel>? DatePartGroup(FormModel form, ColumnModel c, IReadOnlyList<ColumnModel> columns)
+    {
+        if (!Plain(form, c) || !form.Field(c).IsWholeNumberValue || form.Field(c).IsLookupField || DatePart.Match(c.Name) is not { Success: true } mine)
+            return null;
+        var parts = columns.Where(o => Plain(form, o) && form.Field(o).IsWholeNumberValue && !form.Field(o).IsLookupField
+                                       && DatePart.Match(o.Name) is { Success: true } m && m.Groups["pre"].Value == mine.Groups["pre"].Value).ToList();
+        return parts.Count > 1 ? parts : null;
+    }
+
     /// <summary> The columns that share a line with <paramref name="c"/> (itself included, in the order they should appear). </summary>
     private static List<ColumnModel> Related(FormModel form, ColumnModel c, IReadOnlyList<ColumnModel> columns)
     {
@@ -118,13 +128,8 @@ public static class FormLayout
         if (DimensionGroup(form, c, columns) is { } sides)
             return sides;
 
-        if (form.Field(c).IsWholeNumberValue && !form.Field(c).IsLookupField && DatePart.Match(c.Name) is { Success: true } mine2)
-        {
-            var parts = columns.Where(o => Plain(form, o) && form.Field(o).IsWholeNumberValue && !form.Field(o).IsLookupField
-                                           && DatePart.Match(o.Name) is { Success: true } m && m.Groups["pre"].Value == mine2.Groups["pre"].Value).ToList();
-            if (parts.Count > 1)
-                return parts;
-        }
+        if (DatePartGroup(form, c, columns) is { } dateParts)
+            return dateParts;
 
         foreach (string word in Companions)
         {
@@ -213,7 +218,7 @@ public static class FormLayout
         {
             if (used.Contains(column))
                 continue;
-            var group = BoundPair(form, column, columns) ?? DimensionGroup(form, column, columns);
+            var group = BoundPair(form, column, columns) ?? DimensionGroup(form, column, columns) ?? DatePartGroup(form, column, columns);
             if (group is null || group.Any(used.Contains))
                 continue;
             used.UnionWith(group);

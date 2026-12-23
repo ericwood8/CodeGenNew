@@ -40,6 +40,7 @@
             : Num(value);
 
         var rules = new List<string>();
+        bool urlMethod = false;
         var values = new List<string>();   // the allowed-value arrays, written above the constructor
 
         foreach (var c in Model.Columns.OrderBy(c => c.OrdinalPosition))
@@ -49,7 +50,7 @@
 
             var parts = new List<string>();
             string label = c.CaseWords;
-            if (rule.Required)
+            if (rule.Required && !CodeGenNew.Core.Content.AssetScreens.OwnsFile(Model, Project, c))
                 parts.Add(".NotEmpty()");
             if (rule.MaxLength > 0)
                 parts.Add($".MaximumLength({rule.MaxLength})");
@@ -79,7 +80,8 @@
             }
             else if (rule.Shape == TextShape.Url)
             {
-                parts.Add(".Must(value => value is null || Uri.IsWellFormedUriString(value, UriKind.Absolute)).WithMessage(" + CSharpText.Quote(label + " is not a URL.") + ")");
+                urlMethod = true;
+                parts.Add(".Must(value => string.IsNullOrEmpty(value) || Uri.IsWellFormedUriString(value, UriKind.Absolute)).WithMessage((_, value) => " + CSharpText.Quote(label + " ") + " + UrlProblem(value!))");
             }
 
             // a whole number or a latitude / longitude has both limits at once; a decimal's CHECK may state either, strictly or not
@@ -106,6 +108,13 @@
         foreach (var pair in DatePairs.For(Model, Project))
             rules.Add($"        RuleFor(x => x.{Id(pair.End)}).Must((x, end) => ((DateTime?)x.{Id(pair.Start)}) is not {{ }} start || ((DateTime?)end) is not {{ }} stop || stop.Date >= start.Date).WithMessage({CSharpText.Quote(pair.Message)});");
 
+        foreach (var rule in RowRules.For(Model).Where(r => r.Kind == RowRuleKind.NotPastMonth))
+            rules.Add($"        RuleFor(x => x.{Id(rule.Second)}).Must((x, year) => year * 12 + x.{Id(rule.First)} >= DateTime.Today.Year * 12 + DateTime.Today.Month).WithMessage({CSharpText.Quote(rule.Message)});");
+        foreach (var rule in RowRules.For(Model).Where(r => r.Kind != RowRuleKind.NotPastMonth))
+            rules.Add(rule.Kind == RowRuleKind.ExactlyOne
+                ? $"        RuleFor(x => x.{Id(rule.Second)}).Must((x, _) => (x.{Id(rule.First)} is null) != (x.{Id(rule.Second)} is null)).WithMessage({CSharpText.Quote(rule.Message)});"
+                : $"        RuleFor(x => x.{Id(rule.Second)}).Must((x, second) => (object?)second is null || (object?)x.{Id(rule.First)} is null || !Equals((object?)second, (object?)x.{Id(rule.First)})).WithMessage({CSharpText.Quote(rule.Message)});");
+
         var o = new StringBuilder();
         void L(string s = "") => o.Append(s).Append('\n');
 
@@ -126,6 +135,12 @@
         foreach (string rule in rules)
             L(rule);
         L("    }");
+        if (urlMethod)
+        {
+            L();
+            foreach (string line in WebAddressProblem.CSharp)
+                L(line);
+        }
         L("}");
         Write(o.ToString());
     }

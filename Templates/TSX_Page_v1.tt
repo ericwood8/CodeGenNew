@@ -174,6 +174,8 @@
             T($"import {{ GridMenu, SortHeader, loadSort, nextSort, saveSort }} from '../{componentsFolder}/gridSort';");
             T($"import type {{ GridSort }} from '../{componentsFolder}/gridSort';");
         }
+        if (form.Columns.Any(c => Project.IsUploadUrl(Model.TableName, c.Name)))
+            T($"import {{ BrowseFile }} from '../{componentsFolder}/BrowseFile';");
         if (chooseColumns)
         {
             T($"import {{ ColumnPicker, loadColumns, {(odata ? "onlyShown, " : "")}saveColumns{(columnList.Any(c => c.Cut) ? ", shortText" : "")} }} from '../{componentsFolder}/gridColumns';");
@@ -463,6 +465,27 @@
             T($"        await {apiVar}.update({variable}.{keyProp}!, {variable});");
             T("      }");
         }
+        else if (TableShapes.For(Model, Project).Asset is { CreatesRows: false })
+        {
+            // the row is saved by the form, then the chosen file is put on it (AssetTables with a required column the upload route cannot fill)
+            T($"      let savedId = {variable}.{keyProp};");
+            T($"      if (savedId) {{");
+            T($"        await {apiVar}.update(savedId, {variable});");
+            T("      } else {");
+            T($"        {variable}.{keyProp} = {emptyKey};");
+            T($"        savedId = (await {apiVar}.create({variable})).{keyProp};");
+            T("      }");
+            T("      if (pickedFile && savedId) {");
+            T("        try {");
+            T($"          await {apiVar}.{AssetScreens.AttachRoute}(savedId, pickedFile);");
+            T("        } catch (err) {");
+            T($"          setSelectedRow((current) => current ? {{ ...current, {keyProp}: savedId }} : current);");
+            T("          load(page);");
+            T($"          setError((err instanceof ApiError ? problemDetail(err) : undefined) ?? '{AssetScreens.UploadFailed}');");
+            T("          return;");
+            T("        }");
+            T("      }");
+        }
         else
         {
             T($"      if ({variable}.{keyProp}) {{");
@@ -609,18 +632,27 @@
             // Upload sends the chosen file to the server, which makes the storage key and the row; Download saves the file of a row. The grid is read again after an upload.
             string fileProp = JsonNames.Camel(assetShape.FileName.Name);
             T();
-            T("  const uploadInput = useRef<HTMLInputElement>(null);");
-            T();
-            T("  const upload = async (file: File | undefined): Promise<void> => {");
-            T("    if (!file) return;");
-            T("    try {");
-            T($"      await {shapeApi}.{AssetScreens.UploadRoute}(file);");
-            T("      load(page);");
-            T("    } catch (err) {");
-            T($"      setError('{AssetScreens.UploadFailed}');");
-            T("    }");
-            T("  };");
-            T();
+            if (assetShape.CreatesRows)
+            {
+                T("  const uploadInput = useRef<HTMLInputElement>(null);");
+                T();
+                T("  const upload = async (file: File | undefined): Promise<void> => {");
+                T("    if (!file) return;");
+                T("    try {");
+                T($"      await {shapeApi}.{AssetScreens.UploadRoute}(file);");
+                T("      load(page);");
+                T("    } catch (err) {");
+                T($"      setError('{AssetScreens.UploadFailed}');");
+                T("    }");
+                T("  };");
+                T();
+            }
+            else
+            {
+                T("  const [pickedFile, setPickedFile] = useState<File | null>(null); // the file chosen in the open dialog, put on the row once the form is saved");
+                T("  useEffect(() => { setPickedFile(null); }, [selectedRow === null, selectedRow?.{keyProp}]);".Replace("{keyProp}", keyProp));
+                T();
+            }
             T($"  const download = async (id: {keyTs}, fileName: string): Promise<void> => {{");
             T("    try {");
             T($"      await {shapeApi}.{AssetScreens.DownloadRoute}(id, fileName);");
@@ -636,19 +668,23 @@
             // the dialog: Upload on a new row makes the row from the file and goes on editing it; a saved row shows its picture and can be downloaded
             string mimeProp = JsonNames.Camel(assetShape.MimeType.Name);
             T();
-            T("  const dialogInput = useRef<HTMLInputElement>(null);");
             T("  const [picture, setPicture] = useState<string | null>(null); // the object address of the picture of the open row, when its file is an image");
             T();
-            T("  const uploadHere = async (file: File | undefined): Promise<void> => {");
-            T("    if (!file) return;");
-            T("    try {");
-            T($"      edit(await {shapeApi}.{AssetScreens.UploadRoute}(file));");
-            T("      load(page);");
-            T("    } catch (err) {");
-            T($"      setError('{AssetScreens.UploadFailed}');");
-            T("    }");
-            T("  };");
-            T();
+            if (assetShape.CreatesRows)
+            {
+                T("  const dialogInput = useRef<HTMLInputElement>(null);");
+                T();
+                T("  const uploadHere = async (file: File | undefined): Promise<void> => {");
+                T("    if (!file) return;");
+                T("    try {");
+                T($"      edit(await {shapeApi}.{AssetScreens.UploadRoute}(file));");
+                T("      load(page);");
+                T("    } catch (err) {");
+                T($"      setError('{AssetScreens.UploadFailed}');");
+                T("    }");
+                T("  };");
+                T();
+            }
             T("  useEffect(() => {");
             T($"    const id = selectedRow?.{keyProp};");
             T($"    const type = selectedRow?.{mimeProp};");
@@ -672,13 +708,16 @@
         T();
         // add(): every required property gets a starting value
         var adds = form.NewRowTypeScript;
+        if (TableShapes.For(Model, Project).SortedRow is { } sortedRow)
+            foreach (string line in CodeGenNew.Core.Api.SortedRowScreens.ReactEffect(sortedRow, ReactNames.ApiVar(Model.TableName))) T(line);
         T("  const add = () => {");
         T("    setError(null);");
         if (userScreen is not null) T("    setNewPassword('');");
         if (tabbed) T("    setTab(0);");
         if (textKey) T("    setAdding(true);");
         T("    storedValues.current = {};");
-        T(form.AddRowTypeScript.Count == 0 ? "    setSelectedRow({});" : $"    setSelectedRow({{ {string.Join(", ", form.AddRowTypeScript)} }});");
+        T(form.AddRowTypeScript.Count == 0 ? "    setSelectedRow({});" : $"    setSelectedRow({{ {string.Join(", ", form.AddRowTypeScript)} }}{(form.AddRowTypeScript.Count < form.NewRowTypeScript.Count ? $" as {baseName}" : "")});");
+        foreach (string choice in form.AddChoicesTypeScript) T(choice);
         T("  };");
         T();
         if (treeScreen is not null) foreach (string line in CodeGenNew.Core.Trees.TreeScreens.ReactHandlers(treeScreen)) T(line);
@@ -841,8 +880,8 @@
         T("  return (");
         T("    <div className=\"rail\">");
         T($"      <h1>{SingleRowPlan.Heading(title, oneRow)}</h1>");
-        if (!oneRow && !catalogBox) T("      " + Gate("<button type=\"button\" onClick={add}>Add New</button>"));   // a catalog page puts it on the row of the Find products button
-        if (TableShapes.For(Model, Project).Asset is not null)
+        if (!oneRow && !catalogBox) T("      " + Gate("<button type=\"button\" className=\"add-new\" onClick={add}>Add New</button>"));   // a catalog page puts it on the row of the Find products button
+        if (TableShapes.For(Model, Project).Asset is { CreatesRows: true })
         {
             T($"      <input ref={{uploadInput}} type=\"file\" accept=\"{AssetScreens.Accept(Project)}\" hidden onChange={{(e) => {{ void upload(e.target.files?.[0]); e.target.value = ''; }}}} />");
             T("      " + Gate($"<button type=\"button\" onClick={{() => uploadInput.current?.click()}}>{AssetScreens.UploadCaption}</button>"));
@@ -910,7 +949,7 @@
         if (priceNames is { } priceBox)
             foreach (string line in PriceScreens.ReactBox(priceBox)) T(line);
         if (catalogBox)
-            foreach (string line in CatalogScreens.ReactBox(Project.FacetCompare, CatalogScreens.Controls(Model, Project), Gate("<button type=\"button\" onClick={add}>Add New</button>"))) T(line);
+            foreach (string line in CatalogScreens.ReactBox(Project.FacetCompare, CatalogScreens.Controls(Model, Project), Gate("<button type=\"button\" className=\"add-new\" onClick={add}>Add New</button>"))) T(line);
         if (catalogBox && CatalogScreens.ListStrips(Model, Project))
             T($"      <{CodeGenNew.Core.Catalog.CatalogHomeExtrasReact.StripsName} />");
         if (suggestBox)
@@ -1001,7 +1040,7 @@
             string cell;
             // A nullable column's value may be undefined: optional chaining keeps a strict (noUncheckedIndexedAccess/strictNullChecks) build compiling.
             if (formColumn.IsLookupCell) cell = $"{{{form.ParentOf(c)!.NameMethod}({prop})}}";
-            else if (formColumn.IsBooleanCell) cell = $"{{{prop} ? 'Yes' : 'No'}}";
+            else if (formColumn.IsBooleanCell) cell = c.Name.EqualsIgnoreCase("IsActive") ? $"<span className={{{prop} ? 'badge badge-on' : 'badge badge-off'}}>{{{prop} ? 'Active' : 'Inactive'}}</span>" : $"{{{prop} ? 'Yes' : 'No'}}";
             else if (formColumn.IsDateCell) cell = $"{{{prop}{(c.IsNullable ? "?" : "")}.substring(0, 10)}}";
             else if (formColumn.IsDateTimeCell) cell = $"{{{prop}{(c.IsNullable ? "?" : "")}.substring(0, 16).replace('T', ' ')}}";
             else if (formColumn.IsMoneyCell) { int d = NumericClassifier.CurrencyDigits(c); cell = $"{{{prop}{(c.IsNullable ? "?" : "")}.toLocaleString(undefined, {{ style: 'currency', currency: '{Project.CurrencyCode}', minimumFractionDigits: {Math.Min(2, d)}, maximumFractionDigits: {d} }})}}"; }
@@ -1093,7 +1132,7 @@
         {
             // the same button as the row's, for the saved row the dialog holds
             T("          <div>");
-            T("            {" + (gated ? "canWrite && " : "") + (textKey ? "!adding" : $"selectedRow.{keyProp}") + $" && !selectedRow.{JsonNames.Camel(dialogDefault.Flag.Name)} && <button type=\"button\" onClick={{() => void {DefaultRowScreens.Route}(selectedRow.{keyProp}!)}}>{DefaultRowScreens.Caption}</button>}}");
+            T("            {" + (gated ? "canWrite && " : "") + (textKey ? "!adding" : $"!!selectedRow.{keyProp}") + $" && !selectedRow.{JsonNames.Camel(dialogDefault.Flag.Name)} && <button type=\"button\" onClick={{() => void {DefaultRowScreens.Route}(selectedRow.{keyProp}!)}}>{DefaultRowScreens.Caption}</button>}}");
             T("          </div>");
         }
         if (TableShapes.For(Model, Project).Content is { } dialogContent && !oneRow)
@@ -1101,15 +1140,22 @@
             // the same buttons as the row's, for the saved row the dialog holds
             T("          <div>");
             foreach (var action in ContentScreens.Actions)
-                T("            {" + (gated ? "canWrite && " : "") + (textKey ? "!adding" : $"selectedRow.{keyProp}") + $" && {ContentScreens.ShownTs(dialogContent, action, "selectedRow")} && <button type=\"button\" onClick={{() => void {action.Route}(selectedRow.{keyProp}!)}}>{action.Caption}</button>}}");
+                T("            {" + (gated ? "canWrite && " : "") + (textKey ? "!adding" : $"!!selectedRow.{keyProp}") + $" && {ContentScreens.ShownTs(dialogContent, action, "selectedRow")} && <button type=\"button\" onClick={{() => void {action.Route}(selectedRow.{keyProp}!)}}>{action.Caption}</button>}}");
             T("          </div>");
         }
         if (TableShapes.For(Model, Project).Asset is { } dialogAsset && !oneRow)
         {
-            string savedTest = textKey ? "!adding" : $"selectedRow.{keyProp}";
+            string savedTest = textKey ? "!adding" : $"!!selectedRow.{keyProp}";
             T("          <div>");
-            T($"            <input ref={{dialogInput}} type=\"file\" accept=\"{AssetScreens.Accept(Project)}\" hidden onChange={{(e) => {{ void uploadHere(e.target.files?.[0]); e.target.value = ''; }}}} />");
-            T("            " + (gated ? "{canWrite && " : "{") + $"!({savedTest}) && <button type=\"button\" onClick={{() => dialogInput.current?.click()}}>{AssetScreens.UploadCaption}</button>}}");
+            if (dialogAsset.CreatesRows)
+            {
+                T($"            <input ref={{dialogInput}} type=\"file\" accept=\"{AssetScreens.Accept(Project)}\" hidden onChange={{(e) => {{ void uploadHere(e.target.files?.[0]); e.target.value = ''; }}}} />");
+                T("            " + (gated ? "{canWrite && " : "{") + (textKey ? "adding" : $"!selectedRow.{keyProp}") + $" && <button type=\"button\" onClick={{() => dialogInput.current?.click()}}>{AssetScreens.UploadCaption}</button>}}");
+            }
+            else
+            {
+                T($"            " + (gated ? "{canWrite && " : "{") + $"<label>{AssetScreens.ChooseCaption} <input type=\"file\" aria-label=\"{AssetScreens.ChooseCaption}\" accept=\"{AssetScreens.Accept(Project)}\" onChange={{(e) => setPickedFile(e.target.files?.[0] ?? null)}} /></label>}}");
+            }
             T($"            {{{savedTest} && <button type=\"button\" onClick={{() => void download(selectedRow.{keyProp}!, selectedRow.{JsonNames.Camel(dialogAsset.FileName.Name)} ?? '{AssetScreens.FallbackFileName}')}}>{AssetScreens.DownloadCaption}</button>}}");
             T($"            {{picture && <img src={{picture}} alt={{selectedRow.{JsonNames.Camel(dialogAsset.FileName.Name)} ?? ''}} width={{{AssetScreens.PictureEdge}}} height={{{AssetScreens.PictureEdge}}} style={{{{ maxWidth: {AssetScreens.PictureEdge}, maxHeight: {AssetScreens.PictureEdge}, objectFit: 'contain' }}}} />}}");
             T("          </div>");
@@ -1122,7 +1168,7 @@
             {
                 // the Audit tab holds what the server writes: a row that is not saved yet has none of it
                 bool audit = formPages[i].Header == CodeGenNew.Core.FormPages.AuditHeader;
-                T($"              {(audit ? "{" + (textKey ? "!adding" : $"selectedRow.{keyProp}") + " && " : "")}<button type=\"button\" role=\"tab\" aria-selected={{tab === {i}}} style={{{{ fontWeight: tab === {i} ? 'bold' : 'normal' }}}} onClick={{() => setTab({i})}}>{formPages[i].Header.Replace("&", "&amp;")}</button>{(audit ? "}" : "")}");
+                T($"              {(audit ? "{" + (textKey ? "!adding" : $"!!selectedRow.{keyProp}") + " && " : "")}<button type=\"button\" role=\"tab\" aria-selected={{tab === {i}}} style={{{{ fontWeight: tab === {i} ? 'bold' : 'normal' }}}} onClick={{() => setTab({i})}}>{formPages[i].Header.Replace("&", "&amp;")}</button>{(audit ? "}" : "")}");
             }
             T("            </div>");
         }
@@ -1145,7 +1191,7 @@
                 // a row from before the stamp existed says so instead of showing nothing
                 if (form.IsGuardStamp(c))
                     stampValue = c.IsDateColumn ? $"{{selectedRow.{prop} ? new Date(selectedRow.{prop}).toLocaleString() : '{GuardStamp.NotRecorded}'}}" : $"{{selectedRow.{prop} || '{GuardStamp.NotRecorded}'}}";
-                T($"            {{{(textKey ? "!adding" : $"selectedRow.{keyProp}")} && (");
+                T($"            {{{(textKey ? "!adding" : $"!!selectedRow.{keyProp}")} && (");
                 T("              <>");
                 T("                <label htmlFor=\"" + id + "\">" + c.Label + "</label>");
                 T($"                <span id=\"{id}\">{stampValue}</span>");
@@ -1266,6 +1312,7 @@
                 T($"            <input");
                 T($"              id=\"{id}\"");
                 T("              type=\"checkbox\"");
+                T($"              className=\"{(c.Name.EqualsIgnoreCase("IsActive") ? "switch switch-active" : "switch")}\"");
                 T($"              aria-label=\"{c.Label}\"");
                 T($"              checked={{!!selectedRow.{prop}}}");
                 T($"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: event.target.checked }})}}");
@@ -1365,6 +1412,8 @@
                 if (form.Field(c).IsRequired) T("              required");
                 T("            />");
                 if (cityHere is not null) T(CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactDatalist(cityHere));
+                if (Project.IsUploadUrl(Model.TableName, c.Name))
+                    T($"            <BrowseFile accept=\"{AssetScreens.Accept(Project)}\" onUploaded={{(url) => setSelectedRow({{ ...selectedRow, {prop}: url }})}} />");
             }
             if (guard is not null)
             {

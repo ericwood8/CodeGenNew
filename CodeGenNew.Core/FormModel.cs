@@ -27,7 +27,7 @@ public sealed class FormModel
         TextKey = KeyType?.Kind == KeyKind.Text;
         TypedKey = KeyType.IsTyped(table, project);
 
-        _foreignKeyByColumn = table.ForeignKeyByColumn;
+        _foreignKeyByColumn = WithCompositeKeys(table);
 
         // A typed key is the first field of a new row. Otherwise: not the key, not computed or identity, not a password hash, a type a box can edit, and not a foreign key to a parent the project hides.
         // A column called Name comes first, so the field a person looks for is at the top.
@@ -68,6 +68,12 @@ public sealed class FormModel
         // a created or updated stamp with a time of day is left to the database: a date sent from the form would be midnight of the person's day
         var stamps = table.Columns.Where(c => c.IsAuditColumn && c.IsDateTimeColumn).Select(c => JsonNames.Camel(c.Name) + ":").ToList();
         AddRowTypeScript = NewRowTypeScript.Where(m => !stamps.Any(s => m.StartsWith(s, StringComparison.Ordinal))).ToList();
+        AddChoicesTypeScript = Columns.Select(c => (Column: c, Name: project.DefaultChoice(table.TableName, c.Name), Parent: ParentOf(c)))
+            .Where(x => x.Name is not null && x.Parent is { TypeAhead: false, IsSelf: false })
+            .Select(x => $"    {Web.ReactNames.ApiVar(x.Parent!.Table)}.getLookup().then((items) => {{ {Web.ReactNames.SetList(Web.ReactNames.ParentList(x.Parent))}(items); "
+                + $"const pick = items.find((item) => item.name === '{x.Name!.Replace("\\", "\\\\").Replace("'", "\\'")}'); "
+                + $"if (pick) setSelectedRow((row) => (row && !row.{JsonNames.Camel(x.Column.Name)} ? {{ ...row, {JsonNames.Camel(x.Column.Name)}: pick.id }} : row)); }}).catch(() => {{}});")
+            .ToList();
     }
 
     /// <summary> The model of <paramref name="table"/> for the project's settings. </summary>
@@ -110,7 +116,7 @@ public sealed class FormModel
         && _foreignKeyByColumn.TryGetValue(column.Name, out var fk)
         && !_project.NoLookupFor(fk.ReferencedTable, fk.ReferencedLookupShape)
         && fk.ReferencesPrimaryKey
-        && fk.ReferencedDisplayColumns.Count > 0
+        && (fk.ReferencedDisplayColumns.Count > 0 || _project.LookupLabelParts(fk.ReferencedTable) is not null)
             ? fk : null;
 
     /// <summary> The parents the drop-downs of <see cref="Columns"/> read, one per parent table in column order. </summary>
@@ -183,6 +189,36 @@ public sealed class FormModel
     public IReadOnlyList<SearchKeyField> SearchKeys { get; }
 
     /// <summary> The date columns a person edits; a stamp the system writes keeps the timestamp the API sent. </summary>
+    /// <summary> The single-column foreign keys, and for a composite foreign key that keeps a child row with its owner (<c>(CustomerId, ShipToCustomerAddressId)</c> to <c>CustomerAddress (CustomerId, Id)</c>) the one column that holds the
+    /// parent's key: it is a drop-down of the parent too, as if the key were on that column alone. The other column keeps its own key to its own parent. </summary>
+    private static Dictionary<string, ForeignKeyModel> WithCompositeKeys(TableModel table)
+    {
+        var merged = new Dictionary<string, ForeignKeyModel>(table.ForeignKeyByColumn, StringComparer.OrdinalIgnoreCase);
+        foreach (var fk in table.ForeignKeys.Where(f => f.ReferencingColumns.Count > 1 && f.ReferencingColumns.Count == f.ReferencedColumns.Count && f.ReferencedDisplayColumns.Count > 0))
+        {
+            for (int i = 0; i < fk.ReferencingColumns.Count; i++)
+            {
+                string referenced = fk.ReferencedColumns[i], own = fk.ReferencingColumns[i];
+                if (merged.ContainsKey(own) || !(referenced.EqualsIgnoreCase("Id") || referenced.EqualsIgnoreCase(fk.ReferencedTable + "Id")))
+                    continue;
+                merged[own] = new ForeignKeyModel
+                {
+                    ConstraintName = fk.ConstraintName,
+                    ReferencingColumns = [own],
+                    ReferencedSchema = fk.ReferencedSchema,
+                    ReferencedTable = fk.ReferencedTable,
+                    ReferencedColumns = [referenced],
+                    DeleteRule = fk.DeleteRule,
+                    ReferencedDatabaseTable = fk.ReferencedDatabaseTable,
+                    ReferencedDisplayColumns = fk.ReferencedDisplayColumns,
+                    ReferencedDisplayDatabaseColumns = fk.ReferencedDisplayDatabaseColumns,
+                    ReferencedLookupShape = fk.ReferencedLookupShape,
+                };
+            }
+        }
+        return merged;
+    }
+
     public IReadOnlyList<ColumnModel> DateColumns { get; }
 
     /// <summary> What a new row starts with, as members of a TypeScript object literal (<c>name: ''</c>, <c>quantity: 0</c>): a typed key empty, and every required column a starting value (a flag its database
@@ -191,6 +227,9 @@ public sealed class FormModel
 
     /// <summary> The members a new row of the add form starts with: <see cref="NewRowTypeScript"/> without the stamps the database writes with a time of day. </summary>
     public IReadOnlyList<string> AddRowTypeScript { get; }
+
+    /// <summary> Statements for the add handler that choose the row a drop-down starts on (the project's <c>DefaultChoices</c>), once the list has arrived and only while the person has chosen nothing. </summary>
+    public IReadOnlyList<string> AddChoicesTypeScript { get; }
 
     /// <summary> Today as yyyy-MM-dd in the browser's own time zone. <c>toISOString</c> gives the UTC day, which is tomorrow during the evening west of Greenwich. </summary>
     public const string TodayTypeScript = "new Date().toLocaleDateString('en-CA')";

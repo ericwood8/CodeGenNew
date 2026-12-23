@@ -78,9 +78,11 @@ public sealed class CrudApiPlan
         // GET <route>/lookup answers { id, name, isActive } (only the key, the display column and the flag are read) for a table with a display column; a Name and IsActive table always has one.
         DisplayColumn = !NameActive ? model.DisplayColumns.FirstOrDefault() : null;   // the column the screens' drop-downs show
         LookupName = DisplayColumn is null ? ""
-            : DisplayColumn.IsStringColumn ? $"c.{DisplayColumn.Name}" + (DisplayColumn.IsNullable ? " ?? \"\"" : "")
-            : DisplayColumn.IsNullable ? $"c.{DisplayColumn.Name} == null ? \"\" : c.{DisplayColumn.Name}.ToString()!"
+            : DisplayColumn.IsStringColumn ? $"c.{DisplayColumn.Name}" + (DisplayColumn.IsNullable ? $" ?? c.{KeyProperty}.ToString()" : "")
+            : DisplayColumn.IsNullable ? $"c.{DisplayColumn.Name} == null ? c.{KeyProperty}.ToString() : c.{DisplayColumn.Name}.ToString()!"
             : $"c.{DisplayColumn.Name}.ToString()";
+        if (!NameActive && LookupLabel.Expression(model, project) is { } label)
+            LookupName = label;   // the project says what the drop-down shows, whatever the table has
 
         // the audit dates no caller sets: a create date the database does not default and the last-changed date on a new row, the modified and last-changed dates on a changed one
         StampOnNew = model.Columns.Where(c => !c.IsComputed && c.IsDateColumn && (c.IsLastChangedDateColumn || (c.IsCreateDateColumn && c.DatabaseDefaultSql is null))).ToList();

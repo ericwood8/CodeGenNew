@@ -82,8 +82,8 @@ public class AssetScreenTests
         Expect.Contains(client, "download: (id: number, fileName: string) => downloadFile(`${apiUrl}/${id}/download`, fileName),");
         Expect.Contains(client, "picture: (id: number) => fetchBlob(`${apiUrl}/${id}/download`),");
         Expect.Contains(page, "edit(await assetApi.upload(file));");
-        Expect.Contains(page, "{!(selectedRow.assetId) && <button type=\"button\" onClick={() => dialogInput.current?.click()}>Upload</button>}");
-        Expect.Contains(page, "{selectedRow.assetId && <button type=\"button\" onClick={() => void download(selectedRow.assetId!, selectedRow.fileName ?? 'file')}>Download</button>}");
+        Expect.Contains(page, "{!selectedRow.assetId && <button type=\"button\" onClick={() => dialogInput.current?.click()}>Upload</button>}");
+        Expect.Contains(page, "{!!selectedRow.assetId && <button type=\"button\" onClick={() => void download(selectedRow.assetId!, selectedRow.fileName ?? 'file')}>Download</button>}");
         Expect.Contains(page, "{picture && <img src={picture} alt={selectedRow.fileName ?? ''}");
     }
 

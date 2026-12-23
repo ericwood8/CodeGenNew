@@ -411,10 +411,13 @@ public class ColumnModel
     /// <summary> A text column that holds a credential, judged by its name (a name with Password in it, or one that ends in Salt, Secret, ApiKey or Token, or in the hash of one of the last three): the generated screens show it neither in the grid nor in the form,
     /// and a row that is edited keeps the value it was read with. Keep such a table out of the API with <c>NoApiTables</c> when its rows must not be read at all. </summary>
     public bool IsCredentialColumn =>
-        IsUserCredential || IsStringColumn && (Name.ContainsIgnoreCase("Password") || Array.Exists(CredentialNameEndings, s => Name.EndsWithIgnoreCase(s)));
+        IsUserCredential || !IsNotCredential && IsStringColumn && (Name.ContainsIgnoreCase("Password") || Array.Exists(CredentialNameEndings, s => Name.EndsWithIgnoreCase(s)));
 
     /// <summary> The project says this is a credential whatever it is called: the password hash column of the user table (<see cref="UserTable.MarkCredentials(TableModel, ProjectSettings)"/>, set before each template runs). </summary>
     public bool IsUserCredential { get; set; }
+
+    /// <summary> The project lists this column in <c>NotCredentialColumns</c>, so its name does not make it a credential (set with <see cref="IsUserCredential"/>). </summary>
+    public bool IsNotCredential { get; set; }
 
     /// <summary> Name-pattern match for create/modify/delete/activate/inactivate tracking columns
     /// (e.g. CreateDate, ModifiedBy, InactivatedDate). </summary>

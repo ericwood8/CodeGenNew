@@ -299,7 +299,7 @@ public class ContentScreenTests
         var (report, files) = await GenerateAsync("Api,React,Angular,Blazor", withChild);
         Assert.IsTrue(report.Success, string.Join(" | ", report.Errors));
         string react = FileEnding(files, reactPage);
-        Expect.Contains(react, "{selectedRow.postId && selectedRow.status !== 'published' && <button type=\"button\" onClick={() => void publish(selectedRow.postId!)}>Publish</button>}");
+        Expect.Contains(react, "{!!selectedRow.postId && selectedRow.status !== 'published' && <button type=\"button\" onClick={() => void publish(selectedRow.postId!)}>Publish</button>}");
         Expect.Contains(react, "setSelectedRow((current) => current && current.postId === id ? { ...current, status: saved.status, publishedOn: saved.publishedOn } : current);");
         string html = FileEnding(files, angularStem + ".html");
         Expect.Contains(html, "@if (selectedRow.postId && selectedRow.status !== 'published') {");

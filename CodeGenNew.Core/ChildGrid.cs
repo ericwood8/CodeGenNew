@@ -58,7 +58,7 @@ public sealed partial class ChildGrid
         Lookups = link.ReferencingTableForeignKeys
             .Where(o => o.ReferencingColumns.Count == 1 && !o.ReferencingColumns[0].Equals(link.ReferencingColumns[0], StringComparison.OrdinalIgnoreCase)
                         && !o.ReferencedTable.Equals(link.ReferencingTable, StringComparison.OrdinalIgnoreCase)
-                        && o.ReferencedDisplayColumns.Count > 0 && !project.NoApiFor(o.ReferencedTable, default) && !project.NoLookupFor(o.ReferencedTable, o.ReferencedLookupShape))
+                        && (o.ReferencedDisplayColumns.Count > 0 || project.LookupLabelParts(o.ReferencedTable) is not null) && !project.NoApiFor(o.ReferencedTable, default) && !project.NoLookupFor(o.ReferencedTable, o.ReferencedLookupShape))
             .GroupBy(o => o.ReferencingColumns[0], StringComparer.OrdinalIgnoreCase).Select(g => g.First())
             .Select(o =>
             {
@@ -221,7 +221,7 @@ public sealed partial class ChildGrid
     /// column and an API, and that the project does not leave unlooked-up. Null for a plain box. </summary>
     public ForeignKeyModel? EditLookupOf(ColumnModel column) => KeyType.Of(column) is null ? null
         : Link.ReferencingTableForeignKeys.FirstOrDefault(o => o.ReferencingColumns.Count == 1 && o.ReferencingColumns[0].Equals(column.Name, StringComparison.OrdinalIgnoreCase)
-            && o.ReferencedDisplayColumns.Count > 0 && !_project.NoApiFor(o.ReferencedTable, o.ReferencedLookupShape) && !_project.NoLookupFor(o.ReferencedTable, o.ReferencedLookupShape));
+            && (o.ReferencedDisplayColumns.Count > 0 || _project.LookupLabelParts(o.ReferencedTable) is not null) && !_project.NoApiFor(o.ReferencedTable, o.ReferencedLookupShape) && !_project.NoLookupFor(o.ReferencedTable, o.ReferencedLookupShape));
 
     /// <summary> The drop-down of <see cref="EditLookupOf"/> would list a parent with too many rows (<see cref="ProjectSettings.TypeAheadFor"/>): the cell is a box that finds the row by what is typed in it. </summary>
     public bool EditTypeAhead(ColumnModel column) => EditLookupOf(column) is { } fk && _project.TypeAheadFor(fk.ReferencedTable, fk.ReferencedLookupShape);

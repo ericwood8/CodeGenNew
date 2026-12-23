@@ -337,7 +337,10 @@ import { cartProblem, rememberCustomer, rememberVisit, rememberedCustomer, remem
 «NOVISITORS
 import { cartProblem, rememberCustomer, rememberedCustomer, shoppingCartApi } from '../§API/shoppingCartApi';
 »NOVISITORS
-import type { Cart, CartChoices, CartNeed, CartResult, CartUnmatched } from '../§API/shoppingCartApi';
+import type { Cart, CartChoices, CartResult, CartUnmatched } from '../§API/shoppingCartApi';
+«NEEDS
+import type { CartNeed } from '../§API/shoppingCartApi';
+»NEEDS
 «PICKS
 import { HighlightedPicks } from './HighlightedPicks';
 »PICKS

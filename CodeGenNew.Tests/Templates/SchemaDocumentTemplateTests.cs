@@ -260,7 +260,7 @@ public class SchemaDocumentTemplateTests
         Expect.Contains(cs, "RuleFor(x => x.Tier).NotEmpty().MaximumLength(10).Must(value => value is null || TierValues.Contains(value)).WithMessage(\"Tier must be one of: Gold, Silver, Bronze.\");");
         Expect.Contains(cs, "RuleFor(x => x.Latitude).InclusiveBetween(-90m, 90m);");
         Expect.Contains(cs, "RuleFor(x => x.Phone).MaximumLength(20).Matches(");
-        Expect.Contains(cs, "RuleFor(x => x.Website).MaximumLength(100).Must(value => value is null || Uri.IsWellFormedUriString(value, UriKind.Absolute))");
+        Expect.Contains(cs, "RuleFor(x => x.Website).MaximumLength(100).Must(value => string.IsNullOrEmpty(value) || Uri.IsWellFormedUriString(value, UriKind.Absolute))");
         Expect.DoesNotContain(cs, "x.CustomerId");   // an identity key
         Expect.DoesNotContain(cs, "x.Added");        // a create-date column
         Expect.DoesNotContain(cs, "x.CustomerStatusId");

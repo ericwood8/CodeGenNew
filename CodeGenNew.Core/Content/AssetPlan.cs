@@ -129,13 +129,19 @@ public static class AssetPlan
             return null;
         }
         var fixedColumns = new[] { key, storage, name, mime, size }.Concat(url is null ? [] : [url]).Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // a required column the upload route cannot fill (the product of a product image) means the row is made by the form first and the file is put on it after, which only the ASP.NET API and React do
+        bool creates = true;
         foreach (var column in table.Columns.Where(c => !fixedColumns.Contains(c.Name)))
             if (!column.IsNullable && !column.IsIdentity && !column.IsComputed && !column.IsRowVersionColumn && column.DatabaseDefaultSql is null)
             {
-                problem = $"{prefix}: the upload route cannot fill {column.Name}. Give it a default or let it allow NULL.";
-                return null;
+                if (project.Stacks.Length == 0 || project.Stacks.Any(s => !s.EqualsIgnoreCase("Api") && !s.EqualsIgnoreCase("React")))
+                {
+                    problem = $"{prefix}: the upload route cannot fill {column.Name}. Give it a default or let it allow NULL (a project with only the Api and React stacks may leave it required: the file is put on a row the form made).";
+                    return null;
+                }
+                creates = false;
             }
-        return new AssetShape(table, key, storage, name, mime, size, url);
+        return new AssetShape(table, key, storage, name, mime, size, url, creates);
     }
 
     private static string Syntax(TableModel table) => $"AssetTables={table.TableName}:StorageKeyColumn:FileNameColumn:MimeTypeColumn:SizeColumn:UrlColumn";

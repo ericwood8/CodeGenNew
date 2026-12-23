@@ -15,6 +15,8 @@ public static class AssetScreens
     /// <summary> The method names a front end's client uses, <c>upload</c> (TypeScript) or <c>UploadAsync</c> (C#). </summary>
     public const string UploadRoute = "upload";
     public const string DownloadRoute = "download";
+    public const string AttachRoute = "attachFile";
+    public const string ChooseCaption = "File";
 
     /// <summary> The client method that reads the file of a row as bytes, for the picture a dialog shows. </summary>
     public const string PictureRoute = "picture";
@@ -29,5 +31,10 @@ public static class AssetScreens
     /// a number box has nothing to say "set by the upload", so it stays an ordinary box and the server ignores a change. </summary>
     public static bool IsUploadColumn(TableModel table, ProjectSettings project, ColumnModel column) =>
         TableShapes.For(table, project).Asset is { } asset
-        && (asset.StorageKey.Name.EqualsIgnoreCase(column.Name) || asset.MimeType.Name.EqualsIgnoreCase(column.Name) || (asset.Url is not null && asset.Url.Name.EqualsIgnoreCase(column.Name)));
+        && (asset.StorageKey.Name.EqualsIgnoreCase(column.Name) || asset.MimeType.Name.EqualsIgnoreCase(column.Name) || (asset.Url is not null && asset.Url.Name.EqualsIgnoreCase(column.Name)) || OwnsFile(table, project, column));
+
+    /// <summary> A column the file of a row fills in (its name, type, key and size) on a table whose rows the form makes: the form does not ask for it and the validator does not insist on it. </summary>
+    public static bool OwnsFile(TableModel table, ProjectSettings project, ColumnModel column) =>
+        TableShapes.For(table, project).Asset is { CreatesRows: false } asset
+        && (asset.StorageKey.Name.EqualsIgnoreCase(column.Name) || asset.FileName.Name.EqualsIgnoreCase(column.Name) || asset.MimeType.Name.EqualsIgnoreCase(column.Name) || asset.Size.Name.EqualsIgnoreCase(column.Name));
 }

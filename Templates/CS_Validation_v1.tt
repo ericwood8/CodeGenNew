@@ -54,7 +54,7 @@
         first = false;
 
         // the attributes of a column are decided in Core (ValidationAttributes), the same for this class and for the request type of CS_DtoInput
-        foreach (string attribute in ValidationAttributes.Of(c, Project, Model.TableName))
+        foreach (string attribute in ValidationAttributes.Of(c, Project, Model.TableName, CodeGenNew.Core.Content.AssetScreens.OwnsFile(Model, Project, c)))
             B("    " + attribute);
         B($"    public {ClrType(c)} {Id(c)} {{ get; set; }}");
     }

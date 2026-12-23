@@ -48,6 +48,8 @@ public static class ProjectSettingGroups
             ["ApiTests", "ApiTestContainers", "ApiTestSchema", "BlazorTests", "DesktopTests", "RustTests", "PythonTests"]),
         new("Sign-in", "This tab has the API sign-in, the owned tables and claim names, and the user table the people sign in against.",
             ["ApiAuth", "OwnedTables", "OwnerColumn", "OwnedChildren", "AuthRoleClaim", "AuthOwnerClaim", "AuthAdminRole", "UserTable", "UserNameColumn", "PasswordHashColumn", "UserOwnerColumn", "UserRoleColumn", "UserAdminColumn", "UserRoleWhenTrue", "UserRoleWhenFalse", "ChangeGates", "GuardedColumns", "FlagStamps", "RowApprovals", "ApproverTable"]),
+        new("Form helpers", "This tab has the places of rows in a group, the Browse button on web address boxes, the columns no screen shows, the row a drop-down starts on, the columns that are not credentials and the text drop-downs show for a table with no name.",
+            ["SortedTables", "UploadUrlColumns", "HiddenColumns", "DefaultChoices", "NotCredentialColumns", "LookupLabels"]),
         new("Auth0", "This tab has who signs people in when ApiAuth or Auth is on: Auth0 (the default) or the API's own sign-in, and the three public values of the Auth0 tenant.",
             ["AuthProvider", "Auth0Domain", "Auth0ClientId", "Auth0Audience", "Auth0DesktopPort"]),
         new("Password reset", "This tab has the forgotten user name and password flow: the token table of the reset codes, the email column of the user table, the queue table the messages are written to, how long a code lasts and how many requests one address may make.",

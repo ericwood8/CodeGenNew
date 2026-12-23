@@ -83,7 +83,7 @@ public class FormPolishTests
     {
         string page = (await Run("TSX_Page_v1.tt", Invoice(), Project())).Single(f => f.Key.EndsWith("Page.tsx")).Value;
 
-        Expect.Contains(page, "{selectedRow.invoiceId && (");
+        Expect.Contains(page, "{!!selectedRow.invoiceId && (");
         Expect.Contains(page, "<span id=\"invoiceCreateDate\">{selectedRow.createDate ? new Date(selectedRow.createDate).toLocaleString() : ''}</span>");
         Expect.Contains(page, "<span id=\"invoiceCreateUser\">{selectedRow.createUser ?? ''}</span>");
         Expect.DoesNotContain(page, "aria-label=\"Create Date\"");

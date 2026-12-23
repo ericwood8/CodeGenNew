@@ -71,6 +71,7 @@ public sealed class TableShapes
     public AssetShape? Asset => Shape<AssetShape>();
     public EffectiveShape? Effective => Shape<EffectiveShape>();
     public DefaultRowShape? DefaultRow => Shape<DefaultRowShape>();
+    public SortedRowShape? SortedRow => Shape<SortedRowShape>();
     public ExtensionShape? Extension => Shape<ExtensionShape>();
 
     /// <summary> The table as a document line that carries the rate of its tax category (<c>TaxLines</c>); null when it is not, or when the generator has not remembered the database of the run. </summary>
@@ -249,7 +250,7 @@ public sealed class TableShapes
         return (T?)ShapeOf(typeof(T));
     }
 
-    private static readonly Type[] Known = [typeof(SoftDeleteShape), typeof(QueueShape), typeof(InboundShape), typeof(TokenShape), typeof(UsageShape), typeof(LogShape), typeof(TreeShape), typeof(ContentShape), typeof(AssetShape), typeof(EffectiveShape), typeof(DefaultRowShape), typeof(ExtensionShape), typeof(TaxLineShape), typeof(NameActiveShape), typeof(TenantOwnedShape), typeof(JunctionShape), typeof(UserTableShape), typeof(OwnerLinkShape), typeof(OwnerColumnShape), typeof(TenantTableShape),
+    private static readonly Type[] Known = [typeof(SoftDeleteShape), typeof(QueueShape), typeof(InboundShape), typeof(TokenShape), typeof(UsageShape), typeof(LogShape), typeof(TreeShape), typeof(ContentShape), typeof(AssetShape), typeof(EffectiveShape), typeof(DefaultRowShape), typeof(SortedRowShape), typeof(ExtensionShape), typeof(TaxLineShape), typeof(NameActiveShape), typeof(TenantOwnedShape), typeof(JunctionShape), typeof(UserTableShape), typeof(OwnerLinkShape), typeof(OwnerColumnShape), typeof(TenantTableShape),
         typeof(RateShape), typeof(ShipmentShape), typeof(PackingShape), typeof(PackingContentShape), typeof(LotShape), typeof(LotSerialShape), typeof(IdentifierShape), typeof(RelationShape), typeof(ClassifyShape), typeof(UnitShape), typeof(QuoteShape), typeof(QuoteLineShape), typeof(RfqShape), typeof(PriceListShape), typeof(PriceListHeadShape), typeof(SingleRowShape), typeof(TemporalShape), typeof(KeySequenceShape),
         typeof(BankAccountShape), typeof(InstallmentShape), typeof(DueDateShape), typeof(LedgerShape), typeof(StockShape), typeof(StockLedgerTableShape)];
     private static readonly Type[] NeedDatabase = [typeof(QuoteIntakeShape), typeof(TenantMembershipShape), typeof(ApprovalTableShape), typeof(ApprovalSideShape), typeof(SnapshotShape), typeof(RateDocumentShape), typeof(PartyRootShape), typeof(PartyIdentifierShape), typeof(ManufacturerNumberShape), typeof(ManufacturerNumberListShape), typeof(OrderQuantityShape), typeof(OrderRuleProductShape), typeof(CartTableShape), typeof(SavedListTableShape), typeof(CatalogProductShape), typeof(CatalogAttributeShape), typeof(CatalogCategoryShape), typeof(CatalogDocumentShape), typeof(CatalogPopularShape), typeof(OrderTrackedShape), typeof(OrderTrackCustomerShape),
@@ -285,6 +286,7 @@ public sealed class TableShapes
         if (shape == typeof(AssetShape)) return AssetPlan.For(_table, _project);
         if (shape == typeof(EffectiveShape)) return EffectiveDatePlan.For(_table, _project);
         if (shape == typeof(DefaultRowShape)) return DefaultRowPlan.For(_table, _project);
+        if (shape == typeof(SortedRowShape)) return SortedRowPlan.For(_table, _project);
         if (shape == typeof(ExtensionShape)) return ExtensionPlan.For(_table, _project);
         if (shape == typeof(PriceListShape)) return _database is null ? PriceListPlan.For(_table, _project) : PriceListPlan.For(_table, _project, _database);
         if (shape == typeof(BankAccountShape)) return _database is null ? PaymentPlan.BankFor(_table, _project) : PaymentPlan.BankFor(_table, _project, _database);

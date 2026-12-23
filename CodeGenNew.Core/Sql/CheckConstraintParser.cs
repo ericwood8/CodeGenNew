@@ -104,12 +104,14 @@ public static partial class CheckConstraintParser
         {
             var match = Conjunct.Match(part);
             if (!match.Success)
-                return null;
+                continue;   // an AND of other conditions (another column, two columns compared) limits the row, not this column
             bool columnFirst = match.Groups["col"].Success;
             string name = (columnFirst ? match.Groups["col"] : match.Groups["col2"]).Value.Trim();
             string op = (columnFirst ? match.Groups["op"] : match.Groups["op2"]).Value;
             double number = double.Parse((columnFirst ? match.Groups["num"] : match.Groups["num2"]).Value, CultureInfo.InvariantCulture);
-            if (name != wanted || op is "<>" or "!=")
+            if (name != wanted)
+                continue;
+            if (op is "<>" or "!=")
                 return null;
             if (!columnFirst)   // "0 <= col" says the same as "col >= 0"
                 op = op switch { "<=" => ">=", ">=" => "<=", "<" => ">", ">" => "<", _ => op };

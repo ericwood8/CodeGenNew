@@ -77,7 +77,7 @@ public class ShapesAndFutureDatesTests
         string validator = await Rendered("CS_Validator_v1.tt", Person(), Project(Future));
         Expect.Contains(validator, "RuleFor(x => x.BillingZip).MaximumLength(20).Matches(@\"^(?:" + ColumnRules.PostalPattern + ")$\")");
         Expect.Contains(validator, "RuleFor(x => x.SocialSecurityNumber).MaximumLength(11).Matches(@\"^(?:" + ColumnRules.SsnPattern + ")$\")");
-        Expect.Contains(validator, "RuleFor(x => x.SiteLink).MaximumLength(100).Must(value => value is null || Uri.IsWellFormedUriString");
+        Expect.Contains(validator, "RuleFor(x => x.SiteLink).MaximumLength(100).Must(value => string.IsNullOrEmpty(value) || Uri.IsWellFormedUriString");
         Expect.Contains(validator, "RuleFor(x => x.BornOn).Must(value => value.Date <= DateTime.Today)");
         Expect.Contains(validator, "RuleFor(x => x.ClosedOn).Must(value => value is null || value.Value.Date <= DateTime.Today)");
 

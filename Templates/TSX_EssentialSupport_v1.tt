@@ -146,6 +146,35 @@ export function lookupQuery(query: { search?: string; ids?: (number | string)[];
   const text = params.toString();
   return text ? `?${text}` : '';
 }
+@@@FILE src/<#= componentsFolder #>/BrowseFile.tsx@@@
+import { useRef, useState } from 'react';
+import { ApiError, uploadFile } from '../<#= apiFolder #>/client';
+
+// A Browse button beside a web address box (UploadUrlColumns): the chosen file is sent to the server and the address of the stored file goes into the box.
+export function BrowseFile({ accept, onUploaded }: { accept?: string; onUploaded: (url: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [problem, setProblem] = useState('');
+
+  const choose = async (file: File | undefined): Promise<void> => {
+    if (!file) return;
+    setProblem('');
+    try {
+      const answer = await uploadFile<{ url: string }>('/api/uploads', file);
+      onUploaded(answer.url);
+    } catch (err) {
+      setProblem(err instanceof ApiError && (err.status === <#= HttpStatus.PayloadTooLarge #> || err.status === <#= HttpStatus.UnsupportedMediaType #>) ? 'That file is too large or not an accepted type.' : 'Problem while uploading!');
+    }
+  };
+
+  return (
+    <>
+      <input ref={input} type="file" accept={accept} hidden onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ''; }} />
+      <button type="button" onClick={() => input.current?.click()}>Browse...</button>
+      {problem && <small role="alert">{problem}</small>}
+    </>
+  );
+}
+
 @@@FILE src/<#= componentsFolder #>/PaginationBar.tsx@@@
 // The Previous / Next bar every generated list page puts under its grid.
 export function PaginationBar({ page, totalPages, onPrevious, onNext }: {

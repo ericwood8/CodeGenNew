@@ -130,13 +130,14 @@ public static class PostalCodeScreens
         yield return $"              value={{postalTexts['{Name(a)}'] ?? ''}}";
         yield return $"              onChange={{(event) => setPostalTexts((all) => ({{ ...all, '{Name(a)}': event.target.value }}))}}";
         yield return ReactPostalBlur(a);
+        yield return $"              ref={{(box) => box?.setCustomValidity((postalTexts['{Name(a)}'] ?? '') !== '' && !selectedRow.{key} ? '{UnknownCodeText}' : '')}}";
         if (required)
             yield return "              required";
         yield return "            />";
         yield return $"            {{(postalTexts['{Name(a)}'] ?? '') !== '' && !selectedRow.{key} && <small role=\"alert\">{UnknownCodeText}</small>}}";
     }
 
-    public const string UnknownCodeText = "No such postal code.";
+    public const string UnknownCodeText = "No such postal code. Add it on the Postal Code screen first.";
 
     /// <summary> The change handler of the city box: a city the code serves sets the state and the place; any other city clears the place. </summary>
     public static string ReactCityChange(PostalAddress a)

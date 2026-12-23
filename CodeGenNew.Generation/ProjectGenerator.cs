@@ -235,7 +235,25 @@ public static class ProjectGenerator
             progress?.Invoke("Essentials...");
             report.Essentials = await EssentialsCatalog.GenerateAsync(groups, project, options.OutputDirectory, options.ReplaceEssentials, options.DryRun, options.WithDiff, cancellationToken, cache);
         }
+        if (options.DeleteStale && !options.DryRun && !project.ApiAuth && options.Stacks.Contains("Api", StringComparer.OrdinalIgnoreCase))
+            DeleteSignInFiles(options, project, report);
         return report;
+    }
+
+    private static readonly (string File, string Marker)[] SignInFiles = [("Auth.cs", "JwtBearer"), ("OwnerScope.cs", "OwnedTables")];
+
+    /// <summary> Auth.cs and OwnerScope.cs are essentials, which the manifest does not track: a project that turned sign-in off would keep them, and they no longer compile without the packages and settings of sign-in. </summary>
+    private static void DeleteSignInFiles(GenerateOptions options, ProjectSettings project, GenerateReport report)
+    {
+        string apis = Path.Combine(options.OutputDirectory, project.OutputFolderOf("Api"), "Apis");
+        foreach (var (name, marker) in SignInFiles)
+        {
+            string full = Path.Combine(apis, name);
+            if (!File.Exists(full) || !File.ReadAllText(full).Contains(marker))
+                continue;
+            File.Delete(full);
+            report.Stale.Add(new StaleFile(GenerationManifest.Relative(options.OutputDirectory, full), "Api", true, false, true));
+        }
     }
 
     /// <summary> A foreign key to a table the run did not read (another schema) leaves nothing to point at: the entity would name a type no file declares. The key is dropped from the model and reported. </summary>

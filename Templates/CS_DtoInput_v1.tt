@@ -45,7 +45,7 @@
         foreach (var c in columns)
         {
             if (Project.ApiAnnotations)
-                foreach (string attribute in ValidationAttributes.Of(c, Project, Model.TableName))
+                foreach (string attribute in ValidationAttributes.Of(c, Project, Model.TableName, CodeGenNew.Core.Content.AssetScreens.OwnsFile(Model, Project, c)))
                     L("    " + attribute);
             L("    public " + c.CSharp() + " " + c.CSharpName() + " { get; set; }" + CSharpText.NotNullInitializer(c));
         }

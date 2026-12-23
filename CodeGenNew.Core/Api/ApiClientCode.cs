@@ -43,7 +43,7 @@ public static class ApiClientCode
             string propertyType = tinyIntAsShort && c.IsTinyIntColumn ? (c.IsNullable ? "short?" : "short") : c.CSharp();
             // the columns a person fills in (not an audit column, not an identity key, not computed): the attributes CS_Validation writes on the entity's metadata class
             if (project.ApiAnnotations && !c.IsComputed && !c.IsAuditColumn && !(c.IsPrimaryKey && c.IsIdentity))
-                foreach (string attribute in ValidationAttributes.Of(c, project, table.TableName))
+                foreach (string attribute in ValidationAttributes.Of(c, project, table.TableName, CodeGenNew.Core.Content.AssetScreens.OwnsFile(table, project, c)))
                     L("    " + attribute);
             L($"    public {propertyType} {c.CSharpName()} {{ get; set; }}{initial}");
         }

@@ -107,7 +107,7 @@ public class DefaultRowScreenTests
         string page = FileEnding(files, "CustomerAddressPage.tsx");
         Expect.Contains(page, "<span id=\"customerAddressIsDefault\">{selectedRow.isDefault ? 'Yes' : 'No'}</span>");
         Assert.IsFalse(page.Contains("type=\"checkbox\""), "no check box for the flag");
-        Expect.Contains(page, "{selectedRow.customerAddressId && !selectedRow.isDefault && <button type=\"button\" onClick={() => void makeDefault(selectedRow.customerAddressId!)}>Make default</button>}");
+        Expect.Contains(page, "{!!selectedRow.customerAddressId && !selectedRow.isDefault && <button type=\"button\" onClick={() => void makeDefault(selectedRow.customerAddressId!)}>Make default</button>}");
         Expect.Contains(page, "setSelectedRow((current) => current && current.customerAddressId === id ? { ...current, isDefault: true } : current);");
 
         string html = FileEnding(files, "customeraddress.component.html");

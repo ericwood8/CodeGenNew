@@ -19,6 +19,15 @@ public static class RuleMessages
     /// <summary> The sentence for a date that comes before the date it must follow (an end before its start). </summary>
     public static string NotBefore(string label, string startLabel) => label + " must not be earlier than " + startLabel + ".";
 
+    /// <summary> The sentence for a month and year that are already over (a card that has expired). </summary>
+    public static string NotPastMonth(string month, string year) => month + " and " + year + " must not be in the past.";
+
+    /// <summary> The sentence for a row where exactly one of two optional columns must be filled. </summary>
+    public static string ExactlyOne(string first, string second) => "Fill in either " + first + " or " + second + ", not both and not neither.";
+
+    /// <summary> The sentence for a row whose two columns must hold different values. </summary>
+    public static string Different(string first, string second) => first + " and " + second + " must be different.";
+
     public static string AtLeast(string label, double min, bool strict) => label + " must be " + (strict ? "greater than " : "at least ") + TemplateHelpers.Num(min) + ".";
 
     public static string AtMost(string label, double max, bool strict) => label + " must be " + (strict ? "less than " : "at most ") + TemplateHelpers.Num(max) + ".";

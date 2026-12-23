@@ -12,6 +12,8 @@ public static class HttpStatus
     public const int Forbidden = 403;
     public const int NotFound = 404;
     public const int Conflict = 409;
+    public const int PayloadTooLarge = 413;
+    public const int UnsupportedMediaType = 415;
     public const int UnprocessableEntity = 422;
     public const int TooManyRequests = 429;
     public const int InternalServerError = 500;
@@ -29,6 +31,8 @@ public static class HttpStatus
         Forbidden => "StatusCodes.Status403Forbidden",
         NotFound => "StatusCodes.Status404NotFound",
         Conflict => "StatusCodes.Status409Conflict",
+        PayloadTooLarge => "StatusCodes.Status413PayloadTooLarge",
+        UnsupportedMediaType => "StatusCodes.Status415UnsupportedMediaType",
         UnprocessableEntity => "StatusCodes.Status422UnprocessableEntity",
         TooManyRequests => "StatusCodes.Status429TooManyRequests",
         InternalServerError => "StatusCodes.Status500InternalServerError",

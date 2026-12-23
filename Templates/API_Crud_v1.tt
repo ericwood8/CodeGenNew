@@ -216,7 +216,7 @@ public class <#= entity #>Api : <#= apiBase #><<#= entity #>, <#= entity #>Repo<
     }
 <#
         }
-        if (displayColumn is not null)
+        if (lookupName != "")
         {
 #>
 
