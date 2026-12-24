@@ -3,7 +3,7 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // Generates: ViewModels/ViewModelBase.cs, ViewModels/GridSortStore.cs, Views/BusyOverlay.xaml and .xaml.cs, Views/PaginationBar.xaml and .xaml.cs, Views/CurrencyNumberFormatter.cs, Views/TreeViewDialog.cs   (no table, no database: an essentials group)
+    // Generates: ViewModels/ViewModelBase.cs, ViewModels/GridSortStore.cs, Views/BusyOverlay.xaml and .xaml.cs, Views/PaginationBar.xaml and .xaml.cs, Views/CurrencyNumberFormatter.cs, Views/TreeViewDialog.cs, Views/ContactField.cs, Views/OptionalField.cs   (no table, no database: an essentials group)
     // The view model base, pager, sort store and currency formatter every generated page shares. Run this group once before generating screens.
     // Full notes: Docs/TemplateNotes/WinUI3_EssentialControls_v1.md
     // ==========================================================================================
@@ -236,7 +236,10 @@ public sealed partial class PaginationBar : UserControl
 }
 @@@FILE <#= viewsFolder #>/TreeViewDialog.cs@@@
 <#= CodeGenNew.Core.Trees.TreeDesktop.DialogClass(viewNamespace) #>
-@@@FILE <#= viewsFolder #>/CurrencyNumberFormatter.cs@@@
+@@@FILE <#= viewsFolder #>/ContactField.cs@@@
+<#= CodeGenNew.Core.Desktop.DesktopContact.ContactClass(viewNamespace) #>@@@FILE <#= viewsFolder #>/OptionalField.cs@@@
+<#= CodeGenNew.Core.Desktop.DesktopContact.OptionalClass(viewNamespace) #>@@@FILE <#= viewsFolder #>/StatusSwitch.cs@@@
+<#= CodeGenNew.Core.Desktop.DesktopContact.SwitchClass(viewNamespace) #>@@@FILE <#= viewsFolder #>/CurrencyNumberFormatter.cs@@@
 using Windows.Globalization.NumberFormatting;
 
 namespace <#= viewNamespace #>;

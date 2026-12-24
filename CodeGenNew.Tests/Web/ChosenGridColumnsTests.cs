@@ -192,7 +192,7 @@ public class ChosenGridColumnsTests
         string angular = await Run(odata ? "TS_ODataComponent_v1.tt" : "TS_Component_v1.tt", Account(), on);
         string blazor = await Run(odata ? "BLZ_ODataPage_v1.tt" : "BLZ_Page_v1.tt", Account(), on);
 
-        Expect.Contains(react, "{show('Notes') && <td>{shortText(account.notes)}</td>}");
+        Expect.Contains(react, "{show('Notes') && <td>{linked(account, 'Notes', shortText(account.notes))}</td>}");
         Expect.Contains(angular, "<td *ngIf=\"columns.has('Notes')\">{{ cut(account.notes) }}</td>");
         Expect.Contains(angular, "readonly cut = cutText;");
         Expect.Contains(blazor, "@if (Shown(\"Notes\")) { <td>@GridColumns.Cut(item.Notes)</td> }");

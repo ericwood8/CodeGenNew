@@ -10,6 +10,17 @@ public static class AuthProviderPlan
 
     public static string TokenAudience(ProjectSettings project) => project.UsesAuth0 ? project.Auth0Audience : project.ProjectName ?? "MyApp";
 
+    /// <summary> What to say when the API asks every caller to sign in and a front end that calls it is generated without sign-in: its calls get 401. Null when they agree.
+    /// WinUI3 is left out: it reads the database itself. </summary>
+    public static string? MissingFrontEndSignIn(ProjectSettings project, IEnumerable<string> stacks)
+    {
+        if (!project.ApiAuth || project.Auth)
+            return null;
+        var callers = stacks.Where(s => new[] { "React", "Angular", "Blazor", "Uno" }.Any(s.EqualsIgnoreCase)).ToList();
+        return callers.Count == 0 ? null
+            : $"ApiAuth is on and Auth is off: the {string.Join(" and ", callers)} app has no sign-in page and sends no token, so the API answers its calls with 401 Unauthorized. Set Auth=true and regenerate with the essentials replaced.";
+    }
+
     public static List<string> Problems(ProjectSettings project)
     {
         var problems = new List<string>();

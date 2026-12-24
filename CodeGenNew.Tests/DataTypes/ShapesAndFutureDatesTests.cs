@@ -136,7 +136,7 @@ public class ShapesAndFutureDatesTests
         string react = await Rendered("TSX_Page_v1.tt", Person(), Project());
         Expect.Contains(react, "pattern=\"" + ColumnRules.PostalPattern + "\"");
         Expect.Contains(react, "pattern=\"" + ColumnRules.SsnPattern + "\"");
-        Expect.Contains(react, "type=\"url\"");
+        Expect.Contains(react, "<UrlInput");
 
         string blazor = await Rendered("BLZ_Page_v1.tt", Person(), Project());
         Expect.Contains(blazor, "\"" + ColumnRules.PostalPattern.Replace("\\", "\\\\") + "\" : null)\"");

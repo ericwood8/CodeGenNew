@@ -3,7 +3,7 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // Generates: src/api/client.ts, src/components/PaginationBar.tsx, src/components/RowShapeDialog.tsx, src/components/TreeDialog.tsx, src/components/CurrencyInput.tsx and src/setupTests.ts   (no table, no database: an essentials group)
+    // Generates: src/api/client.ts, src/components/PaginationBar.tsx, src/components/RowShapeDialog.tsx, src/components/TreeDialog.tsx, src/components/CurrencyInput.tsx, src/components/PhoneInput.tsx, src/components/EmailInput.tsx, src/components/UrlInput.tsx, src/components/AddressBlock.tsx and src/setupTests.ts   (no table, no database: an essentials group)
     // The fetch helper with ApiError, the paging bar, the money box and the test setup every generated page imports.
     // ==========================================================================================
     string apiFolder = Project.ApiFolder;
@@ -171,6 +171,185 @@ export function BrowseFile({ accept, onUploaded }: { accept?: string; onUploaded
       <input ref={input} type="file" accept={accept} hidden onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ''; }} />
       <button type="button" onClick={() => input.current?.click()}>Browse...</button>
       {problem && <small role="alert">{problem}</small>}
+    </>
+  );
+}
+
+@@@FILE src/<#= componentsFolder #>/PhoneInput.tsx@@@
+import type { ChangeEvent, InputHTMLAttributes } from 'react';
+
+// (972) 555-1234 while a North American number is typed; a number that starts with + or has more digits is left as typed.
+export function formatPhone(text: string): string {
+  if (!/^[\d\s().-]*$/.test(text)) return text;
+  const digits = text.replace(/\D/g, '');
+  if (digits.length > 10 || digits.startsWith('1') || digits.length < 4) return text;
+  const area = `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}`;
+  return digits.length > 6 ? `${area}-${digits.slice(6)}` : area;
+}
+
+// The box of a phone, fax or mobile number: the telephone keypad on a phone, the usual punctuation typed for you, and a link that calls the number.
+export function PhoneInput(props: InputHTMLAttributes<HTMLInputElement>) {
+  const value = String(props.value ?? '');
+  const digits = value.replace(/\D/g, '');
+  const change = (event: ChangeEvent<HTMLInputElement>): void => {
+    const box = event.target;
+    const deleting = (event.nativeEvent as InputEvent).inputType?.startsWith('delete');
+    if (!deleting && box.selectionStart === box.value.length) {
+      const formatted = formatPhone(box.value);
+      if (props.maxLength === undefined || formatted.length <= props.maxLength) box.value = formatted;
+    }
+    props.onChange?.(event);
+  };
+  return (
+    <span className="contact-box">
+      <span className="contact-icon" aria-hidden="true">&#9742;</span>
+      <input inputMode="tel" autoComplete="tel" placeholder="(555) 555-0100" {...props} type="tel" onChange={change} />
+      {digits.length >= 7 && <a className="contact-action" href={`tel:${value.replace(/[^\d+]/g, '')}`}>Call</a>}
+    </span>
+  );
+}
+
+@@@FILE src/<#= componentsFolder #>/EmailInput.tsx@@@
+import { useRef, type FocusEvent, type InputHTMLAttributes } from 'react';
+
+const commonDomains = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'icloud.com', 'aol.com'];
+const typos: Record<string, string> = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmail.con': 'gmail.com', 'gnail.com': 'gmail.com', 'yaho.com': 'yahoo.com', 'yahoo.con': 'yahoo.com', 'outlok.com': 'outlook.com', 'outlook.con': 'outlook.com', 'hotmial.com': 'hotmail.com', 'hotmail.con': 'hotmail.com', 'iclod.com': 'icloud.com' };
+
+// The address with its likely typo in the domain put right, or null when it looks fine.
+export function suggestEmail(value: string): string | null {
+  const at = value.lastIndexOf('@');
+  if (at < 1) return null;
+  const domain = value.slice(at + 1).toLowerCase();
+  const fixed = typos[domain];
+  return fixed && commonDomains.includes(fixed) ? `${value.slice(0, at)}@${fixed}` : null;
+}
+
+// The box of an email address: no auto-correct or capitals, spaces trimmed and the domain lowered when the box is left, a suggestion for a mistyped domain, and a link that writes to it.
+export function EmailInput(props: InputHTMLAttributes<HTMLInputElement>) {
+  const box = useRef<HTMLInputElement>(null);
+  const value = String(props.value ?? '');
+  const suggestion = suggestEmail(value);
+  const put = (text: string): void => {
+    const input = box.current;
+    if (!input || text === value) return;
+    input.value = text;
+    props.onChange?.({ target: input, currentTarget: input } as unknown as Parameters<NonNullable<typeof props.onChange>>[0]);
+  };
+  const leave = (event: FocusEvent<HTMLInputElement>): void => {
+    const [name, ...rest] = value.trim().split('@');
+    put(rest.length === 1 ? `${name}@${rest[0].toLowerCase()}` : value.trim());
+    props.onBlur?.(event);
+  };
+  return (
+    <>
+      <span className="contact-box">
+        <span className="contact-icon" aria-hidden="true">&#9993;</span>
+        <input autoComplete="email" placeholder="name@example.com" {...props} ref={box} type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} onBlur={leave} />
+        {value.includes('@') && <a className="contact-action" href={`mailto:${value}`}>Write</a>}
+      </span>
+      {suggestion && <small>Did you mean <button type="button" className="suggestion" onClick={() => put(suggestion)}>{suggestion}</button>?</small>}
+    </>
+  );
+}
+
+@@@FILE src/<#= componentsFolder #>/ZipInput.tsx@@@
+import type { ChangeEvent, ComponentProps, FocusEvent } from 'react';
+
+const digitsOnly = /^[\d-]*$/;
+// zip codes are digits and hyphens here (blank is the default country); elsewhere a postal code may hold letters
+const digitCountries = [<#= CodeGenNew.Core.Web.AddressBlocks.DigitZipCountryItems('\'') #>];
+
+// Whether the country chosen in the same address takes digits only. An address without a country does.
+function takesDigits(box: Element): boolean {
+  const country = box.closest('fieldset.address-block')?.querySelector<HTMLInputElement | HTMLSelectElement>('.address-country input, .address-country select');
+  const text = !country?.value ? '' : country instanceof HTMLSelectElement ? country.selectedOptions[0]?.text ?? '' : country.value;
+  return digitCountries.includes(text.replace(/\./g, '').trim().toLowerCase());
+}
+
+// The box of a zip or postal code. For a country with digit codes: the number keypad, digits and hyphens only. A text box, so a leading zero stays.
+export function ZipInput(props: ComponentProps<'input'>) {
+  const change = (event: ChangeEvent<HTMLInputElement>): void => {
+    const box = event.target;
+    // a stored value with letters is left alone until it is cleared
+    if (takesDigits(box) && !digitsOnly.test(box.value) && digitsOnly.test(String(props.value ?? ''))) box.value = box.value.replace(/[^\d-]/g, '');
+    props.onChange?.(event);
+  };
+  const focus = (event: FocusEvent<HTMLInputElement>): void => {
+    const digits = takesDigits(event.target);
+    event.target.inputMode = digits ? 'numeric' : 'text';
+    event.target.placeholder = digits ? '12345' : '';
+    props.onFocus?.(event);
+  };
+  return <input inputMode="numeric" placeholder="12345" {...props} type="text" onChange={change} onFocus={focus} />;
+}
+
+@@@FILE src/<#= componentsFolder #>/UrlInput.tsx@@@
+import { useRef, type FocusEvent, type InputHTMLAttributes } from 'react';
+
+// The web address with https:// put in front of a bare domain; other text is left as typed.
+export function withScheme(value: string): string {
+  const text = value.trim();
+  return /^[^\s/:@]+\.[a-z]{2,}(:\d+)?([/?#]\S*)?$/i.test(text) ? `https://${text}` : text;
+}
+
+// The box of a web address: no auto-correct or capitals, https:// added to a bare domain that was typed, and a link that opens it in a new tab.
+export function UrlInput(props: InputHTMLAttributes<HTMLInputElement>) {
+  const box = useRef<HTMLInputElement>(null);
+  const entered = useRef('');
+  const value = String(props.value ?? '');
+  const leave = (event: FocusEvent<HTMLInputElement>): void => {
+    const input = box.current;
+    const fixed = withScheme(value);
+    // a value nobody touched is left as stored
+    if (input && value !== entered.current && fixed !== value && (props.maxLength === undefined || fixed.length <= props.maxLength)) {
+      input.value = fixed;
+      props.onChange?.({ target: input, currentTarget: input } as unknown as Parameters<NonNullable<typeof props.onChange>>[0]);
+    }
+    props.onBlur?.(event);
+  };
+  return (
+    <span className="contact-box">
+      <span className="contact-icon" aria-hidden="true">&#127760;</span>
+      <input autoComplete="url" placeholder="https://example.com" {...props} ref={box} type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+        onFocus={(event) => { entered.current = value; props.onFocus?.(event); }} onBlur={leave} />
+      {/^https?:\/\/\S+$/i.test(value) && <a className="contact-action" href={value} target="_blank" rel="noopener noreferrer">Open</a>}
+    </span>
+  );
+}
+
+@@@FILE src/<#= componentsFolder #>/AddressBlock.tsx@@@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+
+const tokens = { line1: 'address-line1', line2: 'address-line2', city: 'address-level2', state: 'address-level1', postal: 'postal-code', country: 'country-name' } as const;
+
+// The fields of one address under one heading: street lines across the whole width, the rest side by side.
+export function AddressBlock({ legend, children }: { legend: string; children: ReactNode }) {
+  return (
+    <fieldset className="address-block">
+      <legend>{legend}</legend>
+      <div className="address-grid">{children}</div>
+    </fieldset>
+  );
+}
+
+// One field of an address; its box gets the autofill name of that part (shipping or billing when the address says so).
+// A field with "optional" stays behind a button until it is asked for or already holds something.
+export function AddressField({ part, section, optional, filled, children }: { part: keyof typeof tokens; section?: 'shipping' | 'billing'; optional?: string; filled?: boolean; children: ReactNode }) {
+  const name = section ? `${section} ${tokens[part]}` : tokens[part];
+  const [open, setOpen] = useState(false);
+  const asked = useRef(false);
+  const box = useRef<HTMLDivElement | null>(null);
+  if (filled && !open) setOpen(true); // once shown it stays, also when its text is erased
+  const closed = optional !== undefined && !open;
+  useEffect(() => {
+    if (open && asked.current) box.current?.querySelector<HTMLElement>('input, textarea')?.focus();
+  }, [open]);
+  return (
+    <>
+      {closed && <button type="button" className="address-more" onClick={() => { asked.current = true; setOpen(true); }}>+ Add {optional}</button>}
+      <div className={`address-${part}`} hidden={closed} ref={(field) => { box.current = field; field?.querySelector('input, select, textarea')?.setAttribute('autocomplete', name); }}>
+        {children}
+      </div>
     </>
   );
 }

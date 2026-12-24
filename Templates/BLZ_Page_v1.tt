@@ -213,7 +213,7 @@
             if (c.IsBooleanColumn)
                 return c.IsNullable
                     ? $"<InputSelect @bind-Value=\"{bind}\"{aria}><option value=\"\"></option><option value=\"true\">Yes</option><option value=\"false\">No</option></InputSelect>"
-                    : $"<InputCheckbox @bind-Value=\"{bind}\"{aria} />";
+                    : $"<InputCheckbox class=\"{(c.IsStatusColumn ? "switch switch-active" : "switch")}\" @bind-Value=\"{bind}\"{aria} />";
             if (IsDate(c))
                 return $"<InputDate @bind-Value=\"{bind}\"{aria}{required} />";
             if (grid.IsMoneyInput(c))
@@ -227,15 +227,29 @@
             if (c.CSharpBase() == "string")
             {
                 string max = Chars(c) is > 0 and < 4000 ? $" maxlength=\"{Chars(c)}\"" : "";
-                return $"<InputText @bind-Value=\"{bind}\"{aria}{max}{required} />";
+                string box = CodeGenNew.Core.Web.ContactFields.ComponentOf(c, Project, grid.Table) ?? "InputText";
+                return $"<{box} @bind-Value=\"{bind}\"{aria}{max}{required} />";
             }
             return $"<input @bind=\"{bind}\"{aria}{required} />";
+        }
+
+        // the zip box is told the country of its address: the text of the country column, or the name behind its key
+        string CountryOfZip(ColumnModel c, CodeGenNew.Core.Web.AddressGroup block)
+        {
+            var country = block?.Parts.FirstOrDefault(p => p.Part == "country")?.Column;
+            if (country is null || CodeGenNew.Core.Web.ContactFields.ComponentOf(c, Project, Model.TableName) != CodeGenNew.Core.Web.ContactFields.Zip)
+                return "";
+            string value = $"row.{country.CSharpName()}";
+            if (form.ParentOf(country) is { } p)
+                value = $"Convert.ToString({BlazorNames.LookupField(p)}.FirstOrDefault(o => Equals(o.{BlazorNames.KeyProperty(p)}, {value}))?.{BlazorNames.DisplayProperty(p)})";
+            return $" Country=\"@({value})\"";
         }
 
         // A cell of a grid row: the lookup's name for a foreign key, yes / no, a date, money with its symbol, or the value.
         string Cell(ColumnModel c, string prop, string lookupCall)
         {
             if (lookupCall is not null) return "@" + lookupCall;
+            if (c.IsBooleanCell && c.IsStatusColumn) return $"<span class=\"badge @({prop} == true ? \"badge-on\" : \"badge-off\")\">@({prop} == true ? \"Active\" : \"Inactive\")</span>";
             if (c.IsBooleanCell) return c.IsNullable ? $"@({prop} is null ? \"\" : {prop} == true ? \"Yes\" : \"No\")" : $"@({prop} ? \"Yes\" : \"No\")";
             if (c.IsDateCell) return $"@{prop}{(c.IsNullable ? "?" : "")}.ToString(\"yyyy-MM-dd\")";
             if (c.IsDateTimeCell) return $"@{prop}{(c.IsNullable ? "?" : "")}.ToString(\"yyyy-MM-dd HH:mm\")";
@@ -255,7 +269,10 @@
             L(ManufacturerNumberScreens.BlazorAddressDirective(route));
         L($"@using {ns}.Models");
         L($"@using {ns}.Services");
-        if (usesMoneyBox || aheadParents.Count > 0 || Project.ApiAnnotations || childBoxesNeedComponents || Project.DashboardStrip || approvalSegment is not null || softScreen || validOnScreen || treeScreen is not null || (!oneRow && !nameActive && CatalogScreens.ListStrips(Model, Project)))
+        bool usesBoxes = shown.Any(c => CodeGenNew.Core.Web.ContactFields.ComponentOf(c, Project, Model.TableName) is not null)
+            || editableChildren.Any(ch => ch.EditColumns.Any(c => CodeGenNew.Core.Web.ContactFields.ComponentOf(c, Project, ch.Grid.Table) is not null))
+            || CodeGenNew.Core.Web.AddressBlocks.For(shown, Project, Model.TableName).Count > 0;
+        if (usesBoxes || usesMoneyBox || aheadParents.Count > 0 || Project.ApiAnnotations || childBoxesNeedComponents || Project.DashboardStrip || approvalSegment is not null || softScreen || validOnScreen || treeScreen is not null || (!oneRow && !nameActive && CatalogScreens.ListStrips(Model, Project)))
             L($"@using {ns}.Components");
         if (Project.Auth)
             L(readRoles.Count > 0 ? $"@attribute [Authorize(Roles = \"{string.Join(",", readRoles)}\")]" : "@attribute [Authorize]");
@@ -635,9 +652,15 @@
         {
         if (tabbed)
             L($"            <div role=\"tabpanel\" hidden=\"@(editTab != {pageIndex})\">");
-        var pageLines = FormLayout.Lines(form, formPages[pageIndex].Columns);   // a minimum and its maximum, or the sides of a box, share a line
-        foreach (var c in FormLayout.Together(formPages[pageIndex].Columns, pageLines))
+        var pageBlocks = CodeGenNew.Core.Web.AddressBlocks.For(formPages[pageIndex].Columns, Project, Model.TableName);
+        var pageLines = FormLayout.Lines(form, formPages[pageIndex].Columns)   // a minimum and its maximum, or the sides of a box, share a line
+            .Where(l => !pageBlocks.Any(b => b.Parts.Any(p => l.Contains(p.Column)))).ToList();
+        foreach (var c in CodeGenNew.Core.Web.AddressBlocks.Together(FormLayout.Together(formPages[pageIndex].Columns, pageLines), pageBlocks))
         {
+            var block = pageBlocks.FirstOrDefault(b => b.Parts.Any(p => p.Column == c));
+            var part = block?.Parts.First(p => p.Column == c);
+            // the autofill name of an address field's box
+            string fill = part is null ? "" : $" autocomplete=\"{block!.Autocomplete(part.Part)}\"";
             string id = form.FieldId(c);
             string label = c.Label;
             string bind = $"row.{c.CSharpName()}";
@@ -672,7 +695,7 @@
                 bool listAdd = listHelp && RequiredListHelp.HasScreen(p.Table, Project);
                 input = Ahead(p)
                     ? $"<TypeAhead TValue=\"{Cs(p)}\" Id=\"{id}\" Label=\"{label}\" Required=\"{(c.IsNullable ? "false" : "true")}\"{(formColumn.IsKeyLookupField ? " Disabled=\"@(!isNew)\"" : "")} Name=\"@Name{p.BaseName}({bind})\" Find=\"@Find{p.BaseName}\" OnPick=\"@Pick{Prop(c)}\" />"
-                    : $"<InputSelect id=\"{id}\" @bind-Value=\"{bind}\"{keyLocked}{(listAdd ? $" @onfocus=\"Reread{p.BaseName}Async\"" : "")}>{blank}@foreach (var parent in {BlazorNames.LookupField(p)}) {{ <option value=\"@parent.{BlazorNames.KeyProperty(p)}\">@parent.{BlazorNames.DisplayProperty(p)}</option> }}</InputSelect>";
+                    : $"<InputSelect id=\"{id}\" @bind-Value=\"{bind}\"{fill}{keyLocked}{(listAdd ? $" @onfocus=\"Reread{p.BaseName}Async\"" : "")}>{blank}@foreach (var parent in {BlazorNames.LookupField(p)}) {{ <option value=\"@parent.{BlazorNames.KeyProperty(p)}\">@parent.{BlazorNames.DisplayProperty(p)}</option> }}</InputSelect>";
                 if (listHelp)   // an empty list says so; the parent's screen opens in a new tab and the list is read again on coming back
                     input += $"<small>@if ({BlazorNames.LookupField(p)}.Count == 0) {{ <span role=\"status\">{RequiredListHelp.EmptyText(p.Table, Project)} </span> }}"
                         + (listAdd ? $"<a href=\"{RequiredListHelp.WebRoute(p.Table)}\" target=\"_blank\" rel=\"opener\">{RequiredListHelp.AddNewText}</a>" : "") + "</small>";
@@ -687,7 +710,7 @@
             {
                 input = c.IsNullable
                     ? $"<InputSelect id=\"{id}\" @bind-Value=\"{bind}\"><option value=\"\"></option><option value=\"true\">Yes</option><option value=\"false\">No</option></InputSelect>"
-                    : $"<InputCheckbox id=\"{id}\" @bind-Value=\"{bind}\" />";
+                    : $"<InputCheckbox id=\"{id}\" class=\"{(c.IsStatusColumn ? "switch switch-active" : "switch")}\" @bind-Value=\"{bind}\" />";
             }
             else if (formColumn.IsDateField)
             {
@@ -716,8 +739,8 @@
             {
                 string max = Chars(c) is > 0 and < 4000 ? $" maxlength=\"{Chars(c)}\"" : "";
                 input = form.IsMultilineBox(c)
-                    ? $"<InputTextArea id=\"{id}\" @bind-Value=\"{bind}\"{max}{required} />"
-                    : $"<InputText id=\"{id}\" @bind-Value=\"{bind}\"{ShapeAttributes(c, bind)}{max}{required} />";
+                    ? $"<InputTextArea id=\"{id}\" @bind-Value=\"{bind}\"{max}{required}{fill} />"
+                    : $"<{CodeGenNew.Core.Web.ContactFields.ComponentOf(c, Project, Model.TableName) ?? "InputText"} id=\"{id}\" @bind-Value=\"{bind}\"{ShapeAttributes(c, bind)}{max}{required}{fill}{CountryOfZip(c, block)} />";
             }
             else
                 input = $"<input id=\"{id}\" @bind=\"{bind}\"{required} />";
@@ -728,7 +751,7 @@
                 string note = ChoiceFormat.Html(guard.Note).Replace("@", "@@");
                 input = $"@if (guards.GetValueOrDefault(\"{guard.Json}\")) {{ {input} }} else {{ <span id=\"{id}\">{shown2}</span> <small class=\"guard-note\">{note}</small> }}";
             }
-            string fieldHtml = $"<div class=\"field\"><label for=\"{id}\">{label}{RequiredMark.Html(form.IsMarked(c))}</label>{input}</div>";
+            string fieldHtml = $"<div class=\"field{(part is null ? "" : " address-" + part.Part)}\"><label for=\"{id}\">{label}{RequiredMark.Html(form.IsMarked(c))}</label>{input}</div>";
             // the administrator flag is shown to administrators only; a field FeatureFields names is in the form only while its flag is on
             if (userScreen?.IsAdminOnly(c) == true)
                 fieldHtml = $"@if (IsAdmin) {{ {fieldHtml} }}";
@@ -737,11 +760,25 @@
                 string flagText = CSharpText.Escape(fieldFlag);
                 fieldHtml = $"@if (Features.Enabled(\"{flagText}\")) {{ {fieldHtml} }}";
             }
+            // the second street line stays behind a button unless the row needs it or already has it
+            if (part?.Part == "line2" && !form.Field(c).IsRequired && userScreen?.IsAdminOnly(c) != true && form.FeatureOf(c) is null)
+                fieldHtml = $"<OptionalField Label=\"{label}\" Filled=\"@(!string.IsNullOrEmpty({bind}))\">{fieldHtml}</OptionalField>";
+            if (block is not null && block.Parts[0].Column == c)
+            {
+                L("            <fieldset class=\"address-block\">");
+                L($"                <legend>{block.Legend}</legend>");
+                L("                <div class=\"address-grid\">");
+            }
             if (pageLines.Any(l => l[0] == c))
                 L("            <div class=\"" + FormLayout.LineClass + "\">");
             L($"            {fieldHtml}");
             if (pageLines.Any(l => l[^1] == c))
                 L("            </div>");
+            if (block is not null && block.Parts[^1].Column == c)
+            {
+                L("                </div>");
+                L("            </fieldset>");
+            }
         }
         if (tabbed)
             L("            </div>");
@@ -1460,6 +1497,18 @@
                 : c.IsBooleanColumn && c.DatabaseDefaultSql is not null && c.DatabaseDefaultSql.Trim('(', ')', ' ') == "1" ? $"{c.CSharpName()} = true"
                 : IsDate(c) ? $"{c.CSharpName()} = DateTime.Today" : null)
             .Where(s => s is not null).ToList();
+        // the country of an address and the DefaultChoices entries: the row of that name, from the lists the page has loaded
+        foreach (var column in form.CountryTexts)
+        {
+            adds.RemoveAll(a => a.StartsWith(column.CSharpName() + " = ", StringComparison.Ordinal));
+            adds.Add($"{column.CSharpName()} = \"{CodeGenNew.Core.Web.AddressBlocks.DefaultCountry}\"");
+        }
+        foreach (var pick in form.AddPicks.Where(x => shown.Contains(x.Column)))
+        {
+            string name = CSharpText.Escape(pick.Name);
+            adds.RemoveAll(a => a.StartsWith(pick.Column.CSharpName() + " = ", StringComparison.Ordinal));
+            adds.Add($"{pick.Column.CSharpName()} = {BlazorNames.LookupField(pick.Parent)}.Where(x => $\"{{x.{BlazorNames.DisplayProperty(pick.Parent)}}}\" == \"{name}\").Select(x => ({pick.Column.CSharpBase()}?)x.{BlazorNames.KeyProperty(pick.Parent)}).FirstOrDefault() ?? default");
+        }
         string addNew = adds.Count == 0 ? "new §T()" : $"new §T {{ {string.Join(", ", adds)} }}";
         if (odata)
         {

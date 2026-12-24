@@ -102,9 +102,9 @@ public class EnforcedValidationTests
         var project = Project(("PlainTextColumns", "EmailTemplate"));
 
         string react = await Rendered("TSX_Page_v1.tt", table, project);
-        Expect.Contains(react, "              type=\"email\"");
-        Expect.Contains(react, "              type=\"tel\"\n              pattern=\"" + ColumnRules.PhonePattern + "\"");
-        Expect.Contains(react, "              type=\"url\"");
+        Expect.Contains(react, "            <EmailInput\n              id=\"contactEmail\"");
+        Expect.Contains(react, "            <PhoneInput\n              id=\"contactPhone\"\n              pattern=\"" + ColumnRules.PhonePattern + "\"");
+        Expect.Contains(react, "<UrlInput");
 
         string angular = await Rendered("TS_Component_v1.tt", table, project);
         Expect.Contains(angular, "<input type=\"email\" id=\"contactEmail\"");
@@ -115,7 +115,7 @@ public class EnforcedValidationTests
 
         string blazor = await Rendered("BLZ_Page_v1.tt", table, project);
         // without ApiAnnotations the browser is the only check, so a box gets its type only once it differs from the stored row
-        Expect.Contains(blazor, "<InputText id=\"contactEmail\" @bind-Value=\"row.Email\" type=\"@(stored is null || row.Email != stored.Email ? \"email\" : \"text\")\"");
+        Expect.Contains(blazor, "<EmailInput id=\"contactEmail\" @bind-Value=\"row.Email\" type=\"@(stored is null || row.Email != stored.Email ? \"email\" : \"text\")\"");
         Expect.Contains(blazor, " type=\"@(stored is null || row.Phone != stored.Phone ? \"tel\" : \"text\")\" pattern=\"@(stored is null || row.Phone != stored.Phone ? \"" + ColumnRules.PhonePattern.Replace("\\", "\\\\") + "\" : null)\"");
         Expect.Contains(blazor, "? \"url\" : \"text\")\"");
         Expect.Contains(blazor, "private Contact? stored;");

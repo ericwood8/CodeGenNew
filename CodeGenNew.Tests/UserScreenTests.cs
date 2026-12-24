@@ -41,10 +41,10 @@ public class UserScreenTests
         var (success, errors, read, _) = await TenantPlanTests.GenerateAsync(Winui(), "winui3");
 
         Assert.IsTrue(success, string.Join(" | ", errors));
-        Expect.Contains(read("Views/EmployeeDetailMasterDialog.xaml"), "<CheckBox Visibility=\"{x:Bind ViewModel.AdminOnlyVisibility}\" Content=\"Administrator?\"");
+        Expect.Contains(read("Views/EmployeeDetailMasterDialog.xaml"), "<contact:StatusSwitch Visibility=\"{x:Bind ViewModel.AdminOnlyVisibility}\" Header=\"Administrator?\"");
         string model = read("ViewModels/EmployeeDetailMasterViewModel.cs");
         Expect.Contains(model, "private static bool SignedInIsAdministrator() => DesktopSession.User?.Role == \"Administrator\";");
-        Expect.Contains(model, "if (SignedInIsAdministrator())\n        {\n            entity.IsAdministrator = IsAdministrator ?? false;\n        }");
+        Expect.Contains(model, "if (SignedInIsAdministrator())\n        {\n            entity.IsAdministrator = IsAdministrator;\n        }");
         string list = read("ViewModels/EmployeeListViewModel.cs");
         Expect.Contains(list, "public bool IsOffered(string name) => name != \"IsAdministrator\" || DesktopSession.User?.Role == \"Administrator\";");
         Expect.Contains(list, "public bool IsShown(string name) => IsOffered(name) && _chosenColumns.Contains(name);");

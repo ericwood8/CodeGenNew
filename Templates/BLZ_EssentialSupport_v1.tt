@@ -3,7 +3,7 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // Generates: Services/ApiSupport.cs, Components/CurrencyInput.razor, Components/RowShapeDialog.razor and Components/TreeDialog.razor   (no table, no database: an essentials group; the output folder is the Blazor app's own folder)
+    // Generates: Services/ApiSupport.cs, Components/CurrencyInput.razor, Components/PhoneInput.razor, Components/EmailInput.razor, Components/UrlInput.razor, Components/ZipInput.razor, Components/OptionalField.razor, Components/RowShapeDialog.razor and Components/TreeDialog.razor   (no table, no database: an essentials group; the output folder is the Blazor app's own folder)
     // What every generated client and page shares: ApiException, PagedResult<T>, the response helpers and the money box.
     // ==========================================================================================
     string ns = BlazorNames.Namespace(Project);
@@ -454,6 +454,190 @@ public record TypeAheadOption<TValue>(TValue Id, string Name);
         pause?.Cancel();
         typed = null;
         open = false;
+    }
+}
+@@@FILE Components/PhoneInput.razor@@@
+@inherits InputBase<string?>
+@using System.Text.RegularExpressions
+
+@* The box of a phone, fax or mobile number: a North American number gets its punctuation when the box is left, and a link calls it. *@
+<span class="contact-box">
+    <span class="contact-icon" aria-hidden="true">&#9742;</span>
+    <input type="tel" inputmode="tel" autocomplete="tel" placeholder="(555) 555-0100" @attributes="AdditionalAttributes" class="@CssClass" @bind:get="CurrentValue" @bind:set="Put" />
+    @if ((CurrentValue ?? "").Count(char.IsDigit) >= 7)
+    {
+        <a class="contact-action" href="@("tel:" + Regex.Replace(CurrentValue!, "[^0-9+]", ""))">Call</a>
+    }
+</span>
+
+@code {
+    // (972) 555-1234; a number that starts with + or has more than ten digits is left as typed
+    public static string Format(string text)
+    {
+        if (!Regex.IsMatch(text, @"^[0-9\s().-]*$")) return text;
+        string digits = Regex.Replace(text, "[^0-9]", "");
+        if (digits.Length is > 10 or < 4 || digits.StartsWith('1')) return text;
+        string area = $"({digits[..3]}) {digits[3..Math.Min(6, digits.Length)]}";
+        return digits.Length > 6 ? $"{area}-{digits[6..]}" : area;
+    }
+
+    private void Put(string? text)
+    {
+        string formatted = Format(text ?? "");
+        bool fits = AdditionalAttributes?.TryGetValue("maxlength", out var max) != true || !int.TryParse(Convert.ToString(max), out int most) || formatted.Length <= most;
+        CurrentValueAsString = fits ? formatted : text;
+    }
+
+    protected override bool TryParseValueFromString(string? value, out string? result, out string? validationErrorMessage)
+    {
+        result = value;
+        validationErrorMessage = null;
+        return true;
+    }
+}
+@@@FILE Components/EmailInput.razor@@@
+@inherits InputBase<string?>
+
+@* The box of an email address: spaces trimmed and the domain lowered when the box is left, a suggestion for a mistyped domain, and a link that writes to it. *@
+<span class="contact-box">
+    <span class="contact-icon" aria-hidden="true">&#9993;</span>
+    <input type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="name@@example.com" @attributes="AdditionalAttributes" class="@CssClass" @bind:get="CurrentValue" @bind:set="Put" />
+    @if ((CurrentValue ?? "").Contains('@'))
+    {
+        <a class="contact-action" href="@("mailto:" + CurrentValue)">Write</a>
+    }
+</span>
+@if (Suggestion(CurrentValue) is { } suggestion)
+{
+    <small>Did you mean <button type="button" class="suggestion" @onclick="() => CurrentValueAsString = suggestion">@suggestion</button>?</small>
+}
+
+@code {
+    private static readonly Dictionary<string, string> Typos = new()
+    {
+        ["gmial.com"] = "gmail.com", ["gmai.com"] = "gmail.com", ["gmail.con"] = "gmail.com", ["gnail.com"] = "gmail.com", ["yaho.com"] = "yahoo.com", ["yahoo.con"] = "yahoo.com",
+        ["outlok.com"] = "outlook.com", ["outlook.con"] = "outlook.com", ["hotmial.com"] = "hotmail.com", ["hotmail.con"] = "hotmail.com", ["iclod.com"] = "icloud.com"
+    };
+
+    // the address with its likely typo in the domain put right, or null when it looks fine
+    public static string? Suggestion(string? value)
+    {
+        int at = value?.LastIndexOf('@') ?? -1;
+        return at > 0 && Typos.TryGetValue(value![(at + 1)..].ToLowerInvariant(), out var fixedDomain) ? value[..(at + 1)] + fixedDomain : null;
+    }
+
+    private void Put(string? text)
+    {
+        string trimmed = (text ?? "").Trim();
+        string[] parts = trimmed.Split('@');
+        CurrentValueAsString = parts.Length == 2 ? parts[0] + "@" + parts[1].ToLowerInvariant() : trimmed;
+    }
+
+    protected override bool TryParseValueFromString(string? value, out string? result, out string? validationErrorMessage)
+    {
+        result = value;
+        validationErrorMessage = null;
+        return true;
+    }
+}
+@@@FILE Components/ZipInput.razor@@@
+@inherits InputBase<string?>
+@using System.Text.RegularExpressions
+
+@* The box of a zip or postal code. For a country with digit codes: the number keypad, digits and hyphens only. A text box, so a leading zero stays. *@
+<input type="text" inputmode="@(TakesDigits ? "numeric" : "text")" placeholder="@(TakesDigits ? "12345" : "")" @attributes="AdditionalAttributes" class="@CssClass" @bind:get="CurrentValue" @bind:set="Put" @bind:event="oninput" />
+
+@code {
+    // zip codes are digits and hyphens here (blank is the default country); elsewhere a postal code may hold letters
+    private static readonly string[] DigitCountries = [<#= CodeGenNew.Core.Web.AddressBlocks.DigitZipCountryItems('"') #>];
+
+    /// <summary> The country of the same address, as its name or code. </summary>
+    [Parameter] public string? Country { get; set; }
+
+    private bool TakesDigits => DigitCountries.Contains((Country ?? "").Replace(".", "").Trim().ToLowerInvariant());
+
+    private static bool IsZip(string text) => Regex.IsMatch(text, "^[0-9-]*$");
+
+    // a stored value with letters is left alone until it is cleared
+    private void Put(string? text)
+    {
+        string typed = text ?? "";
+        CurrentValueAsString = TakesDigits && !IsZip(typed) && IsZip(CurrentValue ?? "") ? Regex.Replace(typed, "[^0-9-]", "") : text;
+    }
+
+    protected override bool TryParseValueFromString(string? value, out string? result, out string validationErrorMessage)
+    {
+        result = value;
+        validationErrorMessage = "";
+        return true;
+    }
+}
+@@@FILE Components/UrlInput.razor@@@
+@inherits InputBase<string?>
+@using System.Text.RegularExpressions
+
+@* The box of a web address: https:// is put in front of a bare domain that was typed, and a link opens it in a new tab. *@
+<span class="contact-box">
+    <span class="contact-icon" aria-hidden="true">&#127760;</span>
+    <input type="url" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="https://example.com" @attributes="AdditionalAttributes" class="@CssClass" @bind:get="CurrentValue" @bind:set="Put" />
+    @if (Regex.IsMatch(CurrentValue ?? "", @"^https?://\S+$", RegexOptions.IgnoreCase))
+    {
+        <a class="contact-action" href="@CurrentValue" target="_blank" rel="noopener noreferrer">Open</a>
+    }
+</span>
+
+@code {
+    public static string WithScheme(string value)
+    {
+        string text = value.Trim();
+        return Regex.IsMatch(text, @"^[^\s/:@]+\.[a-z]{2,}(:[0-9]+)?([/?#]\S*)?$", RegexOptions.IgnoreCase) ? "https://" + text : text;
+    }
+
+    private void Put(string? text)
+    {
+        string fixedText = WithScheme(text ?? "");
+        bool fits = AdditionalAttributes?.TryGetValue("maxlength", out var max) != true || !int.TryParse(Convert.ToString(max), out int most) || fixedText.Length <= most;
+        CurrentValueAsString = fits ? fixedText : text;
+    }
+
+    protected override bool TryParseValueFromString(string? value, out string? result, out string? validationErrorMessage)
+    {
+        result = value;
+        validationErrorMessage = null;
+        return true;
+    }
+}
+@@@FILE Components/OptionalField.razor@@@
+@* A field most rows leave empty (the second line of an address): a button until it is asked for or already holds something. *@
+@if (!open)
+{
+    <button type="button" class="address-more" @onclick="Show">+ Add @Label</button>
+}
+<div class="address-optional" hidden="@(!open)" tabindex="-1" @ref="box">@ChildContent</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public bool Filled { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private ElementReference box;
+    private bool open;
+    private bool asked;
+
+    protected override void OnParametersSet()
+    {
+        if (Filled) open = true; // once shown it stays, also when its text is erased
+    }
+
+    private void Show() => open = asked = true;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (asked)
+        {
+            asked = false;
+            await box.FocusAsync();
+        }
     }
 }
 @@@FILE Components/CurrencyInput.razor@@@

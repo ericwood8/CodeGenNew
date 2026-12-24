@@ -118,6 +118,7 @@
         // FeatureFields: a cell of an editable child grid is drawn only while its flag is on; the row keeps the value
         string EditIf(ChildGrid child, ColumnModel c) =>
             child.FeatureOf(c.Name) is { } flag ? $" *ngIf=\"features.enabled('{flag.Replace("\\", "\\\\").Replace("'", "\\'")}')\"" : "";
+        bool usesContactBox = false, usesOptionalField = false;   // set while the form is written
         string ChildInput(ChildGrid child, ColumnModel c)
         {
             string childVar = child.Variable;
@@ -137,7 +138,7 @@
             if (kind == ChildInputKind.Choices)
                 return $"<select {name} [(ngModel)]=\"{model}\"{req}>{(c.IsNullable ? "<option [ngValue]=\"null\"></option>" : "<option value=\"\"></option>")}{string.Concat(c.Choices!.Select(choice => $"<option value=\"{ChoiceFormat.Html(choice)}\">{ChoiceFormat.Html(choice)}</option>"))}</select>";
             if (kind == ChildInputKind.Boolean)
-                return $"<input type=\"checkbox\" {name} [(ngModel)]=\"{model}\">";
+                return $"<input type=\"checkbox\" class=\"{(c.IsStatusColumn ? "switch switch-active" : "switch")}\" {name} [(ngModel)]=\"{model}\">";
             if (kind == ChildInputKind.Date)
                 return $"<input type=\"date\" {name} [(ngModel)]=\"{model}\"{req}>";
             if (kind == ChildInputKind.Money)
@@ -153,6 +154,12 @@
                     ? OrderQuantityScreens.AngularRowInput(ruled, child.Name, numberInput) : numberInput;
             }
             string max = IsText(c) && Chars(c) > 0 ? $" maxlength=\"{Chars(c)}\"" : "";
+            if (CodeGenNew.Core.Web.AngularContact.Kind(c, Project, child.Table) is { } boxKind)
+            {
+                usesContactBox = true;
+                string type = c.InputType(Project, child.Table);
+                return CodeGenNew.Core.Web.AngularContact.Open(boxKind, model) + $"<input type=\"{type}\" {name} [(ngModel)]=\"{model}\"{max}{req}{CodeGenNew.Core.Web.AngularContact.InputAttributes(boxKind)}>" + CodeGenNew.Core.Web.AngularContact.Close;
+            }
             return $"<input type=\"text\" {name} [(ngModel)]=\"{model}\"{max}{req}>";
         }
         bool UsesCurrencyBox() => shown.Any(form.IsMoneyInput) || editableChildren.Any(ch => ch.EditColumns.Any(c => ch.IsMoneyInput(c)));
@@ -341,6 +348,7 @@
             var formColumn = form.Field(c);
             string cell;
             if (formColumn.IsLookupCell) cell = $"{{{{ {form.ParentOf(c)!.NameMethod}({prop}) }}}}";
+            else if (formColumn.IsBooleanCell && c.IsStatusColumn) cell = $"<span class=\"badge\" [class.badge-on]=\"{prop}\" [class.badge-off]=\"!{prop}\">{{{{ {prop} ? 'Active' : 'Inactive' }}}}</span>";
             else if (formColumn.IsBooleanCell) cell = $"{{{{ {prop} ? \"Yes\" : \"No\" }}}}";
             else if (formColumn.IsDateCell) cell = $"{{{{ {prop} | date:'MM/dd/yyyy'{dateZone} }}}}";
             else if (formColumn.IsDateTimeCell) cell = $"{{{{ {prop} | date:'MM/dd/yyyy HH:mm'{dateZone} }}}}";
@@ -421,9 +429,15 @@
         for (int pageIndex = 0; pageIndex < formPages.Count; pageIndex++)
         {
         if (tabbed) H($"            <div role=\"tabpanel\" data-tab=\"{pageIndex}\" [hidden]=\"activeTab !== {pageIndex}\">");
-        var pageLines = FormLayout.Lines(form, formPages[pageIndex].Columns);   // a minimum and its maximum, or the sides of a box, share a line
-        foreach (var c in FormLayout.Together(formPages[pageIndex].Columns, pageLines))
+        var pageBlocks = CodeGenNew.Core.Web.AddressBlocks.For(formPages[pageIndex].Columns, Project, Model.TableName);
+        var pageLines = FormLayout.Lines(form, formPages[pageIndex].Columns)   // a minimum and its maximum, or the sides of a box, share a line
+            .Where(l => !pageBlocks.Any(b => b.Parts.Any(p => l.Contains(p.Column)))).ToList();
+        foreach (var c in CodeGenNew.Core.Web.AddressBlocks.Together(FormLayout.Together(formPages[pageIndex].Columns, pageLines), pageBlocks))
         {
+            var block = pageBlocks.FirstOrDefault(b => b.Parts.Any(p => p.Column == c));
+            var part = block?.Parts.First(p => p.Column == c);
+            // the autofill name of an address field's box
+            string fill = part is null ? "" : $" autocomplete=\"{block!.Autocomplete(part.Part)}\"";
             string id = form.FieldId(c);
             string model = $"selectedRow.{JsonNames.Camel(c.Name)}";
             bool lineFirst = pageLines.Any(l => l[0] == c), lineLast = pageLines.Any(l => l[^1] == c);
@@ -448,8 +462,21 @@
             var shownWhen = new List<string>();
             if (userScreen?.IsAdminOnly(c) == true) shownWhen.Add("isAdmin");
             if (form.FeatureOf(c) is { } fieldFlag) shownWhen.Add($"features.enabled('{fieldFlag.Replace("\\", "\\\\").Replace("'", "\\'")}')");
+            if (block is not null && block.Parts[0].Column == c)
+            {
+                H("            <fieldset class=\"address-block\">");
+                H($"                <legend>{block.Legend}</legend>");
+                H("                <div class=\"address-grid\">");
+            }
+            // the second street line stays behind a button unless the row needs it or already has it
+            bool optional = part?.Part == "line2" && !form.Field(c).IsRequired && shownWhen.Count == 0;
+            if (optional)
+            {
+                usesOptionalField = true;
+                H($"            <app-optional-field label=\"{c.Label}\" [filled]=\"!!{model}\">");
+            }
             if (lineFirst) H("            <div class=\"" + FormLayout.LineClass + "\">");
-            H("            <div class=\"form-group\"" + (shownWhen.Count > 0 ? $" *ngIf=\"{string.Join(" && ", shownWhen)}\"" : "") + ">");
+            H("            <div class=\"form-group" + (part is null ? "" : $" address-{part.Part}") + "\"" + (shownWhen.Count > 0 ? $" *ngIf=\"{string.Join(" && ", shownWhen)}\"" : "") + ">");
             H($"                <label for=\"{id}\">{c.Label}{RequiredMark.Html(form.IsMarked(c))}</label>");
             // a guarded column is a control only for a person who may change it (the guards answer); everyone else sees its value as text and why
             var guard = form.GuardOf(c);
@@ -483,7 +510,7 @@
                     bool listHelp = RequiredListHelp.Applies(form, c);   // an empty list says so; the parent's screen opens in a new tab and the list is read again on coming back
                     bool listAdd = listHelp && RequiredListHelp.HasScreen(p.Table, Project);
                     string reread = listAdd ? $" (focus)=\"{RequiredListHelp.AngularRereadMethod(p.List)}()\"" : "";
-                    H($"                <select id=\"{id}\" name=\"{id}\" [(ngModel)]=\"{model}\"{keyLocked}{req}{reread}>");
+                    H($"                <select id=\"{id}\" name=\"{id}\" [(ngModel)]=\"{model}\"{keyLocked}{req}{reread}{fill}>");
                     if (c.IsNullable) H("                    <option [ngValue]=\"null\"></option>");
                     H($"                    <option *ngFor=\"let p of {p.List}\" [ngValue]=\"p.{p.KeyJson}\">{{{{p.{p.DisplayJson}}}}}</option>");
                     H("                </select>");
@@ -507,7 +534,7 @@
             }
             else if (formColumn.IsBooleanField)
             {
-                H($"                <input type=\"checkbox\" id=\"{id}\" name=\"{id}\" [(ngModel)]=\"{model}\">");
+                H($"                <input type=\"checkbox\" class=\"{(c.IsStatusColumn ? "switch switch-active" : "switch")}\" id=\"{id}\" name=\"{id}\" [(ngModel)]=\"{model}\">");
             }
             else if (formColumn.IsDateField)
             {
@@ -543,13 +570,21 @@
             }
             else if (formColumn.IsMultilineField)
             {
-                H($"                <textarea id=\"{id}\" name=\"{id}\" [(ngModel)]=\"{model}\" maxlength=\"{Chars(c)}\" placeholder=\"{form.Field(c).Placeholder}\"{req}></textarea>");
+                H($"                <textarea id=\"{id}\" name=\"{id}\" [(ngModel)]=\"{model}\" maxlength=\"{Chars(c)}\" placeholder=\"{form.Field(c).Placeholder}\"{req}{fill}></textarea>");
             }
             else
             {
                 string max = IsText(c) && Chars(c) > 0 ? $" maxlength=\"{Chars(c)}\"" : "";
                 string pattern = c.InputPattern(Project, Model.TableName) is { Length: > 0 } p ? " " + p : "";
-                H($"                <input type=\"{c.InputType(Project, Model.TableName)}\" id=\"{id}\" name=\"{id}\" [(ngModel)]=\"{model}\"{max}{pattern} placeholder=\"{form.Field(c).Placeholder}\"{req}>");
+                string? kind = CodeGenNew.Core.Web.AngularContact.Kind(c, Project, Model.TableName);
+                string extra = kind is null ? fill : CodeGenNew.Core.Web.AngularContact.InputAttributes(kind);
+                if (kind is not null)
+                {
+                    usesContactBox = true;
+                    H("                " + CodeGenNew.Core.Web.AngularContact.Open(kind, model));
+                }
+                H($"                <input type=\"{c.InputType(Project, Model.TableName)}\" id=\"{id}\" name=\"{id}\" [(ngModel)]=\"{model}\"{max}{pattern} placeholder=\"{form.Field(c).Placeholder}\"{req}{extra}>");
+                if (kind is not null) H("                " + CodeGenNew.Core.Web.AngularContact.Close);
             }
             if (guard is not null)
             {
@@ -560,6 +595,12 @@
             }
             H("            </div>");
             if (lineLast) H("            </div>");
+            if (optional) H("            </app-optional-field>");
+            if (block is not null && block.Parts[^1].Column == c)
+            {
+                H("                </div>");
+                H("            </fieldset>");
+            }
         }
         if (tabbed) H("            </div>");
         }
@@ -642,7 +683,7 @@
             H(child.KeyJson is not null
                 ? $"                    <tr *ngFor=\"let row of {shownRows}\" (click)=\"edit{child.Name}(row)\" style=\"cursor: pointer\">"
                 : $"                    <tr *ngFor=\"let row of {shownRows}\">");
-            H($"                        <td *ngFor=\"let col of {child.Variable}{(child.FlaggedJson.Count > 0 ? "Shown" : "Columns")}\">{{{{cell(row[col], col{(child.Lookups.Count > 0 ? $", {child.Variable}Names[col]" : "")})}}}}</td>");
+            H($"                        <td *ngFor=\"let col of {child.Variable}{(child.FlaggedJson.Count > 0 ? "Shown" : "Columns")}\"><span [class]=\"badgeClass(row[col], col)\">{{{{cell(row[col], col{(child.Lookups.Count > 0 ? $", {child.Variable}Names[col]" : "")})}}}}</span></td>");
             if (child.KeyJson is not null)
             {
                 H("                        <td>");
@@ -937,6 +978,8 @@
         T("import { CommonModule } from '@angular/common';");
         T("import { FormsModule } from '@angular/forms';");
         if (UsesCurrencyBox()) T("import { CurrencyInputDirective } from '../currency-input';");
+        if (usesContactBox) T("import { ContactBoxComponent, ContactDirective } from '../contact-box';");
+        if (usesOptionalField) T("import { OptionalFieldComponent } from '../optional-field';");
         if (approvalSegment is not null) T("import { ApprovalPanelComponent } from '../approvals/approval-panel.component';");
         if (!nameActive && CatalogScreens.ListStrips(Model, Project)) T(CodeGenNew.Core.Catalog.CatalogHomeExtrasAngular.Import(CodeGenNew.Core.Catalog.CatalogHomeExtrasAngular.StripsClass, CodeGenNew.Core.Catalog.CatalogHomeExtrasAngular.StripsStem));
         if (CartScreens.RowButton(Project, Model.TableName) is { } rowImport) T($"import {{ {(rowImport.IsList ? "AddListToCartButtonComponent" : "AddToCartButtonComponent")} }} from '../add-to-cart-bar/add-to-cart-button.component';");
@@ -952,7 +995,7 @@
         T($"  selector: 'app-{screenStem}',");
         if (Project.AngularStandaloneFlag) T("  standalone: true,");
         T($"  changeDetection: ChangeDetectionStrategy.{Project.AngularEagerStrategy}, // plain properties change inside subscribe callbacks: keep eager checking when OnPush is the default (Angular 22)");
-        T("  imports: [ CommonModule, FormsModule" + (UsesCurrencyBox() ? ", CurrencyInputDirective" : "") + (approvalSegment is not null ? ", ApprovalPanelComponent" : "") + (softScreen || validOnScreen ? ", RowShapeDialogComponent" : "") + (treeScreen is not null ? ", TreeDialogComponent" : "") + (CartScreens.RowButton(Project, Model.TableName) is { } cartShown ? (cartShown.IsList ? ", AddListToCartButtonComponent" : ", AddToCartButtonComponent") : "") + (!nameActive && CatalogScreens.ListStrips(Model, Project) ? ", " + CodeGenNew.Core.Catalog.CatalogHomeExtrasAngular.StripsClass : "") + (nameActive ? "" : ", MatPaginatorModule") + " ],");
+        T("  imports: [ CommonModule, FormsModule" + (usesContactBox ? ", ContactBoxComponent, ContactDirective" : "") + (usesOptionalField ? ", OptionalFieldComponent" : "") + (UsesCurrencyBox() ? ", CurrencyInputDirective" : "") + (approvalSegment is not null ? ", ApprovalPanelComponent" : "") + (softScreen || validOnScreen ? ", RowShapeDialogComponent" : "") + (treeScreen is not null ? ", TreeDialogComponent" : "") + (CartScreens.RowButton(Project, Model.TableName) is { } cartShown ? (cartShown.IsList ? ", AddListToCartButtonComponent" : ", AddToCartButtonComponent") : "") + (!nameActive && CatalogScreens.ListStrips(Model, Project) ? ", " + CodeGenNew.Core.Catalog.CatalogHomeExtrasAngular.StripsClass : "") + (nameActive ? "" : ", MatPaginatorModule") + " ],");
         T($"  templateUrl: './{screenStem}.component.html',");
         T($"  styleUrl: './{screenStem}.component.css'");
         T("})");
@@ -1118,7 +1161,7 @@
                 if (form.Guards.Count > 0)
                     T("    this.service.getGuards().subscribe((data) => { this.guards = data; });");
                 foreach (var p in parentsToLoad)
-                    T($"    this.{(p.IsSelf ? "service" : AngularNames.ServiceField(p.Table))}.{p.LoadMethod}().subscribe((data) => {{ this.{p.List} = data; }});");
+                    T($"    this.{(p.IsSelf ? "service" : AngularNames.ServiceField(p.Table))}.{p.LoadMethod}().subscribe((data) => {{ this.{p.List} = data; {(form.AddPicks.Any(x => x.Parent.List == p.List) ? "this.chooseDefaults(); " : "")}}});");
                 foreach (var (child, column, lookup) in optionLoads)
                     T($"    this.http.get<any[]>('{apiPrefix}/{ScreenNames.ApiRoute(lookup.ReferencedTable)}/lookup').subscribe((items) => {{ this.{child.Variable}Options = {{ ...this.{child.Variable}Options, {JsonNames.Camel(column.Name)}: items.map((i) => ({{ id: i['id'], name: String(i['name'] ?? '') }})) }}; }});");
                 T("  }");
@@ -1179,6 +1222,9 @@
             foreach (string line in CodeGenNew.Core.Traceability.TraceScreens.AngularHandlers(traceBox, odata ? "shapeService" : "service")) T(line);
             T();
         }
+        bool picks = form.AddPicks.Count > 0;
+        foreach (string line in picks ? CodeGenNew.Core.Web.AngularContact.DefaultsMethod(form) : [])
+            T(line);
         var adds = form.NewRowTypeScript;
         T($"  protected newRow(): {baseName} {{");
         T(adds.Count == 0 ? "    return { };" : $"    return {{ {string.Join(", ", adds)} }};");
@@ -1198,10 +1244,11 @@
             T("    return copy;");
             T("  }");
         }
-        if (tabbed || formAheads.Count > 0 || userScreen is not null)
+        if (tabbed || formAheads.Count > 0 || userScreen is not null || picks)
         {
             T();
             T("  protected override opened(): void {");
+            if (picks) T("    this.chooseDefaults();");
             if (userScreen is not null) T("    this.newPassword = '';");
             if (tabbed) T("    this.activeTab = 0;");
             foreach (var c in formAheads)
@@ -1485,10 +1532,14 @@
             T("    }).join(' ');");
             T("  }");
             T();
+            T("  badgeClass(value: unknown, key: string): string {");
+            T("    return key === 'isActive' && typeof value === 'boolean' ? (value ? 'badge badge-on' : 'badge badge-off') : '';");
+            T("  }");
+            T("");
             T("  cell(value: unknown, key: string, names?: Record<string, string>): string {");
             T("    if (value === null || value === undefined) return '';");
             T("    if (names) return names[String(value)] ?? String(value);");
-            T("    if (typeof value === 'boolean') return value ? 'Yes' : 'No';");
+            T("    if (typeof value === 'boolean') return key === 'isActive' ? (value ? 'Active' : 'Inactive') : value ? 'Yes' : 'No';");
             T("    if (typeof value === 'number' && key in this.childCurrencyDigits) {");
             T("      const d = this.childCurrencyDigits[key];");
             T("      return value.toLocaleString(undefined, { style: 'currency', currency: '" + Project.CurrencyCode + "', minimumFractionDigits: d, maximumFractionDigits: d });");

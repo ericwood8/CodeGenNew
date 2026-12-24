@@ -586,7 +586,7 @@ public class KeyTypeTests
         Expect.Contains(tsx, "setAdding(false);");
         Expect.Contains(tsx, "<h2>{adding ? 'Add' : 'Edit'} Country</h2>");
         Expect.Contains(tsx, "readOnly={!adding}");
-        Expect.Contains(tsx, "<td>{country.alpha3Code}</td>");   // the key is a column of the grid
+        Expect.Contains(tsx, "<td>{linked(country, 'Alpha3Code', country.alpha3Code)}</td>");   // the key is a column of the grid
         Expect.Contains(tsx, "countryApi.getById(openId)");   // a text key is not a number
         Expect.Contains(tsx, "err.status === 409) { setError('A country with this alpha3 code already exists!'); }");   // the API refuses a key that is taken
         string spec = files["CountryPage.test.tsx"];

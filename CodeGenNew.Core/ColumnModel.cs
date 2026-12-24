@@ -481,6 +481,9 @@ public class ColumnModel
     /// <summary> The name says the flag is negative: an "Inactive" column (IsInactive, InactiveFlag) is set to 1 to turn a row off, where an "Active" column is set to 1 to keep it on. </summary>
     public bool IsInactive => Name.ContainsIgnoreCase("Inactive");
 
+    /// <summary> The yes/no IsActive column: grids show it as a green Active or red Inactive pill, forms as a green and red switch. </summary>
+    public bool IsStatusColumn => IsBooleanColumn && Name.EqualsIgnoreCase("IsActive");
+
     /// <summary> Matches SpecialLogicColumns.config category "AdminFlagColumn" -- e.g. IsAdmin. Excluded
     /// from Insert parameters and hardcoded to "not admin" (0/False), regardless of caller input, so a
     /// newly inserted row is never born with admin rights. </summary>

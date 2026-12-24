@@ -229,7 +229,7 @@ public sealed class GridCells : Grid
         for (int i = 0; i < cells.Count; i++)
         {
             ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var text = new TextBlock { Text = cells[i], VerticalAlignment = VerticalAlignment.Center };
+            var text = new StatusCell { Text = cells[i], VerticalAlignment = VerticalAlignment.Center };
             SetColumn(text, i);
             Children.Add(text);
         }
@@ -393,6 +393,20 @@ public sealed class GridCells : Grid
         var widths = GridWidthStore.Load("{{gridKey}}");
         for (int i = 0; i < columns.Count; i++)
         {
+            if (columns[i].Name == "IsActive")
+            {
+                Table.Columns.Add(new TableViewTemplateColumn
+                {
+                    Header = columns[i].Caption,
+                    CellTemplate = (DataTemplate)Resources["ActiveCell"],
+                    Tag = columns[i].Name,
+                    Width = widths.TryGetValue(columns[i].Name, out int activeWidth) ? new GridLength(activeWidth) : new GridLength(1, GridUnitType.Star),
+                    MinWidth = 80,
+                    CanSort = columns[i].Sortable,
+                    CanFilter = false
+                });
+                continue;
+            }
             Table.Columns.Add(new TableViewTextColumn
             {
                 Header = columns[i].Caption,

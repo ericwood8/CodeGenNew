@@ -134,9 +134,36 @@ button:not(.hamburger, .sort, .sort-header, [role='tab'], [role='menuitem'], th 
 .editor dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 16px; }
 .editor dt { font-weight: 600; }
 .editor dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.editor input[type='text'], .editor input[type='number'], .editor input[type='date'], .editor input:not([type]), .editor select, .editor textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; }
+.editor input[type='text'], .editor input[type='email'], .editor input[type='tel'], .editor input[type='url'], .editor input[type='number'], .editor input[type='date'], .editor input:not([type]), .editor select, .editor textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; }
 .editor textarea { min-height: 80px; resize: vertical; }
+.contact-box { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.editor .contact-box input { flex: 1; min-width: 0; padding: 6px 8px; font: inherit; }
+.contact-icon { opacity: 0.6; }
+.contact-action { font-size: 0.9em; }
+button.suggestion.suggestion, button.address-more.address-more { background: none; border: 0; padding: 0; color: #2563eb; font-weight: 400; cursor: pointer; }
+button.suggestion.suggestion { text-decoration: underline; }
+.address-block { border: 1px solid #8886; border-radius: 6px; padding: 8px 12px 12px; margin: 12px 0 0; min-width: 0; }
+.address-block legend { font-weight: 700; padding: 0 4px; }
+.address-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0 12px; }
+.address-grid > .address-country, .address-grid > .address-line1, .address-grid > .address-optional, .address-grid > button.address-more { grid-column: 1 / -1; }
+.address-grid > button.address-more { justify-self: start; margin-top: 8px; }
+.address-optional[hidden] { display: none; }
 .editor input[type='checkbox'] { align-self: flex-start; width: 18px; height: 18px; }
+/* Active and Inactive in a grid are green and red pills. */
+.badge { display: inline-block; padding: 1px 10px; border: 1px solid; border-radius: 999px; font-size: 0.9em; font-weight: 700; }
+.badge-on { color: #1b6e1b; background: #2e9b2e22; border-color: #2e9b2e; }
+.badge-off { color: #b3261e; background: #d9414122; border-color: #d94141; }
+/* A yes / no field of a form is a switch: on is blue, off is grey; the Active switch is green with a check, and red with a cross when off. */
+input.switch { appearance: none; -webkit-appearance: none; position: relative; width: 44px; height: 24px; margin: 4px 0; flex: none; padding: 0; border: 0; border-radius: 12px; background: #8886; cursor: pointer; transition: background 0.15s; }
+input.switch[type='checkbox'][type='checkbox'] { width: 44px; height: 24px; }
+input.switch:checked { background: #2563eb; }
+input.switch.switch-active { background: #d94141; }
+input.switch.switch-active:checked { background: #2e9b2e; }
+input.switch::before { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+input.switch:checked::before { transform: translateX(20px); }
+input.switch.switch-active::after { content: '\2715'; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; line-height: 20px; text-align: center; font-size: 11px; font-weight: 700; color: #d94141; transition: transform 0.15s; }
+input.switch.switch-active:checked::after { content: '\2713'; color: #2e9b2e; transform: translateX(20px); }
+input.switch:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 .editor .actions { display: flex; gap: 8px; margin-top: 16px; }
 /* The tabs of an edit form (Main, Billing & Shipping, Notes, Audit). */
 .editor [role='tablist'] { display: flex; gap: 4px; margin: 12px 0 4px; border-bottom: 1px solid #8884; }

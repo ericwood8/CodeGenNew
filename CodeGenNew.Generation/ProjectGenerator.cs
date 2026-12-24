@@ -127,6 +127,8 @@ public static class ProjectGenerator
                 report.Warnings.Add($"{table.DbTableName}.{content.Slug.DbName} is a content table's slug without a unique index: two requests at once can still store the same slug. Add a unique index on it; the server then refuses the second one.");
         foreach (string missing in PartyPlan.MissingIndexes(database, project).Concat(RatePlan.MissingIndexes(database, project)).Concat(PriceListPlan.MissingIndexes(database, project)).Concat(PaymentPlan.MissingIndexes(database, project)).Concat(LedgerPlan.MissingIndexes(database, project)).Concat(StockPlan.MissingIndexes(database, project)).Concat(ManufacturerNumberPlan.MissingIndexes(database, project)))
             report.Warnings.Add(missing);
+        if (AuthProviderPlan.MissingFrontEndSignIn(project, options.Stacks) is { } noSignIn)
+            report.Warnings.Add(noSignIn);
         bool desktop = options.Stacks.Any(s => s.EqualsIgnoreCase("WinUI3") || s.EqualsIgnoreCase("Uno"));
         if (desktop && project.Naming != NamingStyle.Pascal)
         {

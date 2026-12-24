@@ -53,7 +53,8 @@ public static class PostalCodeRoutes
     {
         app.MapGet("{{PostalCodeWords.Path}}", PlacesAsync){{anonymous}};
         app.MapGet("{{PostalCodeWords.Path}}/{{PostalCodeWords.CodesRoute}}", CodesAsync){{anonymous}};
-        app.MapGet("{{PostalCodeWords.Path}}/{id:int}", CodeOfAsync){{anonymous}};{{statesRoute}}
+        app.MapGet("{{PostalCodeWords.Path}}/{id:int}", CodeOfAsync){{anonymous}};
+        app.MapGet("{{PostalCodeWords.Path}}/{{PostalCodeWords.FindRoute}}", FindAsync){{anonymous}};{{statesRoute}}
     }
 
     private static IResult Invalid(string detail) => Results.Problem(statusCode: 400, type: "{{PostalCodeWords.InvalidType}}", title: "{{PostalCodeWords.InvalidTitle}}", detail: detail);
@@ -84,6 +85,19 @@ public static class PostalCodeRoutes
             select new PostalPlace(postal.{{P(c.Key)}}, postal.{{P(c.Code)}}, place.{{P(p.Key)}}, place.{{P(p.City)}}, state.{{P(st.Key)}}, {{stateCode}}, {{stateName}}, {{county}}, {{isDefault}}))
             .ToListAsync();
         return Results.Ok(places);
+    }
+
+    /// <summary> The postal code as typed, for a code that has no place yet: an address still takes its key and keeps the city and state typed. </summary>
+    private static async Task<IResult> FindAsync({{contextType}} context, string? {{PostalCodeWords.CodeParameter}}{{countryParam}})
+    {
+        if (string.IsNullOrWhiteSpace({{PostalCodeWords.CodeParameter}}))
+            return Invalid("{{PostalCodeWords.NeedsCode}}");
+        string wanted = Normalize({{PostalCodeWords.CodeParameter}});
+        var found = await context.Set<{{c.Table.TableName}}>().AsNoTracking()
+            .Where(postal => postal.{{P(c.Code)}} == wanted{{countryFilter}})
+            .Select(postal => new PostalCodeChoice(postal.{{P(c.Key)}}, postal.{{P(c.Code)}}))
+            .FirstOrDefaultAsync();
+        return found is null ? Results.NotFound() : Results.Ok(found);
     }
 
     /// <summary> The postal code with this key, for an address that holds the code only as a key. </summary>

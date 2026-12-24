@@ -91,7 +91,7 @@
 <ContentDialog
     x:Class="<#= viewNamespace #>.<#= table #>DetailDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"<#= DesktopContact.Xmlns(form, Project, viewNamespace) #>
     Title="{x:Bind ViewModel.DialogTitle, Mode=OneWay}"
     PrimaryButtonText="Save"
     CloseButtonText="Cancel"
@@ -594,6 +594,7 @@ public partial class <#= table #>DetailViewModel : ViewModelBase
         }
 <#
             }
+            Write(DesktopContact.PickLines(form, lookupColumnsForThisParent, WinUI3Names.OptionsProperty(p)));
         }
         Write(DesktopFormCode.GuardContextLoadLines(form, "_context"));
 #>

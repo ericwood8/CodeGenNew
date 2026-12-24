@@ -164,13 +164,22 @@ public static class ColumnRules
             return TextShape.Url;
         if (Names(column, "Email") || column.Name.EqualsIgnoreCase("Mail") || column.Name.EndsWith("Mail", StringComparison.Ordinal) || column.Name.EqualsIgnoreCase("MailAddress"))
             return TextShape.Email;
-        if (Names(column, "Phone", "Fax"))
+        if (Names(column, "Phone", "Fax") || IsMobileNumber(column.Name))
             return TextShape.Phone;
         if (Names(column, "Url", "Website", "Link", "Homepage", "WebPage", "WebAddress") || column.Name.EqualsIgnoreCase("Web") || column.Name.EndsWith("Web", StringComparison.Ordinal))
             return TextShape.Url;
         if (Names(column, "Zip", "PostalCode", "PostCode"))
             return TextShape.Postal;
         return IfColumnIsSSN(column.Name) ? TextShape.Ssn : TextShape.None;
+    }
+
+    /// <summary> A mobile or cell number: <c>Mobile</c> or <c>Cell</c> is the last word (digits aside), or comes before <c>Number</c> or <c>No</c>; <c>MobileAppName</c> and <c>CellCount</c> are not numbers to call. </summary>
+    private static bool IsMobileNumber(string name)
+    {
+        var words = System.Text.RegularExpressions.Regex.Matches(name, "[A-Z]+(?![a-z])|[A-Z]?[a-z]+").Select(m => m.Value).ToList();
+        if (words.Count > 1 && (words[^1].EqualsIgnoreCase("Number") || words[^1].EqualsIgnoreCase("No") || words[^1].EqualsIgnoreCase("Num")))
+            words.RemoveAt(words.Count - 1);
+        return words.Count > 0 && (words[^1].EqualsIgnoreCase("Mobile") || words[^1].EqualsIgnoreCase("Cell"));
     }
 
     /// <summary> When Column name is SSN. </summary>

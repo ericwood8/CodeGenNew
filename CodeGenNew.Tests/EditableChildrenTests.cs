@@ -240,7 +240,7 @@ public class EditableChildrenTests
         Expect.Contains(html, "[(ngModel)]=\"row.regionId\" required>");
         Expect.Contains(html, "@for (p of departmentTeamOptions['regionId']; track $index) {");
         Expect.Contains(html, "<input type=\"text\" [name]=\"'departmentTeamName' + departmentTeamRows.indexOf(row)\" [(ngModel)]=\"row.name\" maxlength=\"100\" required>");
-        Expect.Contains(html, "<input type=\"checkbox\" [name]=\"'departmentTeamIsActive' + departmentTeamRows.indexOf(row)\" [(ngModel)]=\"row.isActive\">");
+        Expect.Contains(html, "<input type=\"checkbox\" class=\"switch switch-active\" [name]=\"'departmentTeamIsActive' + departmentTeamRows.indexOf(row)\" [(ngModel)]=\"row.isActive\">");
         Expect.Contains(html, "(click)=\"removeDepartmentTeam(row)\"");
         Expect.Contains(html, "(click)=\"addDepartmentTeam()\"");
         // the editor is inside the form, before Submit, and the read-only grid and its "save first" note are gone

@@ -20,7 +20,7 @@ public static class DesktopSingleRowPage
         L("<Page");
         L($"    x:Class=\"{viewNamespace}.{table.TableName}Page\"");
         L("    xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"");
-        L("    xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">");
+        L("    xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"" + DesktopContact.Xmlns(form, project, viewNamespace) + ">");
         L();
         L("    <Page.Resources>");
         o.Append(form.Columns.Any(form.IsMarked) ? RequiredMark.XamlHeaderTemplate : "").Append("    </Page.Resources>\n");

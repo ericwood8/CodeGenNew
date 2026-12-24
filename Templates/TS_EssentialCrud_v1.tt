@@ -3,7 +3,7 @@
 <#@ import namespace="CodeGenNew.Core" #>
 <#
     // ==========================================================================================
-    // Generates: src/app/services/crud.service.ts, crud.service.spec.ts, api-error.ts, api-error.spec.ts, notifier.ts and src/app/components/crud-screen.ts, crud-screen.spec.ts, row-shape-dialog.ts, tree-dialog.ts, currency-input.ts (the money box directive)   (no table, no database: an essentials group; the folders are the project's ServicesFolder and ComponentsFolder)
+    // Generates: src/app/services/crud.service.ts, crud.service.spec.ts, api-error.ts, api-error.spec.ts, notifier.ts and src/app/components/crud-screen.ts, crud-screen.spec.ts, row-shape-dialog.ts, tree-dialog.ts, currency-input.ts (the money box directive), contact-box.ts (phone, email and web address boxes) and optional-field.ts (a field shown on request)   (no table, no database: an essentials group; the folders are the project's ServicesFolder and ComponentsFolder)
     // The base classes every generated service and screen is a short class on, tested once here instead of per screen. A screen overrides only what is its own (prepare, prepareEdit, start, opened).
     // Needs grid-sort.ts (TS_GridSort) and Angular Material's paginator.
     // Full notes: Docs/TemplateNotes/TS_EssentialCrud_v1.md
@@ -1186,6 +1186,167 @@ export class CurrencyInputDirective implements ControlValueAccessor {
     else if (amount !== null && this.min !== undefined && amount < this.min) problem = 'The amount must be at least ' + this.format(this.min) + '.';
     else if (amount !== null && this.max !== undefined && amount > this.max) problem = 'The amount must be at most ' + this.format(this.max) + '.';
     this.box.setCustomValidity(problem);
+  }
+}
+@@@FILE src/app/<#= componentsFolder #>/contact-box.ts@@@
+import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ContentChild, Directive, ElementRef, HostListener, Input, inject } from '@angular/core';
+
+export type ContactKind = 'phone' | 'email' | 'url' | 'zip';
+
+const typos: Record<string, string> = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmail.con': 'gmail.com', 'gnail.com': 'gmail.com', 'yaho.com': 'yahoo.com', 'yahoo.con': 'yahoo.com', 'outlok.com': 'outlook.com', 'outlook.con': 'outlook.com', 'hotmial.com': 'hotmail.com', 'hotmail.con': 'hotmail.com', 'iclod.com': 'icloud.com' };
+
+// (972) 555-1234 while a North American number is typed; a number that starts with + or has more digits is left as typed.
+export function formatPhone(text: string): string {
+  if (!/^[\d\s().-]*$/.test(text)) return text;
+  const digits = text.replace(/\D/g, '');
+  if (digits.length > 10 || digits.startsWith('1') || digits.length < 4) return text;
+  const area = `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}`;
+  return digits.length > 6 ? `${area}-${digits.slice(6)}` : area;
+}
+
+// The address with its likely typo in the domain put right, or null when it looks fine.
+export function suggestEmail(value: string): string | null {
+  const at = value.lastIndexOf('@');
+  if (at < 1) return null;
+  const fixed = typos[value.slice(at + 1).toLowerCase()];
+  return fixed ? `${value.slice(0, at)}@${fixed}` : null;
+}
+
+// The web address with https:// put in front of a bare domain; other text is left as typed.
+export function withScheme(value: string): string {
+  const text = value.trim();
+  return /^[^\s/:@]+\.[a-z]{2,}(:\d+)?([/?#]\S*)?$/i.test(text) ? `https://${text}` : text;
+}
+
+// zip codes are digits and hyphens here (blank is the default country); elsewhere a postal code may hold letters
+const digitCountries = [<#= CodeGenNew.Core.Web.AddressBlocks.DigitZipCountryItems('\'') #>];
+
+// Whether the country chosen in the same address takes digits only. An address without a country does.
+function takesDigits(box: Element): boolean {
+  const country = box.closest('fieldset.address-block')?.querySelector<HTMLInputElement | HTMLSelectElement>('.address-country input, .address-country select');
+  const text = !country ? '' : country instanceof HTMLSelectElement ? country.selectedOptions[0]?.text ?? '' : country.value;
+  return digitCountries.includes(text.replace(/\./g, '').trim().toLowerCase());
+}
+
+/** The input inside an app-contact-box: formats a phone number as it is typed, and tidies an email or web address when the box is left. */
+@Directive({
+<#= Project.AngularStandaloneFlag ? "  standalone: true," : "  // no standalone flag: every directive is standalone from Angular 19" #>
+  selector: 'input[appContact]'
+})
+export class ContactDirective {
+  @Input() appContact: ContactKind = 'phone';
+  private readonly box = inject<ElementRef<HTMLInputElement>>(ElementRef).nativeElement;
+  private entered = '';
+  private last = '';
+
+  @HostListener('focus')
+  focused(): void {
+    this.entered = this.box.value;
+    this.last = this.box.value;
+    if (this.appContact === 'zip') this.box.inputMode = takesDigits(this.box) ? 'numeric' : 'text';
+  }
+
+  @HostListener('input', ['$event'])
+  typed(event: Event): void {
+    if (this.appContact === 'zip') {
+      // a stored value with letters is left alone until it is cleared
+      const digitsOnly = /^[\d-]*$/;
+      const wrong = takesDigits(this.box) && !digitsOnly.test(this.box.value) && digitsOnly.test(this.last);
+      if (wrong) this.put(this.box.value.replace(/[^\d-]/g, ''));
+      this.last = this.box.value;
+      return;
+    }
+    if (this.appContact !== 'phone' || (event as InputEvent).inputType?.startsWith('delete')) return;
+    if (this.box.selectionStart === this.box.value.length) this.put(formatPhone(this.box.value));
+  }
+
+  @HostListener('blur')
+  left(): void {
+    if (this.appContact === 'email') {
+      const [name, ...rest] = this.box.value.trim().split('@');
+      this.put(rest.length === 1 ? `${name}@${rest[0].toLowerCase()}` : this.box.value.trim());
+    } else if (this.appContact === 'url' && this.box.value !== this.entered) {
+      this.put(withScheme(this.box.value)); // a value nobody touched is left as stored
+    }
+  }
+
+  /** Puts the text in the box and tells the form, as if it had been typed. */
+  put(text: string): void {
+    const max = this.box.maxLength;
+    if (text === this.box.value || (max >= 0 && text.length > max)) return;
+    this.box.value = text;
+    this.box.dispatchEvent(new Event('input'));
+  }
+}
+
+/** The icon, the Call / Write / Open link and the typo suggestion around a phone, email or web address input. */
+@Component({
+<#= Project.AngularStandaloneFlag ? "  standalone: true," : "  // no standalone flag: every component is standalone from Angular 19" #>
+  selector: 'app-contact-box',
+  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.<#= Project.AngularEagerStrategy #>,
+  template: `
+    <span [class.contact-box]="kind !== 'zip'">
+      <span class="contact-icon" aria-hidden="true" *ngIf="kind !== 'zip'">{{ icon }}</span>
+      <ng-content></ng-content>
+      <a class="contact-action" *ngIf="link" [href]="link" [attr.target]="kind === 'url' ? '_blank' : null" rel="noopener noreferrer">{{ action }}</a>
+    </span>
+    <small *ngIf="suggestion">Did you mean <button type="button" class="suggestion" (click)="input?.put(suggestion!)">{{ suggestion }}</button>?</small>
+  `
+})
+export class ContactBoxComponent {
+  @Input() kind: ContactKind = 'phone';
+  @Input() value: string | null | undefined = '';
+  @ContentChild(ContactDirective) input?: ContactDirective;
+
+  get icon(): string {
+    return this.kind === 'phone' ? '\u260E' : this.kind === 'email' ? '\u2709' : '\u{1F310}';
+  }
+
+  get action(): string {
+    return this.kind === 'phone' ? 'Call' : this.kind === 'email' ? 'Write' : 'Open';
+  }
+
+  get link(): string | null {
+    const text = this.value ?? '';
+    if (this.kind === 'phone') return text.replace(/\D/g, '').length >= 7 ? `tel:${text.replace(/[^\d+]/g, '')}` : null;
+    if (this.kind === 'email') return text.includes('@') ? `mailto:${text}` : null;
+    return this.kind === 'url' && /^https?:\/\/\S+$/i.test(text) ? text : null;
+  }
+
+  get suggestion(): string | null {
+    return this.kind === 'email' ? suggestEmail(this.value ?? '') : null;
+  }
+}
+@@@FILE src/app/<#= componentsFolder #>/optional-field.ts@@@
+import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ElementRef, Input, OnChanges, inject } from '@angular/core';
+
+/** A field most rows leave empty (the second line of an address): a button until it is asked for or already holds something. */
+@Component({
+<#= Project.AngularStandaloneFlag ? "  standalone: true," : "  // no standalone flag: every component is standalone from Angular 19" #>
+  selector: 'app-optional-field',
+  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.<#= Project.AngularEagerStrategy #>,
+  template: `
+    <button type="button" class="address-more" *ngIf="!open" (click)="show()">+ Add {{ label }}</button>
+    <div class="address-optional" [hidden]="!open"><ng-content></ng-content></div>
+  `
+})
+export class OptionalFieldComponent implements OnChanges {
+  @Input() label = '';
+  @Input() filled = false;
+  open = false;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  ngOnChanges(): void {
+    if (this.filled) this.open = true; // once shown it stays, also when its text is erased
+  }
+
+  show(): void {
+    this.open = true;
+    setTimeout(() => this.host.querySelector<HTMLElement>('input, textarea')?.focus());
   }
 }
 @@@FILE src/app/<#= servicesFolder #>/crud.service.spec.ts@@@

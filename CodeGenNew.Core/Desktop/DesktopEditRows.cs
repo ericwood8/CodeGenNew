@@ -402,7 +402,10 @@ public static class DesktopEditRows
                 L($"    {box}.SelectionChanged += (_, _) => row.{p} = {box}.SelectedItem as string ?? \"\";");
                 break;
             case Cell.Boolean:
-                L($"    var {box} = new CheckBox {{ Width = CellWidth, IsThreeState = {(c.IsNullable ? "true" : "false")}, IsChecked = row.{p} }};");
+                bool asSwitch = !c.IsNullable || c.IsStatusColumn;
+                L(asSwitch
+                    ? $"    var {box} = new StatusSwitch {{ Width = CellWidth, ActiveColors = {(c.IsStatusColumn ? "true" : "false")}, IsChecked = row.{p} }};"
+                    : $"    var {box} = new CheckBox {{ Width = CellWidth, IsThreeState = true, IsChecked = row.{p} }};");
                 Name();
                 if (c.IsNullable)
                 {

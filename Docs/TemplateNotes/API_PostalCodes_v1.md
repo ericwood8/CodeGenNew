@@ -14,6 +14,7 @@
 | Route | Does |
 | --- | --- |
 | `GET /api/postal-codes?code=&country=` | the places of a code, the default first (an empty list for an unknown code; 400 without a code). The code is trimmed and put in capitals, a US ZIP+4 is read as its five digits, and a Canadian code typed without its space gets it. `country` is the key of the country, left out to search every country. |
+| `GET /api/postal-codes/find?code=&country=` | the postal code as typed (`postalCodeId`, `code`), 404 for none: a code with no place yet still gives an address its key |
 | `GET /api/postal-codes/codes?city=&state=` | the codes of a city in a state (the state's key), in code order, at most 200 |
 | `GET /api/postal-codes/{id}` | the postal code with that key (`postalCodeId`, `code`), 404 for none; an address that keeps its code only as a key shows the code of its key with it |
 | `GET /api/postal-codes/states?country=` | the states or provinces of a country (`id`, `code`, `name`), in `SortOrder` then name order, active ones only when the table has `IsActive`; written when the state table has a key to the same country table as the postal codes |

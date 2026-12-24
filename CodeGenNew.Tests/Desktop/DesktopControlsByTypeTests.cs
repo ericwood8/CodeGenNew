@@ -45,13 +45,13 @@ public class DesktopControlsByTypeTests
     }
 
     [TestMethod]
-    public void A_yes_no_column_is_a_check_box_until_the_project_lists_it_for_a_toggle_switch()
+    public void A_yes_no_column_is_a_switch_unless_it_can_be_unknown()
     {
-        Expect.Contains(Xaml(Project(), "IsActive"), "<CheckBox Content=\"Active?\"");
-        var project = Project(("ToggleSwitchColumns", "IsActive,Shift.IsOpen"));
-        Expect.Contains(Xaml(project, "IsActive"), "<ToggleSwitch Header=\"Active?\" IsOn=\"{x:Bind ViewModel.IsActive, Mode=TwoWay}\" />");
-        Expect.Contains(Xaml(project, "IsOpen"), "<ToggleSwitch");
-        Assert.DoesNotContain("<ToggleSwitch", Xaml(Project(("ToggleSwitchColumns", "Other.IsActive")), "IsActive"));
+        Expect.Contains(Xaml(Project(), "IsActive"), "<contact:StatusSwitch Header=\"Active?\" ActiveColors=\"True\" IsChecked=\"{x:Bind ViewModel.IsActive, Mode=TwoWay}\" />");
+        Expect.Contains(Xaml(Project(), "IsOpen"), "<CheckBox");
+        var project = Project(("ToggleSwitchColumns", "Shift.IsOpen"));
+        Expect.Contains(Xaml(project, "IsOpen"), "<contact:StatusSwitch");
+        Assert.DoesNotContain("ActiveColors", Xaml(project, "IsOpen"));
     }
 
     [TestMethod]
@@ -61,10 +61,10 @@ public class DesktopControlsByTypeTests
         var table = Shift();
         var form = FormModel.For(table, project);
         Assert.AreEqual("bool", DesktopFormCode.FieldType(form, table.Columns.First(c => c.Name == "IsActive")));
-        Assert.AreEqual("bool?", DesktopFormCode.FieldType(FormModel.For(table, Project()), table.Columns.First(c => c.Name == "IsActive")));
+        Assert.AreEqual("bool?", DesktopFormCode.FieldType(FormModel.For(table, Project()), table.Columns.First(c => c.Name == "IsOpen")));
         Assert.AreEqual("entity.IsActive = IsActive;\n", Save(project, "IsActive").TrimStart());
         Assert.AreEqual("entity.IsOpen = IsOpen;\n", Save(project, "IsOpen").TrimStart());
-        Assert.AreEqual("entity.IsActive = IsActive ?? false;\n", Save(Project(), "IsActive").TrimStart());
+        Assert.AreEqual("entity.IsOpen = IsOpen;\n", Save(Project(), "IsOpen").TrimStart());
         Expect.Contains(DesktopFormCode.LoadLines(form, table.Columns.First(c => c.Name == "IsOpen")), "IsOpen = editing.IsOpen ?? false;");
     }
 
@@ -89,7 +89,7 @@ public class DesktopControlsByTypeTests
             var result = await Repo.Cache.RunAsync(Repo.Template(template), Shift(), project);
             Assert.IsTrue(result.Success, $"{template}: {string.Join(" | ", result.Errors)}");
             string text = result.GeneratedText!.ReplaceLineEndings("\n");
-            Expect.Contains(text, "<ToggleSwitch Header=\"Active?\"");
+            Expect.Contains(text, "<contact:StatusSwitch Header=\"Active?\"");
             Expect.Contains(text, "<RadioButtons Header=\"Priority\"");
             Expect.Contains(text, "bool _isActive;");
         }

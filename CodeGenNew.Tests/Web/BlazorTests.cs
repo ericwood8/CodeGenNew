@@ -135,7 +135,7 @@ public class BlazorTests
             Expect.Contains(page, "<InputSelect id=\"customerRegionId\" @bind-Value=\"row.RegionId\" @onfocus=\"RereadRegionAsync\">");
             Expect.Contains(page, "<a href=\"/region\" target=\"_blank\" rel=\"opener\">Add new</a>");
             Expect.Contains(page, "<InputText id=\"customerAccountNumber\" @bind-Value=\"row.AccountNumber\" maxlength=\"20\" required />");
-            Expect.Contains(page, "<InputCheckbox id=\"customerIsTaxable\" @bind-Value=\"row.IsTaxable\" />");
+            Expect.Contains(page, "<InputCheckbox id=\"customerIsTaxable\" class=\"switch\" @bind-Value=\"row.IsTaxable\" />");
             Expect.Contains(page, "<InputDate id=\"customerAddedOn\" @bind-Value=\"row.AddedOn\" required />");
             Expect.Contains(page, "<InputTextArea id=\"customerNotes\" @bind-Value=\"row.Notes\" maxlength=\"500\" />");
             Expect.Contains(page, "<option value=\"a\">a</option>");
@@ -325,7 +325,7 @@ public class BlazorTests
             Expect.Contains(editable, "<CurrencyInput @bind-Value=\"line.Total\"");
             Expect.Contains(editable, "@using Shop.Blazor.Components");
             Expect.Contains(editable, "<InputSelect @bind-Value=\"line.RegionId\" aria-label=\"Region\">");
-            Expect.Contains(editable, "<InputCheckbox @bind-Value=\"line.Done\" aria-label=\"Done?\" />");
+            Expect.Contains(editable, "<InputCheckbox class=\"switch\" @bind-Value=\"line.Done\" aria-label=\"Done?\" />");
             Expect.Contains(editable, "private void AddchildProjectTask() => childProjectTaskEdit.Add(new ProjectTask { DueOn = DateTime.Today });");
             Expect.Contains(editable, "new Dictionary<string, object?> { [\"projectTasks\"] = childProjectTaskEdit };");
             Expect.Contains(editable, "await Client.UpdateAsync(row.ProjectId, row, children);");

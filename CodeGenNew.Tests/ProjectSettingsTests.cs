@@ -930,7 +930,7 @@ public class ProjectSettingsTests
         Expect.Contains(text, "private static string SpacedHeader(string name)");
         Expect.Contains(text, "using System.Text.RegularExpressions;");
         Expect.Contains(text, "<DataTemplate x:DataType=\"x:String\">");
-        Expect.Contains(text, "<TextBlock Text=\"{x:Bind}\" Width=\"120\" />");
+        Expect.Contains(text, "<cells:StatusCell Text=\"{x:Bind}\" Width=\"120\" />");
     }
 
     // ------------------------------------------------------------------ grid rules

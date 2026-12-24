@@ -4,6 +4,7 @@ using CodeGenNew.Core.Content;
 using CodeGenNew.Core.Rate;
 using CodeGenNew.Core.Tax;
 using CodeGenNew.Core.Totals;
+using CodeGenNew.Core.Web;
 
 namespace CodeGenNew.Core.Desktop;
 
@@ -58,26 +59,53 @@ public static class DesktopFormXaml
     public static string Lines(FormModel form, ProjectSettings project, IReadOnlyList<ColumnModel> columns, Func<ColumnModel, string> field)
     {
         var o = new StringBuilder();
-        foreach (var line in FormLayout.For(form, columns, c => ControlWidth(form, project, c)))
+        var blocks = AddressBlocks.For(columns, project, form.Table.TableName);
+        var lines = FormLayout.For(form, columns.Where(c => !blocks.Any(g => g.Parts.Any(p => p.Column == c))).ToList(), c => ControlWidth(form, project, c));
+        var written = new HashSet<ColumnModel>();
+        foreach (var column in AddressBlocks.Together(columns, blocks))
         {
-            string body;
-            if (line.Columns.Count == 1)
-                body = field(line.Columns[0]);
-            else
+            if (written.Contains(column))
+                continue;
+            var block = blocks.FirstOrDefault(g => g.Parts.Any(p => p.Column == column));
+            if (block is null)
             {
-                var g = new StringBuilder();
-                g.Append("            <Grid ColumnSpacing=\"16\">\n                <Grid.ColumnDefinitions>\n");
-                foreach (var _ in line.Columns)
-                    g.Append("                    <ColumnDefinition Width=\"*\" />\n");
-                g.Append("                </Grid.ColumnDefinitions>\n");
-                for (int i = 0; i < line.Columns.Count; i++)
-                    g.Append(UserScreenPlan.WithAttribute(field(line.Columns[i]), $"Grid.Column=\"{i}\""));
-                g.Append("            </Grid>\n");
-                body = g.ToString();
+                var line = lines.First(l => l.Columns.Contains(column));
+                written.UnionWith(line.Columns);
+                string body = Row(line.Columns, field);
+                o.Append(line.ShownWhen is null ? body : $"            <StackPanel Visibility=\"{{x:Bind ViewModel.{DesktopFormCode.ShownProperty(line.ShownWhen)}, Mode=OneWay}}\">\n{body}            </StackPanel>\n");
+                continue;
             }
-            o.Append(line.ShownWhen is null ? body : $"            <StackPanel Visibility=\"{{x:Bind ViewModel.{DesktopFormCode.ShownProperty(line.ShownWhen)}, Mode=OneWay}}\">\n{body}            </StackPanel>\n");
+            written.UnionWith(block.Parts.Select(p => p.Column));
+            var parts = new StringBuilder();
+            foreach (var part in block.Parts.Where(p => p.Part is "country" or "line1" or "line2"))
+            {
+                bool optional = part.Part == "line2" && !form.IsRequired(part.Column) && form.FeatureOf(part.Column) is null;
+                string xaml = optional ? DesktopContact.Optional(part.Column.Label, field(part.Column)) : field(part.Column);
+                // the zip box of the block asks which country is chosen
+                parts.Append(part.Part == "country" && block.Parts.Any(p => AddressBlocks.IsZip(p.Column)) ? DesktopContact.Country(xaml) : xaml);
+            }
+            var rest = block.Parts.Where(p => p.Part is not ("country" or "line1" or "line2")).Select(p => p.Column).ToList();
+            if (rest.Count > 0)
+                parts.Append(Row(rest, field));
+            o.Append(DesktopContact.Block(block.Legend, parts.ToString()));
         }
         return o.ToString();
+    }
+
+    /// <summary> One column as it is, several as a grid of equal columns. </summary>
+    private static string Row(IReadOnlyList<ColumnModel> columns, Func<ColumnModel, string> field)
+    {
+        if (columns.Count == 1)
+            return field(columns[0]);
+        var g = new StringBuilder();
+        g.Append("            <Grid ColumnSpacing=\"16\">\n                <Grid.ColumnDefinitions>\n");
+        foreach (var _ in columns)
+            g.Append("                    <ColumnDefinition Width=\"*\" />\n");
+        g.Append("                </Grid.ColumnDefinitions>\n");
+        for (int i = 0; i < columns.Count; i++)
+            g.Append(UserScreenPlan.WithAttribute(field(columns[i]), $"Grid.Column=\"{i}\""));
+        g.Append("            </Grid>\n");
+        return g.ToString();
     }
 
     private static string Control(FormModel form, ProjectSettings project, TableModel table, ColumnModel column, bool textKey)
@@ -173,7 +201,7 @@ public static class DesktopFormXaml
         }
         else if (formColumn.IsBooleanField && formColumn.IsToggleSwitchValue)
         {
-            L(I + $"<ToggleSwitch Header=\"{label}\" IsOn=\"{{x:Bind ViewModel.{prop}, Mode=TwoWay}}\" />");
+            L(I + $"<{DesktopContact.Switch} Header=\"{label}\"{(column.IsStatusColumn ? " ActiveColors=\"True\"" : "")} IsChecked=\"{{x:Bind ViewModel.{prop}, Mode=TwoWay}}\" />");
         }
         else if (formColumn.IsBooleanField)
         {
@@ -200,7 +228,7 @@ public static class DesktopFormXaml
             string maxLen = TemplateHelpers.IsText(column) && TemplateHelpers.Chars(column) > 0 ? $" MaxLength=\"{TemplateHelpers.Chars(column)}\"" : "";
             // the key of a new row is typed; once the row exists it is read-only (the API does not change a key)
             string readOnly = textKey && column.IsPrimaryKey ? " IsReadOnly=\"{x:Bind ViewModel.IsExisting}\"" : "";
-            L(I + $"<TextBox Header=\"{label}\"{required} Text=\"{{x:Bind ViewModel.{prop}, Mode=TwoWay}}\"{maxLen}{readOnly}{hint} />");
+            L(I + $"<TextBox Header=\"{label}\"{required} Text=\"{{x:Bind ViewModel.{prop}, Mode=TwoWay}}\"{maxLen}{readOnly}{hint}{DesktopContact.KindAttribute(column, project, table.TableName)} />");
         }
         return o.ToString();
     }

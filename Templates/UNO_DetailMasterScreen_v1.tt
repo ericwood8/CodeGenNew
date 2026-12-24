@@ -98,7 +98,8 @@
 <ContentDialog
     x:Class="<#= viewNamespace #>.<#= table #>DetailMasterDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"<#= DesktopContact.Xmlns(form, Project, viewNamespace) #>
+    xmlns:cells="using:<#= viewNamespace #>"
     Title="{x:Bind ViewModel.DialogTitle, Mode=OneWay}"
     PrimaryButtonText="Save"
     CloseButtonText="Cancel"
@@ -265,7 +266,7 @@
                                         <ItemsControl.ItemTemplate>
                                             <!-- x:Bind, not {Binding}: a Binding to an empty string falls back to the row object and prints its type name. -->
                                             <DataTemplate x:DataType="x:String">
-                                                <TextBlock Text="{x:Bind}" Width="120" />
+                                                <cells:StatusCell Text="{x:Bind}" Width="120" />
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
@@ -958,6 +959,7 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
         }
 <#
             }
+            Write(DesktopContact.PickLines(form, lookupColumnsForThisParent, WinUI3Names.OptionsProperty(p)));
         }
         Write(DesktopFormCode.GuardLoadLines(form, UnoNames.ClientProperty(table)));
         foreach (var child in children)
@@ -1068,6 +1070,7 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
                 // A date-and-time shows as its date only.
                 if (value is DateTime dateValue) return dateValue.ToString("MM/dd/yyyy");
                 if (value is DateTimeOffset dateOffsetValue) return dateOffsetValue.ToString("MM/dd/yyyy");
+                if (value is bool flag) return propertyNames[i] == "IsActive" ? (flag ? "Active" : "Inactive") : flag ? "Yes" : "No";
                 return value?.ToString() ?? "";
             }).ToList();
             _<#= child.Var #>Loaded.Add(new <#= table #>ChildGridRow { Cells = cells, Values = values, Entity = row });

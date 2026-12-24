@@ -8,6 +8,7 @@ public static class PostalCodeWords
     public const string Route = "postal-codes";
     public const string Path = "/api/" + Route;
     public const string CodesRoute = "codes";
+    public const string FindRoute = "find";
     public const string CodeParameter = "code";
     public const string CountryParameter = "country";
     public const string CityParameter = "city";

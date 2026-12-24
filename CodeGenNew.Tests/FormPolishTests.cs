@@ -65,7 +65,7 @@ public class FormPolishTests
     {
         string shown = (await Run(template, WideWithParent(2), Project())).Single(f => f.Key.EndsWith("Page.tsx")).Value;
         Expect.Contains(shown, "const kindName = (id?: number): string");
-        Expect.Contains(shown, "{kindName(");
+        Expect.Contains(shown, ", kindName(");
 
         // the 23rd column is past the 18 the grid starts with, but the Columns list can show it, so its name helper is there
         string late = (await Run(template, WideWithParent(23), Project())).Single(f => f.Key.EndsWith("Page.tsx")).Value;
@@ -75,7 +75,7 @@ public class FormPolishTests
         // a parent the project hides is not a column of the screen at all
         string hidden = (await Run(template, WideWithParent(23), Project(("HiddenParents", "Kind")))).Single(f => f.Key.EndsWith("Page.tsx")).Value;
         Expect.DoesNotContain(hidden, "const kindName");
-        Expect.DoesNotContain(hidden, "{kindName(");
+        Expect.DoesNotContain(hidden, "kindName(");
     }
 
     [TestMethod]

@@ -10,6 +10,9 @@ using CodeGenNew.Core.Totals;
 
 namespace CodeGenNew.Core;
 
+/// <summary> A drop-down of the add form that starts on the entry named <paramref name="Name"/>. </summary>
+public sealed record AddPick(ColumnModel Column, FormParent Parent, string Name);
+
 /// <summary> What the form (and the editable part of the grid) of one table is made of, decided once for every front end: the columns a person fills in, the foreign key behind each column, which of
 /// those foreign keys is a drop-down of the parent's rows, and the parents those drop-downs need. The React, Angular, Blazor and WinUI3 screens all read this instead of each working it out, so a rule
 /// changed here changes every stack and the stacks cannot drift apart. </summary>
@@ -64,17 +67,32 @@ public sealed class FormModel
         Log = TableShapes.For(table, project).Log;
         DateRange = Log is null ? [] : [new SearchField(Log.Timestamp, "From", LogShape.FromParameter, "From", true), new SearchField(Log.Timestamp, "To", LogShape.ToParameter, "To", true)];
         DateColumns = Columns.Where(c => TemplateHelpers.IsDate(c) && !c.IsSystemStampColumn && !IsGuardStamp(c) && !ContentScreens.IsStateColumn(table, project, c) && !SnapshotPlan.IsOwnedColumn(table, project, c) && !RateDocumentPlan.IsOwnedColumn(table, project, c) && !TaxLinePlan.IsOwnedColumn(table, project, c) && !DocumentTotalsPlan.IsOwnedColumn(table, project, c)).ToList();
-        NewRowTypeScript = NewRowMembers(table, TypedKey, KeyColumn, KeyType);
+        // the country of an address starts on the United States: the row of that name, or the words in a text column that holds them
+        var countries = Web.AddressBlocks.For(Columns, project, table.TableName).SelectMany(g => g.Parts).Where(p => p.Part == "country").Select(p => p.Column).ToList();
+        CountryTexts = countries.Where(c => ParentOf(c) is null && HoldsCountryName(c)).ToList();
+        AddPicks = Columns.Select(c => (Column: c, Name: project.DefaultChoice(table.TableName, c.Name) ?? (countries.Contains(c) ? Web.AddressBlocks.DefaultCountry : null), Parent: ParentOf(c)))
+            .Where(x => x.Name is not null && x.Parent is { TypeAhead: false, IsSelf: false })
+            .Select(x => new AddPick(x.Column, x.Parent!, x.Name!))
+            .ToList();
+        NewRowTypeScript = WithCountry(NewRowMembers(table, TypedKey, KeyColumn, KeyType));
         // a created or updated stamp with a time of day is left to the database: a date sent from the form would be midnight of the person's day
         var stamps = table.Columns.Where(c => c.IsAuditColumn && c.IsDateTimeColumn).Select(c => JsonNames.Camel(c.Name) + ":").ToList();
         AddRowTypeScript = NewRowTypeScript.Where(m => !stamps.Any(s => m.StartsWith(s, StringComparison.Ordinal))).ToList();
-        AddChoicesTypeScript = Columns.Select(c => (Column: c, Name: project.DefaultChoice(table.TableName, c.Name), Parent: ParentOf(c)))
-            .Where(x => x.Name is not null && x.Parent is { TypeAhead: false, IsSelf: false })
-            .Select(x => $"    {Web.ReactNames.ApiVar(x.Parent!.Table)}.getLookup().then((items) => {{ {Web.ReactNames.SetList(Web.ReactNames.ParentList(x.Parent))}(items); "
-                + $"const pick = items.find((item) => item.name === '{x.Name!.Replace("\\", "\\\\").Replace("'", "\\'")}'); "
+        AddChoicesTypeScript = AddPicks
+            .Select(x => $"    {Web.ReactNames.ApiVar(x.Parent.Table)}.getLookup().then((items) => {{ {Web.ReactNames.SetList(Web.ReactNames.ParentList(x.Parent))}(items); "
+                + $"const pick = items.find((item) => item.name === '{x.Name.Replace("\\", "\\\\").Replace("'", "\\'")}'); "
                 + $"if (pick) setSelectedRow((row) => (row && !row.{JsonNames.Camel(x.Column.Name)} ? {{ ...row, {JsonNames.Camel(x.Column.Name)}: pick.id }} : row)); }}).catch(() => {{}});")
             .ToList();
     }
+
+    private IReadOnlyList<string> WithCountry(IReadOnlyList<string> members) =>
+        members.Where(m => !CountryTexts.Any(c => m.StartsWith(JsonNames.Camel(c.Name) + ":", StringComparison.Ordinal)))
+            .Concat(CountryTexts.Select(c => $"{JsonNames.Camel(c.Name)}: '{Web.AddressBlocks.DefaultCountry}'")).ToList();
+
+    /// <summary> Whether a country text column has room for the country's name; a code column does not. </summary>
+    private static bool HoldsCountryName(ColumnModel column) =>
+        column.IsStringColumn && !column.HasChoices && column.Name.EndsWith("Country", StringComparison.OrdinalIgnoreCase)
+        && (column.MaxLength is null or -1 || column.CharacterLength >= Web.AddressBlocks.DefaultCountry.Length);
 
     /// <summary> The model of <paramref name="table"/> for the project's settings. </summary>
     public static FormModel For(TableModel table, ProjectSettings project) => new(table, project);
@@ -225,6 +243,12 @@ public sealed class FormModel
     /// default, a date today, a number 0, anything else empty), a month, year or quarter column today's (<see cref="DatePartDefault"/>), and a column with a plain database default that default (<see cref="ColumnDefault"/>), required or not. Both web stacks write the same row. </summary>
     public IReadOnlyList<string> NewRowTypeScript { get; }
 
+    /// <summary> The text columns that hold the country of an address: a new row starts them on <see cref="Web.AddressBlocks.DefaultCountry"/>. </summary>
+    public IReadOnlyList<ColumnModel> CountryTexts { get; }
+
+    /// <summary> The drop-downs a new row starts on a named entry (the project's <c>DefaultChoices</c>, and the country of an address). </summary>
+    public IReadOnlyList<AddPick> AddPicks { get; }
+
     /// <summary> The members a new row of the add form starts with: <see cref="NewRowTypeScript"/> without the stamps the database writes with a time of day. </summary>
     public IReadOnlyList<string> AddRowTypeScript { get; }
 
@@ -263,7 +287,11 @@ public sealed class FormModel
         columns.Select(ParentOf).OfType<FormParent>().DistinctBy(p => p.Table, StringComparer.OrdinalIgnoreCase).ToList();
 
     /// <summary> Long text is a multi-line box, except an email address, a phone number or a URL: those are one line, whatever their column length, so the browser can check them. </summary>
-    public bool IsMultilineBox(ColumnModel column) => TemplateHelpers.IsMultiline(column) && column.InputType(_project, Table.TableName) == "text";
+    public bool IsMultilineBox(ColumnModel column) => TemplateHelpers.IsMultiline(column) && column.InputType(_project, Table.TableName) == "text" && !IsAddressPart(column);
+
+    /// <summary> A field of an address with several fields is one line however long its column is; a lone address column keeps room for the whole address. </summary>
+    private bool IsAddressPart(ColumnModel column) =>
+        Web.AddressBlocks.For(Columns, _project, Table.TableName).Any(g => g.Parts.Count > 1 && g.Parts.Any(p => p.Column == column));
 
     /// <summary> The column as this form shows it: it answers which editor it gets and how a view model holds its value (see <see cref="FormColumn"/>). </summary>
     public FormColumn Field(ColumnModel column)

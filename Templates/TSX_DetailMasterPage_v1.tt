@@ -153,7 +153,8 @@
             if (kind == ChildInputKind.Number)
                 return $"<input type=\"number\" {aria} value={{row.{prop} ?? ''}} onChange={{(event) => {change(number)}}}{child.NumberBoxOf(c).Jsx}{req} />";
             string max = IsText(c) && Chars(c) > 0 ? $" maxLength={{{Chars(c)}}}" : "";
-            return $"<input type=\"text\" {aria} value={{row.{prop} ?? ''}} onChange={{(event) => {change("event.target.value")}}}{max}{req} />";
+            string box = CodeGenNew.Core.Web.ContactFields.ComponentOf(c, Project, child.Table) is { } contact ? contact : "input type=\"text\"";
+            return $"<{box} {aria} value={{row.{prop} ?? ''}} onChange={{(event) => {change("event.target.value")}}}{max}{req} />";
         }
         var gridColumns = form.GridColumns;
         IReadOnlyList<ColumnModel> sortableColumns = nameActive ? [] : columnList.Where(c => c.Sortable).Select(c => c.Column).ToList();
@@ -232,6 +233,16 @@
         }
         if (form.Columns.Any(c => Project.IsUploadUrl(Model.TableName, c.Name)))
             T($"import {{ BrowseFile }} from '../{componentsFolder}/BrowseFile';");
+        // phone, fax, mobile and email boxes have their own components, and the fields of an address sit under one heading
+        var contactBoxes = form.Columns.Where(c => { var f = form.Field(c); return !f.IsSystemStampField && !f.IsTypedKeyField && !f.IsLookupField && !f.IsMultilineField; })
+            .Select(c => CodeGenNew.Core.Web.ContactFields.ComponentOf(c, Project, Model.TableName))
+            .Concat(editableChildren.SelectMany(ch => ch.EditColumns.Where(c => ch.InputKindOf(c) == ChildInputKind.Text).Select(c => CodeGenNew.Core.Web.ContactFields.ComponentOf(c, Project, ch.Table))))
+            .Concat(formPages.SelectMany(p => p.Columns).Where(c => CodeGenNew.Core.PostalCode.PostalCodeScreens.KeyBoxOf(postalAddresses, c) is not null).Select(c => CodeGenNew.Core.Web.ContactFields.Zip))   // the box of a postal code held as a key
+            .OfType<string>().Distinct().ToList();
+        foreach (string box in contactBoxes)
+            T($"import {{ {box} }} from '../{componentsFolder}/{box}';");
+        if (formPages.Any(p => CodeGenNew.Core.Web.AddressBlocks.For(p.Columns, Project, Model.TableName).Count > 0))
+            T($"import {{ AddressBlock, AddressField }} from '../{componentsFolder}/AddressBlock';");
         if (chooseColumns)
         {
             T($"import {{ ColumnPicker, loadColumns, {(odata ? "onlyShown, " : "")}saveColumns{(columnList.Any(c => c.Cut) ? ", shortText" : "")} }} from '../{componentsFolder}/gridColumns';");
@@ -1053,6 +1064,9 @@
         }
 
         // ================= render
+        var linkable = columnList.Where(c => !form.Field(c.Column).IsBooleanCell).ToList();
+        if (linkable.Count > 0)
+            T(CodeGenNew.Core.Web.RowLink.React(nameActive ? "visibleRows" : "shownRows", linkable.Select(c => (c.Column.Name, JsonNames.Camel(c.Column.Name))).ToList(), odata && !nameActive ? "open" : "edit", chooseColumns, gated).TrimEnd('\n'));
         T("  return (");
         T("    <div className=\"rail\">");
         T($"      <h1>{title.Pluralize()}</h1>");
@@ -1205,6 +1219,7 @@
             else if (formColumn.IsRateCell) cell = c.IsNullable ? $"{{{prop} == null ? '' : +({prop} * 100).toFixed({formColumn.RatePercentDecimals}) + '%'}}" : $"{{+({prop} * 100).toFixed({formColumn.RatePercentDecimals})}}%";
             else if (formColumn.IsDecimalCell) cell = $"{{{prop}{(c.IsNullable ? "?" : "")}.toFixed({formColumn.CellDecimals})}}";
             else cell = column.Cut ? $"{{shortText({prop})}}" : $"{{{prop}}}";
+            if (!formColumn.IsBooleanCell) cell = CodeGenNew.Core.Web.RowLink.Cell(variable, c.Name, cell);
             T("              " + Shown(c, $"<td>{cell}</td>"));
         }
         T("              <td>");
@@ -1308,9 +1323,12 @@
         for (int pageIndex = 0; pageIndex < formPages.Count; pageIndex++)
         {
         if (tabbed) T($"            <div role=\"tabpanel\" data-tab=\"{pageIndex}\" hidden={{tab !== {pageIndex}}}>");
-        var pageLines = FormLayout.Lines(form, formPages[pageIndex].Columns);   // a minimum and its maximum, or the sides of a box, share a line
-        foreach (var c in FormLayout.Together(formPages[pageIndex].Columns, pageLines))
+        var pageBlocks = CodeGenNew.Core.Web.AddressBlocks.For(formPages[pageIndex].Columns, Project, Model.TableName);
+        var pageLines = FormLayout.Lines(form, formPages[pageIndex].Columns)   // a minimum and its maximum, or the sides of a box, share a line
+            .Where(l => !pageBlocks.Any(b => b.Parts.Any(p => l.Contains(p.Column)))).ToList();
+        foreach (var c in CodeGenNew.Core.Web.AddressBlocks.Together(FormLayout.Together(formPages[pageIndex].Columns, pageLines), pageBlocks))
         {
+            var block = pageBlocks.FirstOrDefault(b => b.Parts.Any(p => p.Column == c));
             string id = form.FieldId(c);
             string prop = JsonNames.Camel(c.Name);
             var formColumn = form.Field(c);
@@ -1332,6 +1350,7 @@
                 T("            )}");
                 continue;
             }
+            if (block is not null && block.Parts[0].Column == c) T($"            <AddressBlock legend=\"{block.Legend}\">");
             bool adminOnly = userScreen?.IsAdminOnly(c) == true;   // the administrator flag is shown to administrators only
             if (adminOnly)
             {
@@ -1346,6 +1365,13 @@
             }
             if (lineFirst) T("            <div className=\"" + FormLayout.LineClass + "\">");
             if (inLine) T("            <div>");
+            if (block is not null)
+            {
+                string part = block.Parts.First(p => p.Column == c).Part;
+                // a second street line that may be empty stays behind a button
+                string hidden = part == "line2" && !form.Field(c).IsRequired ? $" optional=\"{c.Label}\" filled={{!!selectedRow.{prop}}}" : "";
+                T($"            <AddressField part=\"{part}\"{(block.Section.Length > 0 ? $" section=\"{block.Section}\"" : "")}{hidden}>");
+            }
             T("            <label htmlFor=\"" + id + "\">" + c.Label + RequiredMark.Jsx(form.IsMarked(c)) + "</label>");
             // a guarded column is a control only for a person who may change it (the guards answer); everyone else sees its value as text and why
             var guard = form.GuardOf(c);
@@ -1529,9 +1555,10 @@
             }
             else
             {
-                T($"            <input");
+                string? contact = CodeGenNew.Core.Web.ContactFields.ComponentOf(c, Project, Model.TableName);
+                T($"            <{contact ?? "input"}");
                 T($"              id=\"{id}\"");
-                T($"              type=\"{c.InputType(Project, Model.TableName)}\"");
+                if (contact is null) T($"              type=\"{c.InputType(Project, Model.TableName)}\"");
                 if (c.InputPattern(Project, Model.TableName) is { Length: > 0 } pattern) T("              " + pattern);
                 T($"              aria-label=\"{c.Label}\"");
                 T($"              value={{selectedRow.{prop}{(c.IsNullable ? " ?? ''" : "")}}}");
@@ -1557,6 +1584,7 @@
                 T("              </>");
                 T("            )}");
             }
+            if (block is not null) T("            </AddressField>");
             if (inLine) T("            </div>");
             if (lineLast) T("            </div>");
             if (fieldFlag is not null)
@@ -1569,6 +1597,7 @@
                 T("              </>");
                 T("            )}");
             }
+            if (block is not null && block.Parts[^1].Column == c) T("            </AddressBlock>");
         }
         if (tabbed) T("            </div>");
         }

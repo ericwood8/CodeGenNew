@@ -49,6 +49,8 @@ public static class DesktopGridCode
                 ? $"e.{prop} is {column.CSharpBase()} {varName}Id && {WinUI3Names.NamesDictionary(p)}.TryGetValue({varName}Id, out var {varName}Name) ? {varName}Name : \"\","
                 : $"{WinUI3Names.NamesDictionary(p)}.TryGetValue(e.{prop}, out var {varName}Name) ? {varName}Name : e.{prop}.ToString(),";
         }
+        else if (formColumn.IsBooleanCell && column.IsStatusColumn)
+            text = nullable ? $"e.{prop} == true ? \"Active\" : \"Inactive\"," : $"e.{prop} ? \"Active\" : \"Inactive\",";
         else if (formColumn.IsBooleanCell)
             text = nullable ? $"e.{prop} switch {{ true => \"Yes\", false => \"No\", null => \"\" }}," : $"e.{prop} ? \"Yes\" : \"No\",";
         else if (formColumn.IsDateCell)

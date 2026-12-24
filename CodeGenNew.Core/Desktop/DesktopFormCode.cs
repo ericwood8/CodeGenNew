@@ -70,7 +70,7 @@ public static class DesktopFormCode
             o.Append('\n');
             o.Append($"    /// <summary> Shown while {flag.Name} is ticked: the fields named after it. </summary>\n");
             o.Append($"    public Microsoft.UI.Xaml.Visibility {ShownProperty(flag)} => {flag.Name} == true ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;\n");
-            o.Append($"    partial void On{flag.Name}Changed(bool? value) => OnPropertyChanged(nameof({ShownProperty(flag)}));\n");
+            o.Append($"    partial void On{flag.Name}Changed({(form.Field(flag).IsToggleSwitchValue ? "bool" : "bool?")} value) => OnPropertyChanged(nameof({ShownProperty(flag)}));\n");
         }
         return o.ToString();
     }
@@ -96,6 +96,11 @@ public static class DesktopFormCode
                 lines.Add($"{column.Name} = {DatePartDefault.CSharp(part, column)};");
             else if (ColumnDefault.Of(column, form.Table.Dialect) is { } declared && fieldType != "bool" && fieldType != "bool?")
                 lines.Add($"{column.Name} = {(fieldType == "double" ? declared.Value : declared.CSharp(column, "new DateTimeOffset(DateTime.Today)"))};");
+        }
+        foreach (var column in form.CountryTexts)
+        {
+            lines.RemoveAll(l => l.StartsWith(column.Name + " = ", StringComparison.Ordinal));
+            lines.Add($"{column.Name} = \"{Web.AddressBlocks.DefaultCountry}\";");
         }
         if (lines.Count == 0)
             return "";

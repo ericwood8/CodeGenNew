@@ -47,7 +47,7 @@ form { max-width: 640px; margin-top: 16px; }
 form, [role='tabpanel'] { display: flex; flex-direction: column; gap: 4px; }
 [role='tabpanel'][hidden] { display: none; }
 form label { margin-top: 12px; font-weight: 600; }
-form input[type='text'], form input[type='number'], form input[type='date'], form select, form textarea {
+form input[type='text'], form input[type='number'], form input[type='date'], form input[type='email'], form input[type='tel'], form input[type='url'], form select, form textarea {
   width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit;
 }
 form textarea { min-height: 80px; resize: vertical; }
@@ -103,6 +103,23 @@ form .type-ahead { display: block; max-width: 640px; }
 /* The Edit / Clone / Delete buttons on a grid row: shaded and bold. */
 td button { background: #8883; border: 1px solid #8886; border-radius: 4px; font-weight: 700; cursor: pointer; }
 td button:hover { background: #8885; }
+/* the first value of a row, which opens it, looks like a link */
+td button.row-link { background: none; border: 0; border-radius: 0; padding: 0; color: #2563eb; font-weight: 400; text-align: left; text-decoration: underline; }
+td button.row-link.row-link:hover:not(:disabled) { background: none; color: #1d4ed8; }
+/* phone and email boxes: an icon in front, a link that calls or writes after */
+.contact-box { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.contact-box input { flex: 1; min-width: 0; }
+.contact-icon { opacity: 0.6; }
+.contact-action { font-size: 0.9em; }
+button.suggestion.suggestion { background: none; border: 0; padding: 0; color: #2563eb; text-decoration: underline; cursor: pointer; font-weight: 400; }
+/* an address: street lines across the width, then country, postal code, city and state two or three to a line */
+.address-block { border: 1px solid #8886; border-radius: 6px; padding: 8px 12px 12px; margin: 8px 0; min-width: 0; }
+.address-block legend { font-weight: 700; padding: 0 4px; }
+.address-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px 12px; }
+.address-grid > div { display: flex; flex-direction: column; min-width: 0; }
+.address-grid > .address-country, .address-grid > .address-line1, .address-grid > .address-line2 { grid-column: 1 / -1; }
+.address-grid > [hidden] { display: none; }
+.address-grid > button.address-more { grid-column: 1 / -1; justify-self: start; background: none; border: 0; padding: 0; color: #2563eb; font-weight: 400; cursor: pointer; }
 h3 { margin-top: 24px; }
 
 /* The add/edit form is a native modal <dialog>: it opens over the page wherever the grid is scrolled to. */

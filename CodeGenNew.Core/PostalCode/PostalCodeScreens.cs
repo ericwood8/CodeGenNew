@@ -29,11 +29,26 @@ public static class PostalCodeScreens
         b.Append("  // PostalCodeTables: the places a postal code serves fill in the city and state of the address\n");
         b.Append("  type PostalPlace = { postalCodeId: number; code: string; placeId: number; city: string; stateId: number; stateCode?: string | null; isDefault: boolean };\n");
         b.Append("  const [postalPlaces, setPostalPlaces] = useState<Record<string, PostalPlace[]>>({});\n");
+        b.Append("  const latestPostal = useRef<Record<string, string>>({}); // the code last asked about, so a slower answer for an older one is dropped\n");
         var keyOnly = addresses.Where(a => a.KeyOnly).ToList();
         if (keyOnly.Count > 0)
         {
             b.Append("  const [postalTexts, setPostalTexts] = useState<Record<string, string>>({});\n");
-            b.Append($"  useEffect(() => {{ setPostalTexts({{}}); }}, [selectedRow?.{rowKey}]);\n");
+            b.Append("  const [unknownPostal, setUnknownPostal] = useState<Record<string, string>>({}); // the code a lookup found nothing for\n");
+            b.Append($"  useEffect(() => {{ setPostalTexts({{}}); setUnknownPostal({{}}); }}, [selectedRow?.{rowKey}]);\n");
+            foreach (var a in keyOnly)
+            {
+                // the code is looked up as it is typed, so Save and Enter do not wait for the box to be left
+                b.Append($$"""
+  useEffect(() => {
+    const text = (postalTexts['{{Name(a)}}'] ?? '').trim();
+    if (text.length < 3 || selectedRow?.{{Prop(a.PostalCodeKey!)}}) return;
+    const timer = setTimeout(() => void {{FillFunction(a)}}(selectedRow, text), 400);
+    return () => clearTimeout(timer);
+  }, [postalTexts['{{Name(a)}}']]);
+
+""");
+            }
             foreach (var a in keyOnly)
             {
                 string keyProp = Prop(a.PostalCodeKey!);
@@ -85,6 +100,28 @@ public static class PostalCodeScreens
                 missing.Add($"{Prop(a.PlaceKey)}: {Empty(a.PlaceKey)}");
             }
             string none = missing.Count == 0 ? "row" : $"{{ ...row, {string.Join(", ", missing)} }}";
+            // a code with no place yet still gives the address its key
+            string bare = "", bareChoice = none, unknown = "";
+            if (a.PostalCodeKey is not null)
+            {
+                var keyed = new List<string> { $"{Prop(a.PostalCodeKey)}: bare" };
+                if (a.PlaceKey is not null)
+                    keyed.Add($"{Prop(a.PlaceKey)}: {Empty(a.PlaceKey)}");
+                bare = $$"""
+    let bare: number | undefined;
+    if (places.length === 0) {
+      try {
+        bare = (await request<{ postalCodeId: number }>(`{{PostalCodeWords.Path}}/{{PostalCodeWords.FindRoute}}?{{PostalCodeWords.CodeParameter}}=${encodeURIComponent(code)}${{{country}}}`)).postalCodeId;
+      } catch {
+        bare = undefined;
+      }
+    }
+
+""";
+                bareChoice = $"bare ? {{ ...row, {string.Join(", ", keyed)} }} : {none}";
+            }
+            if (a.KeyOnly)
+                unknown = $"    setUnknownPostal((all) => ({{ ...all, {key}: places.length > 0 || bare ? '' : code }}));\n";
             b.Append($$"""
   async function {{FillFunction(a)}}(row: typeof selectedRow{{(a.KeyOnly ? ", text: string" : "")}}) {
     const code = {{(a.KeyOnly ? "text.trim()" : $"String(row?.{Prop(a.PostalText!)} ?? '').trim()")}};
@@ -92,18 +129,20 @@ public static class PostalCodeScreens
       setPostalPlaces((all) => ({ ...all, {{key}}: [] }));
       return;
     }
+    latestPostal.current.{{key}} = code;
     let places: PostalPlace[] = [];
     try {
       places = await request<PostalPlace[]>(`{{PostalCodeWords.Path}}?{{PostalCodeWords.CodeParameter}}=${encodeURIComponent(code)}${{{country}}}`);
     } catch {
       places = [];
     }
+{{bare}}    if (latestPostal.current.{{key}} !== code) return;
     setPostalPlaces((all) => ({ ...all, {{key}}: places }));
-    const first = places.find((place) => place.isDefault) ?? places[0];
+{{unknown}}    const first = places.find((place) => place.isDefault) ?? places[0];
     setSelectedRow((current) => {
       if (!current) return current;
       const row = current;
-      return first ? { ...row, {{string.Join(", ", found)}} } : {{none}};
+      return first ? { ...row, {{string.Join(", ", found)}} } : {{bareChoice}};
     });
   }
 
@@ -123,19 +162,25 @@ public static class PostalCodeScreens
     public static IEnumerable<string> ReactKeyBox(PostalAddress a, string id, string label, bool required)
     {
         string key = Prop(a.PostalCodeKey!);
-        yield return "            <input";
+        yield return "            <ZipInput";
         yield return $"              id=\"{id}\"";
-        yield return "              type=\"text\"";
+        yield return "              placeholder=\"\"";
         yield return $"              aria-label=\"{label}\"";
         yield return $"              value={{postalTexts['{Name(a)}'] ?? ''}}";
-        yield return $"              onChange={{(event) => setPostalTexts((all) => ({{ ...all, '{Name(a)}': event.target.value }}))}}";
+        // typing drops the key of the old code; the lookup gives the key of the new one
+        string cleared = a.PlaceKey is null ? $"{key}: {Empty(a.PostalCodeKey!)}" : $"{key}: {Empty(a.PostalCodeKey!)}, {Prop(a.PlaceKey)}: {Empty(a.PlaceKey)}";
+        string typed = $"(postalTexts['{Name(a)}'] ?? '').trim()";
+        string unknown = $"unknownPostal['{Name(a)}'] === {typed}";
+        yield return $"              onChange={{(event) => {{ setPostalTexts((all) => ({{ ...all, '{Name(a)}': event.target.value }})); setSelectedRow({{ ...selectedRow, {cleared} }}); }}}}";
         yield return ReactPostalBlur(a);
-        yield return $"              ref={{(box) => box?.setCustomValidity((postalTexts['{Name(a)}'] ?? '') !== '' && !selectedRow.{key} ? '{UnknownCodeText}' : '')}}";
+        yield return $"              ref={{(box) => box?.setCustomValidity({typed} === '' || selectedRow.{key} ? '' : {unknown} || {typed}.length < 3 ? '{UnknownCodeText}' : '{PendingCodeText}')}}";
         if (required)
             yield return "              required";
         yield return "            />";
-        yield return $"            {{(postalTexts['{Name(a)}'] ?? '') !== '' && !selectedRow.{key} && <small role=\"alert\">{UnknownCodeText}</small>}}";
+        yield return $"            {{{typed} !== '' && !selectedRow.{key} && {unknown} && <small role=\"alert\">{UnknownCodeText}</small>}}";
     }
+
+    public const string PendingCodeText = "Still looking up the postal code. Try again in a moment.";
 
     public const string UnknownCodeText = "No such postal code. Add it on the Postal Code screen first.";
 
