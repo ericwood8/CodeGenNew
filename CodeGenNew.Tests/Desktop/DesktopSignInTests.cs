@@ -194,7 +194,7 @@ public class DesktopSignInTests
         Expect.Contains(screens, "if (roles is null || DesktopSession.HasRole(roles))");
         Expect.Contains(screens, "NavView.MenuItems.Clear();");
         Expect.Contains(screens, "private string FirstScreen =>");
-        Expect.Contains(read("Repositories/DesktopSignIn.cs"), "public static bool HasRole(IEnumerable<string> roles) => User?.Role is { } role && roles.Contains(role);");
+        Expect.Contains(read("Repositories/DesktopSignIn.cs"), "public static bool HasRole(string[] roles) => User?.Role is { } role && roles.Contains(role);");
 
         string window = read("MainWindow.xaml.cs");
         Expect.Contains(window, "DesktopSession.User = user;");

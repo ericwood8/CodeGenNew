@@ -435,7 +435,7 @@ public static partial class DatabaseCheck
     public static async Task<DatabaseReport> RunAsync(CancellationToken cancellationToken = default)
     {
         if (SettingsProblem(AppContext.BaseDirectory, null) is { } settings)
-            return new DatabaseReport(false, "§UNREACHABLE", [new DatabaseFinding(false, "§UNREACHABLE", settings)]);
+            return new DatabaseReport(false, "§UNREACHABLE", new[] { new DatabaseFinding(false, "§UNREACHABLE", settings) });
         try
         {
             await using var context = new §CTX();
@@ -443,7 +443,7 @@ public static partial class DatabaseCheck
         }
         catch (Exception error) when (error is InvalidOperationException or InvalidDataException or FileNotFoundException)
         {
-            return new DatabaseReport(false, "§UNREACHABLE", [new DatabaseFinding(false, "§UNREACHABLE", $"The database settings could not be read: {error.Message}{SettingNote}")]);
+            return new DatabaseReport(false, "§UNREACHABLE", new[] { new DatabaseFinding(false, "§UNREACHABLE", $"The database settings could not be read: {error.Message}{SettingNote}") });
         }
     }
 

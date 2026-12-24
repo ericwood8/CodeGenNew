@@ -99,7 +99,7 @@ public partial class GenerateAllDialogViewModel : StatusMessageViewModel
     /// <summary> The sign-in boxes follow the API choices: WinUI3 has no API to sign in to. </summary>
     public bool SignInChoicesEnabled => IsNewProject ? SelectedUi is not null : SelectedProject.Length > 0;
 
-    public IReadOnlyList<string> AuthProviderChoices { get; } = [ProjectSettings.AuthProviderAuth0, ProjectSettings.AuthProviderLocal];
+    public string[] AuthProviderChoices { get; } = [ProjectSettings.AuthProviderAuth0, ProjectSettings.AuthProviderLocal];
 
     /// <summary> Who signs people in is chosen only while a sign-in box is ticked: the provider never turns sign-in on. </summary>
     public bool ProviderEnabled => SignInChoicesEnabled && (ApiSignIn || UiSignIn);

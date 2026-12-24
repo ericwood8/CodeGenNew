@@ -184,10 +184,10 @@ public static class DesktopSession
 """;
     }
 
-    private const string PlainHasRole = "    public static bool HasRole(IEnumerable<string> roles) => User?.Role is { } role && roles.Contains(role);";
+    private const string PlainHasRole = "    public static bool HasRole(string[] roles) => User?.Role is { } role && roles.Contains(role);";
 
     private const string PermissionHasRole = "    /// <summary> Whether the person's role, or a role they hold (PermissionTables), is one of <paramref name=\"roles\"/>; an entry <c>@name</c> asks for a permission those roles hold. </summary>\n"
-        + "    public static bool HasRole(IEnumerable<string> roles) => User is { } user && roles.Any(r => r.StartsWith('@') ? user.Permissions.Contains(r[1..]) : r == user.Role || user.HeldRoles.Contains(r));";
+        + "    public static bool HasRole(string[] roles) => User is { } user && roles.Any(r => r.StartsWith('@') ? user.Permissions.Contains(r[1..]) : r == user.Role || user.HeldRoles.Contains(r));";
 
     private const string Choice = """
 /// <summary> A tenant the person belongs to: the name to show and the role they have in it (null: their own role stays). </summary>

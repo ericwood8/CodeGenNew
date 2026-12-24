@@ -184,7 +184,7 @@ public static class {{ClassOf(s)}}
         foreach (var added in changed.Added)
         {
             if (!changed.Orders.Contains(added.{{N(s.Order)}}))
-                await LockAsync(context, [added.{{N(s.Order)}}], cancellationToken);
+                await LockAsync(context, new[] { added.{{N(s.Order)}} }, cancellationToken);
             Derive(changed, added.{{N(s.Order)}});
         }
         foreach (var order in changed.Orders.Order())
@@ -263,7 +263,7 @@ public static class {{ClassOf(s)}}
         carrier = string.IsNullOrWhiteSpace(carrier) ? null : carrier.Trim();
         trackingNumber = string.IsNullOrWhiteSpace(trackingNumber) ? null : trackingNumber.Trim();
 {{needsCarrier}}        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        await LockAsync(context, [order], cancellationToken);
+        await LockAsync(context, new[] { order }, cancellationToken);
         var head = await context.Set<{{order}}>().AsNoTracking().Where(x => x.{{N(s.OrderKey)}} == order).Select(x => new { Status = x.{{N(s.OrderStatus)}} }).FirstOrDefaultAsync(cancellationToken)
             ?? throw new ShipmentRuleException({{Quoted(ShipmentWords.OrderMissing)}});
         if (!Follows(Word(head.Status)))

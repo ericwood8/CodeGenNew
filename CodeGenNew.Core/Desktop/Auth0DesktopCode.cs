@@ -227,7 +227,7 @@ public static class DesktopSession
 {
     public static SignedInUser? User { get; set; }
 
-    public static bool HasRole(IEnumerable<string> roles) => User is { } user && roles.Any(r => r == user.Role || user.Roles?.Contains(r) == true);
+    public static bool HasRole(string[] roles) => User is { } user && roles.Any(r => r == user.Role || user.Roles?.Contains(r) == true);
 }
 """;
 
