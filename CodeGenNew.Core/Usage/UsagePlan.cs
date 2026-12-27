@@ -261,7 +261,7 @@ public static class UsagePlan
             if (t.Table.ForeignKeyByColumn.ContainsKey(c.Name))
                 return null;
             if (LogTablePlan.HasTimeOfDay(c))
-                statements.Add($"row.{c.CSharpName()} = DateTime.Now;");
+                statements.Add($"row.{c.CSharpName()} = {StampTime.CSharp(c)};");
             else if (c.IsStringColumn)
                 statements.Add($"row.{c.CSharpName()} = {(c.CharacterLength is > 0 and < 4 ? "\"\"" : "\"test\"")};");
             else if (c.IsGuidColumn)

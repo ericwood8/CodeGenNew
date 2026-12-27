@@ -83,7 +83,7 @@ public static class DesktopApprovalsCode
 
     private static string PerTable(ApprovalTableShape t, string contextType, bool tenantOwned, ContentShape? content)
     {
-        string Now(ColumnModel c) => c.IsDateTimeOffsetColumn ? "DateTimeOffset.Now" : "DateTime.Now";
+        string Now(ColumnModel c) => StampTime.CSharp(c);
         bool publishes = content is { NeedsApproval: true };
         return FillAll(TableText,
             ("§ONREQUEST", publishes ? OnRequest : ""), ("§ONDECIDE", publishes ? OnDecide : ""), ("§ONWITHDRAW", publishes ? OnWithdraw : ""), ("§WAITINGMETHOD", publishes ? "\n" + WithdrawWaiting : ""),

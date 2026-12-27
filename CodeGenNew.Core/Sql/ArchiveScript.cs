@@ -79,7 +79,7 @@ public static class ArchiveScript
                 L("AS");
                 L("BEGIN");
                 L("    SET NOCOUNT ON;");
-                L("    DECLARE @cutoff datetime2 = DATEADD(DAY, -@Days, GETDATE());");
+                L($"    DECLARE @cutoff datetime2 = DATEADD(DAY, -@Days, {(job.Age.IsAuditDateColumn ? "GETUTCDATE()" : "GETDATE()")});");
                 L("    DECLARE @moved int = @BatchSize;");
                 L("    WHILE @moved >= @BatchSize");
                 L("    BEGIN");
@@ -114,7 +114,7 @@ public static class ArchiveScript
                 L("    v_moved integer;");
                 L("BEGIN");
                 L("    LOOP");
-                string pick = $"SELECT ctid FROM {source} WHERE {age} < LOCALTIMESTAMP - make_interval(days => p_days){statusTest} ORDER BY {age} LIMIT p_batch FOR UPDATE SKIP LOCKED";
+                string pick = $"SELECT ctid FROM {source} WHERE {age} < {(job.Age.IsAuditDateColumn ? StampTime.Postgres(job.Age) : "LOCALTIMESTAMP")} - make_interval(days => p_days){statusTest} ORDER BY {age} LIMIT p_batch FOR UPDATE SKIP LOCKED";
                 if (job.Delete)
                 {
                     L($"        DELETE FROM {source} WHERE ctid IN ({pick});");
@@ -140,7 +140,7 @@ public static class ArchiveScript
                 L("DELIMITER $$");
                 L($"CREATE PROCEDURE {procedure}(IN p_days INT, IN p_batch INT)");
                 L("BEGIN");
-                L("    DECLARE v_cutoff DATETIME DEFAULT NOW() - INTERVAL p_days DAY;");
+                L($"    DECLARE v_cutoff DATETIME DEFAULT {(job.Age.IsAuditDateColumn ? "UTC_TIMESTAMP()" : "NOW()")} - INTERVAL p_days DAY;");
                 L("    DECLARE v_moved INT DEFAULT p_batch;");
                 L("    WHILE v_moved >= p_batch DO");
                 L("        START TRANSACTION;");

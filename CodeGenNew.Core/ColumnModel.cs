@@ -165,6 +165,9 @@ public class ColumnModel
     public bool IsSmallDateTimeColumn => SqlType == SqlDbType.SmallDateTime;
     public bool IsDateTimeOffsetColumn => SqlType == SqlDbType.DateTimeOffset;
     public bool IsTimeColumn => SqlType == SqlDbType.Time;
+    /// <summary> A text column the database numbers from a sequence when a new row gives none (an order number). </summary>
+    public bool IsSequenceNumbered => !IsNullable && IsStringColumn && !IsComputed && !IsIdentity
+        && DatabaseDefaultSql?.Contains("NEXT VALUE FOR", StringComparison.OrdinalIgnoreCase) == true;
     /// <summary> A char, varchar, nchar or nvarchar column (not text, ntext or xml). </summary>
     public bool IsPlainTextColumn => SqlType is SqlDbType.Char or SqlDbType.VarChar or SqlDbType.NChar or SqlDbType.NVarChar;
     public bool IsXmlColumn => SqlType == SqlDbType.Xml;
@@ -245,13 +248,11 @@ public class ColumnModel
         _ => (null, null)
     };
 
-    /// <summary> The T-SQL expression for "now" in this date column's own precision: SYSDATETIME() for a datetime2 (GETDATE() would keep three milliseconds), SYSDATETIMEOFFSET() for a datetimeoffset,
-    /// GETDATE() for anything else. </summary>
+    /// <summary> The T-SQL expression that stamps this create or change date: UTC, SYSUTCDATETIME() where the column keeps more than the three milliseconds of GETUTCDATE(). </summary>
     public string SqlServerNow => SqlType switch
     {
-        SqlDbType.DateTime2 => "SYSDATETIME()",
-        SqlDbType.DateTimeOffset => "SYSDATETIMEOFFSET()",
-        _ => "GETDATE()"
+        SqlDbType.DateTime2 or SqlDbType.DateTimeOffset => "SYSUTCDATETIME()",
+        _ => "GETUTCDATE()"
     };
     #endregion
 
@@ -464,6 +465,8 @@ public class ColumnModel
 
     /// <summary> A date column of the audit trail (CreateDate, ModifiedDate, LastChangedDate): the routines set it, a caller never supplies it. </summary>
     public bool IsAuditDateColumn => IsCreateDateColumn || IsModifiedDateColumn || IsLastChangedDateColumn;
+    /// <summary> A creation or change date with a time of day: stored in UTC, shown in local time (<see cref="LocalStamp"/>). </summary>
+    public bool IsUtcStamp => IsAuditDateColumn && IsDateTimeColumn;
 
     /// <summary> A stamp column an update never takes from the caller: the creation date and user are kept, the modified and last-changed dates are set by the routine. (The modified-by user is the caller's.) </summary>
     public bool IsLeftOutOfUpdate => IsStampColumn && !IsModifiedUserColumn;

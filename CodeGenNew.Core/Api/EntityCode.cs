@@ -140,7 +140,7 @@ public static class EntityCode
             }
 
             // a text column the database numbers from a sequence (DEFAULT NEXT VALUE FOR ...): EF Core leaves it out of the insert while it has no value, so the sequence fills it
-            bool sequenced = !c.IsNullable && c.IsStringColumn && !c.IsComputed && !c.IsIdentity && c.DatabaseDefaultSql is { } sequenceDefault && sequenceDefault.Contains("NEXT VALUE FOR", StringComparison.OrdinalIgnoreCase);
+            bool sequenced = c.IsSequenceNumbered;
             if (c.IsComputed)
             {
                 B("    [DatabaseGenerated(DatabaseGeneratedOption.Computed)]");
@@ -181,7 +181,10 @@ public static class EntityCode
             // the constructor of the class says the required members are set, which the nullable analysis does not believe for a string or a byte array
             if (initializer.Length == 0 && !sequenced)
                 initializer = CSharpText.NotNullInitializer(c);
-            string setter = Manufacturer.ManufacturerNumberPlan.IsTrimmed(model, c, project) ? $"set => field = value{(c.IsNullable ? "?.Trim()" : "?.Trim()!")};" : "set;";
+            string setter = Manufacturer.ManufacturerNumberPlan.IsTrimmed(model, c, project) ? $"set => field = value{(c.IsNullable ? "?.Trim()" : "?.Trim()!")};"
+                // a blank sent by a form counts as none given
+                : sequenced ? "set => field = string.IsNullOrWhiteSpace(value) ? null! : value;"
+                : "set;";
             B($"    public {(needsRequired ? "required " : "")}{c.CSharp()} {Id(c)} {{ get; {setter} }}{initializer}");
         }
 

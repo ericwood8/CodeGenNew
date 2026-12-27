@@ -1077,7 +1077,7 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         string N(ColumnModel c) => c.CSharpName();
         // the status words: text, or the key of the word in the lookup table (StatusId and StatusWord read it once)
         string StatusIs(string word) => s.StatusKey is null ? $"\"{word}\"" : $"StatusId(\"{word}\")";
-        string Now(ColumnModel c) => c.CSharpBase() switch { "DateOnly" => "DateOnly.FromDateTime(DateTime.Now)", "DateTimeOffset" => "DateTimeOffset.Now", _ => "DateTime.Now" };
+        string Now(ColumnModel c) => StampTime.CSharp(c);
         string Nullable(ColumnModel c) => c.IsNullable ? $".GetValueOrDefault()" : "";
         string Text(ColumnModel? c, string row) => c is null ? "\"\"" : c.IsNullable ? $"{row}.{N(c)} ?? \"\"" : $"{row}.{N(c)}";
         string Equals(ColumnModel c, string row) => c.IsNullable ? $"({row}.{N(c)} != null && {row}.{N(c)}!.ToLower() == wanted)" : $"{row}.{N(c)}.ToLower() == wanted";

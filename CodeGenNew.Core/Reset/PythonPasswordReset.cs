@@ -18,7 +18,7 @@ public static class PythonPasswordReset
         return TemplateText.FillAll(Template, new (string, string)[]
         {
             ("§USERS", users), ("§QUEUE", queue), ("§KEY", Str(s.UserKey.DbName)), ("§LOGIN", Str(s.User.UserName.DbName)), ("§EMAIL", Str(s.Email.DbName)), ("§HASH", Str(s.User.PasswordHash.DbName)),
-            ("§TO", Str(s.QueueTo.DbName)), ("§BODY", Str(s.QueueBody.DbName)), ("§STATUS", Str(s.Queue.Status.DbName)), ("§RETRY", Str(s.Queue.Retry.DbName)), ("§CREATED", Str(s.Queue.Created.DbName)),
+            ("§TO", Str(s.QueueTo.DbName)), ("§BODY", Str(s.QueueBody.DbName)), ("§STATUS", Str(s.Queue.Status.DbName)), ("§RETRY", Str(s.Queue.Retry.DbName)), ("§CREATED", Str(s.Queue.Created.DbName)), ("§NOWCREATED", StampTime.Python(s.Queue.Created)),
             ("§TOKENTABLE", Str(s.Token.Table.TableName)), ("§MINUTES", s.Minutes.ToString()), ("§PERMINUTE", s.PerMinute.ToString()), ("§MOST", PasswordResetWords.MostPeople.ToString()), ("§CODEBYTES", (PasswordResetWords.CodeLength / 2).ToString()),
             ("§PENDING", QueueStatus.Pending), ("§RESETKIND", PasswordResetWords.ResetKind), ("§REMINDKIND", PasswordResetWords.RemindKind),
             ("§FORGOTPATH", PasswordResetWords.ForgotPath), ("§REMINDPATH", PasswordResetWords.RemindPath), ("§RESETPATH", PasswordResetWords.ResetPath),
@@ -108,7 +108,7 @@ def deliver(session: Session, address: str, user_name: str, kind: str, token: st
     message: dict[str, Any] = {"kind": kind, "userName": user_name}
     if token is not None:
         message["token"] = token
-    session.execute(queue.insert().values({§TO: address, §BODY: json.dumps(message), §STATUS: "§PENDING", §RETRY: 0, §CREATED: datetime.now()}))
+    session.execute(queue.insert().values({§TO: address, §BODY: json.dumps(message), §STATUS: "§PENDING", §RETRY: 0, §CREATED: §NOWCREATED}))
 
 
 def people_for(session: Session, *tests: Any) -> list[Any]:

@@ -27,7 +27,7 @@ public static class PythonUsageWriter
             }.Concat((fill ?? []).Select(f => Col(f.Column, f.Kind switch { TokenPlan.FillKind.Time => "DateTime", TokenPlan.FillKind.Flag => "Boolean", TokenPlan.FillKind.Number => "Integer", _ => "String" }))).OfType<string>());
             string fillValues = fill is null ? "None" : "lambda: {" + string.Join(", ", fill.Select(f => $"{PythonNames.Str(f.Column.DbName)}: " + f.Kind switch
             {
-                TokenPlan.FillKind.Time => "datetime.now()",
+                TokenPlan.FillKind.Time => StampTime.Python(f.Column),
                 TokenPlan.FillKind.Flag => "False",
                 TokenPlan.FillKind.Number => "0",
                 TokenPlan.FillKind.Guid => "str(uuid.uuid4())",

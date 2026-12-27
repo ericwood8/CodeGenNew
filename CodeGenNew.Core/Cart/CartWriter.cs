@@ -202,7 +202,7 @@ public static class CartStatuses
         int noteMax = CartCustomColumns.Limit(note);
         bool lineActions = project.CartLineActions;
         string wantedType = $"(int Line, string Text, {productType} Product, decimal Quantity{(units is null ? "" : ", string? Unit")})";
-        string Now(ColumnModel c) => c.CSharpBase() switch { "DateOnly" => "DateOnly.FromDateTime(DateTime.Now)", "DateTimeOffset" => "DateTimeOffset.Now", _ => "DateTime.Now" };
+        string Now(ColumnModel c) => StampTime.CSharp(c);
         string Visible(ColumnModel? owner, string query, string name, CartThrough? via = null) =>
             owner is not null ? $"{query}.Where(x => {name} == null || {name}.Contains(x.{N(owner)}))"
             : via is null ? query

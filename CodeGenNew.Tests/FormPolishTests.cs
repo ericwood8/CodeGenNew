@@ -84,7 +84,7 @@ public class FormPolishTests
         string page = (await Run("TSX_Page_v1.tt", Invoice(), Project())).Single(f => f.Key.EndsWith("Page.tsx")).Value;
 
         Expect.Contains(page, "{!!selectedRow.invoiceId && (");
-        Expect.Contains(page, "<span id=\"invoiceCreateDate\">{selectedRow.createDate ? new Date(selectedRow.createDate).toLocaleString() : ''}</span>");
+        Expect.Contains(page, "<span id=\"invoiceCreateDate\">{selectedRow.createDate ? new Date(selectedRow.createDate.replace('Z', '') + 'Z').toLocaleString() : ''}</span>");
         Expect.Contains(page, "<span id=\"invoiceCreateUser\">{selectedRow.createUser ?? ''}</span>");
         Expect.DoesNotContain(page, "aria-label=\"Create Date\"");
         Expect.DoesNotContain(page, "aria-label=\"Create User\"");
@@ -102,7 +102,7 @@ public class FormPolishTests
         string html = files["invoice.component.html"];
         string ts = files["invoice.component.ts"];
 
-        Expect.Contains(html, "<span id=\"invoiceCreateDate\">{{ selectedRow.createDate | date:'medium' }}</span>");
+        Expect.Contains(html, "<span id=\"invoiceCreateDate\">{{ (selectedRow.createDate ? selectedRow.createDate.replace('Z', '') + 'Z' : null) | date:'medium' }}</span>");
         Expect.Contains(html, "<span id=\"invoiceCreateUser\">{{ selectedRow.createUser }}</span>");
         Expect.DoesNotContain(html, "[(ngModel)]=\"selectedRow.createDate\"");
         Expect.Contains(html, "appCurrency currencyCode=\"USD\" [digits]=\"2\" [(ngModel)]=\"selectedRow.freight\"");
@@ -115,7 +115,7 @@ public class FormPolishTests
     public async Task The_blazor_form_shows_the_stamp_as_text()
     {
         string page = (await Run("BLZ_Page_v1.tt", Invoice(), Project())).Single(f => f.Key.EndsWith(".razor")).Value;
-        Expect.Contains(page, "@if (!isNew) { <div class=\"field\"><label for=\"invoiceCreateDate\">Create Date</label><span id=\"invoiceCreateDate\">@row.CreateDate.ToString(\"g\")</span></div> }");
+        Expect.Contains(page, "@if (!isNew) { <div class=\"field\"><label for=\"invoiceCreateDate\">Create Date</label><span id=\"invoiceCreateDate\">@(DateTime.SpecifyKind(row.CreateDate, DateTimeKind.Utc).ToLocalTime().ToString(\"g\"))</span></div> }");
         Expect.DoesNotContain(page, "<InputDate id=\"invoiceCreateDate\"");
         Expect.Contains(page, "<InputNumber id=\"invoiceMonthNumber\" @bind-Value=\"row.MonthNumber\" min=\"@(stored is null || row.MonthNumber != stored.MonthNumber ? \"1\" : null)\" max=\"@(stored is null || row.MonthNumber != stored.MonthNumber ? \"12\" : null)\" style=\"width: 7ch\" required />");
     }
@@ -168,7 +168,7 @@ public class FormPolishTests
     {
         string xaml = (await Run("WinUI3_DetailScreen_v1.tt", Invoice(), Project())).Single(f => f.Key.EndsWith("DetailDialog.xaml")).Value;
         Expect.Contains(xaml, "<TextBlock Text=\"Create Date\" FontWeight=\"SemiBold\" />");
-        Expect.Contains(xaml, "<TextBlock Text=\"{x:Bind ViewModel.CreateDate, Mode=OneWay}\" IsTextSelectionEnabled=\"True\" />");
+        Expect.Contains(xaml, "<TextBlock Text=\"{x:Bind ViewModel.LocalStampText(ViewModel.CreateDate), Mode=OneWay}\" IsTextSelectionEnabled=\"True\" />");
         Expect.DoesNotContain(xaml, "Header=\"Create Date\"");
         Expect.Contains(xaml, "<ContentDialog.PrimaryButtonStyle>\n        <StaticResource ResourceKey=\"BoldAccentDialogButton\" />");
         Expect.Contains(xaml, "<ContentDialog.CloseButtonStyle>\n        <StaticResource ResourceKey=\"BoldDialogButton\" />");

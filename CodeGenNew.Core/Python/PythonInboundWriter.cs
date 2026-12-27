@@ -26,7 +26,7 @@ public static class PythonInboundWriter
             ("§CLIENTCONSTANTS", tables.Any(q => q.Client) ? ClientConstants : ""), ("§CLIENTCODE", tables.Any(q => q.Client) ? ClientCode : ""), ("§CLIENTROUTE", tables.Any(q => q.Client) ? ClientRoute : ""),
             ("§CLIENTRATE", project.InboundClientPerMinute.ToString()), ("§CLIENTBYTES", project.InboundClientMaxBytes.ToString()), ("§CLIENTSOURCE", InboundWords.ClientSource),
             ("§T_RATE", InboundWords.RateLimitedType), ("§W_RATE", PythonNames.Str(InboundWords.RateLimitedText)),
-            ("§IMPORTS", string.Join("\n", imports)), ("§SPECS", specs.ToString().TrimEnd('\n')),
+            ("§IMPORTS", string.Join("\n", imports)), ("§RCNOW", tables.All(t => t.Received.IsAuditDateColumn) ? StampTime.Python(tables[0].Received) : "datetime.now()"), ("§SPECS", specs.ToString().TrimEnd('\n')),
             ("§AUTHIMPORT\n", project.ApiAuth ? "from app.auth import require_user\n" : ""), ("§DEPS", project.ApiAuth ? ", dependencies=[Depends(require_user)]" : ""),
             ("§PARTITIONED", string.Join(", ", partitioned)), ("§UNPROCLABEL", InboundScreens.UnprocessedLabel), ("§OLDESTLABEL", InboundScreens.OldestLabel),
             ("§SENDERSTEXT", InboundScreens.SendersText(project)), ("§COLLECTTEXT", InboundScreens.CollectText(project)), ("§PARTITIONTEXT", InboundScreens.PartitionText), ("§SENDERS", string.Join(", ", InboundPlan.SourceSecrets(project).Select(s => $"\"{s.Source}\""))), ("§SECRETNAME", project.InboundSecret), ("§SOURCESECRETS\n", SourceSecretsText(project)), ("§SECRETFN\n", SourceSecretFn(project)), ("§SECRETPICK", !HasOwn(project) ? "" : "    secret_name, source = source_secret(source)\n"),
@@ -98,7 +98,7 @@ async def collect(spec: InboundSpec, request: Request) -> Response:
         raise ApiError(413, "Too large", problem_type=PROBLEM_TOO_LARGE, detail=TOO_LARGE)
     if not text:
         raise ApiError(400, "Bad request", detail=EMPTY)
-    values: dict[str, Any] = {spec.body: text, spec.received: datetime.now()}
+    values: dict[str, Any] = {spec.body: text, spec.received: §RCNOW}
     if spec.source:
         values[spec.source] = fit(CLIENT_SOURCE, spec.source_length)
     if spec.flag:
@@ -268,7 +268,7 @@ async def receive(spec: InboundSpec, request: Request, source: str | None) -> di
             existing = find_event(session, spec, event, source_text)
             if existing is not None:
                 return {"received": False, "duplicate": True, "id": existing}
-        values: dict[str, Any] = {spec.body: text, spec.received: datetime.now()}
+        values: dict[str, Any] = {spec.body: text, spec.received: §RCNOW}
         if spec.event_id and event:
             values[spec.event_id] = event
         if spec.source and source_text is not None:

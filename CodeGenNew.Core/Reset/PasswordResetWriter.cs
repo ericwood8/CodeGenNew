@@ -40,7 +40,7 @@ public sealed class QueuePasswordResetDelivery({{contextType}} context) : IPassw
             {{N(s.QueueBody)}} = JsonSerializer.Serialize(new { kind, userName, token }, Json),
             {{N(s.Queue.Status)}} = "{{QueueStatus.Pending}}",
             {{N(s.Queue.Retry)}} = 0,
-            {{N(s.Queue.Created)}} = DateTime.Now
+            {{N(s.Queue.Created)}} = {{StampTime.CSharp(s.Queue.Created)}}
         });
         await context.SaveChangesAsync();
     }

@@ -27,7 +27,7 @@ public static class InboundWriter
         string[] values =
         [
             "§CTX", contextType, "§T", q.Table.TableName, "§R", ApiRequests.Route(q.Table), "§KT", q.Key.CSharpBase(), "§K", q.Key.CSharpName(),
-            "§BODY", q.Body.CSharpName(), "§RC", q.Received.CSharpName(), "§PR", q.Processed.CSharpName(),
+            "§NOWRC", StampTime.CSharp(q.Received), "§BODY", q.Body.CSharpName(), "§RC", q.Received.CSharpName(), "§PR", q.Processed.CSharpName(),
             "§UNPROC", q.ProcessedIsFlag ? $"x.{q.Processed.CSharpName()} != true" : $"x.{q.Processed.CSharpName()} == null",
             "§PRTYPE", processedType,
             "§SETPROC", q.ProcessedIsFlag ? $"({processedType})true" : $"({processedType})DateTime.Now",
@@ -118,7 +118,7 @@ public static class InboundWriter
         var row = new §T
         {
             §BODY = body,
-§CLIENTSOURCE§SETUNPROC            §RC = DateTime.Now
+§CLIENTSOURCE§SETUNPROC            §RC = §NOWRC
         };
         context.Set<§T>().Add(row);
         try
@@ -245,7 +245,7 @@ public static class §TInbound
         var row = new §T
         {
             §BODY = body,
-§SETEVENT§SETSOURCE§SETUNPROC            §RC = DateTime.Now
+§SETEVENT§SETSOURCE§SETUNPROC            §RC = §NOWRC
         };
         context.Set<§T>().Add(row);
         try

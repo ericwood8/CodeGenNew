@@ -84,8 +84,8 @@ public sealed class CrudApiPlan
         if (!NameActive && LookupLabel.Expression(model, project) is { } label)
             LookupName = label;   // the project says what the drop-down shows, whatever the table has
 
-        // the audit dates no caller sets: a create date the database does not default and the last-changed date on a new row, the modified and last-changed dates on a changed one
-        StampOnNew = model.Columns.Where(c => !c.IsComputed && c.IsDateColumn && (c.IsLastChangedDateColumn || (c.IsCreateDateColumn && c.DatabaseDefaultSql is null))).ToList();
+        // the audit dates no caller sets: the create and last-changed dates on a new row (a database default would write local time), the modified and last-changed dates on a changed one
+        StampOnNew = model.Columns.Where(c => !c.IsComputed && c.IsDateColumn && c.IsInsertStampColumn).ToList();
         StampOnChange = model.Columns.Where(c => !c.IsComputed && c.IsDateColumn && (c.IsModifiedDateColumn || c.IsLastChangedDateColumn)).ToList();
 
         // ChangeGates and GuardedColumns (API_Gates): the table's checks run before a row is saved.
@@ -165,8 +165,8 @@ public sealed class CrudApiPlan
     public IReadOnlyList<ColumnModel> StampOnNew { get; } = [];
     public IReadOnlyList<ColumnModel> StampOnChange { get; } = [];
 
-    /// <summary> The C# expression of the time a stamp column is set to: <c>DateTimeOffset.Now</c> for a DateTimeOffset, else the base's <c>LocalNow</c>. </summary>
-    public static string Now(ColumnModel c) => c.CSharpBase() == "DateTimeOffset" ? "DateTimeOffset.Now" : "LocalNow";
+    /// <summary> The C# expression of the time a stamp column is set to (<see cref="StampTime.CSharp"/>). </summary>
+    public static string Now(ColumnModel c) => StampTime.CSharp(c);
 
     public bool HasGates { get; }
 

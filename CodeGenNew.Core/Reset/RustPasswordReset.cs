@@ -35,7 +35,7 @@ public static class RustPasswordReset
 
         return TemplateText.FillAll(Template, new (string, string)[]
         {
-            ("§SQL_FORGOT", Raw(forgotSql)), ("§SQL_REMIND", Raw(remindSql)), ("§SQL_TOKEN", Raw(tokenSql)), ("§SQL_QUEUE", Raw(queueSql)), ("§SQL_HASH", Raw(hashSql)),
+            ("§SQL_FORGOT", Raw(forgotSql)), ("§SQL_REMIND", Raw(remindSql)), ("§SQL_TOKEN", Raw(tokenSql)), ("§SQL_QUEUE", Raw(queueSql)), ("§CREATEDNOW", s.Queue.Created.IsAuditDateColumn ? "chrono::Utc::now().naive_utc()" : "now"), ("§SQL_HASH", Raw(hashSql)),
             ("§PT", personType), ("§KT", keyType), ("§SPEND", $"crate::routes::tokens::spend_row_{token.Module}"), ("§MINUTES", s.Minutes.ToString()), ("§PERMINUTE", s.PerMinute.ToString()),
             ("§CODEBYTES", PasswordResetWords.CodeLength.ToString()), ("§RESETKIND", PasswordResetWords.ResetKind), ("§REMINDKIND", PasswordResetWords.RemindKind),
             ("§FORGOTPATH", PasswordResetWords.ForgotPath), ("§REMINDPATH", PasswordResetWords.RemindPath), ("§RESETPATH", PasswordResetWords.ResetPath),
@@ -140,7 +140,7 @@ async fn deliver(pool: &Pool, person: Option<(§PT, &str)>, address: &str, user_
         let expires = now + chrono::Duration::minutes(CODE_MINUTES);
         sqlx::query(INSERT_TOKEN).bind(crate::routes::tokens::token_hash(code)).bind(expires).bind(person).execute(&mut *tx).await?;
     }
-    sqlx::query(INSERT_MESSAGE).bind(address).bind(message.to_string()).bind(now).execute(&mut *tx).await?;
+    sqlx::query(INSERT_MESSAGE).bind(address).bind(message.to_string()).bind(§CREATEDNOW).execute(&mut *tx).await?;
     tx.commit().await
 }
 

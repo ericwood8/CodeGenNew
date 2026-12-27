@@ -15,7 +15,7 @@ public static class ValidationAttributes
         bool isText = column.IsPlainTextColumn;
         var rule = column.RuleOf(project, table);
 
-        if (!column.IsNullable)
+        if (!column.IsNullable && !TemplateHelpers.NumberedByDatabase(column, project))
             attributes.Add(column.SetValues is null && !fileOwned ? "[Required]" : "[Required(AllowEmptyStrings = true)]");   // no member chosen is an empty set, a value
         attributes.Add($"[Display(Name = \"{words}\", Description = \"{words}\")]");
         if (isText && chars > 0)

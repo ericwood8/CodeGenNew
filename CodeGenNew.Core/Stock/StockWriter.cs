@@ -78,6 +78,8 @@ public static class StockWriter
         string lvItem = s.Item.CSharpName(), lvOn = s.OnHand.CSharpName(), lvRes = s.Reserved.CSharpName(), itemKey = s.ItemKey.CSharpName();
         string lgItem = l.Item.CSharpName(), lgKind = l.Kind.CSharpName(), lgQty = l.Quantity.CSharpName(), lgStamp = l.Stamp.CSharpName();
         string hKey = h.Key.CSharpName(), hItem = h.Item.CSharpName(), hQty = h.Quantity.CSharpName(), hStatus = h.Status.CSharpName(), hCreated = h.Created.CSharpName(), hExpires = h.Expires.CSharpName();
+
+        string lgNow = l.Stamp.IsAuditDateColumn ? StampTime.CSharp(l.Stamp) : "now", holdNow = h.Created.IsAuditDateColumn ? StampTime.CSharp(h.Created) : "now";
         string reorderOrder = s.Reorder is null ? "0" : "x." + s.Reorder.CSharpName();
         string reorderSelect = s.Reorder is null ? "0" : "x." + s.Reorder.CSharpName();
         string reorderRow = s.Reorder is null ? "0" : "row.Reorder";
@@ -190,8 +192,8 @@ public static class StockWriter
             return Short("{{StockWords.ShortStock}}");
         if (await context.Set<{{level}}>().Where(x => x.{{lvItem}} == item && x.{{lvAt}} == to).ExecuteUpdateAsync(s => s.SetProperty(x => x.{{lvOn}}, x => x.{{lvOn}} + quantity)) == 0)
             context.Set<{{level}}>().Add(new {{level}} { {{lvItem}} = item, {{lvAt}} = to, {{lvOn}} = quantity });
-        context.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item, {{lgAt}} = location, {{lgKind}} = "{{StockPlan.TransferOut}}", {{lgQty}} = -quantity, {{lgStamp}} = now{{ledgerNote}}{{newGroup}}{{lotSet}} });
-        context.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item, {{lgAt}} = to, {{lgKind}} = "{{StockPlan.TransferIn}}", {{lgQty}} = quantity, {{lgStamp}} = now{{ledgerNote}}{{newGroup}}{{lotSet}} });
+        context.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item, {{lgAt}} = location, {{lgKind}} = "{{StockPlan.TransferOut}}", {{lgQty}} = -quantity, {{lgStamp}} = {{lgNow}}{{ledgerNote}}{{newGroup}}{{lotSet}} });
+        context.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item, {{lgAt}} = to, {{lgKind}} = "{{StockPlan.TransferIn}}", {{lgQty}} = quantity, {{lgStamp}} = {{lgNow}}{{ledgerNote}}{{newGroup}}{{lotSet}} });
         try
         {
             await context.SaveChangesAsync();
@@ -327,7 +329,7 @@ public static class StockWriter
         int changed = await context.Set<{{level}}>().Where(x => x.{{lvItem}} == item{{andLevel}}).ExecuteUpdateAsync(s => s.SetProperty(x => x.{{lvOn}}, x => x.{{lvOn}} + quantity));
         if (changed == 0)
             context.Set<{{level}}>().Add(new {{level}} { {{lvItem}} = item{{andRow}}, {{lvOn}} = quantity });
-        context.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item{{andLedger}}, {{lgKind}} = kind, {{lgQty}} = quantity, {{lgStamp}} = now{{ledgerRef}}{{lotSet}} });
+        context.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item{{andLedger}}, {{lgKind}} = kind, {{lgQty}} = quantity, {{lgStamp}} = {{lgNow}}{{ledgerRef}}{{lotSet}} });
         try
         {
             await context.SaveChangesAsync();
@@ -358,9 +360,9 @@ public static class StockWriter
         int taken = await context.Set<{{level}}>().Where(x => x.{{lvItem}} == item{{andLevel}} && x.{{lvOn}} - x.{{lvRes}} >= quantity).ExecuteUpdateAsync(s => s.SetProperty(x => x.{{lvRes}}, x => x.{{lvRes}} + quantity));
         if (taken == 0)
             return Short("{{StockWords.ShortStock}}");
-        var hold = new {{hold}} { {{hItem}} = item{{andHold}}, {{hQty}} = quantity, {{hStatus}} = "{{StockPlan.Held}}", {{hCreated}} = now, {{hExpires}} = expires{{holdRef}} };
+        var hold = new {{hold}} { {{hItem}} = item{{andHold}}, {{hQty}} = quantity, {{hStatus}} = "{{StockPlan.Held}}", {{hCreated}} = {{holdNow}}, {{hExpires}} = expires{{holdRef}} };
         context.Set<{{hold}}>().Add(hold);
-        context.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item{{andLedger}}, {{lgKind}} = "{{StockPlan.Reservation}}", {{lgQty}} = quantity, {{lgStamp}} = now{{ledgerRef}}{{ledgerExpires}} });
+        context.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item{{andLedger}}, {{lgKind}} = "{{StockPlan.Reservation}}", {{lgQty}} = quantity, {{lgStamp}} = {{lgNow}}{{ledgerRef}}{{ledgerExpires}} });
         await context.SaveChangesAsync();
         await transaction.CommitAsync();
         return Results.Created("{{StockPlan.ReserveRoute}}/" + hold.{{hKey}}, new { reservation = hold.{{hKey}}, item, {{atEcho}}quantity, expiresOn = expires, level = await LevelAsync(context, item{{withAt}}) });
@@ -380,9 +382,9 @@ public static class StockWriter
             : await context.Set<{{level}}>().Where(x => x.{{lvItem}} == item{{andLevel}} && x.{{lvRes}} >= quantity).ExecuteUpdateAsync(s => s.SetProperty(x => x.{{lvRes}}, x => x.{{lvRes}} - quantity));
         if (moved == 0)
             return false;
-        context.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item{{andLedger}}, {{lgKind}} = "{{StockPlan.Release}}", {{lgQty}} = -quantity, {{lgStamp}} = now{{ledgerRefHold}} });
+        context.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item{{andLedger}}, {{lgKind}} = "{{StockPlan.Release}}", {{lgQty}} = -quantity, {{lgStamp}} = {{lgNow}}{{ledgerRefHold}} });
         if (sell)
-            context.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item{{andLedger}}, {{lgKind}} = "{{StockPlan.Sale}}", {{lgQty}} = -quantity, {{lgStamp}} = now{{ledgerRefHold}} });
+            context.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item{{andLedger}}, {{lgKind}} = "{{StockPlan.Sale}}", {{lgQty}} = -quantity, {{lgStamp}} = {{lgNow}}{{ledgerRefHold}} });
         await context.SaveChangesAsync();
         await transaction.CommitAsync();
         return true;
@@ -449,7 +451,7 @@ public static class StockWriter
             context.Set<{{level}}>().Add(new {{level}} { {{lvItem}} = item{{andRow}}, {{lvOn}} = counted });
         else if (await context.Set<{{level}}>().Where(x => x.{{lvItem}} == item{{andLevel}} && x.{{lvOn}} == onHand && x.{{lvRes}} == reserved).ExecuteUpdateAsync(s => s.SetProperty(x => x.{{lvOn}}, counted)) == 0)
             return Conflict("{{StockWords.Conflict}}");
-        context.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item{{andLedger}}, {{lgKind}} = "{{StockPlan.Adjustment}}", {{lgQty}} = ({{q}})(counted - onHand), {{lgStamp}} = now{{(l.Reference is null ? "" : ", " + l.Reference.CSharpName() + " = reference")}}{{lotSet}} });
+        context.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item{{andLedger}}, {{lgKind}} = "{{StockPlan.Adjustment}}", {{lgQty}} = ({{q}})(counted - onHand), {{lgStamp}} = {{lgNow}}{{(l.Reference is null ? "" : ", " + l.Reference.CSharpName() + " = reference")}}{{lotSet}} });
         try
         {
             await context.SaveChangesAsync();

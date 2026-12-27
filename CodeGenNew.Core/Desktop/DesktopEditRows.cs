@@ -12,7 +12,7 @@ public static class DesktopEditRows
         grid.IsEditable && grid.KeyName is not null && !grid.IsNameActive
         && grid.EditColumns.Count > 0 && grid.EditColumns.All(c => Kind(grid, c) is not null);
 
-    private enum Cell { Lookup, Choices, Boolean, Date, Money, Decimal, Whole, Guid, Text }
+    private enum Cell { Lookup, Choices, Boolean, Date, Time, Money, Decimal, Whole, Guid, Text }
 
     private static Cell? Kind(ChildGrid grid, ColumnModel c)
     {
@@ -24,6 +24,7 @@ public static class DesktopEditRows
         if (c.IsWholeNumberBox) return Cell.Whole;
         if (c.IsBooleanColumn) return Cell.Boolean;
         if (TemplateHelpers.IsDate(c)) return Cell.Date;
+        if (TemplateHelpers.IsTime(c)) return Cell.Time;
         if (c.IsGuidColumn) return Cell.Guid;
         if (TemplateHelpers.IsNumber(c) || !TemplateHelpers.IsEditableType(c)) return null;
         return Cell.Text;
@@ -116,6 +117,9 @@ public static class DesktopEditRows
                         L($"    public DateTimeOffset? {p} {{ get; set; }}{(c.IsNullable ? "" : " = new DateTimeOffset(DateTime.Today)")};");
                         L($"    private TimeSpan {Time(c)};");
                         break;
+                    case Cell.Time:
+                        L($"    public TimeSpan? {p} {{ get; set; }}");
+                        break;
                     default:
                         L($"    public double {p} {{ get; set; }} = double.NaN;");
                         break;
@@ -132,6 +136,7 @@ public static class DesktopEditRows
                 switch (Kind(grid, c)!.Value)
                 {
                     case Cell.Lookup:
+                    case Cell.Time:
                         L($"        row.{p} = e.{p};");
                         break;
                     case Cell.Choices:
@@ -172,6 +177,7 @@ public static class DesktopEditRows
                 {
                     case Cell.Lookup:
                     case Cell.Date:
+                    case Cell.Time:
                         if (!c.IsNullable)
                             L($"        if ({p} is null) return \"{label} is required.\";");
                         break;
@@ -230,6 +236,9 @@ public static class DesktopEditRows
                         break;
                     case Cell.Guid:
                         L(nullable ? $"        e.{p} = string.IsNullOrWhiteSpace({p}) ? null : Guid.Parse({p});" : $"        e.{p} = Guid.Parse({p});");
+                        break;
+                    case Cell.Time:
+                        L(nullable ? $"        e.{p} = {p};" : $"        e.{p} = {p} ?? default;");
                         break;
                     case Cell.Boolean:
                         L(nullable ? $"        e.{p} = {p};" : $"        e.{p} = {p};");
@@ -423,6 +432,11 @@ public static class DesktopEditRows
                 L($"    var {box} = new CalendarDatePicker {{ Width = CellWidth, Date = row.{p} }};");
                 Name();
                 L($"    {box}.DateChanged += (_, args) => row.{p} = args.NewDate;");
+                break;
+            case Cell.Time:
+                L($"    var {box} = new TimePicker {{ Width = CellWidth, SelectedTime = row.{p} }};");
+                Name();
+                L($"    {box}.SelectedTimeChanged += (_, args) => row.{p} = args.NewTime;");
                 break;
             case Cell.Money:
             case Cell.Decimal:

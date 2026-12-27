@@ -13,6 +13,20 @@ public static class PythonStockWriter
         /// <summary> The tables whose model the routes read. </summary>
         public IEnumerable<PythonTable> Related => (At is null ? [Level, Hold, Items] : At.Lots is null ? [Level, Hold, Items, At.Places] : new[] { Level, Hold, Items, At.Places, At.Lots }).DistinctBy(t => t.Class).Where(t => t.Class != Ledger.Class);
 
+        /// <summary> What fills <paramref name="field"/>: UTC for a create or change date, else <paramref name="local"/>. </summary>
+
+        internal string Stamped(PythonTable table, string field, string local)
+
+        {
+
+            var column = table.Fields.First(f => f.Name == field).Column;
+
+            return column.IsAuditDateColumn ? StampTime.Python(column) : local;
+
+        }
+
+
+
         /// <summary> The Python words the routes need from <c>datetime</c>. </summary>
         public static string[] DateWords => ["datetime", "timedelta"];
     }
@@ -186,7 +200,7 @@ async def stock_sweep_every() -> None:
             ("§ORDERCOLUMN", lowOrder), ("§MAXCOLUMN", p?.Maximum is { } mx ? $"{n.Level.Class}.{mx}" : "literal(None)"), ("§LEADCOLUMN", p?.LeadTime is { } lt ? $"{n.Level.Class}.{lt}" : "literal(None)"),
             ("§LEDGER", n.Ledger.Class), ("§LEVEL", n.Level.Class), ("§HOLD", n.Hold.Class), ("§ITEMS", n.Items.Class), ("§LVITEM", n.LvItem), ("§LVON", n.LvOn), ("§LVRES", n.LvRes), ("§ITEMANN", n.ItemAnn), ("§ITEMKEY", n.ItemKey),
             ("§LGITEM", n.LgItem), ("§LGKIND", n.LgKind), ("§LGQTY", n.LgQty), ("§LGSTAMP", n.LgStamp), ("§HKEYANN", n.HKeyAnn), ("§HKEY", n.HKey), ("§HITEM", n.HItem), ("§HQTY", n.HQty), ("§HSTATUS", n.HStatus), ("§HCREATED", n.HCreated), ("§HEXPIRES", n.HExpires),
-            ("§NOW", n.Now), ("§MINUTES", n.HoldMinutes.ToString()), ("§SWEEP", n.SweepMinutes.ToString()), ("§CLIP", clip),
+            ("§MOVENOW", n.Stamped(n.Ledger, n.LgStamp, n.Now)), ("§STAMPNOW", n.Stamped(n.Ledger, n.LgStamp, "now")), ("§HOLDNOW", n.Stamped(n.Hold, n.HCreated, "now")), ("§NOW", n.Now), ("§MINUTES", n.HoldMinutes.ToString()), ("§SWEEP", n.SweepMinutes.ToString()), ("§CLIP", clip),
             ("§REORDERVALUE", n.LvReorder is null ? "0" : $"{n.Level.Class}.{n.LvReorder}"), ("§REORDERATTR", n.LvReorder is null ? "0" : "row." + n.LvReorder), ("§REORDERINIT", n.LvReorder is null ? "" : $", {n.LvReorder}=0"),
             ("§LEDGERREFNOTE", ledgerRef("note")), ("§LEDGERREFREF", ledgerRef("reference")), ("§LEDGERREFSTOCKTAKE", ledgerRef("reference or \"stock-take\"")),
             ("§LEDGEREXPIRES", n.LgExpires is null ? "" : $", {n.LgExpires}=expires"), ("§HOLDREF", holdRef),
@@ -281,9 +295,9 @@ def resolve_hold(session: Session, hold, status: str, now, sell: bool) -> bool:
     if session.execute(moved, execution_options={"synchronize_session": False}).rowcount == 0:
         session.rollback()
         return False
-    session.add(§LEDGER(§LGITEM=item§ANDLEDGER, §LGKIND="§RELEASE", §LGQTY=-quantity, §LGSTAMP=now§LEDGERREFNOTE))
+    session.add(§LEDGER(§LGITEM=item§ANDLEDGER, §LGKIND="§RELEASE", §LGQTY=-quantity, §LGSTAMP=§STAMPNOW§LEDGERREFNOTE))
     if sell:
-        session.add(§LEDGER(§LGITEM=item§ANDLEDGER, §LGKIND="§SALE", §LGQTY=-quantity, §LGSTAMP=now§LEDGERREFNOTE))
+        session.add(§LEDGER(§LGITEM=item§ANDLEDGER, §LGKIND="§SALE", §LGQTY=-quantity, §LGSTAMP=§STAMPNOW§LEDGERREFNOTE))
     session.commit()
     return True
 
@@ -374,7 +388,7 @@ def stock_receive(body: StockRequest, session: Session = Depends(get_session)§U
     changed = session.execute(update(§LEVEL).where(§LEVEL.§LVITEM == item§ANDLEVEL).values({§LEVEL.§LVON: §LEVEL.§LVON + quantity}), execution_options={"synchronize_session": False}).rowcount
     if changed == 0:
         session.add(§LEVEL(§LVITEM=item§ANDROW, §LVON=quantity, §LVRES=0§REORDERINIT§NEWZERO))
-    session.add(§LEDGER(§LGITEM=item§ANDLEDGER, §LGKIND=kind, §LGQTY=quantity, §LGSTAMP=§NOW§LEDGERREFREF§LOTSET))
+    session.add(§LEDGER(§LGITEM=item§ANDLEDGER, §LGKIND=kind, §LGQTY=quantity, §LGSTAMP=§MOVENOW§LEDGERREFREF§LOTSET))
     try:
         session.commit()
     except IntegrityError:
@@ -396,9 +410,9 @@ def stock_reserve(body: StockRequest, session: Session = Depends(get_session)§U
     if taken == 0:
         session.rollback()
         raise ApiError(409, "§SHORTTITLE", problem_type="§SHORTTYPE", detail="§W_SHORT")
-    hold = §HOLD(§HITEM=item§ANDHOLD, §HQTY=quantity, §HSTATUS="§HELD", §HCREATED=now, §HEXPIRES=expires§HOLDREF)
+    hold = §HOLD(§HITEM=item§ANDHOLD, §HQTY=quantity, §HSTATUS="§HELD", §HCREATED=§HOLDNOW, §HEXPIRES=expires§HOLDREF)
     session.add(hold)
-    session.add(§LEDGER(§LGITEM=item§ANDLEDGER, §LGKIND="§RESERVATION", §LGQTY=quantity, §LGSTAMP=now§LEDGERREFREF§LEDGEREXPIRES))
+    session.add(§LEDGER(§LGITEM=item§ANDLEDGER, §LGKIND="§RESERVATION", §LGQTY=quantity, §LGSTAMP=§STAMPNOW§LEDGERREFREF§LEDGEREXPIRES))
     session.commit()
     return {"reservation": hold.§HKEY, "item": item, §ATECHO"quantity": quantity, "expiresOn": expires.isoformat(), "level": stock_level(session, item§WITHAT)}
 
@@ -439,7 +453,7 @@ def stock_adjust(body: StockRequest, session: Session = Depends(get_session)§US
     elif session.execute(update(§LEVEL).where(§LEVEL.§LVITEM == item§ANDLEVEL, §LEVEL.§LVON == on_hand, §LEVEL.§LVRES == reserved).values({§LEVEL.§LVON: counted}), execution_options={"synchronize_session": False}).rowcount == 0:
         session.rollback()
         raise stock_conflict()
-    session.add(§LEDGER(§LGITEM=item§ANDLEDGER, §LGKIND="§ADJUSTMENT", §LGQTY=counted - on_hand, §LGSTAMP=§NOW§LEDGERREFSTOCKTAKE§LOTSET))
+    session.add(§LEDGER(§LGITEM=item§ANDLEDGER, §LGKIND="§ADJUSTMENT", §LGQTY=counted - on_hand, §LGSTAMP=§MOVENOW§LEDGERREFSTOCKTAKE§LOTSET))
     try:
         session.commit()
     except IntegrityError:
@@ -527,8 +541,8 @@ def stock_transfer(body: StockRequest, session: Session = Depends(get_session)§
     arrived = session.execute(update(§LEVEL).where(§LEVEL.§LVITEM == item, §LEVEL.§LVAT == to).values({§LEVEL.§LVON: §LEVEL.§LVON + quantity}), execution_options={"synchronize_session": False}).rowcount
     if arrived == 0:
         session.add(§LEVEL(§LVITEM=item, §LVAT=to, §LVON=quantity, §LVRES=0§REORDERINIT§NEWZERO))
-    session.add(§LEDGER(§LGITEM=item, §LGAT=location, §LGKIND="§TRANSFEROUT", §LGQTY=-quantity, §LGSTAMP=now§LEDGERREFREF§GROUPARG§LOTSET))
-    session.add(§LEDGER(§LGITEM=item, §LGAT=to, §LGKIND="§TRANSFERIN", §LGQTY=quantity, §LGSTAMP=now§LEDGERREFREF§GROUPARG§LOTSET))
+    session.add(§LEDGER(§LGITEM=item, §LGAT=location, §LGKIND="§TRANSFEROUT", §LGQTY=-quantity, §LGSTAMP=§STAMPNOW§LEDGERREFREF§GROUPARG§LOTSET))
+    session.add(§LEDGER(§LGITEM=item, §LGAT=to, §LGKIND="§TRANSFERIN", §LGQTY=quantity, §LGSTAMP=§STAMPNOW§LEDGERREFREF§GROUPARG§LOTSET))
     try:
         session.commit()
     except IntegrityError:

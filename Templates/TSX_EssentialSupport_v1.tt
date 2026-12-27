@@ -538,6 +538,12 @@ export function firstBroken(form: HTMLFormElement, stored: StoredValues | null):
   }
   return null;
 }
+<# if (Project.ActiveChoiceTables.Length > 0) { #>
+@@@FILE src/<#= componentsFolder #>/activeChoices.ts@@@
+/** The rows a drop-down offers: the active ones, and the one the form already holds, so a saved row still shows what it has. */
+export const activeChoices = <T extends { isActive?: boolean | null }>(rows: T[], held: (row: T) => boolean): T[] =>
+  rows.filter((row) => row.isActive !== false || held(row));
+<# } #>
 @@@FILE src/<#= componentsFolder #>/SubmitButton.tsx@@@
 import type { ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';

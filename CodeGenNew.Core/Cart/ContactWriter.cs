@@ -97,7 +97,7 @@ public static class ContactRoutes
             sets.Add($"{N(column)} = {variable}{(required ? "!" : "")}");
         }
         if (s.Created is { } created)
-            sets.Add($"{N(created)} = {created.CSharpBase() switch { "DateOnly" => "DateOnly.FromDateTime(DateTime.Now)", "DateTimeOffset" => "DateTimeOffset.Now", _ => "DateTime.Now" }}");
+            sets.Add($"{N(created)} = {StampTime.CSharp(created)}");
         return $$"""
 
     // an empty or blank value is no value; the rest is cut to the column

@@ -414,8 +414,6 @@ public abstract class CrudApi<TEntity, TRepo, TKey<#= dtos ? ", TInput, TOutput"
     {
     }
 
-    /// <summary> The current local time with no kind, the way a date column stores and answers it (a <c>DateTime.Now</c> would be answered with its UTC offset by the call that stamps it). </summary>
-    protected static DateTime LocalNow => DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
 <#
     if (dtos)
     {

@@ -57,7 +57,7 @@ public static class QueueWriter
             o.Append($"        row.{q.Key.CSharpName()} = default;\n");
         o.Append($"        row.{q.Status.CSharpName()} = \"{QueueStatus.Pending}\";\n");
         o.Append($"        row.{q.Retry.CSharpName()} = 0;\n");
-        o.Append($"        row.{q.Created.CSharpName()} = DateTime.Now;\n");
+        o.Append($"        row.{q.Created.CSharpName()} = {StampTime.CSharp(q.Created)};\n");
         o.Append($"        row.{q.Claimed.CSharpName()} = null;\n");
         o.Append($"        row.{q.Processed.CSharpName()} = null;\n");
         if (q.ClaimedBy is not null)

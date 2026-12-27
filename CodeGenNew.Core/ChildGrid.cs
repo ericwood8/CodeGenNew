@@ -212,6 +212,9 @@ public sealed partial class ChildGrid
     /// <summary> The JSON names of the child's stamped dates and times (created, modified): shown with the time of day. </summary>
     public IReadOnlyList<string> DateTimeJson => Link.ReferencingTableColumns.Where(c => c.IsDateTimeCell).Select(c => JsonNames.Camel(c.Name)).ToList();
 
+    /// <summary> The JSON names of the child's creation and change dates: stored in UTC, shown in local time. </summary>
+    public IReadOnlyList<string> UtcStampJson => Link.ReferencingTableColumns.Where(c => c.IsUtcStamp).Select(c => JsonNames.Camel(c.Name)).ToList();
+
     public IReadOnlyList<string> LongTextJson => Link.ReferencingTableColumns.Where(c => c.IsLongTextColumn).Select(c => JsonNames.Camel(c.Name)).ToList();
 
     /// <summary> The caption each child column gets in the grid (JSON name and caption: date columns lose "Date", yes/no columns end in "?", Number becomes #, Percent becomes %). </summary>
@@ -236,6 +239,7 @@ public sealed partial class ChildGrid
         : column.HasChoices ? ChildInputKind.Choices
         : column.IsBooleanColumn ? ChildInputKind.Boolean
         : TemplateHelpers.IsDate(column) ? ChildInputKind.Date
+        : TemplateHelpers.IsTime(column) ? ChildInputKind.Time
         : IsMoneyInput(column) ? ChildInputKind.Money
         : TemplateHelpers.IsNumber(column) ? ChildInputKind.Number
         : ChildInputKind.Text;
@@ -297,4 +301,4 @@ public sealed partial class ChildGrid
     private static partial System.Text.RegularExpressions.Regex IdSuffix();
 }
 
-public enum ChildInputKind { TypeAhead, Lookup, Choices, Boolean, Date, Money, Number, Text }
+public enum ChildInputKind { TypeAhead, Lookup, Choices, Boolean, Date, Time, Money, Number, Text }

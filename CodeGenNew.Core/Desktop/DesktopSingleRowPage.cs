@@ -149,7 +149,7 @@ public static class DesktopSingleRowPage
             L($"            ViewModel.{c.Name} = (({WinUI3Names.LookupOptionClass(table, "Detail", p.KeyCs)})args.SelectedItem).Id;");
             L("    }");
         }
-        foreach (var c in form.Columns.Where(c => form.Field(c).IsDateValue && c.IsNullable))
+        foreach (var c in form.Columns.Where(c => (form.Field(c).IsDateValue || form.Field(c).IsTimeValue) && c.IsNullable))
         {
             L();
             L("    // CalendarDatePicker has no clear button of its own; a nullable date gets one beside it.");

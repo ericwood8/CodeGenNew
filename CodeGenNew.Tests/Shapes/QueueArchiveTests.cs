@@ -288,7 +288,7 @@ public class QueueArchiveTests
         Assert.IsTrue(success, string.Join(" | ", errors));
         string queue = read("Apis/Queue.cs");
         Assert.Contains("app.MapPost(\"/api/jobqueues\", EnqueueAsync)", queue);
-        foreach (string line in new[] { "row.JobQueueId = default;", "row.Status = \"pending\";", "row.RetryCount = 0;", "row.CreatedOn = DateTime.Now;", "row.ClaimedOn = null;", "row.ProcessedOn = null;", "row.ClaimedBy = null;", "row.LastError = null;" })
+        foreach (string line in new[] { "row.JobQueueId = default;", "row.Status = \"pending\";", "row.RetryCount = 0;", "row.CreatedOn = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);", "row.ClaimedOn = null;", "row.ProcessedOn = null;", "row.ClaimedBy = null;", "row.LastError = null;" })
             Assert.Contains(line, queue);
         Assert.Contains("catch (DbUpdateException)", queue);
         string http = read("JobQueue.http");

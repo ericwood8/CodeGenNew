@@ -52,6 +52,9 @@
             string label = c.CaseWords;
             if (rule.Required && !CodeGenNew.Core.Content.AssetScreens.OwnsFile(Model, Project, c))
                 parts.Add(".NotEmpty()");
+            // a new row may leave the number to the database, a stored one keeps a number
+            else if (CodeGenNew.Core.TemplateHelpers.NumberedByDatabase(c, Project) && Model.Columns.Where(k => k.IsPrimaryKey).ToList() is [{ IsIdentity: true } key])
+                parts.Add($".NotEmpty().When(x => x.{key.CSharpName()} != 0)");
             if (rule.MaxLength > 0)
                 parts.Add($".MaximumLength({rule.MaxLength})");
             if (rule.Choices is not null)

@@ -97,7 +97,7 @@ public sealed class RustTable
         StampedOnChange = Written.Where(f => f.Column.IsDateColumn && (f.Column.IsModifiedDateColumn || f.Column.IsLastChangedDateColumn)).ToList();
         InsertBound = Written.Where(f => !StampedOnNew.Contains(f)).ToList();
         string columns = string.Join(", ", Written.Select(f => _di.Quote(f.Column.DbName)));
-        string values = string.Join(", ", Written.Select(f => StampedOnNew.Contains(f) ? _di.CurrentTimestamp : Parameter(f, InsertBound.ToList().IndexOf(f) + 1)));
+        string values = string.Join(", ", Written.Select(f => StampedOnNew.Contains(f) ? _di.StampNow(f.Column) : Parameter(f, InsertBound.ToList().IndexOf(f) + 1)));
         string returning = Returning ? $" RETURNING {SelectList}" : "";
         string key = _di.Quote(Key.Column.DbName);
 
@@ -109,7 +109,7 @@ public sealed class RustTable
         // an UPDATE sets every written column except the key, then finds the row by the key (last, so the positional placeholders of MySQL and SQLite follow the bind order)
         Updated = Written.Where(f => !f.Column.IsPrimaryKey && !StampedOnNew.Contains(f) && !StampedOnChange.Contains(f)).ToList();
         string sets = string.Join(", ", Updated.Select((f, i) => $"{_di.Quote(f.Column.DbName)} = {Parameter(f, i + 1)}")
-            .Concat(StampedOnChange.Select(f => $"{_di.Quote(f.Column.DbName)} = {_di.CurrentTimestamp}")));
+            .Concat(StampedOnChange.Select(f => $"{_di.Quote(f.Column.DbName)} = {_di.StampNow(f.Column)}")));
         Update = $"UPDATE {Table} SET {sets} WHERE {key} = {_di.Placeholder(Updated.Count + 1)}{LiveAnd()}{returning}";
         Delete = $"DELETE FROM {Table} WHERE {key} = {_di.Placeholder(1)}";
 
@@ -157,7 +157,13 @@ public sealed class RustTable
     /// <summary> The Rust expression for "now" in a date field's type, wrapped in <c>Some</c> for an optional field. </summary>
     public static string Now(RustField f)
     {
-        string now = f.BaseType switch { "NaiveDate" => "chrono::Local::now().date_naive()", "NaiveDateTime" => "chrono::Local::now().naive_local()", _ => "chrono::Utc::now()" };
+        bool utc = f.Column.IsAuditDateColumn;
+        string now = f.BaseType switch
+        {
+            "NaiveDate" => utc ? "chrono::Utc::now().date_naive()" : "chrono::Local::now().date_naive()",
+            "NaiveDateTime" => utc ? "chrono::Utc::now().naive_utc()" : "chrono::Local::now().naive_local()",
+            _ => "chrono::Utc::now()"
+        };
         return f.IsOption ? $"Some({now})" : now;
     }
 
@@ -443,7 +449,7 @@ public sealed class RustTable
 
             string? value;
             if (column.IsInsertStampColumn)
-                value = column.IsDateColumn ? _di.CurrentTimestamp : null;
+                value = column.IsDateColumn ? _di.StampNow(column) : null;
             else if (column.IsModifiedDateColumn || column.IsModifiedUserColumn || column.IsInactiveReasonColumn || column == inactiveDate || (m.HasSoftDelete && column == m.DeletedDateColumn))
                 value = "NULL";
             else if (column == active)

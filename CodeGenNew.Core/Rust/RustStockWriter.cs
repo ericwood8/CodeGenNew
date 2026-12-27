@@ -75,6 +75,7 @@ public static class RustStockWriter
         string big(string expression) => $"CAST({expression} AS {(di.Dialect == SqlDialect.MySql ? "SIGNED" : "BIGINT")})";
         string lvItem = Q(s.Item), lvOn = Q(s.OnHand), lvRes = Q(s.Reserved), lvReorder = s.Reorder is null ? "0" : Q(s.Reorder);
         string reorderBig = big(lvReorder);
+        const string UtcNaive = "chrono::Utc::now().naive_utc()";
         string lgItem = Q(l.Item), lgKind = Q(l.Kind), lgQty = Q(l.Quantity), lgStamp = Q(l.Stamp);
         string hKey = Q(h.Key), hItem = Q(h.Item), hQty = Q(h.Quantity), hStatus = Q(h.Status), hCreated = Q(h.Created), hExpires = Q(h.Expires);
         int refMax = new[] { l.Reference?.CharacterLength ?? 0, h.Reference?.CharacterLength ?? 0 }.Where(n => n > 0).DefaultIfEmpty(0).Min();
@@ -112,7 +113,8 @@ public static class RustStockWriter
         string sqlLedger = $"INSERT INTO {ledger.Table} ({string.Join(", ", ledgerColumns)}) VALUES ({string.Join(", ", ledgerColumns.Select((_, i) => P(i + 1)))})";
 
         var holdColumns = at ? new List<string> { hItem, Q(p!.Hold), hQty, hStatus, hCreated, hExpires } : new List<string> { hItem, hQty, hStatus, hCreated, hExpires };
-        string holdBinds = at ? ".bind(item).bind(location).bind(quantity).bind(HELD).bind(now).bind(expires)" : ".bind(item).bind(quantity).bind(HELD).bind(now).bind(expires)";
+        string holdNow = h.Created.IsAuditDateColumn ? UtcNaive : "now";
+        string holdBinds = at ? ".bind(item).bind(location).bind(quantity).bind(HELD).bind(" + holdNow + ").bind(expires)" : ".bind(item).bind(quantity).bind(HELD).bind(" + holdNow + ").bind(expires)";
         if (h.Reference is not null)
         {
             holdColumns.Add(Q(h.Reference));
@@ -172,7 +174,7 @@ public static class RustStockWriter
             ("§SQL_STILL", RustTable.Raw($"SELECT COUNT(*) FROM {hold.Table} WHERE {hKey} = {P(1)} AND {hStatus} = {P(2)}")),
             ("§SQL_STORED", RustTable.Raw($"SELECT {big(lvOn)}, {big(lvRes)} FROM {level.Table} WHERE {lvItem} = {P(1)}{andLevel(2)}")),
             ("§SQL_ADJUST", RustTable.Raw($"UPDATE {level.Table} SET {lvOn} = {P(1)} WHERE {lvItem} = {P(2)}{andLevel(3)} AND {lvOn} = {P(3 + a)} AND {lvRes} = {P(4 + a)}")),
-            ("§LEDGERBINDS", ledgerBinds), ("§CLAIMBINDS", claimBinds), ("§NEWHOLD", newHold),
+            ("§STAMPPARAM", l.Stamp.IsAuditDateColumn ? "_stamp" : "stamp"), ("§STAMPVALUE", l.Stamp.IsAuditDateColumn ? UtcNaive : "stamp"), ("§LEDGERBINDS", ledgerBinds), ("§CLAIMBINDS", claimBinds), ("§NEWHOLD", newHold),
             ("§CLIP", refMax > 0 ? $"text.chars().take({refMax}).collect::<String>()" : "text.to_string()"), ("§MINUTES", project.StockHoldMinutes.ToString()),
             ("§HOLDREFNOTE", ""), ("§W_NEEDSLOCATION", StockWords.NeedsLocation), ("§W_LOCATIONMISSING", StockWords.LocationMissing), ("§W_TARGET", StockWords.NeedsTarget),
             ("§TRANSFEROUT", StockPlan.TransferOut), ("§TRANSFERIN", StockPlan.TransferIn), .. Words()]);
@@ -422,9 +424,9 @@ async fn item_exists(pool: &Pool, item: i64) -> ApiResult<bool> {
     Ok(sqlx::query_scalar::<Db, i64>(§SQL_ITEM).bind(item).fetch_one(pool).await? > 0)
 }
 
-async fn add_ledger(tx: &mut sqlx::Transaction<'_, Db>, item: i64§ATPARAM, kind: &str, quantity: i64, stamp: chrono::NaiveDateTime, reference: Option<&str>, expires: Option<chrono::NaiveDateTime>§GROUPPARAM§LOTPARAM) -> ApiResult<()> {
+async fn add_ledger(tx: &mut sqlx::Transaction<'_, Db>, item: i64§ATPARAM, kind: &str, quantity: i64, §STAMPPARAM: chrono::NaiveDateTime, reference: Option<&str>, expires: Option<chrono::NaiveDateTime>§GROUPPARAM§LOTPARAM) -> ApiResult<()> {
     let _ = (&reference, &expires);
-    sqlx::query(§SQL_LEDGER).bind(item)§BAT.bind(kind).bind(quantity).bind(stamp)§LEDGERBINDS.execute(&mut **tx).await?;
+    sqlx::query(§SQL_LEDGER).bind(item)§BAT.bind(kind).bind(quantity).bind(§STAMPVALUE)§LEDGERBINDS.execute(&mut **tx).await?;
     Ok(())
 }§LOTHELPER
 

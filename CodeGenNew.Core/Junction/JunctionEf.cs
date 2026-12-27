@@ -108,7 +108,7 @@ public sealed class JunctionEf
         string anchor = _anchor.CSharpName(), target = _target.CSharpName();
         var initializers = new List<string> { $"{anchor} = {anchorExpression}", $"{target} = {targetExpression}" };
         if (_model.Junction!.CreateDateColumn is { } createDate)
-            initializers.Add($"{createDate.CSharpName()} = {createDate.CSharpBase()}.Now");
+            initializers.Add($"{createDate.CSharpName()} = {StampTime.CSharp(createDate)}");
         if (_model.Junction!.CreateUserColumn is { } createUser)
             initializers.Add($"{createUser.CSharpName()} = \"\"");
         if (_owned is not null && !_anchorIsTenantKey && !_targetIsTenantKey)

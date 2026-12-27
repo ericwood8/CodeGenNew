@@ -31,6 +31,7 @@
     // A decimal, float or real column that is not money (a percentage, a rate, a quantity, a weight) is limited to what the column can hold (a percentage to 0-100).
 
     var form = FormModel.For(Model, Project);   // what the screen is made of, decided in Core for every stack
+    var lookupFilters = ReactLookupFilter.For(form, Project);   // LookupFilters: drop-downs narrowed to the chosen owner
     var userScreen = UserScreenPlan.ForWeb(Model, Project);   // the user table: a Set password box, the administrator flag for administrators only
     var keyColumn = form.KeyColumn;
     var keyType = form.KeyType;   // how the key travels: a number, or a string for a uniqueidentifier or a text key
@@ -132,14 +133,16 @@
             if (kind == ChildInputKind.TypeAhead)
             {
                 string cellTs = IsNumber(c) ? "number" : "string";
-                return $"<TypeAheadBox<{cellTs}> label=\"{GridCaption.For(c, c.Label)}\" value={{row.{prop}}} names={{{childVar}{UpperFirst(prop)}Names}} find={{find{method}{UpperFirst(prop)}}} onChange={{(id) => {change("id")}}}{req} />";
+                return $"<TypeAheadBox<{cellTs}> label=\"{GridCaption.For(c, c.Label)}\" value={{row.{prop}}} names={{{childVar}{UpperFirst(prop)}Names}} find={{{CodeGenNew.Core.Web.ActiveChoices.Find(Project, child.EditLookupOf(c)!.ReferencedTable, "find" + method + UpperFirst(prop))}}} onChange={{(id) => {change("id")}}}{req} />";
             }
             if (kind == ChildInputKind.Lookup)
-                return $"<select {aria} value={{row.{prop} ?? ''}} onChange={{(event) => {change(IsNumber(c) ? number : "event.target.value || null")}}}{req}><option value=\"\"></option>{{({childVar}Options['{prop}'] ?? []).map((p) => <option key={{p.id}} value={{p.id}}>{{p.name}}</option>)}}</select>";
+                return $"<select {aria} value={{row.{prop} ?? ''}} onChange={{(event) => {change(IsNumber(c) ? number : "event.target.value || null")}}}{req}><option value=\"\"></option>{{{CodeGenNew.Core.Web.ActiveChoices.Of(Project, child.EditLookupOf(c)!.ReferencedTable, $"({childVar}Options['{prop}'] ?? [])", "p.id === row." + prop)}.map((p) => <option key={{p.id}} value={{p.id}}>{{p.name}}</option>)}}</select>";
             if (kind == ChildInputKind.Choices)
                 return $"<select {aria} value={{row.{prop} ?? ''}} onChange={{(event) => {change(c.IsNullable ? "event.target.value || null" : "event.target.value")}}}{req}><option value=\"\"></option>{string.Concat(c.Choices!.Select(choice => $"<option value=\"{ChoiceFormat.Html(choice)}\">{ChoiceFormat.Html(choice)}</option>"))}</select>";
             if (kind == ChildInputKind.Boolean)
                 return $"<input type=\"checkbox\" {aria} checked={{!!row.{prop}}} onChange={{(event) => {change("event.target.checked")}}} />";
+            if (kind == ChildInputKind.Time)
+                return $"<input type=\"time\" {aria} value={{row.{prop}?.substring(0, 5) ?? ''}} onChange={{(event) => {change("event.target.value ? `${event.target.value}:00` : null")}}}{req} />";
             if (kind == ChildInputKind.Date)
                 return $"<input type=\"date\" {aria} value={{row.{prop} ?? ''}} onChange={{(event) => {change("event.target.value || null")}}}{req} />";
             if (kind == ChildInputKind.Money)
@@ -158,6 +161,7 @@
         }
         var gridColumns = form.GridColumns;
         IReadOnlyList<ColumnModel> sortableColumns = nameActive ? [] : columnList.Where(c => c.Sortable).Select(c => c.Column).ToList();
+        bool noDelete = Project.IsNoDelete(Model.TableName);   // NoDeleteTables: no Delete button, a row is made inactive instead
         bool canClone = form.CanClone;
         var formPages = form.Pages;
         bool tabbed = form.IsTabbed;
@@ -173,7 +177,7 @@
         bool contentScreen = TableShapes.For(Model, Project).Content is not null;
 
         // ================= imports
-        T("import { startTransition, useActionState, useEffect, useOptimistic, useRef, useState } from 'react';");
+        T(noDelete ? "import { useActionState, useEffect, useRef, useState } from 'react';" : "import { startTransition, useActionState, useEffect, useOptimistic, useRef, useState } from 'react';");
         T($"import {{ SubmitButton }} from '../{componentsFolder}/SubmitButton';");
         T($"import {{ firstBroken, snapshotOf, type StoredValues }} from '../{componentsFolder}/storedValues';");
         if (CartScreens.RowButton(Project, Model.TableName) is { } rowImport) T($"import {{ {(rowImport.IsList ? "AddListToCartButton" : "AddToCartButton")} }} from './AddToCartBar';");
@@ -363,6 +367,9 @@
             T("  }");
             if (allRates.Count > 0)
                 T("  if (typeof value === 'number' && key in childRateDigits) return +(value * 100).toFixed(childRateDigits[key]) + '%';");
+            var childStamps = gridChildren.SelectMany(ch => ch.UtcStampJson).Distinct().ToList();
+            if (childStamps.Count > 0)
+                T("  if (typeof value === 'string' && [" + string.Join(", ", childStamps.Select(k => "'" + k + "'")) + "].includes(key)) return new Date(" + LocalStamp.Instant("value") + ").toLocaleString('sv-SE').substring(0, 16);");
             T("  if (typeof value === 'string' && childDateTimes.includes(key)) return value.substring(0, 16).replace('T', ' ');");
             T("  // A date-and-time string from the API (2026-09-27T00:00:00) shows as its date only.");
             T("  return typeof value === 'string' ? value.replace(/^(\\d{4}-\\d{2}-\\d{2})T.*$/, '$1') : String(value);");
@@ -386,7 +393,10 @@
             foreach (string line in OrderQuantityScreens.ReactRowComponent()) T(line);
         T($"export function {pageName}() {{");
         T($"  const [{listName}, {setList}] = useState<{baseName}[]>([]);");
-        T($"  const [shownRows, hideRow] = useOptimistic({listName}, (current, id: {keyTs}) => current.filter((row) => row.{keyProp} !== id)); // a deleted row leaves the grid at once and comes back if the delete is refused");
+        if (noDelete)
+            T($"  const shownRows = {listName};");
+        else
+            T($"  const [shownRows, hideRow] = useOptimistic({listName}, (current, id: {keyTs}) => current.filter((row) => row.{keyProp} !== id)); // a deleted row leaves the grid at once and comes back if the delete is refused");
         foreach (var p in parents)
         {
             if (Ahead(p))
@@ -510,7 +520,7 @@
             if (child.IsExtension)
                 T($"  const [{child.Variable}Read, set{child.Name}Read] = useState(true); // false until the stored row has arrived, so a save in between leaves it alone");
             if (child.EditColumns.Any(c => child.EditLookupOf(c) is not null && !child.EditTypeAhead(c)))
-                T($"  const [{child.Variable}Options, set{child.Name}Options] = useState<Record<string, {{ id: any; name: string }}[]>>({{}});");
+                T($"  const [{child.Variable}Options, set{child.Name}Options] = useState<Record<string, {{ id: any; name: string{(Project.ActiveChoiceTables.Length > 0 ? "; isActive?: boolean | null" : "")} }}[]>>({{}});");
             foreach (var c in child.EditColumns.Where(child.EditTypeAhead))
             {
                 // a parent with too many rows for a drop-down: each row's cell is a box that finds the parent by what is typed in it
@@ -564,6 +574,9 @@
             T($"  const visibleRows = shownRows.filter((row) => (!activeOnly || row.isActive) && (row.name ?? '').toLowerCase().includes(searchText.trim().toLowerCase()));");
         }
         T();
+        foreach (var filter in lookupFilters)
+            foreach (string line in filter.Load(ReactNames.ApiVar(form.ParentOf(filter.Reference)!.Table)))
+                T(line);
         T("  useEffect(() => {");
         T("    load();");
         foreach (var p in parents.Where(p => !Ahead(p)))
@@ -653,6 +666,7 @@
         T("  };");
         T();
         T("  // the form's action: React keeps it pending until the save returns, and the Submit button (useFormStatus) is off meanwhile");
+        T("  // React resets a form after its action, which blanks the drop-downs and check boxes of a refused save: the form's onReset stops that");
         T("  const [, submitForm] = useActionState(async (_previous: null, _data: FormData): Promise<null> => {");
         T("    // the browser's own check is off (noValidate): it would refuse a field that still holds a stored value breaking a rule, so the form asks for the first field that changed and is invalid");
         T("    const broken = formElement.current ? firstBroken(formElement.current, storedValues.current) : null;");
@@ -671,30 +685,33 @@
         T("    return null;");
         T("  }, null);");
         T();
-        T($"  const deleteRow = async (id: {keyTs}): Promise<void> => {{");
-        T("    try {");
-        T($"      await {apiVar}.delete(id);");
-        T($"      {setList}((rows) => rows.filter((row) => row.{keyProp} !== id));");
-        T("      load(page); // read the page again: the total, the rows that move up and the last page all change");
-        T("    } catch (err) {");
-        T($"      if (err instanceof ApiError && {(odata || PolymorphicPlan.RefusesDeleteOf(Model.TableName, Project) ? $"(err.status === {HttpStatus.BadRequest} || err.status === {HttpStatus.Conflict})" : $"err.status === {HttpStatus.BadRequest}")}) {{");
-        T("        setError('It cannot be deleted because it is in use!');");
-        T($"      }} else if (err instanceof ApiError && err.status === {HttpStatus.NotFound}) {{");
-        T("        setError('It no longer exists!');");
-        T("        load(page);");
-        T("      } else {");
-        T("        setError('Problem while deleting!');");
-        T("      }");
-        T("    }");
-        T("  };");
-        T();
-        T($"  const remove = (id: {keyTs}): void => {{");
-        T("    if (!confirm('Are you sure you want to delete this?')) return;");
-        T("    startTransition(async () => {");
-        T("      hideRow(id);");
-        T("      await deleteRow(id);");
-        T("    });");
-        T("  };");
+        if (!noDelete)
+        {
+            T($"  const deleteRow = async (id: {keyTs}): Promise<void> => {{");
+            T("    try {");
+            T($"      await {apiVar}.delete(id);");
+            T($"      {setList}((rows) => rows.filter((row) => row.{keyProp} !== id));");
+            T("      load(page); // read the page again: the total, the rows that move up and the last page all change");
+            T("    } catch (err) {");
+            T($"      if (err instanceof ApiError && {(odata || PolymorphicPlan.RefusesDeleteOf(Model.TableName, Project) ? $"(err.status === {HttpStatus.BadRequest} || err.status === {HttpStatus.Conflict})" : $"err.status === {HttpStatus.BadRequest}")}) {{");
+            T("        setError('It cannot be deleted because it is in use!');");
+            T($"      }} else if (err instanceof ApiError && err.status === {HttpStatus.NotFound}) {{");
+            T("        setError('It no longer exists!');");
+            T("        load(page);");
+            T("      } else {");
+            T("        setError('Problem while deleting!');");
+            T("      }");
+            T("    }");
+            T("  };");
+            T();
+            T($"  const remove = (id: {keyTs}): void => {{");
+            T("    if (!confirm('Are you sure you want to delete this?')) return;");
+            T("    startTransition(async () => {");
+            T("      hideRow(id);");
+            T("      await deleteRow(id);");
+            T("    });");
+            T("  };");
+        }
         if (canClone)
         {
             // Clone copies the row on the server and returns the copy: it is in the grid, and open in the form at once so the person changes what differs.
@@ -1013,15 +1030,18 @@
                     T("  };");
                 }
                 T();
-                T($"  const delete{child.Name} = async (row: any): Promise<void> => {{");
-                T("    if (!confirm('Are you sure you want to delete this?')) return;");
-                T("    try {");
-                T($"      await request<void>(`{apiPrefix}/{child.ApiRoute}/${{{(child.KeyIsText ? $"encodeURIComponent(row['{child.KeyJson}'])" : $"row['{child.KeyJson}']")}}}`, {{ method: 'DELETE' }});");
-                T($"      load{child.Name}(selectedRow!.{keyProp}!);");
-                T("    } catch (err) {");
-                T($"      setError(err instanceof ApiError && err.status === {HttpStatus.BadRequest} ? 'It cannot be deleted because it is in use!' : 'Problem while deleting!');");
-                T("    }");
-                T("  };");
+                if (!Project.IsNoDelete(child.Table))
+                {
+                    T($"  const delete{child.Name} = async (row: any): Promise<void> => {{");
+                    T("    if (!confirm('Are you sure you want to delete this?')) return;");
+                    T("    try {");
+                    T($"      await request<void>(`{apiPrefix}/{child.ApiRoute}/${{{(child.KeyIsText ? $"encodeURIComponent(row['{child.KeyJson}'])" : $"row['{child.KeyJson}']")}}}`, {{ method: 'DELETE' }});");
+                    T($"      load{child.Name}(selectedRow!.{keyProp}!);");
+                    T("    } catch (err) {");
+                    T($"      setError(err instanceof ApiError && err.status === {HttpStatus.BadRequest} ? 'It cannot be deleted because it is in use!' : 'Problem while deleting!');");
+                    T("    }");
+                    T("  };");
+                }
             }
         }
         T();
@@ -1214,7 +1234,7 @@
             if (formColumn.IsLookupCell) cell = $"{{{form.ParentOf(c)!.NameMethod}({prop})}}";
             else if (formColumn.IsBooleanCell) cell = c.Name.EqualsIgnoreCase("IsActive") ? $"<span className={{{prop} ? 'badge badge-on' : 'badge badge-off'}}>{{{prop} ? 'Active' : 'Inactive'}}</span>" : $"{{{prop} ? 'Yes' : 'No'}}";
             else if (formColumn.IsDateCell) cell = $"{{{prop}{(c.IsNullable ? "?" : "")}.substring(0, 10)}}";
-            else if (formColumn.IsDateTimeCell) cell = $"{{{prop}{(c.IsNullable ? "?" : "")}.substring(0, 16).replace('T', ' ')}}";
+            else if (formColumn.IsDateTimeCell) cell = c.IsUtcStamp ? $"{{{LocalStamp.ReactCell(prop)}}}" : $"{{{prop}{(c.IsNullable ? "?" : "")}.substring(0, 16).replace('T', ' ')}}";
             else if (formColumn.IsMoneyCell) { int d = NumericClassifier.CurrencyDigits(c); cell = $"{{{prop}{(c.IsNullable ? "?" : "")}.toLocaleString(undefined, {{ style: 'currency', currency: '{Project.CurrencyCode}', minimumFractionDigits: {Math.Min(2, d)}, maximumFractionDigits: {d} }})}}"; }
             else if (formColumn.IsRateCell) cell = c.IsNullable ? $"{{{prop} == null ? '' : +({prop} * 100).toFixed({formColumn.RatePercentDecimals}) + '%'}}" : $"{{+({prop} * 100).toFixed({formColumn.RatePercentDecimals})}}%";
             else if (formColumn.IsDecimalCell) cell = $"{{{prop}{(c.IsNullable ? "?" : "")}.toFixed({formColumn.CellDecimals})}}";
@@ -1233,7 +1253,8 @@
                 T("                {" + (gated ? "canWrite && " : "") + $"{ContentScreens.ShownTs(contentButtons, action, variable)} && <button type=\"button\" onClick={{() => void {action.Route}({variable}.{keyProp}!)}}>{action.Caption}</button>}}");
         if (CartScreens.RowButton(Project, Model.TableName) is { } cartRow)   // CartTable: put the product, or the saved list, in a cart
             T("                " + (cartRow.IsList ? $"<AddListToCartButton list={{{variable}.{keyProp}!}} customer={{{variable}.{JsonNames.Camel(cartRow.Buyer!.Name)}!}} />" : $"<AddToCartButton product={{{variable}.{keyProp}!}} />"));
-        T("                " + Gate($"<button type=\"button\" onClick={{() => void remove({variable}.{keyProp}!)}}>Delete</button>"));
+        if (!noDelete)
+            T("                " + Gate($"<button type=\"button\" onClick={{() => void remove({variable}.{keyProp}!)}}>Delete</button>"));
         T("              </td>");
         T("            </tr>");
         T("          ))}");
@@ -1308,7 +1329,7 @@
                 T("            {" + (gated ? "canWrite && " : "") + (textKey ? "!adding" : $"!!selectedRow.{keyProp}") + $" && {ContentScreens.ShownTs(dialogContent, action, "selectedRow")} && <button type=\"button\" onClick={{() => void {action.Route}(selectedRow.{keyProp}!)}}>{action.Caption}</button>}}");
             T("          </div>");
         }
-        T("          <form noValidate ref={(form) => { formElement.current = form; if (form && storedValues.current === null) storedValues.current = snapshotOf(form); }} action={submitForm}>");
+        T("          <form noValidate ref={(form) => { formElement.current = form; if (form && storedValues.current === null) storedValues.current = snapshotOf(form); }} onReset={(event) => event.preventDefault()} action={submitForm}>");
         if (tabbed)
         {
             T("            <div role=\"tablist\">");
@@ -1336,12 +1357,12 @@
             if (formColumn.IsSystemStampField)
             {
                 // who made the row and when it changed: the system writes it, so it is text, shown once the row exists
-                string stampValue = c.IsBooleanColumn ? $"{{selectedRow.{prop} ? '{DefaultRowScreens.YesText}' : '{DefaultRowScreens.NoText}'}}" : c.IsDateColumn ? $"{{selectedRow.{prop} ? new Date(selectedRow.{prop}).toLocaleString() : ''}}" : $"{{selectedRow.{prop} ?? ''}}";
+                string stampValue = c.IsBooleanColumn ? $"{{selectedRow.{prop} ? '{DefaultRowScreens.YesText}' : '{DefaultRowScreens.NoText}'}}" : c.IsUtcStamp ? $"{{selectedRow.{prop} ? new Date({LocalStamp.Instant("selectedRow." + prop)}).toLocaleString() : ''}}" : c.IsDateColumn ? $"{{selectedRow.{prop} ? new Date(selectedRow.{prop}).toLocaleString() : ''}}" : $"{{selectedRow.{prop} ?? ''}}";
                 if (formColumn.IsRateCell)   // a tax rate is a fraction, shown as a percentage
                     stampValue = $"{{selectedRow.{prop} == null ? '' : +(selectedRow.{prop} * 100).toFixed({formColumn.RatePercentDecimals}) + '%'}}";
                 // a row from before the stamp existed says so instead of showing nothing
                 if (form.IsGuardStamp(c))
-                    stampValue = c.IsDateColumn ? $"{{selectedRow.{prop} ? new Date(selectedRow.{prop}).toLocaleString() : '{GuardStamp.NotRecorded}'}}" : $"{{selectedRow.{prop} || '{GuardStamp.NotRecorded}'}}";
+                    stampValue = c.IsUtcStamp ? $"{{selectedRow.{prop} ? new Date({LocalStamp.Instant("selectedRow." + prop)}).toLocaleString() : '{GuardStamp.NotRecorded}'}}" : c.IsDateColumn ? $"{{selectedRow.{prop} ? new Date(selectedRow.{prop}).toLocaleString() : '{GuardStamp.NotRecorded}'}}" : $"{{selectedRow.{prop} || '{GuardStamp.NotRecorded}'}}";
                 T($"            {{{(textKey ? "!adding" : $"!!selectedRow.{keyProp}")} && (");
                 T("              <>");
                 T("                <label htmlFor=\"" + id + "\">" + c.Label + "</label>");
@@ -1410,7 +1431,7 @@
                     T($"              label=\"{c.Label}\"");
                     T($"              value={{selectedRow.{prop}}}");
                     T($"              names={{{NamesOf(p)}}}");
-                    T($"              find={{(query) => {ReactNames.ApiVar(p.Table)}.getLookup(query)}}");
+                    T($"              find={{{(Project.IsActiveChoice(p.Table) ? CodeGenNew.Core.Web.ActiveChoices.Find(Project, p.Table, ReactNames.ApiVar(p.Table) + ".getLookup") : $"(query) => {ReactNames.ApiVar(p.Table)}.getLookup(query)")}}}");
                     T($"              onChange={{(key) => setSelectedRow({{ ...selectedRow, {prop}: {(c.IsNullable ? "key ?? undefined" : (p.KeyTs == "number" ? "key ?? 0" : "key ?? ''"))} }})}}");
                     if (form.Field(c).IsRequired) T("              required");
                     if (formColumn.IsKeyLookupField) T("              disabled={!adding}");   // the key of a saved row is not changed
@@ -1430,7 +1451,7 @@
                 T($"              value={{selectedRow.{prop} {blankTest} ''}}");
                 var countryHere = CodeGenNew.Core.PostalCode.PostalCodeScreens.CountryOf(postalAddresses, c);   // PostalCodeTables: a new country clears the state and looks the postal code up again
                 var stateHere = CodeGenNew.Core.PostalCode.PostalCodeScreens.StateOf(postalAddresses, c);   // the state box lists the states of the chosen country
-                T(countryHere is not null ? CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactCountryChange(countryHere, numeric) : $"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: {numeric} }})}}");
+                T(countryHere is not null ? CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactCountryChange(countryHere, numeric) : $"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: {numeric}{ReactLookupFilter.Cleared(lookupFilters, c)} }})}}");
                 if (formColumn.IsKeyLookupField) T("              disabled={!adding}");   // the key of a saved row is not changed
                 if (form.Field(c).IsRequired) T("              required");
                 bool listHelp = RequiredListHelp.Applies(form, c);   // an empty list says so; the parent's screen opens in a new tab and the list is read again on coming back
@@ -1438,7 +1459,9 @@
                 if (listAdd) T($"              onFocus={{() => {ReactNames.ApiVar(p.Table)}.{p.LoadMethod}().then({ReactNames.SetList(ReactNames.ParentList(p))}).catch(() => {{}})}}");
                 T("            >");
                 T("              <option value=\"\"></option>");
-                T($"              {{{(stateHere is not null ? CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactStateList(stateHere, ReactNames.ParentList(p)) : ReactNames.ParentList(p))}.map((p) => (");
+                var narrowed = lookupFilters.FirstOrDefault(f => f.Reference == c);
+                string offered = narrowed is not null ? narrowed.Options(ReactNames.ParentList(p), p.KeyJson) : stateHere is not null ? CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactStateList(stateHere, ReactNames.ParentList(p)) : ReactNames.ParentList(p);
+                T($"              {{{CodeGenNew.Core.Web.ActiveChoices.Of(Project, p.Table, offered, $"p.{p.KeyJson} === selectedRow.{prop}")}.map((p) => (");
                 T($"                <option key={{p.{p.KeyJson}}} value={{p.{p.KeyJson}}}>{{p.{p.DisplayJson}}}</option>");
                 T("              ))}");
                 T("            </select>");
@@ -1475,6 +1498,19 @@
                 T($"              aria-label=\"{c.Label}\"");
                 T($"              checked={{!!selectedRow.{prop}}}");
                 T($"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: event.target.checked }})}}");
+                T("            />");
+            }
+            else if (formColumn.IsTimeField)
+            {
+                // the box shows hours and minutes; the API takes seconds too, and a stored value that is not touched keeps its own
+                string empty = c.IsNullable ? "undefined" : "''";
+                T("            <input");
+                T($"              id=\"{id}\"");
+                T("              type=\"time\"");
+                T($"              aria-label=\"{c.Label}\"");
+                T($"              value={{selectedRow.{prop}?.substring(0, 5) ?? ''}}");
+                T($"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: event.target.value ? `${{event.target.value}}:00` : {empty} }})}}");
+                if (form.Field(c).IsRequired) T("              required");
                 T("            />");
             }
             else if (formColumn.IsDateField)
@@ -1698,7 +1734,8 @@
             {
                 T("                      <td>");
                 T($"                        <button type=\"button\" onClick={{(event) => {{ event.stopPropagation(); edit{child.Name}(row); }}}}>Edit</button>");
-                T($"                        <button type=\"button\" onClick={{(event) => {{ event.stopPropagation(); void delete{child.Name}(row); }}}}>Delete</button>");
+                if (!Project.IsNoDelete(child.Table))
+                    T($"                        <button type=\"button\" onClick={{(event) => {{ event.stopPropagation(); void delete{child.Name}(row); }}}}>Delete</button>");
                 T("                      </td>");
             }
             T("                    </tr>");
@@ -1997,7 +2034,7 @@
         string pageText = ts.ToString();
         if (usesRequest && !System.Text.RegularExpressions.Regex.IsMatch(pageText, @"\brequest\s*[<(]"))
             pageText = pageText.Replace(clientImport, clientImport.Replace(", request", ""));   // a page that calls nothing through request must not import it
-        o.Append($"@@@FILE {pagesFolder}/{pageName}.tsx@@@\n").Append(nameActive ? pageText.Replace("load(page)", "load()") : pageText);
+        o.Append($"@@@FILE {pagesFolder}/{pageName}.tsx@@@\n").Append(CodeGenNew.Core.Web.ActiveChoices.WithImport(nameActive ? pageText.Replace("load(page)", "load()") : pageText, componentsFolder));
         o.Append($"@@@FILE {pagesFolder}/__tests__/{pageName}.test.tsx@@@\n").Append(test);
         Write(o.ToString());
     }

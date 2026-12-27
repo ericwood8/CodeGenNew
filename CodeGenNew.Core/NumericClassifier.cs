@@ -51,7 +51,8 @@ public static class NumericClassifier
     public static bool IsCurrencyName(string columnName) => HasWord(columnName, CurrencyWords) && !IsNotMoneyName(columnName);
 
     /// <summary> Whether a column's name also says what the number counts or measures (a percentage, a quantity, an hour count, a ratio, a unit), so it is not money whatever else its name says. </summary>
-    public static bool IsNotMoneyName(string columnName) => HasWord(columnName, NotMoneyWords);
+    public static bool IsNotMoneyName(string columnName) => HasWord(columnName, NotMoneyWords)
+        || columnName.Replace("_", "").EndsWith("TaxRate", StringComparison.OrdinalIgnoreCase);   // 0.0825 of a price, not 8 cents
 
     /// <summary> The size a money column is given in a database with no money type: 19 digits and 4 places (SQL Server's money), or 10 and 4 (its smallmoney). </summary>
     public static bool IsMoneySize(int precision, int scale) => scale == 4 && precision is 19 or 10;

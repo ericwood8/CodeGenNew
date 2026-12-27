@@ -259,7 +259,7 @@ public class TemplateRenderingTests
         Expect.Contains(sql, "ORDER BY [t].[ShortDescr]");
         // CreateDate/CreateUser are audit columns on this fixture: Link should set/accept them, not treat
         // them as a third "structural" association column.
-        Expect.Contains(sql, "GETDATE()");
+        Expect.Contains(sql, "GETUTCDATE()");
         Expect.Contains(sql, "@CreateUser varchar(50) = NULL");
     }
 

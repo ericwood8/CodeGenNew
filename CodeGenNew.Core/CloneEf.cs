@@ -55,7 +55,7 @@ public static class CloneEf
         {
             if (c.IsPrimaryKey) return null;   // the database assigns it
             if (c.IsInsertStampColumn)
-                return c.CSharpBase() switch { "DateTime" => "DateTime.Now", "DateTimeOffset" => "DateTimeOffset.Now", _ => null };
+                return c.CSharpBase() is "DateTime" or "DateTimeOffset" ? StampTime.CSharp(c) : null;
             if (c.IsModifiedDateColumn || c.IsModifiedUserColumn || c.IsInactiveReasonColumn || c == inactiveDate || (m.HasSoftDelete && c == m.DeletedDateColumn))
                 return null;   // a new row has nothing to put here
             if (c == active) return Flag(c, !activeNegative, "\"1\"", "\"0\"");

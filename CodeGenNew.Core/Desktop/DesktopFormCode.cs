@@ -22,6 +22,7 @@ public static class DesktopFormCode
             : formColumn.IsBooleanValue ? "bool?"
             : (formColumn.IsMoneyValue || formColumn.IsDecimalValue || formColumn.IsWholeNumberValue) ? "double"
             : TemplateHelpers.IsDate(column) ? "DateTimeOffset?"
+            : TemplateHelpers.IsTime(column) ? "TimeSpan?"
             : "string?";
     }
 
@@ -72,6 +73,8 @@ public static class DesktopFormCode
             o.Append($"    public Microsoft.UI.Xaml.Visibility {ShownProperty(flag)} => {flag.Name} == true ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;\n");
             o.Append($"    partial void On{flag.Name}Changed({(form.Field(flag).IsToggleSwitchValue ? "bool" : "bool?")} value) => OnPropertyChanged(nameof({ShownProperty(flag)}));\n");
         }
+        if (form.Columns.Any(c => c.IsUtcStamp && form.Field(c).IsSystemStampField))
+            o.Append(LocalStamp.DesktopMethod.ReplaceLineEndings("\n"));
         return o.ToString();
     }
 
@@ -132,6 +135,10 @@ public static class DesktopFormCode
             else if (formColumn.IsBooleanValue)
             {
                 L($"{prop} = editing.{prop}" + (formColumn.IsToggleSwitchValue && column.IsNullable ? " ?? false" : "") + ";");
+            }
+            else if (formColumn.IsTimeValue)
+            {
+                L($"{prop} = editing.{prop};");
             }
             else if (formColumn.IsDateValue)
             {
@@ -339,7 +346,7 @@ public static class DesktopFormCode
                 L($"if ({prop} is null)");
                 L("{");
                 if (FillsBlankDate(column))
-                    L("    if (_editing is null) entity." + prop + " = DateTime.Now;");   // the database would have filled it
+                    L("    if (_editing is null) entity." + prop + " = " + StampTime.CSharp(column) + ";");   // the database would have filled it
                 else
                     Blank();
                 L("}");
@@ -348,6 +355,14 @@ public static class DesktopFormCode
                 if (PairCheck(form, project, table, column, prop) is { } pairCheck)
                     L(pairCheck);
                 L($"else {{ entity.{prop} = {prop}.Value.Date + _{char.ToLowerInvariant(prop[0]) + prop[1..]}Time; }}");
+            }
+            else if (formColumn.IsTimeValue)
+            {
+                L($"if ({prop} is null)");
+                L("{");
+                Blank();
+                L("}");
+                L($"else {{ entity.{prop} = {prop}.Value; }}");
             }
             else if (formColumn.IsGuidValue)
             {

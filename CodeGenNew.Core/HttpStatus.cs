@@ -11,6 +11,7 @@ public static class HttpStatus
     public const int PaymentRequired = 402;
     public const int Forbidden = 403;
     public const int NotFound = 404;
+    public const int MethodNotAllowed = 405;
     public const int Conflict = 409;
     public const int PayloadTooLarge = 413;
     public const int UnsupportedMediaType = 415;
@@ -29,6 +30,7 @@ public static class HttpStatus
         Unauthorized => "StatusCodes.Status401Unauthorized",
         PaymentRequired => "StatusCodes.Status402PaymentRequired",
         Forbidden => "StatusCodes.Status403Forbidden",
+        MethodNotAllowed => "StatusCodes.Status405MethodNotAllowed",
         NotFound => "StatusCodes.Status404NotFound",
         Conflict => "StatusCodes.Status409Conflict",
         PayloadTooLarge => "StatusCodes.Status413PayloadTooLarge",

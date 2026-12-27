@@ -7,7 +7,7 @@ public static class DesktopRowView
     /// <summary> The statements that show the dialog for <c>entity</c>: a scrolling, selectable text with one "Label: value" line per column. </summary>
     public static string ShowBody(TableModel table, string title)
     {
-        var lines = table.Columns.Select(c => $"                \"{(c.IsPrimaryKey ? "Id" : Labels.Column(c.Name)).Replace("\\", "\\\\").Replace("\"", "\\\"")}: \" + Show(entity.{c.CSharpName()})");
+        var lines = table.Columns.Select(c => $"                \"{(c.IsPrimaryKey ? "Id" : Labels.Column(c.Name)).Replace("\\", "\\\\").Replace("\"", "\\\"")}: \" + Show({(c.IsUtcStamp ? LocalStamp.CSharp(c, "entity." + c.CSharpName()) : "entity." + c.CSharpName())})");
         return $$"""
         var text = new TextBlock
         {

@@ -71,7 +71,7 @@ public static class RustUsageWriter
                 columns.Add(Q(column));
                 binds.Append("\n        .bind(" + fillKind switch
                 {
-                    TokenPlan.FillKind.Time => "chrono::Local::now().naive_local()",
+                    TokenPlan.FillKind.Time => column.IsAuditDateColumn ? "chrono::Utc::now().naive_utc()" : "chrono::Local::now().naive_local()",
                     TokenPlan.FillKind.Flag => "false",
                     TokenPlan.FillKind.Number => "0" + main.FieldOf(column).BaseType,
                     TokenPlan.FillKind.Guid => "uuid::Uuid::new_v4()",

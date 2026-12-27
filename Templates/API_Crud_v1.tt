@@ -321,6 +321,16 @@ public class <#= entity #>Api : <#= apiBase #><<#= entity #>, <#= entity #>Repo<
         Task.FromResult<IResult?>(Results.Problem(statusCode: <#= HttpStatus.Forbidden #>, type: "<#= TenantWords.OnboardingType #>", title: "Tenants are not deleted", detail: "<#= TenantWords.NeverDeleted #>"));
 <#
         }
+        bool noDelete = Project.IsNoDelete(Model.TableName);   // NoDeleteTables: refused here, so no other rule about deleting is written
+        if (noDelete)
+        {
+#>
+
+    // NoDeleteTables: a row of this table is never removed; save it with IsActive off instead.
+    protected override Task<IResult?> BeforeDeleteAsync(<#= contextType #> context, <#= keyCSharp #> id) =>
+        Task.FromResult<IResult?>(Results.Problem(statusCode: <#= HttpStatus.MethodNotAllowed #>, type: "<#= ProblemTypes.DeleteOff #>", title: "Rows are not deleted", detail: "Make the row inactive instead."));
+<#
+        }
         if (plan.ReadOnly)
         {
 #>
@@ -403,7 +413,7 @@ public class <#= entity #>Api : <#= apiBase #><<#= entity #>, <#= entity #>Repo<
         return null;
     }
 <#
-            if (userAdmin is not null)
+            if (userAdmin is not null && !noDelete)
             {
 #>
 
@@ -455,7 +465,7 @@ public class <#= entity #>Api : <#= apiBase #><<#= entity #>, <#= entity #>Repo<
     protected override Task<IResult?> BeforeSaveAsync(<#= contextType #> context, <#= entity #> row, bool isNew) => <#= entity #>Shape.CheckSaveAsync(context, row, isNew);
 <#
         }
-        if (plan.RowShapeDelete)
+        if (plan.RowShapeDelete && !noDelete)
         {
 #>
 

@@ -32,6 +32,7 @@ public class EmailAndUrlColumnTests
     [DataRow("MailingList", TextShape.None)]
     [DataRow("Webmaster", TextShape.None)]
     [DataRow("Cobweb", TextShape.None)]
+    [DataRow("HomePageContentHtml", TextShape.None)]
     public void A_name_says_what_the_column_holds(string name, TextShape expected) =>
         Assert.AreEqual(expected, Column(name).ShapeOf(Project(), "Contact"), name);
 

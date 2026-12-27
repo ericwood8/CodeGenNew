@@ -150,7 +150,7 @@ public static class GateWriter
     private static IEnumerable<string> StampSetLines(FlagStamp stamp, string row, GateFlavor flavor)
     {
         if (stamp.On is { } on)
-            yield return $"{row}.{on.CSharpName()} = {(on.CSharpBase() == "DateTimeOffset" ? "DateTimeOffset.Now" : "DateTime.Now")};";
+            yield return $"{row}.{on.CSharpName()} = {StampTime.CSharp(on)};";
         if (stamp.By is { } by)
         {
             string name = "stampName" + by.CSharpName();
@@ -242,7 +242,7 @@ public static class GateWriter
                 if (guard.StampBy is { } stampBy)
                     Line($"                row.{stampBy.CSharpName()} = {flavor.CallerName}{(stampBy.IsNullable ? "" : " ?? \"\"")};");
                 if (guard.StampOn is { } stampOn)
-                    Line($"                row.{stampOn.CSharpName()} = DateTime.Now;");
+                    Line($"                row.{stampOn.CSharpName()} = {StampTime.CSharp(stampOn)};");
                 Line("            }");
                 Line("            else");
                 Line("            {");
@@ -355,7 +355,7 @@ public static class GateWriter
             if (guard.StampBy is { } stampBy)
                 Line($"                copy.{stampBy.CSharpName()} = {flavor.CallerName}{(stampBy.IsNullable ? "" : " ?? \"\"")};");
             if (guard.StampOn is { } stampOn)
-                Line($"                copy.{stampOn.CSharpName()} = DateTime.Now;");
+                Line($"                copy.{stampOn.CSharpName()} = {StampTime.CSharp(stampOn)};");
             Line("            }");
             Line("            else");
             Line("            {");

@@ -37,11 +37,12 @@ public class DesktopControlsByTypeTests
     }
 
     [TestMethod]
-    public void A_time_of_day_column_is_on_no_form_yet_so_no_desktop_control_is_chosen_for_it()
+    public void A_time_of_day_column_is_a_time_box_that_can_be_cleared_when_it_may_be_blank()
     {
-        var form = FormModel.For(Shift(), Project());
-        CollectionAssert.DoesNotContain(form.Columns.Select(c => c.Name).ToList(), "StartsAt");
-        CollectionAssert.DoesNotContain(form.Columns.Select(c => c.Name).ToList(), "BreakAt");
+        Expect.Contains(Xaml(Project(), "StartsAt"), "<TimePicker Header=\"Starts At\"");
+        Assert.DoesNotContain("Click=\"OnClearStartsAtClick\"", Xaml(Project(), "StartsAt"));
+        Expect.Contains(Xaml(Project(), "BreakAt"), "Click=\"OnClearBreakAtClick\"");
+        Expect.Contains(Save(Project(), "StartsAt"), "else { entity.StartsAt = StartsAt.Value; }");
     }
 
     [TestMethod]

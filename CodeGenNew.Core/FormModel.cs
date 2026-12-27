@@ -287,7 +287,8 @@ public sealed class FormModel
         columns.Select(ParentOf).OfType<FormParent>().DistinctBy(p => p.Table, StringComparer.OrdinalIgnoreCase).ToList();
 
     /// <summary> Long text is a multi-line box, except an email address, a phone number or a URL: those are one line, whatever their column length, so the browser can check them. </summary>
-    public bool IsMultilineBox(ColumnModel column) => TemplateHelpers.IsMultiline(column) && column.InputType(_project, Table.TableName) == "text" && !IsAddressPart(column);
+    public bool IsMultilineBox(ColumnModel column) => TemplateHelpers.IsMultiline(column) && column.InputType(_project, Table.TableName) == "text" && !IsAddressPart(column)
+        && !_project.IsUploadUrl(Table.TableName, column.Name);   // the address of a file is one line, with its Browse button
 
     /// <summary> A field of an address with several fields is one line however long its column is; a lone address column keeps room for the whole address. </summary>
     private bool IsAddressPart(ColumnModel column) =>

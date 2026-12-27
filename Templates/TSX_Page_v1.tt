@@ -32,6 +32,7 @@
     // A decimal, float or real column that is not money (a percentage, a rate, a quantity, a weight) is limited to what the column can hold (a percentage to 0-100).
 
     var form = FormModel.For(Model, Project);   // what the screen is made of, decided in Core for every stack
+    var lookupFilters = ReactLookupFilter.For(form, Project);   // LookupFilters: drop-downs narrowed to the chosen owner
     var userScreen = UserScreenPlan.ForWeb(Model, Project);   // the user table: a Set password box, the administrator flag for administrators only
     var keyColumn = form.KeyColumn;
     var keyType = form.KeyType;   // how the key travels: a number, or a string for a uniqueidentifier or a text key
@@ -117,7 +118,8 @@
         var gridColumns = form.GridColumns;
         IReadOnlyList<ColumnModel> sortableColumns = nameActive ? [] : columnList.Where(c => c.Sortable).Select(c => c.Column).ToList();
         bool canClone = form.CanClone;
-        bool undoDelete = !oneRow && !odata && UndoScreens.Applies(Model, Project);   // the row just deleted is saved again by Undo
+        bool noDelete = Project.IsNoDelete(Model.TableName);   // NoDeleteTables: no Delete button, a row is made inactive instead
+        bool undoDelete = !noDelete && !oneRow && !odata && UndoScreens.Applies(Model, Project);   // the row just deleted is saved again by Undo
         var formPages = form.Pages;
         bool tabbed = form.IsTabbed;
 
@@ -132,7 +134,7 @@
         bool contentScreen = TableShapes.For(Model, Project).Content is not null || TableShapes.For(Model, Project).Asset is not null;
 
         // ================= imports
-        T(oneRow ? "import { useActionState, useEffect, useRef, useState } from 'react';" : "import { startTransition, useActionState, useEffect, useOptimistic, useRef, useState } from 'react';");
+        T(oneRow || noDelete ? "import { useActionState, useEffect, useRef, useState } from 'react';" : "import { startTransition, useActionState, useEffect, useOptimistic, useRef, useState } from 'react';");
         T($"import {{ SubmitButton }} from '../{componentsFolder}/SubmitButton';");
         T($"import {{ firstBroken, snapshotOf, type StoredValues }} from '../{componentsFolder}/storedValues';");
         T(ManufacturerNumberScreens.HasBox(Model, Project) ? "import { useNavigate, useParams, useSearchParams } from 'react-router-dom';" : "import { useNavigate, useSearchParams } from 'react-router-dom';");
@@ -252,7 +254,10 @@
         if (!oneRow)
         {
         T($"  const [{listName}, {setList}] = useState<{baseName}[]>([]);");
-        T($"  const [shownRows, hideRow] = useOptimistic({listName}, (current, id: {keyTs}) => current.filter((row) => row.{keyProp} !== id)); // a deleted row leaves the grid at once and comes back if the delete is refused");
+        if (noDelete)
+            T($"  const shownRows = {listName};");
+        else
+            T($"  const [shownRows, hideRow] = useOptimistic({listName}, (current, id: {keyTs}) => current.filter((row) => row.{keyProp} !== id)); // a deleted row leaves the grid at once and comes back if the delete is refused");
         }
         foreach (var p in parents)
         {
@@ -431,6 +436,9 @@
             T($"  const visibleRows = shownRows.filter((row) => (!activeOnly || row.isActive) && (row.name ?? '').toLowerCase().includes(searchText.trim().toLowerCase()));");
         }
         T();
+        foreach (var filter in lookupFilters)
+            foreach (string line in filter.Load(ReactNames.ApiVar(form.ParentOf(filter.Reference)!.Table)))
+                T(line);
         T("  useEffect(() => {");
         T("    load();");
         foreach (var p in parents.Where(p => !Ahead(p)))
@@ -518,6 +526,7 @@
         T("  };");
         T();
         T("  // the form's action: React keeps it pending until the save returns, and the Submit button (useFormStatus) is off meanwhile");
+        T("  // React resets a form after its action, which blanks the drop-downs and check boxes of a refused save: the form's onReset stops that");
         T("  const [, submitForm] = useActionState(async (_previous: null, _data: FormData): Promise<null> => {");
         T("    // the browser's own check is off (noValidate): it would refuse a field that still holds a stored value breaking a rule, so the form asks for the first field that changed and is invalid");
         T("    const broken = formElement.current ? firstBroken(formElement.current, storedValues.current) : null;");
@@ -538,34 +547,37 @@
         T();
         if (!oneRow)
         {
-        T($"  const deleteRow = async (id: {keyTs}): Promise<void> => {{");
-        T("    try {");
-        if (undoDelete) T($"      const removed = {listName}.find((row) => row.{keyProp} === id);");
-        T($"      await {apiVar}.delete(id);");
-        if (undoDelete) T("      setUndoRow(removed ?? null);");
-        T($"      {setList}((rows) => rows.filter((row) => row.{keyProp} !== id));");
-        T("      load(page); // read the page again: the total, the rows that move up and the last page all change");
-        T("    } catch (err) {");
-        T($"      if (err instanceof ApiError && {(odata || PolymorphicPlan.RefusesDeleteOf(Model.TableName, Project) ? $"(err.status === {HttpStatus.BadRequest} || err.status === {HttpStatus.Conflict})" : $"err.status === {HttpStatus.BadRequest}")}) {{");
-        T("        setError('It cannot be deleted because it is in use!');");
-        if (planned) T($"      }} else if (err instanceof ApiError && err.status === {HttpStatus.PaymentRequired}) {{");
-        if (planned) T("        setError(planDetail(err));");
-        T($"      }} else if (err instanceof ApiError && err.status === {HttpStatus.NotFound}) {{");
-        T("        setError('It no longer exists!');");
-        T("        load(page);");
-        T("      } else {");
-        T("        setError('Problem while deleting!');");
-        T("      }");
-        T("    }");
-        T("  };");
-        T();
-        T($"  const remove = (id: {keyTs}): void => {{");
-        T("    if (!confirm('Are you sure you want to delete this?')) return;");
-        T("    startTransition(async () => {");
-        T("      hideRow(id);");
-        T("      await deleteRow(id);");
-        T("    });");
-        T("  };");
+        if (!noDelete)
+        {
+            T($"  const deleteRow = async (id: {keyTs}): Promise<void> => {{");
+            T("    try {");
+            if (undoDelete) T($"      const removed = {listName}.find((row) => row.{keyProp} === id);");
+            T($"      await {apiVar}.delete(id);");
+            if (undoDelete) T("      setUndoRow(removed ?? null);");
+            T($"      {setList}((rows) => rows.filter((row) => row.{keyProp} !== id));");
+            T("      load(page); // read the page again: the total, the rows that move up and the last page all change");
+            T("    } catch (err) {");
+            T($"      if (err instanceof ApiError && {(odata || PolymorphicPlan.RefusesDeleteOf(Model.TableName, Project) ? $"(err.status === {HttpStatus.BadRequest} || err.status === {HttpStatus.Conflict})" : $"err.status === {HttpStatus.BadRequest}")}) {{");
+            T("        setError('It cannot be deleted because it is in use!');");
+            if (planned) T($"      }} else if (err instanceof ApiError && err.status === {HttpStatus.PaymentRequired}) {{");
+            if (planned) T("        setError(planDetail(err));");
+            T($"      }} else if (err instanceof ApiError && err.status === {HttpStatus.NotFound}) {{");
+            T("        setError('It no longer exists!');");
+            T("        load(page);");
+            T("      } else {");
+            T("        setError('Problem while deleting!');");
+            T("      }");
+            T("    }");
+            T("  };");
+            T();
+            T($"  const remove = (id: {keyTs}): void => {{");
+            T("    if (!confirm('Are you sure you want to delete this?')) return;");
+            T("    startTransition(async () => {");
+            T("      hideRow(id);");
+            T("      await deleteRow(id);");
+            T("    });");
+            T("  };");
+        }
         if (undoDelete)
         {
             T();
@@ -1054,7 +1066,7 @@
             if (formColumn.IsLookupCell) cell = $"{{{form.ParentOf(c)!.NameMethod}({prop})}}";
             else if (formColumn.IsBooleanCell) cell = c.Name.EqualsIgnoreCase("IsActive") ? $"<span className={{{prop} ? 'badge badge-on' : 'badge badge-off'}}>{{{prop} ? 'Active' : 'Inactive'}}</span>" : $"{{{prop} ? 'Yes' : 'No'}}";
             else if (formColumn.IsDateCell) cell = $"{{{prop}{(c.IsNullable ? "?" : "")}.substring(0, 10)}}";
-            else if (formColumn.IsDateTimeCell) cell = $"{{{prop}{(c.IsNullable ? "?" : "")}.substring(0, 16).replace('T', ' ')}}";
+            else if (formColumn.IsDateTimeCell) cell = c.IsUtcStamp ? $"{{{LocalStamp.ReactCell(prop)}}}" : $"{{{prop}{(c.IsNullable ? "?" : "")}.substring(0, 16).replace('T', ' ')}}";
             else if (formColumn.IsMoneyCell) { int d = NumericClassifier.CurrencyDigits(c); cell = $"{{{prop}{(c.IsNullable ? "?" : "")}.toLocaleString(undefined, {{ style: 'currency', currency: '{Project.CurrencyCode}', minimumFractionDigits: {Math.Min(2, d)}, maximumFractionDigits: {d} }})}}"; }
             else if (formColumn.IsRateCell) cell = c.IsNullable ? $"{{{prop} == null ? '' : +({prop} * 100).toFixed({formColumn.RatePercentDecimals}) + '%'}}" : $"{{+({prop} * 100).toFixed({formColumn.RatePercentDecimals})}}%";
             else if (formColumn.IsDecimalCell) cell = $"{{{prop}{(c.IsNullable ? "?" : "")}.toFixed({formColumn.CellDecimals})}}";
@@ -1075,7 +1087,8 @@
             T($"                <button type=\"button\" onClick={{() => void download({variable}.{keyProp}!, {variable}.{JsonNames.Camel(assetRow.FileName.Name)})}}>{AssetScreens.DownloadCaption}</button>");
         if (CartScreens.RowButton(Project, Model.TableName) is { } cartRow)   // CartTable: put the product, or the saved list, in a cart
             T("                " + (cartRow.IsList ? $"<AddListToCartButton list={{{variable}.{keyProp}!}} customer={{{variable}.{JsonNames.Camel(cartRow.Buyer!.Name)}!}} />" : $"<AddToCartButton product={{{variable}.{keyProp}!}} />"));
-        T("                " + Gate($"<button type=\"button\" onClick={{() => void remove({variable}.{keyProp}!)}}>Delete</button>"));
+        if (!noDelete)
+            T("                " + Gate($"<button type=\"button\" onClick={{() => void remove({variable}.{keyProp}!)}}>Delete</button>"));
         T("              </td>");
         T("            </tr>");
         T("          ))}");
@@ -1173,7 +1186,7 @@
             T($"            {{picture && <img src={{picture}} alt={{selectedRow.{JsonNames.Camel(dialogAsset.FileName.Name)} ?? ''}} width={{{AssetScreens.PictureEdge}}} height={{{AssetScreens.PictureEdge}}} style={{{{ maxWidth: {AssetScreens.PictureEdge}, maxHeight: {AssetScreens.PictureEdge}, objectFit: 'contain' }}}} />}}");
             T("          </div>");
         }
-        T("          <form noValidate ref={(form) => { formElement.current = form; if (form && storedValues.current === null) storedValues.current = snapshotOf(form); }} action={submitForm}>");
+        T("          <form noValidate ref={(form) => { formElement.current = form; if (form && storedValues.current === null) storedValues.current = snapshotOf(form); }} onReset={(event) => event.preventDefault()} action={submitForm}>");
         if (tabbed)
         {
             T("            <div role=\"tablist\">");
@@ -1201,12 +1214,12 @@
             if (formColumn.IsSystemStampField)
             {
                 // who made the row and when it changed: the system writes it, so it is text, shown once the row exists
-                string stampValue = c.IsBooleanColumn ? $"{{selectedRow.{prop} ? '{DefaultRowScreens.YesText}' : '{DefaultRowScreens.NoText}'}}" : c.IsDateColumn ? $"{{selectedRow.{prop} ? new Date(selectedRow.{prop}).toLocaleString() : ''}}" : $"{{selectedRow.{prop} ?? ''}}";
+                string stampValue = c.IsBooleanColumn ? $"{{selectedRow.{prop} ? '{DefaultRowScreens.YesText}' : '{DefaultRowScreens.NoText}'}}" : c.IsUtcStamp ? $"{{selectedRow.{prop} ? new Date({LocalStamp.Instant("selectedRow." + prop)}).toLocaleString() : ''}}" : c.IsDateColumn ? $"{{selectedRow.{prop} ? new Date(selectedRow.{prop}).toLocaleString() : ''}}" : $"{{selectedRow.{prop} ?? ''}}";
                 if (formColumn.IsRateCell)   // a tax rate is a fraction, shown as a percentage
                     stampValue = $"{{selectedRow.{prop} == null ? '' : +(selectedRow.{prop} * 100).toFixed({formColumn.RatePercentDecimals}) + '%'}}";
                 // a row from before the stamp existed says so instead of showing nothing
                 if (form.IsGuardStamp(c))
-                    stampValue = c.IsDateColumn ? $"{{selectedRow.{prop} ? new Date(selectedRow.{prop}).toLocaleString() : '{GuardStamp.NotRecorded}'}}" : $"{{selectedRow.{prop} || '{GuardStamp.NotRecorded}'}}";
+                    stampValue = c.IsUtcStamp ? $"{{selectedRow.{prop} ? new Date({LocalStamp.Instant("selectedRow." + prop)}).toLocaleString() : '{GuardStamp.NotRecorded}'}}" : c.IsDateColumn ? $"{{selectedRow.{prop} ? new Date(selectedRow.{prop}).toLocaleString() : '{GuardStamp.NotRecorded}'}}" : $"{{selectedRow.{prop} || '{GuardStamp.NotRecorded}'}}";
                 T($"            {{{(textKey ? "!adding" : $"!!selectedRow.{keyProp}")} && (");
                 T("              <>");
                 T("                <label htmlFor=\"" + id + "\">" + c.Label + "</label>");
@@ -1275,7 +1288,7 @@
                     T($"              label=\"{c.Label}\"");
                     T($"              value={{selectedRow.{prop}}}");
                     T($"              names={{{NamesOf(p)}}}");
-                    T($"              find={{(query) => {ReactNames.ApiVar(p.Table)}.getLookup(query)}}");
+                    T($"              find={{{(Project.IsActiveChoice(p.Table) ? CodeGenNew.Core.Web.ActiveChoices.Find(Project, p.Table, ReactNames.ApiVar(p.Table) + ".getLookup") : $"(query) => {ReactNames.ApiVar(p.Table)}.getLookup(query)")}}}");
                     T($"              onChange={{(key) => setSelectedRow({{ ...selectedRow, {prop}: {(c.IsNullable ? "key ?? undefined" : (p.KeyTs == "number" ? "key ?? 0" : "key ?? ''"))} }})}}");
                     if (form.Field(c).IsRequired) T("              required");
                     if (formColumn.IsKeyLookupField) T("              disabled={!adding}");   // the key of a saved row is not changed
@@ -1295,7 +1308,7 @@
                 T($"              value={{selectedRow.{prop} {blankTest} ''}}");
                 var countryHere = CodeGenNew.Core.PostalCode.PostalCodeScreens.CountryOf(postalAddresses, c);   // PostalCodeTables: a new country clears the state and looks the postal code up again
                 var stateHere = CodeGenNew.Core.PostalCode.PostalCodeScreens.StateOf(postalAddresses, c);   // the state box lists the states of the chosen country
-                T(countryHere is not null ? CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactCountryChange(countryHere, numeric) : $"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: {numeric} }})}}");
+                T(countryHere is not null ? CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactCountryChange(countryHere, numeric) : $"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: {numeric}{ReactLookupFilter.Cleared(lookupFilters, c)} }})}}");
                 if (formColumn.IsKeyLookupField) T("              disabled={!adding}");   // the key of a saved row is not changed
                 if (form.Field(c).IsRequired) T("              required");
                 bool listHelp = RequiredListHelp.Applies(form, c);   // an empty list says so; the parent's screen opens in a new tab and the list is read again on coming back
@@ -1303,7 +1316,9 @@
                 if (listAdd) T($"              onFocus={{() => {ReactNames.ApiVar(p.Table)}.{p.LoadMethod}().then({ReactNames.SetList(ReactNames.ParentList(p))}).catch(() => {{}})}}");
                 T("            >");
                 T("              <option value=\"\"></option>");
-                T($"              {{{(stateHere is not null ? CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactStateList(stateHere, ReactNames.ParentList(p)) : ReactNames.ParentList(p))}.map((p) => (");
+                var narrowed = lookupFilters.FirstOrDefault(f => f.Reference == c);
+                string offered = narrowed is not null ? narrowed.Options(ReactNames.ParentList(p), p.KeyJson) : stateHere is not null ? CodeGenNew.Core.PostalCode.PostalCodeScreens.ReactStateList(stateHere, ReactNames.ParentList(p)) : ReactNames.ParentList(p);
+                T($"              {{{CodeGenNew.Core.Web.ActiveChoices.Of(Project, p.Table, offered, $"p.{p.KeyJson} === selectedRow.{prop}")}.map((p) => (");
                 T($"                <option key={{p.{p.KeyJson}}} value={{p.{p.KeyJson}}}>{{p.{p.DisplayJson}}}</option>");
                 T("              ))}");
                 T("            </select>");
@@ -1340,6 +1355,19 @@
                 T($"              aria-label=\"{c.Label}\"");
                 T($"              checked={{!!selectedRow.{prop}}}");
                 T($"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: event.target.checked }})}}");
+                T("            />");
+            }
+            else if (formColumn.IsTimeField)
+            {
+                // the box shows hours and minutes; the API takes seconds too, and a stored value that is not touched keeps its own
+                string empty = c.IsNullable ? "undefined" : "''";
+                T("            <input");
+                T($"              id=\"{id}\"");
+                T("              type=\"time\"");
+                T($"              aria-label=\"{c.Label}\"");
+                T($"              value={{selectedRow.{prop}?.substring(0, 5) ?? ''}}");
+                T($"              onChange={{(event) => setSelectedRow({{ ...selectedRow, {prop}: event.target.value ? `${{event.target.value}}:00` : {empty} }})}}");
+                if (form.Field(c).IsRequired) T("              required");
                 T("            />");
             }
             else if (formColumn.IsDateField)
@@ -1810,7 +1838,7 @@
         }
 
         var o = new StringBuilder();
-        o.Append($"@@@FILE {pagesFolder}/{pageName}.tsx@@@\n").Append(nameActive || oneRow ? ts.ToString().Replace("load(page)", "load()") : ts.ToString());
+        o.Append($"@@@FILE {pagesFolder}/{pageName}.tsx@@@\n").Append(CodeGenNew.Core.Web.ActiveChoices.WithImport(nameActive || oneRow ? ts.ToString().Replace("load(page)", "load()") : ts.ToString(), componentsFolder));
         o.Append($"@@@FILE {pagesFolder}/__tests__/{pageName}.test.tsx@@@\n").Append(test);
         Write(o.ToString());
     }

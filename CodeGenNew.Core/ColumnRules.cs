@@ -50,7 +50,8 @@ public static class ColumnRules
             var text = column.Notation;
             rule = new ColumnRule
             {
-                Required = !column.IsNullable && column.SetValues is null,   // no member chosen is an empty set, a value
+                Required = !column.IsNullable && column.SetValues is null   // no member chosen is an empty set, a value
+                    && !TemplateHelpers.NumberedByDatabase(column, project),
                 MaxLength = Math.Max(0, column.CharacterLength),
                 Choices = column.HasChoices ? column.Choices : null,
                 Shape = text is null ? shape : TextShape.Custom,
@@ -166,6 +167,8 @@ public static class ColumnRules
             return TextShape.Email;
         if (Names(column, "Phone", "Fax") || IsMobileNumber(column.Name))
             return TextShape.Phone;
+        if (column.Name.EndsWith("Html", StringComparison.OrdinalIgnoreCase))   // HomePageContentHtml holds a page, not its address
+            return TextShape.None;
         if (Names(column, "Url", "Website", "Link", "Homepage", "WebPage", "WebAddress") || column.Name.EqualsIgnoreCase("Web") || column.Name.EndsWith("Web", StringComparison.Ordinal))
             return TextShape.Url;
         if (Names(column, "Zip", "PostalCode", "PostCode"))

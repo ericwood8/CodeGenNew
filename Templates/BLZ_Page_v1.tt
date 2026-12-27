@@ -71,6 +71,9 @@
 
         // a table in LogTables ends the search boxes with a first and a last day (the API's from and to) and is only read: no Add New, Actions column or editor
         var searchFields = form.SearchFields.Concat(form.DateRange).Select(f => (Column: f.Column!, f.ParamName, Field: "filter" + Ident(f.Name), f.Label)).ToList();
+        // Blazor binds a time box to TimeOnly only, and the model holds a TimeSpan: the value and the change are written out
+        string TimeBinding(ColumnModel c, string bind) =>
+            $"value='@({bind}{(c.IsNullable ? "?" : "")}.ToString(@\"hh\\:mm\"))' @onchange='e => {bind} = TimeSpan.TryParse(e.Value?.ToString(), out var picked) ? picked : {(c.IsNullable ? "null" : bind)}'";
         bool IsDateField(string paramName) => form.DateRange.Any(d => d.ParamName == paramName);
         // a drop-down of the parent's rows per whole-number foreign key: an exact match on the key (the OData page has its own filter row)
         var searchKeys = (odata ? [] : form.SearchKeys).Select(k => (k.Parent, k.ParamName, Field: "filter" + Ident(k.Column.Name), k.Label)).ToList();
@@ -216,6 +219,8 @@
                     : $"<InputCheckbox class=\"{(c.IsStatusColumn ? "switch switch-active" : "switch")}\" @bind-Value=\"{bind}\"{aria} />";
             if (IsDate(c))
                 return $"<InputDate @bind-Value=\"{bind}\"{aria}{required} />";
+            if (c.IsTimeColumn)
+                return $"<input type=\"time\" {TimeBinding(c, bind)}{aria}{required} />";
             if (grid.IsMoneyInput(c))
                 return $"<CurrencyInput @bind-Value=\"{bind}\" Digits=\"{NumericClassifier.CurrencyDigits(c)}\" Symbol=\"{Symbol()}\"{required} />";
             if (IsNumber(c))
@@ -252,6 +257,7 @@
             if (c.IsBooleanCell && c.IsStatusColumn) return $"<span class=\"badge @({prop} == true ? \"badge-on\" : \"badge-off\")\">@({prop} == true ? \"Active\" : \"Inactive\")</span>";
             if (c.IsBooleanCell) return c.IsNullable ? $"@({prop} is null ? \"\" : {prop} == true ? \"Yes\" : \"No\")" : $"@({prop} ? \"Yes\" : \"No\")";
             if (c.IsDateCell) return $"@{prop}{(c.IsNullable ? "?" : "")}.ToString(\"yyyy-MM-dd\")";
+            if (c.IsDateTimeCell && c.IsUtcStamp) return $"@({LocalStamp.CSharp(c, prop)}{(c.IsNullable ? "?" : "")}.ToString(\"yyyy-MM-dd HH:mm\"))";
             if (c.IsDateTimeCell) return $"@{prop}{(c.IsNullable ? "?" : "")}.ToString(\"yyyy-MM-dd HH:mm\")";
             if (c.IsMoneyCell) return $"@Money({prop}, {NumericClassifier.CurrencyDigits(c)})";
             if (form.Field(c).IsRateCell) return $"@({(c.IsNullable ? prop + " is null ? \"\" : " : "")}({prop}{(c.IsNullable ? ".Value" : "")} * 100).ToString(\"0.{new string('#', form.Field(c).RatePercentDecimals)}\") + \"%\")";
@@ -671,12 +677,12 @@
             if (formColumn.IsSystemStampField)
             {
                 // who made the row and when it changed: the system writes it, so it is text, shown once the row exists
-                string stampText = c.IsBooleanColumn ? $"@({bind} ? \"{DefaultRowScreens.YesText}\" : \"{DefaultRowScreens.NoText}\")" : IsDate(c) ? $"@{bind}{(c.IsNullable ? "?" : "")}.ToString(\"g\")" : $"@{bind}";
+                string stampText = c.IsBooleanColumn ? $"@({bind} ? \"{DefaultRowScreens.YesText}\" : \"{DefaultRowScreens.NoText}\")" : c.IsUtcStamp ? $"@({LocalStamp.CSharp(c, bind)}{(c.IsNullable ? "?" : "")}.ToString(\"g\"))" : IsDate(c) ? $"@{bind}{(c.IsNullable ? "?" : "")}.ToString(\"g\")" : $"@{bind}";
                 if (formColumn.IsRateCell)   // a tax rate is a fraction, shown as a percentage
                     stampText = $"@({(c.IsNullable ? bind + " is null ? \"\" : " : "")}({bind}{(c.IsNullable ? ".Value" : "")} * 100).ToString(\"0.{new string('#', formColumn.RatePercentDecimals)}\") + \"%\")";
                 // a row from before the stamp existed says so instead of showing nothing
                 if (form.IsGuardStamp(c))
-                    stampText = IsDate(c) ? $"@({bind}{(c.IsNullable ? "?" : "")}.ToString(\"g\") ?? \"{GuardStamp.NotRecorded}\")" : $"@({bind} ?? \"{GuardStamp.NotRecorded}\")";
+                    stampText = c.IsUtcStamp ? $"@({LocalStamp.CSharp(c, bind)}{(c.IsNullable ? "?" : "")}.ToString(\"g\") ?? \"{GuardStamp.NotRecorded}\")" : IsDate(c) ? $"@({bind}{(c.IsNullable ? "?" : "")}.ToString(\"g\") ?? \"{GuardStamp.NotRecorded}\")" : $"@({bind} ?? \"{GuardStamp.NotRecorded}\")";
                 L($"            @if (!isNew) {{ <div class=\"field\"><label for=\"{id}\">{label}</label><span id=\"{id}\">{stampText}</span></div> }}");
                 continue;
             }
@@ -712,6 +718,8 @@
                     ? $"<InputSelect id=\"{id}\" @bind-Value=\"{bind}\"><option value=\"\"></option><option value=\"true\">Yes</option><option value=\"false\">No</option></InputSelect>"
                     : $"<InputCheckbox id=\"{id}\" class=\"{(c.IsStatusColumn ? "switch switch-active" : "switch")}\" @bind-Value=\"{bind}\" />";
             }
+            else if (formColumn.IsTimeField)
+                input = $"<input id=\"{id}\" type=\"time\" {TimeBinding(c, bind)}{required} />";
             else if (formColumn.IsDateField)
             {
                 // an end date cannot be picked before its start (the browser refuses a Save with one)

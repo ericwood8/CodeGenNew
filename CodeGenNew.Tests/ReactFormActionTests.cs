@@ -36,7 +36,7 @@ public class ReactFormActionTests
         Expect.Contains(text, "import { startTransition, useActionState, useEffect, useOptimistic, useRef, useState } from 'react';");
         Expect.Contains(text, "/SubmitButton';");
         Expect.Contains(text, "const [, submitForm] = useActionState(async (_previous: null, _data: FormData): Promise<null> => {");
-        Expect.Contains(text, "action={submitForm}>");
+        Expect.Contains(text, "onReset={(event) => event.preventDefault()} action={submitForm}>");
         Expect.Contains(text, "<SubmitButton>Submit</SubmitButton>");
         Expect.Contains(text, "if (selectedRow) await submit(selectedRow);");
         Expect.DoesNotContain(text, "onSubmit=");

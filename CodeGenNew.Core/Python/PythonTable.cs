@@ -149,7 +149,7 @@ public sealed class PythonTable
     public PythonField FieldOf(ColumnModel column) => Fields.First(f => f.Column.Name.EqualsIgnoreCase(column.Name));
 
     /// <summary> The Python expression for "now" in a date field's type. </summary>
-    public static string Now(PythonField field) => field.Column.IsDateOnlyColumn ? "date.today()" : "datetime.now()";
+    public static string Now(PythonField field) => StampTime.Python(field.Column);
 
     public IReadOnlyList<PythonFilter> Filters { get; }
 
@@ -257,7 +257,7 @@ public sealed class PythonTable
 
             string? value;
             if (column.IsInsertStampColumn)
-                value = column.IsDateColumn ? (column.IsDateOnlyColumn ? "date.today()" : "datetime.now()") : null;
+                value = column.IsDateColumn ? StampTime.Python(column) : null;
             else if (column.IsModifiedDateColumn || column.IsModifiedUserColumn || column.IsInactiveReasonColumn || column == inactiveDate || (m.HasSoftDelete && column == m.DeletedDateColumn))
                 value = "None";
             else if (column == active)

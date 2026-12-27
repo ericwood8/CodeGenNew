@@ -439,7 +439,7 @@ public sealed partial class <#= table #>DetailMasterDialog : ContentDialog
         }
     }<#= contentShape is not null ? ContentScreens.DialogHandlers() : "" #><#= defaultRowShape is not null ? DefaultRowScreens.DialogHandlers() : "" #><#= assetDialog is not null ? AssetDialogCode.Handlers(true) : "" #>
 <#
-        foreach (var c in shown.Where(c => form.Field(c).IsDateValue && c.IsNullable))
+        foreach (var c in shown.Where(c => (form.Field(c).IsDateValue || form.Field(c).IsTimeValue) && c.IsNullable))
         {
 #>
 

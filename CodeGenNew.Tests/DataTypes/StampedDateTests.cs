@@ -33,9 +33,8 @@ public class StampedDateTests
         string api = await Rendered("API_Crud_v1.tt", Stock(), Project());
 
         Expect.Contains(api, "protected override void Stamp(Stock row, bool isNew)");
-        Expect.Contains(api, "row.ModifiedDate = LocalNow;");
-        Expect.DoesNotContain(api, "row.CreatedDate");
-        Expect.Contains(await CrudApiTests.Essential(), "DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified)");
+        Expect.Contains(api, "row.ModifiedDate = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);");
+        Expect.Contains(api, "row.CreatedDate = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);");
     }
 
     [TestMethod]
@@ -50,16 +49,16 @@ public class StampedDateTests
         Expect.Contains(schema, "def columns(self)");
 
         string routes = await Rendered("PY_Routes_v1.tt", Stock(), project);
-        Expect.Contains(routes, "from datetime import datetime");
-        Expect.Contains(routes, "row.created_date = datetime.now()");
-        Expect.Contains(routes, "row.modified_date = datetime.now()");
-        Assert.IsLessThan(routes.IndexOf("row.modified_date = datetime.now()", StringComparison.Ordinal), routes.IndexOf("row.created_date = datetime.now()", StringComparison.Ordinal));
+        Expect.Contains(routes, "from datetime import datetime, timezone");
+        Expect.Contains(routes, "row.created_date = datetime.now(timezone.utc).replace(tzinfo=None)");
+        Expect.Contains(routes, "row.modified_date = datetime.now(timezone.utc).replace(tzinfo=None)");
+        Assert.IsLessThan(routes.IndexOf("row.modified_date = datetime.now(timezone.utc).replace(tzinfo=None)", StringComparison.Ordinal), routes.IndexOf("row.created_date = datetime.now(timezone.utc).replace(tzinfo=None)", StringComparison.Ordinal));
     }
 
     [TestMethod]
     public void The_rust_statements_set_the_dates_themselves_and_bind_nothing_for_them()
     {
-        foreach (var (dialect, now, placeholder) in new[] { (SqlDialect.PostgreSql, "now()", "$"), (SqlDialect.MySql, "NOW()", "?") })
+        foreach (var (dialect, now, placeholder) in new[] { (SqlDialect.PostgreSql, "(now() AT TIME ZONE 'utc')", "$"), (SqlDialect.MySql, "UTC_TIMESTAMP()", "?") })
         {
             var t = RustTable.Of(Stock(dialect), Project());
             string first = dialect == SqlDialect.PostgreSql ? "$1" : "?", second = dialect == SqlDialect.PostgreSql ? "$2" : "?";
@@ -75,10 +74,10 @@ public class StampedDateTests
     public void MySql_stamps_a_fractional_column_with_the_digits_it_holds()
     {
         string fractional = MySqlProcedures.Insert(Stock(SqlDialect.MySql, "datetime(6)"));
-        Expect.Contains(fractional, "NOW(6)");
+        Expect.Contains(fractional, "UTC_TIMESTAMP(6)");
         string whole = MySqlProcedures.Insert(Stock(SqlDialect.MySql, "datetime"));
-        Expect.Contains(whole, "NOW()");
-        Expect.DoesNotContain(whole, "NOW(6)");
+        Expect.Contains(whole, "UTC_TIMESTAMP()");
+        Expect.DoesNotContain(whole, "UTC_TIMESTAMP(6)");
     }
 
     [TestMethod]
@@ -94,9 +93,53 @@ public class StampedDateTests
         Assert.IsTrue(Stock().Columns.Single(c => c.Name == "CreatedDate").IsDateTimeCell);
         Assert.IsTrue(plain.Columns.Single(c => c.Name == "Received").IsDateCell);
 
-        Expect.Contains(await Rendered("TSX_Page_v1.tt", Stock(), Project()), ".substring(0, 16).replace('T', ' ')");
-        Expect.Contains(await Rendered("TS_Component_v1.tt", Stock(), Project()), "| date:'MM/dd/yyyy HH:mm'");
-        Expect.Contains(await Rendered("BLZ_Page_v1.tt", Stock(), Project()), "ToString(\"yyyy-MM-dd HH:mm\")");
+        Expect.Contains(await Rendered("TSX_Page_v1.tt", Stock(), Project()), ".createdDate.replace('Z', '') + 'Z').toLocaleString('sv-SE').substring(0, 16)");
+        Expect.Contains(await Rendered("TS_Component_v1.tt", Stock(), Project()), ".createdDate.replace('Z', '') + 'Z' : null) | date:'MM/dd/yyyy HH:mm'");
+        Expect.Contains(await Rendered("BLZ_Page_v1.tt", Stock(), Project()), "DateTime.SpecifyKind(");
         Expect.DoesNotContain(await Rendered("TSX_Page_v1.tt", plain, Project()), "substring(0, 16)");
+    }
+
+    [TestMethod]
+    public void A_screen_converts_only_a_create_or_change_date_with_a_time()
+    {
+        var table = Stock();
+        Assert.IsTrue(table.Columns.Single(c => c.Name == "CreatedDate").IsUtcStamp);
+        Assert.IsFalse(Sample.Column("ShippedOn", SqlDbType.DateTime2).IsUtcStamp);
+        Assert.IsFalse(Sample.Column("ModifiedDate", SqlDbType.Date, modifiedDateColumn: true).IsUtcStamp);
+        Assert.IsFalse(Sample.Column("CreatedOn", SqlDbType.DateTimeOffset, createDateColumn: true).IsUtcStamp);
+        Assert.AreEqual("(Row.ModifiedDate.HasValue ? DateTime.SpecifyKind(Row.ModifiedDate.Value, DateTimeKind.Utc).ToLocalTime() : (DateTime?)null)",
+            LocalStamp.CSharp(table.Columns.Single(c => c.Name == "ModifiedDate"), "Row.ModifiedDate"));
+    }
+
+    [TestMethod]
+    public async Task A_desktop_dialog_shows_a_stamp_in_local_time_through_its_view_model()
+    {
+        string dialog = await Rendered("WinUI3_DetailScreen_v1.tt", Stock(), Project());
+
+        Expect.Contains(dialog, "ViewModel.LocalStampText(ViewModel.CreatedDate)");
+        Expect.Contains(dialog, "public string LocalStampText(DateTimeOffset? value)");
+    }
+
+    [TestMethod]
+    public void Only_a_create_or_change_date_is_stamped_in_utc()
+    {
+        var created = Sample.Column("CreatedOn", SqlDbType.DateTimeOffset, createDateColumn: true);
+        var day = Sample.Column("ModifiedDate", SqlDbType.Date, modifiedDateColumn: true);
+        var shipped = Sample.Column("ShippedOn", SqlDbType.DateTime2);
+
+        Assert.AreEqual("DateTimeOffset.UtcNow", StampTime.CSharp(created));
+        Assert.AreEqual("DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified)", StampTime.CSharp(day));
+        Assert.AreEqual("DateTime.Now", StampTime.CSharp(shipped));
+        Assert.AreEqual("datetime.now(timezone.utc).date()", StampTime.Python(day));
+        Assert.AreEqual("datetime.now()", StampTime.Python(shipped));
+        Assert.AreEqual("now()", StampTime.Postgres(created));
+    }
+
+    [TestMethod]
+    public void A_python_file_that_stamps_utc_imports_what_it_needs()
+    {
+        const string text = "@@@FILE a.py@@@\nfrom datetime import date\nx = datetime.now(timezone.utc).date()\n@@@FILE b.py@@@\nfrom datetime import date\n";
+
+        Assert.AreEqual("@@@FILE a.py@@@\nfrom datetime import date, datetime, timezone\nx = datetime.now(timezone.utc).date()\n@@@FILE b.py@@@\nfrom datetime import date\n", PythonUtcImports.Add(text));
     }
 }

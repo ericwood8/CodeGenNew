@@ -124,7 +124,7 @@ public sealed class TemplateCache : IDisposable
         var runErrors = entry.Generator.Errors.Cast<System.CodeDom.Compiler.CompilerError>().Select(e => e.ToString()).ToList();
         return entry.Generator.Errors.HasErrors
             ? new TemplateResult { Success = false, Errors = runErrors }
-            : new TemplateResult { Success = true, GeneratedText = text, Errors = runErrors };
+            : new TemplateResult { Success = true, GeneratedText = PythonUtcImports.Add(text), Errors = runErrors };
     }
 
     public void Dispose()

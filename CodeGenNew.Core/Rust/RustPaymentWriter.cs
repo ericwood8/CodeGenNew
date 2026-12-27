@@ -21,7 +21,7 @@ public static class RustPaymentWriter
     }
 
     /// <summary> The fields and quoted columns of a ledger row the checks and routes read, and the field stamped with the time on a row that has none. </summary>
-    public sealed record LedgerFields(string KindField, string StatusField, string AmountField, string GatewayField, string KeyField, string KindColumn, string StatusColumn, string GatewayColumn, string KeyColumn, string RowKey, string? StampField, bool StampOption, int Scale);
+    public sealed record LedgerFields(string KindField, string StatusField, string AmountField, string GatewayField, string KeyField, string KindColumn, string StatusColumn, string GatewayColumn, string KeyColumn, string RowKey, string? StampField, bool StampOption, int Scale, string StampNow);
 
     public static Names? NamesFor(BankAccountShape? bank, InstallmentShape? installment, DueDateShape? due, RustTable t, ProjectSettings project, DialectInfo dialect, string keyType, LedgerShape? ledger = null)
     {
@@ -33,7 +33,7 @@ public static class RustPaymentWriter
             return new Names(Kind.Ledger, t.Struct, t.Table, t.SelectList, key, keyType, null, false, null, false, null, false, t.FieldOf(ledger.Document).Name, dialect.Quote(ledger.Document.DbName), null, null, false, null, t.FieldOf(ledger.Amount).Name,
                 t.FieldOf(ledger.Amount).BaseType, documents.Module, documents.Key.Type, documents.FieldOf(ledger.Total).Name, null, null, null, false, null, null, null, null, false, null, false, null, false, documents.FieldOf(ledger.Total).Name, ledger.Total.Scale ?? 2,
                 new LedgerFields(t.FieldOf(ledger.Kind).Name, t.FieldOf(ledger.Status).Name, t.FieldOf(ledger.Amount).Name, t.FieldOf(ledger.GatewayId).Name, t.FieldOf(ledger.IdempotencyKey).Name, dialect.Quote(ledger.Kind.DbName), dialect.Quote(ledger.Status.DbName),
-                    dialect.Quote(ledger.GatewayId.DbName), dialect.Quote(ledger.IdempotencyKey.DbName), t.Key.Name, stamp?.Name, stamp?.IsOption ?? false, ledger.Total.Scale ?? 2));
+                    dialect.Quote(ledger.GatewayId.DbName), dialect.Quote(ledger.IdempotencyKey.DbName), t.Key.Name, stamp?.Name, stamp?.IsOption ?? false, ledger.Total.Scale ?? 2, stamp?.Column.IsAuditDateColumn == true ? "chrono::Utc::now().naive_utc()" : "chrono::Local::now().naive_local()"));
         }
         if (bank is not null)
             return new Names(Kind.Account, t.Struct, t.Table, t.SelectList, key, keyType, bank.Iban is null ? null : t.FieldOf(bank.Iban).Name, bank.Iban is not null && t.FieldOf(bank.Iban).IsOption,
@@ -125,8 +125,8 @@ public static class RustPaymentWriter
     {
         var l = n.Ledger!;
         string stamp = l.StampField is null ? "" : l.StampOption
-            ? $"    if row.{l.StampField}.is_none() {{\n        row.{l.StampField} = Some(chrono::Local::now().naive_local());\n    }}\n"
-            : $"    if row.{l.StampField} == chrono::NaiveDateTime::default() {{\n        row.{l.StampField} = chrono::Local::now().naive_local();\n    }}\n";
+            ? $"    if row.{l.StampField}.is_none() {{\n        row.{l.StampField} = Some({l.StampNow});\n    }}\n"
+            : $"    if row.{l.StampField} == chrono::NaiveDateTime::default() {{\n        row.{l.StampField} = {l.StampNow};\n    }}\n";
         return TemplateText.FillAll(LedgerText, ("§STRUCT", n.Struct), ("§KT", n.KeyType), ("§ROWKEY", l.RowKey), ("§DOCMODULE", n.DocModule!), ("§DOCKT", n.DocKeyType!), ("§DOC", n.DocField!), ("§KIND", l.KindField), ("§STATUS", l.StatusField),
             ("§AMT", l.AmountField), ("§GATEWAY", l.GatewayField), ("§IDEM", l.KeyField), ("§TOTAL", n.DocTotalField!), ("§FACTOR", Math.Pow(10, l.Scale).ToString(System.Globalization.CultureInfo.InvariantCulture) + ".0"), ("§STAMP", stamp),
             ("§COUNTGATEWAY", RustTable.Raw($"SELECT COUNT(*) FROM {n.Table} WHERE {l.GatewayColumn} = ")), ("§SELECTBYKEY", RustTable.Raw($"SELECT {n.SelectList} FROM {n.Table} WHERE {l.KeyColumn} = ")),

@@ -29,7 +29,7 @@ public static class PythonQueueWriter
         string text = Template;
         text = TemplateText.FillAll(text, new (string, string)[]
         {
-            ("§IMPORTS", string.Join("\n", imports)), ("§SPECS", specs.ToString().TrimEnd('\n')),
+            ("§IMPORTS", string.Join("\n", imports)), ("§NOWCREATED", tables.All(t => t.Created.IsAuditDateColumn) ? StampTime.Python(tables[0].Created) : "datetime.now()"), ("§SPECS", specs.ToString().TrimEnd('\n')),
             ("§AUTHIMPORT\n", project.ApiAuth ? "from app.auth import require_user\n" : ""), ("§DEPS", project.ApiAuth ? ", dependencies=[Depends(require_user)]" : ""),
             ("§T_STATE", QueueWords.WrongStateType), ("§W_NOTCLAIMED", PythonNames.Str(QueueWords.NotClaimed)), ("§W_NOTSAVED", PythonNames.Str(QueueWords.NotSaved)), ("§W_NOTFAILED", PythonNames.Str(QueueWords.NotFailed)),
             ("§MAX", project.QueueMaxRetries.ToString()), ("§MIN", project.QueueClaimMinutes.ToString()), ("§ATTEMPTS", QueueWords.ClaimAttempts.ToString()), ("§FAILEDROWS", QueueWords.FailedRows.ToString()),
@@ -147,7 +147,7 @@ def answer(session: Session, spec: QueueSpec, key: int, changed: int, detail: st
 def enqueue(session: Session, spec: QueueSpec, body: dict[str, Any]) -> Any:
     """A producer puts a row in the queue: pending, no retries, created now, whatever it sent for the queue's own columns dropped."""
     values = dict(body)
-    managed = {"status": PENDING, "retry": 0, "created": datetime.now(), "claimed": None, "processed": None, "claimed_by": None, "last_error": None}
+    managed = {"status": PENDING, "retry": 0, "created": §NOWCREATED, "claimed": None, "processed": None, "claimed_by": None, "last_error": None}
     for role, value in managed.items():
         if role in spec.names:
             values[spec.names[role]] = value

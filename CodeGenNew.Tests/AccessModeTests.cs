@@ -228,7 +228,7 @@ public class AccessModeTests
         Expect.Contains(api, "var rows = await context.Set<Tag>()\n            .OrderBy(t => t.Label)");
         Expect.Contains(api, ".Select(t => new CustomerTagJunctionItem { Label = t.Label, TargetId = t.TagId, IsSelected = linked.Contains(t.TagId) })");
         Expect.Contains(api, "if (!await context.Set<CustomerTag>().AnyAsync(j => j.CustomerId == request.AnchorId && j.TagId == request.TargetId))");
-        Expect.Contains(api, "new CustomerTag { CustomerId = request.AnchorId, TagId = request.TargetId, CreateDate = DateTime.Now, CreateUser = \"\" }");
+        Expect.Contains(api, "new CustomerTag { CustomerId = request.AnchorId, TagId = request.TargetId, CreateDate = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified), CreateUser = \"\" }");
         Expect.Contains(api, "context.Set<CustomerTag>().RemoveRange(links);");
         Expect.DoesNotContain(api, "SqlQueryRaw");
         Expect.DoesNotContain(api, "ExecuteSqlInterpolatedAsync");
@@ -252,7 +252,7 @@ public class AccessModeTests
 
         Expect.Contains(cs, "string? uniqueAccountNumber = source.AccountNumber is null ? null : await SuggestUniqueAccountNumber(source.AccountNumber.Length > 17 ? source.AccountNumber[..17] : source.AccountNumber);");
         Expect.Contains(cs, "AccountNumber = uniqueAccountNumber ?? source.AccountNumber,");
-        Expect.Contains(cs, "CreateDate = DateTime.Now,");
+        Expect.Contains(cs, "CreateDate = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified),");
         Expect.Contains(cs, "CreateUser = createUser ?? \"\",");
         Expect.Contains(cs, "Name = source.Name,");
         Expect.DoesNotContain(cs, "CustomerId =");   // the database assigns the key

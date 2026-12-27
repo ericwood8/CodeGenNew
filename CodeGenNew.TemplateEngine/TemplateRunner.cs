@@ -74,7 +74,8 @@ public static class TemplateRunner
                 return new TemplateResult { Success = false, Errors = errors };
 
             string generatedText = await File.ReadAllTextAsync(tempOutputFile, cancellationToken);
-            return new TemplateResult { Success = true, GeneratedText = generatedText, Errors = errors };
+            // TemplateCache does the same
+            return new TemplateResult { Success = true, GeneratedText = PythonUtcImports.Add(generatedText), Errors = errors };
         }
         finally
         {

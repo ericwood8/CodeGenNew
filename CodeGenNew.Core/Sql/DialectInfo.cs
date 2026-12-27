@@ -204,6 +204,15 @@ public sealed class DialectInfo
     /// <summary> MySQL: a spatial column as well-known text, longitude first; MariaDB writes it that way already. </summary>
     public string SpatialAsText(string columnExpression, bool mariaDb) => mariaDb ? $"ST_AsText({columnExpression})" : $"ST_AsText({columnExpression}, 'axis-order=long-lat')";
 
+    /// <summary> The expression that stamps a create or change date, in UTC (SQLite's datetime('now') already is). </summary>
+    public string StampNow(ColumnModel column) => Dialect switch
+    {
+        SqlDialect.SqlServer => column.SqlServerNow,
+        SqlDialect.MySql => MySqlProcedures.Now(column),
+        SqlDialect.Sqlite => CurrentTimestamp,
+        _ => StampTime.Postgres(column)
+    };
+
     /// <summary> The current time as the database knows it. </summary>
     public string CurrentTimestamp => Dialect switch
     {

@@ -40,6 +40,7 @@ public sealed class FormColumn
         : Column.HasChoices ? FieldKind.Choices
         : Column.IsBooleanColumn ? FieldKind.Boolean
         : TemplateHelpers.IsDate(Column) ? FieldKind.Date
+        : TemplateHelpers.IsTime(Column) ? FieldKind.Time
         : IsMoneyInput ? FieldKind.Money
         : TemplateHelpers.IsNumber(Column) ? FieldKind.Number
         : _form.IsMultilineBox(Column) ? FieldKind.Multiline
@@ -54,6 +55,7 @@ public sealed class FormColumn
         : Column.IsWholeNumberBox ? ValueKind.WholeNumber
         : Column.IsBooleanColumn ? ValueKind.Boolean
         : TemplateHelpers.IsDate(Column) ? ValueKind.Date
+        : TemplateHelpers.IsTime(Column) ? ValueKind.Time
         : Column.IsGuidColumn ? ValueKind.Guid
         : TemplateHelpers.IsNumber(Column) ? ValueKind.Number
         : ValueKind.Text;
@@ -72,6 +74,8 @@ public sealed class FormColumn
     public bool IsChoicesField => Editor == FieldKind.Choices;
     public bool IsBooleanField => Editor == FieldKind.Boolean;
     public bool IsDateField => Editor == FieldKind.Date;
+    /// <summary> A time of day: a time box. </summary>
+    public bool IsTimeField => Editor == FieldKind.Time;
     /// <summary> An amount of money: a money box. </summary>
     public bool IsMoneyField => Editor == FieldKind.Money;
     /// <summary> A whole or decimal number that is not money. </summary>
@@ -95,6 +99,8 @@ public sealed class FormColumn
     /// (a null there reads as off and saves as false). The other nullable ones stay a three-state check box. </summary>
     public bool IsToggleSwitchValue => IsBooleanValue && (!Column.IsNullable || Column.IsStatusColumn || _project.IsToggleSwitch(_form.Table.TableName, Column.Name));
     public bool IsDateValue => Held == ValueKind.Date;
+    /// <summary> A time of day, held as a <c>TimeSpan</c> (null is blank). </summary>
+    public bool IsTimeValue => Held == ValueKind.Time;
     /// <summary> A uniqueidentifier typed as text. </summary>
     public bool IsGuidValue => Held == ValueKind.Guid;
     /// <summary> Any other number, typed as text. </summary>
@@ -130,10 +136,13 @@ public sealed class FormColumn
 
     /// <summary> The person must give this column a value: a field of the form that is NOT NULL, other than the system's own stamps, the slug of a content table (the server makes it) and a yes/no box (which always holds a value). Every stack's
     /// <c>required</c> check and red mark read this, so they cannot drift apart. </summary>
-    public bool IsRequired => !Column.IsNullable && !IsSystemStampField && !IsBooleanField && !ContentScreens.IsSlug(_form.Table, _project, Column);
+    public bool IsRequired => !Column.IsNullable && !IsSystemStampField && !IsBooleanField && !ContentScreens.IsSlug(_form.Table, _project, Column)
+        && !TemplateHelpers.NumberedByDatabase(Column, _project);
 
     /// <summary> The hint inside an empty text box: what to enter, or for the slug of a content table that the server makes it from the title. </summary>
-    public string Placeholder => ContentScreens.IsSlug(_form.Table, _project, Column) ? ContentScreens.SlugHint : Labels.Placeholder(Column);
+    public string Placeholder => ContentScreens.IsSlug(_form.Table, _project, Column) ? ContentScreens.SlugHint
+        : TemplateHelpers.NumberedByDatabase(Column, _project) ? "Leave blank to number automatically"
+        : Labels.Placeholder(Column);
 
     /// <summary> The caption carries the red asterisk: <see cref="IsRequired"/>, unless the project turned <c>RequiredMarks</c> off. </summary>
     public bool IsMarked => _project.RequiredMarks && IsRequired;
@@ -153,6 +162,7 @@ public sealed class FormColumn
         Choices,
         Boolean,
         Date,
+        Time,
         /// <summary> An amount of money: a money box. </summary>
         Money,
         /// <summary> A whole or decimal number that is not money. </summary>
@@ -175,6 +185,7 @@ public sealed class FormColumn
         WholeNumber,
         Boolean,
         Date,
+        Time,
         /// <summary> A uniqueidentifier typed as text. </summary>
         Guid,
         /// <summary> Any other number, typed as text. </summary>

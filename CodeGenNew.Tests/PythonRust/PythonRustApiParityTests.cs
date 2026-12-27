@@ -74,7 +74,7 @@ public class PythonRustApiParityTests
             Expect.Contains(junction, "@router.post(\"/api/persontags/junction/link\")");
             Expect.Contains(junction, "@router.post(\"/api/persontags/junction/unlink\")");
             Expect.Contains(junction, "LINKS = table(\"PersonTag\", column(\"PersonId\"), column(\"TagId\"), column(\"CreateDate\"))");
-            Expect.Contains(junction, "\"CreateDate\": datetime.now(),");
+            Expect.Contains(junction, "\"CreateDate\": datetime.now(timezone.utc).replace(tzinfo=None),");
             Expect.Contains(Read(output, "Shop.Python/app/routes/__init__.py"), "person_tag_junction.router,");
             Assert.IsFalse(File.Exists(Path.Combine(output, "Shop.Python/app/routes/csv_files.py")));
         }

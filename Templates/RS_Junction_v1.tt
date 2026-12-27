@@ -61,7 +61,7 @@
     if (createDate is not null)
     {
         insertColumns.Add(di.Quote(createDate.DbName));
-        insertValues.Add("CURRENT_TIMESTAMP");
+        insertValues.Add(Model.Dialect == SqlDialect.Sqlite ? "CURRENT_TIMESTAMP" : di.StampNow(createDate));   // SQLite's is UTC already
     }
     if (createUser is not null)
     {

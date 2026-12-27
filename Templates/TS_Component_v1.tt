@@ -123,7 +123,7 @@
             if (formColumn.IsBooleanCell && c.IsStatusColumn) return $"<span class=\"badge\" [class.badge-on]=\"{prop}\" [class.badge-off]=\"!{prop}\">{{{{ {prop} ? 'Active' : 'Inactive' }}}}</span>";
             if (formColumn.IsBooleanCell) return $"{{{{ {prop} ? \"Yes\" : \"No\" }}}}";
             if (formColumn.IsDateCell) return $"{{{{ {prop} | date:'MM/dd/yyyy'{dateZone} }}}}";
-            if (formColumn.IsDateTimeCell) return $"{{{{ {prop} | date:'MM/dd/yyyy HH:mm'{dateZone} }}}}";
+            if (formColumn.IsDateTimeCell) return c.IsUtcStamp ? $"{{{{ {LocalStamp.AngularValue(prop)} | date:'MM/dd/yyyy HH:mm' }}}}" : $"{{{{ {prop} | date:'MM/dd/yyyy HH:mm'{dateZone} }}}}";
             if (formColumn.IsMoneyCell) { int d = NumericClassifier.CurrencyDigits(c); return $"{{{{ {prop} | currency:'{Project.CurrencyCode}':'symbol':'1.{Math.Min(2, d)}-{d}' }}}}"; }
             if (formColumn.IsRateCell) return $"{{{{ {prop} == null ? '' : ({prop} * 100 | number:'1.0-{formColumn.RatePercentDecimals}') + '%' }}}}";
             if (formColumn.IsDecimalCell) return $"{{{{ {prop} | number:'1.2-{formColumn.CellDecimals}' }}}}";
@@ -466,12 +466,12 @@
             if (formColumn.IsSystemStampField)
             {
                 // who made the row and when it changed: the system writes it, so it is text, shown once the row exists
-                string stampValue = c.IsBooleanColumn ? "{{ " + model + " ? '" + DefaultRowScreens.YesText + "' : '" + DefaultRowScreens.NoText + "' }}" : c.IsDateColumn ? "{{ " + model + " | date:'medium'" + dateZone + " }}" : "{{ " + model + " }}";
+                string stampValue = c.IsBooleanColumn ? "{{ " + model + " ? '" + DefaultRowScreens.YesText + "' : '" + DefaultRowScreens.NoText + "' }}" : c.IsUtcStamp ? "{{ " + LocalStamp.AngularValue(model) + " | date:'medium' }}" : c.IsDateColumn ? "{{ " + model + " | date:'medium'" + dateZone + " }}" : "{{ " + model + " }}";
                 if (formColumn.IsRateCell)   // a tax rate is a fraction, shown as a percentage
                     stampValue = "{{ " + model + " == null ? '' : (" + model + " * 100 | number:'1.0-" + formColumn.RatePercentDecimals + "') + '%' }}";
                 // who set a guarded column and when: a row from before the stamp existed says so instead of showing nothing
                 if (form.IsGuardStamp(c))
-                    stampValue = c.IsDateColumn ? "{{ " + model + " ? (" + model + " | date:'medium'" + dateZone + ") : '" + GuardStamp.NotRecorded + "' }}" : "{{ " + model + " || '" + GuardStamp.NotRecorded + "' }}";
+                    stampValue = c.IsUtcStamp ? "{{ " + model + " ? (" + LocalStamp.AngularValue(model) + " | date:'medium') : '" + GuardStamp.NotRecorded + "' }}" : c.IsDateColumn ? "{{ " + model + " ? (" + model + " | date:'medium'" + dateZone + ") : '" + GuardStamp.NotRecorded + "' }}" : "{{ " + model + " || '" + GuardStamp.NotRecorded + "' }}";
                 H($"            <div class=\"form-group\" *ngIf=\"{(textKey ? "!adding" : "selectedRow." + keyProp)}\">");
                 H($"                <label for=\"{id}\">{c.Label}</label>");
                 H($"                <span id=\"{id}\">{stampValue}</span>");
@@ -555,6 +555,13 @@
             else if (formColumn.IsBooleanField)
             {
                 H($"                <input type=\"checkbox\" class=\"{(c.IsStatusColumn ? "switch switch-active" : "switch")}\" id=\"{id}\" name=\"{id}\" [(ngModel)]=\"{model}\">");
+            }
+            else if (formColumn.IsTimeField)
+            {
+                // the box shows hours and minutes; the API takes seconds too, and a stored value that is not touched keeps its own
+                string read = c.IsNullable ? $"{model}?.substring(0, 5)" : $"{model}.substring(0, 5)";
+                string empty = c.IsNullable ? "undefined" : "''";
+                H($"                <input type=\"time\" id=\"{id}\" name=\"{id}\" [ngModel]=\"{read}\" (ngModelChange)=\"{model} = $event ? $event + ':00' : {empty}\"{req}>");
             }
             else if (formColumn.IsDateField)
             {

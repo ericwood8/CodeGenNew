@@ -239,7 +239,7 @@
     Line($"            {Str(junction.AnchorColumn.DbName)}: body.anchor_id,");
     Line($"            {Str(junction.TargetColumn.DbName)}: body.target_id,");
     if (createDate is not null)
-        Line($"            {Str(createDate.DbName)}: datetime.now(),");
+        Line($"            {Str(createDate.DbName)}: {StampTime.Python(createDate)},");
     if (createUser is not null)
         Line($"            {Str(createUser.DbName)}: \"\",");
     Line("        }");

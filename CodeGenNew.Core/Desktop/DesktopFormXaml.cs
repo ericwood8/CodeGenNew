@@ -51,7 +51,7 @@ public static class DesktopFormXaml
             int digits = Math.Max(range.Min.ToString().Length, range.Max.ToString().Length);
             return Math.Max(Math.Min(digits, 9) * 10 + 150, header);
         }
-        return formColumn.IsDateField ? (column.IsNullable ? 250 : 180) : 200;
+        return formColumn.IsDateField || formColumn.IsTimeField ? (column.IsNullable ? 250 : 180) : 200;
     }
 
     /// <summary> The fields of one page in <see cref="FormLayout"/>'s lines: a line with several fields is a grid of equal columns, a line that a check box shows is wrapped in a panel bound to that check box
@@ -128,7 +128,7 @@ public static class DesktopFormXaml
             L(I + $"<StackPanel Spacing=\"2\"{panelVisibility}>");
             L(I + $"    <TextBlock Text=\"{label}\" FontWeight=\"SemiBold\" />");
             // the default flag reads "Yes" or "No" (the view model's YesNo, written with the dialog's Make default members)
-            string shown = DefaultRowScreens.IsFlagColumn(table, project, column) ? $"ViewModel.{DefaultRowScreens.YesNoMethod}(ViewModel.{prop})" : formColumn.IsRateCell ? $"ViewModel.RatePercent(ViewModel.{prop})" : $"ViewModel.{prop}";
+            string shown = DefaultRowScreens.IsFlagColumn(table, project, column) ? $"ViewModel.{DefaultRowScreens.YesNoMethod}(ViewModel.{prop})" : formColumn.IsRateCell ? $"ViewModel.RatePercent(ViewModel.{prop})" : column.IsUtcStamp ? $"ViewModel.{LocalStamp.DesktopMethodName}(ViewModel.{prop})" : $"ViewModel.{prop}";
             L(I + $"    <TextBlock Text=\"{{x:Bind {shown}, Mode=OneWay}}\" IsTextSelectionEnabled=\"True\" />");
             L(I + "</StackPanel>");
             return o.ToString();
@@ -206,6 +206,14 @@ public static class DesktopFormXaml
         else if (formColumn.IsBooleanField)
         {
             L(I + $"<CheckBox Content=\"{label}\" IsChecked=\"{{x:Bind ViewModel.{prop}, Mode=TwoWay}}\" />");
+        }
+        else if (formColumn.IsTimeField)
+        {
+            L(I + "<StackPanel Orientation=\"Horizontal\" Spacing=\"8\">");
+            L(I + $"    <TimePicker Header=\"{label}\"{required} SelectedTime=\"{{x:Bind ViewModel.{prop}, Mode=TwoWay}}\" />");
+            if (column.IsNullable)
+                L(I + $"    <Button Content=\"Clear\" VerticalAlignment=\"Bottom\" Click=\"OnClear{prop}Click\" />");
+            L(I + "</StackPanel>");
         }
         else if (formColumn.IsDateField)
         {

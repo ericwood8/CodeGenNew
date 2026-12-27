@@ -132,7 +132,7 @@ public class RustTests
         Assert.IsTrue(t.Returning);
         Expect.Contains(t.SelectList, "\"Balance\"::numeric AS \"Balance\"");
         Expect.Contains(t.SelectList, "\"Terms\"::text AS \"Terms\"");
-        Expect.Contains(t.Insert, "INSERT INTO \"public\".\"Account\" (\"Code\", \"Name\", \"StatusId\", \"Balance\", \"Terms\", \"CreatedOn\") VALUES ($1, $2, $3, $4::numeric::money, CAST($5::text AS \"public\".\"PaymentTerms\"), now()) RETURNING");
+        Expect.Contains(t.Insert, "INSERT INTO \"public\".\"Account\" (\"Code\", \"Name\", \"StatusId\", \"Balance\", \"Terms\", \"CreatedOn\") VALUES ($1, $2, $3, $4::numeric::money, CAST($5::text AS \"public\".\"PaymentTerms\"), (now() AT TIME ZONE 'utc')) RETURNING");
         Expect.Contains(t.Update, "SET \"Code\" = $1, \"Name\" = $2, \"StatusId\" = $3, \"Balance\" = $4::numeric::money, \"Terms\" = CAST($5::text AS \"public\".\"PaymentTerms\") WHERE \"AccountId\" = $6 RETURNING");
         Assert.AreEqual("DELETE FROM \"public\".\"Account\" WHERE \"AccountId\" = $1", t.Delete);
         Assert.AreEqual("Decimal", t.Fields.Single(f => f.Name == "balance").BaseType);
@@ -145,7 +145,7 @@ public class RustTests
         var t = RustTable.Of(Account(SqlDialect.MySql), Project());
 
         Assert.IsFalse(t.Returning);
-        Expect.Contains(t.Insert, "INSERT INTO `Account` (`Code`, `Name`, `StatusId`, `Balance`, `Terms`, `CreatedOn`) VALUES (?, ?, ?, ?, ?, NOW())");
+        Expect.Contains(t.Insert, "INSERT INTO `Account` (`Code`, `Name`, `StatusId`, `Balance`, `Terms`, `CreatedOn`) VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())");
         Expect.DoesNotContain(t.Insert, "RETURNING");
         Expect.Contains(t.Update, "WHERE `AccountId` = ?");
         Expect.DoesNotContain(t.SelectList, "::");
@@ -233,7 +233,7 @@ public class RustTests
 
         Assert.IsNotNull(t.Clone);
         CollectionAssert.AreEqual(new[] { "code" }, t.Clone!.Overrides.Select(f => f.Name).ToArray());
-        Expect.Contains(t.Clone.Sql, "INSERT INTO \"public\".\"Account\" (\"Code\", \"Name\", \"StatusId\", \"Balance\", \"Terms\", \"CreatedOn\") SELECT $1, src.\"Name\", src.\"StatusId\", src.\"Balance\", src.\"Terms\", now() FROM \"public\".\"Account\" AS src WHERE src.\"AccountId\" = $2 RETURNING \"AccountId\"");
+        Expect.Contains(t.Clone.Sql, "INSERT INTO \"public\".\"Account\" (\"Code\", \"Name\", \"StatusId\", \"Balance\", \"Terms\", \"CreatedOn\") SELECT $1, src.\"Name\", src.\"StatusId\", src.\"Balance\", src.\"Terms\", (now() AT TIME ZONE 'utc') FROM \"public\".\"Account\" AS src WHERE src.\"AccountId\" = $2 RETURNING \"AccountId\"");
     }
 
     [TestMethod]

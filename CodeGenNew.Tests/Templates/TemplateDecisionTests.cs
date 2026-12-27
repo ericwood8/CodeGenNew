@@ -160,7 +160,7 @@ public class TemplateDecisionTests
         CollectionAssert.AreEqual(new[] { "Created" }, plan.StampOnNew.Select(c => c.Name).ToArray());
         Assert.AreEqual(0, plan.StampOnChange.Count);
         CollectionAssert.AreEqual(new[] { "Administrator", "Manager" }, plan.WriteRoles.ToArray());
-        Assert.AreEqual("LocalNow", CrudApiPlan.Now(plan.StampOnNew[0]));
+        Assert.AreEqual("DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified)", CrudApiPlan.Now(plan.StampOnNew[0]));
         Assert.IsFalse(plan.UsesDtos);
         Assert.IsNull(plan.UserPlan);
     }

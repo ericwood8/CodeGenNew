@@ -12,7 +12,7 @@ public static class LedgerWriter
 
     public static string Code(LedgerShape s, string contextType, ColumnModel? stamp = null)
     {
-        string stampLine = stamp is { } c && c.CSharpBase() == "DateTime" ? $"        if (row.{c.CSharpName()} == default)\n            row.{c.CSharpName()} = DateTime.Now;\n" : "";
+        string stampLine = stamp is { } c && c.CSharpBase() == "DateTime" ? $"        if (row.{c.CSharpName()} == default)\n            row.{c.CSharpName()} = {StampTime.CSharp(c)};\n" : "";
         string table = s.Table.TableName, documents = s.DocumentTable.TableName, doc = s.Document.CSharpName(), kind = s.Kind.CSharpName(), status = s.Status.CSharpName(), amount = s.Amount.CSharpName();
         string gateway = s.GatewayId.CSharpName(), key = s.IdempotencyKey.CSharpName(), documentKey = s.DocumentKey.CSharpName(), total = s.Total.CSharpName(), rowKey = s.Key.CSharpName(), documentType = s.Document.CSharpBase();
         return $$"""

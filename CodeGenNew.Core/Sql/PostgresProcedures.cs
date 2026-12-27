@@ -11,7 +11,7 @@ namespace CodeGenNew.Core.Sql;
 ///   - PostgreSQL puts the parameters without a default first, so a required key parameter may move ahead of optional ones (call by name or position);
 ///   - an OUTPUT parameter becomes the function's return value (the new row's key); errors are raised, not returned;
 ///   - the caller's transaction is always the function's transaction (there is no BEGIN TRANSACTION inside a function);
-///   - GETDATE() is now(), NEWID() is gen_random_uuid(), ISNULL is COALESCE, LTRIM(RTRIM()) is btrim().
+///   - a stamp's GETUTCDATE() is StampTime.Postgres, NEWID() is gen_random_uuid(), ISNULL is COALESCE, LTRIM(RTRIM()) is btrim().
 /// The template files (SP_Insert.tt and so on) call these when TableModel.Dialect is PostgreSql. </summary>
 public static class PostgresProcedures
 {
@@ -92,7 +92,7 @@ public static class PostgresProcedures
         var autoTouched = m.Columns.Where(c => c.IsInsertStampColumn).ToList();
 
         var pairs = parameterColumns.Select(c => (Name: c.DbName, Value: Trimmed(c, P(c))))
-            .Concat(autoTouched.Select(c => (Name: c.DbName, Value: "now()"))).ToList();
+            .Concat(autoTouched.Select(c => (Name: c.DbName, Value: StampTime.Postgres(c)))).ToList();
         if (m.HasActiveInactivePair && m.ActiveColumn is { } active)
             pairs.Add((active.DbName, Flag(active, !active.IsInactive)));
         foreach (var admin in m.Columns.Where(c => c.IsAdminFlagColumn))
@@ -136,7 +136,7 @@ public static class PostgresProcedures
 
         // NULL means "do not change this column" (as in SP_Update), which COALESCE gives: SET col = COALESCE(param, col).
         var sets = new List<string>();
-        foreach (var c in autoTouched) sets.Add($"{Q(c.DbName)} = now()");
+        foreach (var c in autoTouched) sets.Add($"{Q(c.DbName)} = {StampTime.Postgres(c)}");
         foreach (var c in setColumns) sets.Add($"{Q(c.DbName)} = COALESCE({Trimmed(c, P(c))}, {Q(c.DbName)})");
         if (m.HasActiveInactivePair && m.ActiveColumn is { } active)
         {
@@ -189,13 +189,13 @@ public static class PostgresProcedures
                 : NativeTyped(c, P(c))));
         }
         foreach (var c in m.Columns.Where(c => !c.IsComputed && (c.IsModifiedDateColumn || c.IsLastChangedDateColumn)))
-            updatePairs.Add((c.DbName, "now()"));
+            updatePairs.Add((c.DbName, StampTime.Postgres(c)));
 
         var insertPairs = parameterColumns
             .Where(c => c != identityKey && !c.IsInactiveReasonColumn && !c.IsAdminFlagColumn && !c.IsModifiedUserColumn && c != m.InactiveDateColumn && c != active)
             .Select(c => (Name: c.DbName, Value: NativeTyped(c, P(c)))).ToList();
         foreach (var c in m.Columns.Where(c => !c.IsComputed && c.IsInsertStampColumn))
-            insertPairs.Add((c.DbName, "now()"));
+            insertPairs.Add((c.DbName, StampTime.Postgres(c)));
         if (active is not null)
             insertPairs.Add((active.DbName, Flag(active, !negative)));
         foreach (var c in m.Columns.Where(c => c.IsAdminFlagColumn && !c.IsComputed))
@@ -279,7 +279,7 @@ public static class PostgresProcedures
             if (c.IsPrimaryKey)
                 pairs.Add((c.DbName, IsGenerated(c) ? "v_new_key" : Trimmed(c, NewKey(c))));
             else if (c.IsInsertStampColumn)
-                pairs.Add((c.DbName, "now()"));
+                pairs.Add((c.DbName, StampTime.Postgres(c)));
             else if (c.IsModifiedDateColumn || c.IsModifiedUserColumn || c.IsInactiveReasonColumn || c == inactiveDate || (m.HasSoftDelete && c == m.DeletedDateColumn))
                 continue; // a new row has nothing to put here: left at the column's default (normally NULL)
             else if (c == active)
@@ -348,7 +348,7 @@ public static class PostgresProcedures
         var identity = loadColumns.FirstOrDefault(c => c.IsIdentity);
         string table = Table(m);
         int Index(ColumnModel c) => m.Columns.IndexOf(c);
-        string Value(object?[] row, ColumnModel c) => c.IsInsertStampColumn ? "now()" : PostgresLiteral.Format(c, row[Index(c)]);
+        string Value(object?[] row, ColumnModel c) => c.IsInsertStampColumn ? StampTime.Postgres(c) : PostgresLiteral.Format(c, row[Index(c)]);
         string columnList = string.Join(", ", loadColumns.Select(c => Q(c.DbName)));
         string conflict = m.PrimaryKeyColumns.Count > 0 ? $" ON CONFLICT ({string.Join(", ", m.PrimaryKeyColumns.Select(k => Q(k.DbName)))}) DO NOTHING" : "";
 
@@ -519,9 +519,9 @@ public static class PostgresProcedures
             "#variable_conflict use_column\nBEGIN\n" +
             $"\tRETURN QUERY\n\tSELECT\n\t\t{string.Join(",\n\t\t", items)}\n\tFROM {targetTable} AS {Q("t")}\n\tORDER BY {Q("t")}.{orderBy};\nEND\n");
 
-        // ---- Link: add the association if it does not exist; a creation date is now(), a creating user an optional parameter.
+        // ---- Link: add the association if it does not exist; a creation date is stamped, a creating user an optional parameter.
         var linkColumns = new List<(string Name, string Value)> { (anchor.DbName, anchorParam), (target.DbName, targetParam) };
-        if (createDate is not null) linkColumns.Add((createDate.DbName, "now()"));
+        if (createDate is not null) linkColumns.Add((createDate.DbName, StampTime.Postgres(createDate)));
         if (createUser is not null) linkColumns.Add((createUser.DbName, Q("CreateUser")));
         var linkParameters = new List<(string, string, string?)> { (anchorParam, anchor.SqlTypeDeclaration, null), (targetParam, target.SqlTypeDeclaration, null) };
         if (createUser is not null) linkParameters.Add((Q("CreateUser"), createUser.SqlTypeDeclaration, "NULL"));

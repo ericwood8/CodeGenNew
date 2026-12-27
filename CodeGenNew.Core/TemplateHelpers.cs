@@ -35,7 +35,14 @@ public static partial class TemplateHelpers
 
     public static bool IsBit(ColumnModel c) => c.IsBooleanColumn;
 
-    public static bool IsEditableType(ColumnModel c) => IsDate(c) || IsNumber(c) || IsGuid(c) || IsBit(c) || IsText(c);
+    /// <summary> A time of day with no date. </summary>
+    public static bool IsTime(ColumnModel c) => c.IsTimeColumn;
+
+    /// <summary> A person may leave the column blank on a new row, and the database numbers it. The Python and Rust APIs insert what they are sent, so there it stays required. </summary>
+    public static bool NumberedByDatabase(ColumnModel c, ProjectSettings project) => c.IsSequenceNumbered
+        && !project.Stacks.Any(s => s.EqualsIgnoreCase("Python") || s.EqualsIgnoreCase("Rust"));
+
+    public static bool IsEditableType(ColumnModel c) => IsDate(c) || IsTime(c) || IsNumber(c) || IsGuid(c) || IsBit(c) || IsText(c);
 
     /// <summary> A decimal, float or real column that is not money. </summary>
     public static bool IsPlainDecimal(ColumnModel c) => !c.IsCurrencyColumn && c.IsNumericColumn;

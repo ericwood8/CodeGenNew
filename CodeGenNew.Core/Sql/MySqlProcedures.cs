@@ -25,9 +25,15 @@ public static partial class MySqlProcedures
     private static string Flag(ColumnModel c, bool value) =>
         c.IsStringColumn ? (c.Name.ContainsIgnoreCase("Admin") ? (value ? "'True'" : "'False'") : (value ? "'1'" : "'0'")) : (value ? "1" : "0");
 
-    /// <summary> MySQL's NOW() keeps whole seconds; a datetime(6) or timestamp(3) column is stamped with NOW(6) / NOW(3) so it keeps the digits it holds. </summary>
-    private static string Now(ColumnModel c) =>
-        FractionDigits().Match(c.SqlTypeDeclaration) is { Success: true } digits && digits.Groups[1].Value != "0" ? $"NOW({digits.Groups[1].Value})" : "NOW()";
+    /// <summary> Stamps a create or change date in UTC. A TIMESTAMP column takes NOW(), which MySQL itself stores as UTC. The call keeps whole seconds, so a datetime(6) or timestamp(3) column
+    /// asks for the digits it holds. </summary>
+    internal static string Now(ColumnModel c)
+    {
+        if (c.IsDateOnlyColumn)
+            return "UTC_DATE()";
+        string function = c.SqlTypeDeclaration.StartsWithIgnoreCase("timestamp") ? "NOW" : "UTC_TIMESTAMP";
+        return FractionDigits().Match(c.SqlTypeDeclaration) is { Success: true } digits && digits.Groups[1].Value != "0" ? $"{function}({digits.Groups[1].Value})" : $"{function}()";
+    }
 
     private static string Trimmed(ColumnModel c, string expression, ProjectSettings? project) => c.IsStringColumn ? Native(c, $"TRIM({expression})", project) : expression;
 

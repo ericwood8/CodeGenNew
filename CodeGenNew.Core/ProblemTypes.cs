@@ -8,6 +8,8 @@ public static class ProblemTypes
 
     // a write the database refused
     public const string DuplicateValue = Prefix + "duplicate-value";
+    public const string DeleteOff = Prefix + "delete-off";
+    public const string InactiveChoice = Prefix + "inactive-choice";
     public const string InUse = Prefix + "in-use";
     public const string RelatedRowMissing = Prefix + "related-row-missing";
     public const string RuleBroken = Prefix + "rule-broken";

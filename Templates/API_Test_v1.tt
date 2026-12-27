@@ -169,8 +169,22 @@ public class <#= singular #>ApiTests
             using var removed = await client.DeleteAsync($"{Route}/{<#= idRef #>}");
         }
 
+<#
+        if (Project.IsNoDelete(Model.TableName))
+        {
+#>
+        using var kept = await client.GetAsync($"{Route}/{<#= idRef #>}");
+        Assert.AreEqual(HttpStatusCode.OK, kept.StatusCode, "rows of this table are never removed");
+<#
+        }
+        else
+        {
+#>
         using var gone = await client.GetAsync($"{Route}/{<#= idRef #>}");
         Assert.AreEqual(HttpStatusCode.NotFound, gone.StatusCode, "the removed row is gone");
+<#
+        }
+#>
     }
 
     [TestMethod]
@@ -396,7 +410,9 @@ public class <#= singular #>ApiTests
         {
             string parentId = Uri.EscapeDataString(body[<#= ApiSampleValues.Json(JsonNames.Camel(usedColumn.Name)) #>]!.ToString());
             using var refused = await client.DeleteAsync($"<#= usedRoute #>/{parentId}");
-<# if (TreePlan.IsListed(usedKey.ReferencedTable, Project)) { #>
+<# if (Project.IsNoDelete(usedKey.ReferencedTable)) { #>
+            Assert.AreEqual(HttpStatusCode.MethodNotAllowed, refused.StatusCode, "rows of this table are never removed: " + await refused.Content.ReadAsStringAsync());
+<# } else if (TreePlan.IsListed(usedKey.ReferencedTable, Project)) { #>
             // a tree row that has children is refused for them first (409), a leaf for the rows that point at it (400)
             Assert.IsTrue(refused.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict, "a row that is in use is not removed: " + await refused.Content.ReadAsStringAsync());
 <# } else { #>

@@ -87,7 +87,7 @@ public sealed record FirstPersonPlan(IReadOnlyList<FirstPersonValue> Values)
             FirstPersonKind.False => "false",
             FirstPersonKind.AdminRole => CSharpText.Quote(text!),
             FirstPersonKind.Zero => "default",
-            _ => column.CSharpBase() == "DateTimeOffset" ? "DateTimeOffset.Now" : "DateTime.Now"
+            _ => StampTime.CSharp(column)
         };
         return new FirstPersonValue(column.CSharpName(), expression, column, kind, length, text);
     }

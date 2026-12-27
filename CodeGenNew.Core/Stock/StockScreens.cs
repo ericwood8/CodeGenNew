@@ -774,7 +774,7 @@ public static class StockScreens
                 StockText = "{{StockWords.Conflict}}";
                 return;
             }
-            {{context}}.Set<{{ledger}}>().Add(new {{ledger}} { {{l.Item.CSharpName()}} = item, {{l.Kind.CSharpName()}} = "{{StockPlan.Adjustment}}", {{l.Quantity.CSharpName()}} = ({{q}})(counted - onHand), {{l.Stamp.CSharpName()}} = DateTime.Now{{ledgerRef}} });
+            {{context}}.Set<{{ledger}}>().Add(new {{ledger}} { {{l.Item.CSharpName()}} = item, {{l.Kind.CSharpName()}} = "{{StockPlan.Adjustment}}", {{l.Quantity.CSharpName()}} = ({{q}})(counted - onHand), {{l.Stamp.CSharpName()}} = {{StampTime.CSharp(l.Stamp)}}{{ledgerRef}} });
             await {{context}}.SaveChangesAsync();
             await transaction.CommitAsync();
         }
@@ -857,7 +857,7 @@ public static class StockScreens
                 StockText = "{{StockWords.Conflict}}";
                 return;
             }
-            {{context}}.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item, {{lgAt}} = location, {{lgKind}} = "{{StockPlan.Adjustment}}", {{lgQty}} = ({{q}})(counted - onHand), {{lgStamp}} = DateTime.Now{{stockTake}} });
+            {{context}}.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item, {{lgAt}} = location, {{lgKind}} = "{{StockPlan.Adjustment}}", {{lgQty}} = ({{q}})(counted - onHand), {{lgStamp}} = {{StampTime.CSharp(l.Stamp)}}{{stockTake}} });
             await {{context}}.SaveChangesAsync();
             await transaction.CommitAsync();
         }
@@ -894,8 +894,8 @@ public static class StockScreens
             }
             if (await {{context}}.Set<{{level}}>().Where(x => x.{{lvItem}} == item && x.{{lvAt}} == to).ExecuteUpdateAsync(s => s.SetProperty(x => x.{{lvOn}}, x => x.{{lvOn}} + quantity)) == 0)
                 {{context}}.Set<{{level}}>().Add(new {{level}} { {{lvItem}} = item, {{lvAt}} = to, {{lvOn}} = quantity });
-            {{context}}.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item, {{lgAt}} = location, {{lgKind}} = "{{StockPlan.TransferOut}}", {{lgQty}} = -quantity, {{lgStamp}} = now{{transferNote}}{{groupSet}} });
-            {{context}}.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item, {{lgAt}} = to, {{lgKind}} = "{{StockPlan.TransferIn}}", {{lgQty}} = quantity, {{lgStamp}} = now{{transferNote}}{{groupSet}} });
+            {{context}}.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item, {{lgAt}} = location, {{lgKind}} = "{{StockPlan.TransferOut}}", {{lgQty}} = -quantity, {{lgStamp}} = {{(l.Stamp.IsAuditDateColumn ? StampTime.CSharp(l.Stamp) : "now")}}{{transferNote}}{{groupSet}} });
+            {{context}}.Set<{{ledger}}>().Add(new {{ledger}} { {{lgItem}} = item, {{lgAt}} = to, {{lgKind}} = "{{StockPlan.TransferIn}}", {{lgQty}} = quantity, {{lgStamp}} = {{(l.Stamp.IsAuditDateColumn ? StampTime.CSharp(l.Stamp) : "now")}}{{transferNote}}{{groupSet}} });
             await {{context}}.SaveChangesAsync();
             await transaction.CommitAsync();
         }
