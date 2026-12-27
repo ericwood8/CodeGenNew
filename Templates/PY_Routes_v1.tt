@@ -495,7 +495,7 @@
     if (!log)
     {
         string tableWords = System.Text.RegularExpressions.Regex.Replace(Model.TableName.Replace('_', ' '), "(?<=[a-z0-9])(?=[A-Z])", " ").ToLowerInvariant();
-        Line($"DUPLICATE = \"A {tableWords} with that value already exists.\"");
+        Line($"DUPLICATE = \"Another {tableWords} with that value already exists.\"");
         Line();
         Line();
         Line("def save_refusal(error: IntegrityError) -> ApiError:");

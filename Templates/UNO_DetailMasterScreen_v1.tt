@@ -1243,7 +1243,7 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
 #>
         if (_editing is null && await ExistsAsync(entity.<#= keyProp #>))
         {
-            ErrorMessage = "A <#= title.ToLowerInvariant() #> with this <#= Labels.Column(keyColumn.Name).ToLowerInvariant() #> already exists.";
+            ErrorMessage = "Another <#= title.ToLowerInvariant() #> with this <#= Labels.Column(keyColumn.Name).ToLowerInvariant() #> already exists.";
             return false;
         }
 
@@ -1300,7 +1300,7 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
 #>
         catch (ApiException ex) when (ex.Status == <#= HttpStatus.Conflict #>)
         {
-            ErrorMessage = "A <#= title.ToLowerInvariant() #> with this name already exists.";
+            ErrorMessage = "Another <#= title.ToLowerInvariant() #> with this name already exists.";
             return false;
         }
 <#

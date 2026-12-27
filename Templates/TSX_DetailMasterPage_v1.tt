@@ -1051,7 +1051,7 @@
         T($"    else if (err instanceof ApiError && err.status === {HttpStatus.NotFound}) {{ setError('This {form.Words} no longer exists!'); load(page); }}");
         if (planned) T($"    else if (err instanceof ApiError && err.status === {HttpStatus.PaymentRequired}) {{ setError(planDetail(err)); }}");
         // a typed key can already be taken: the API answers 409
-        if (textKey) T($"    else if (err instanceof ApiError && err.status === {HttpStatus.Conflict}) {{ setError('A {form.Words} with this {Labels.Column(keyColumn.Name).ToLowerInvariant()} already exists!'); }}");
+        if (textKey) T($"    else if (err instanceof ApiError && err.status === {HttpStatus.Conflict}) {{ setError('Another {form.Words} with this {Labels.Column(keyColumn.Name).ToLowerInvariant()} already exists!'); }}");
         if (!textKey) T($"    else if (err instanceof ApiError && err.status === {HttpStatus.Conflict}) {{ setError({problemCall}(err) ?? 'A row with this value already exists!'); }}");
         T($"    else if (err instanceof ApiError && err.status === {HttpStatus.Forbidden}) {{ setError({problemCall}(err) ?? 'You are not allowed to make this change!'); }}");   // no tenant, a role that may not write: the API says which
         T("    else { setError('Problem while ' + action + '!'); }");

@@ -79,7 +79,7 @@ public class NameActiveScreenTests
         Expect.Contains(page, "<label class=\"active-only\"><input type=\"checkbox\" @bind=\"activeOnly\" /> Active only</label>");
         Expect.Contains(page, "@foreach (var item in VisibleRows)");
         Expect.Contains(page, "items = await Client.GetAllAsync();");
-        Expect.Contains(page, "ex.Status == 409) { message = \"A department team with this name already exists!\"; }");
+        Expect.Contains(page, "ex.Status == 409) { message = \"Another department team with this name already exists!\"; }");
         foreach (string absent in new[] { "Previous", "PageSizeChoices", "column-picker", "SortAsync", "CloneAsync", "GetPageAsync", "pageNumber" })
             Expect.DoesNotContain(page, absent);
     }

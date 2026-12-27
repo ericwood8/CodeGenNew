@@ -372,7 +372,7 @@ impl From<sqlx::Error> for ApiError {
                 ErrorKind::UniqueViolation => {
                     let named = database.table().map(str::to_string).or_else(|| database.message().split("failed: ").nth(1).and_then(|rest| rest.split('.').next()).map(str::to_string));
                     let table = named.map(|name| table_words(&name)).unwrap_or_else(|| "row".to_string());
-                    return ApiError::Rejected(<#= HttpStatus.Conflict #>, "<#= ProblemTypes.DuplicateValue #>", "Duplicate value", format!("A {table} with that value already exists."));
+                    return ApiError::Rejected(<#= HttpStatus.Conflict #>, "<#= ProblemTypes.DuplicateValue #>", "Duplicate value", format!("Another {table} with that value already exists."));
                 }
                 ErrorKind::CheckViolation | ErrorKind::NotNullViolation => return ApiError::BadRequest(database.message().to_string()),
                 _ => {}

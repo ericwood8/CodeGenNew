@@ -48,7 +48,7 @@ public static partial class ApiProblems
         bool removing = error.Entries.Any(entry => entry.State == EntityState.Deleted);
         return ConstraintOf(error.InnerException) switch
         {
-            Constraint.Unique => Problem(StatusCodes.Status409Conflict, "/problems/duplicate-value", "Duplicate value", $"A {table} with that value already exists."),
+            Constraint.Unique => Problem(StatusCodes.Status409Conflict, "/problems/duplicate-value", "Duplicate value", $"Another {table} with that value already exists."),
             Constraint.ForeignKey when removing => Problem(StatusCodes.Status409Conflict, "/problems/in-use", "In use", $"The {table} cannot be removed because other rows use it."),
             Constraint.ForeignKey => Problem(StatusCodes.Status400BadRequest, "/problems/related-row-missing", "Related row missing", $"The {table} names a row that does not exist."),
             Constraint.TooLong => Problem(StatusCodes.Status400BadRequest, "/problems/value-too-long", "Value too long", $"A value is too long for the {table}."),

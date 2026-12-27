@@ -1730,10 +1730,10 @@
         L("        }");
         // a typed key can already be taken: the API answers 409
         if (textKey)
-            L($"        catch (ApiException ex) when (ex.Status == {HttpStatus.Conflict}) {{ message = \"A {title.ToLowerInvariant()} with this {Labels.Column(keyColumn.Name).ToLowerInvariant()} already exists!\"; }}");
+            L($"        catch (ApiException ex) when (ex.Status == {HttpStatus.Conflict}) {{ message = \"Another {title.ToLowerInvariant()} with this {Labels.Column(keyColumn.Name).ToLowerInvariant()} already exists!\"; }}");
         // a name / active table answers 409 when another active row has the name
         else if (nameActive)
-            L($"        catch (ApiException ex) when (ex.Status == {HttpStatus.Conflict}) {{ message = \"A {title.ToLowerInvariant()} with this name already exists!\"; }}");
+            L($"        catch (ApiException ex) when (ex.Status == {HttpStatus.Conflict}) {{ message = \"Another {title.ToLowerInvariant()} with this name already exists!\"; }}");
         L("        catch (ApiException ex) { message = ex." + ExplainCall + "(\"saving\"); }");
         L("        catch (HttpRequestException) { message = \"Problem while saving!\"; }");
         L("    }");

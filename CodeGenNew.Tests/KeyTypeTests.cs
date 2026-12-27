@@ -588,7 +588,7 @@ public class KeyTypeTests
         Expect.Contains(tsx, "readOnly={!adding}");
         Expect.Contains(tsx, "<td>{linked(country, 'Alpha3Code', country.alpha3Code)}</td>");   // the key is a column of the grid
         Expect.Contains(tsx, "countryApi.getById(openId)");   // a text key is not a number
-        Expect.Contains(tsx, "err.status === 409) { setError('A country with this alpha3 code already exists!'); }");   // the API refuses a key that is taken
+        Expect.Contains(tsx, "err.status === 409) { setError('Another country with this alpha3 code already exists!'); }");   // the API refuses a key that is taken
         string spec = files["CountryPage.test.tsx"];
         Expect.Contains(spec, "import { fireEvent, render, screen, within } from '@testing-library/react';");
         Expect.Contains(spec, "expect(within(document.querySelector('dialog') as HTMLElement).getByLabelText('Alpha3 Code')).not.toHaveAttribute('readonly');");   // the Columns list has a check box of the same name
@@ -688,7 +688,7 @@ public class KeyTypeTests
         Expect.Contains(razor, "<InputText id=\"countryAlpha3Code\" @bind-Value=\"row.Alpha3Code\" maxlength=\"3\" readonly=\"@(!isNew)\" required />");
         Expect.Contains(razor, "<td>@item.Alpha3Code</td>");   // the key is a column of the grid
         Assert.IsLessThan(razor.IndexOf("row.Name", StringComparison.Ordinal), razor.IndexOf("row.Alpha3Code", StringComparison.Ordinal));   // the key is the first field
-        Expect.Contains(razor, "catch (ApiException ex) when (ex.Status == 409) { message = \"A country with this alpha3 code already exists!\"; }");
+        Expect.Contains(razor, "catch (ApiException ex) when (ex.Status == 409) { message = \"Another country with this alpha3 code already exists!\"; }");
         Expect.Contains(razor, "await Client.UpdateAsync(row.Alpha3Code, row);");
 
         string number = BlazorFiles(await Render("BLZ_Page_v1.tt", Sample.Holiday()))["HolidayPage.razor"];
@@ -765,7 +765,7 @@ public class KeyTypeTests
         string vm = files["CountryDetailViewModel.cs"];
         Expect.Contains(vm, "public bool IsExisting => _editing is not null;");
         Expect.Contains(vm, "if (_editing is null && await _repo.ExistsAsync(entity.Alpha3Code))");   // a key that is taken is a message, not an exception
-        Expect.Contains(vm, "A country with this alpha3 code already exists.");
+        Expect.Contains(vm, "Another country with this alpha3 code already exists.");
 
         var number = BlazorFiles(await Render("WinUI3_DetailScreen_v1.tt", Sample.Holiday()));
         Expect.DoesNotContain(number["HolidayDetailDialog.xaml"], "IsReadOnly");

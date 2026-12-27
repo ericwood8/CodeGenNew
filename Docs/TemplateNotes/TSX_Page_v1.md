@@ -46,7 +46,7 @@ global stylesheet rather than a per-component one, so an empty per-page .css her
     KeyType). A text key is the first field and a grid column: typed on a new row, read-only on an
     existing one. Because a typed key is set on a new row too, the page keeps an `adding` flag (set by
     Add New, cleared by Edit) and uses it for the heading, for create versus update and for the read-only
-    box; a duplicate key (the API answers 409) says "A country with this code already exists!". A
+    box; a duplicate key (the API answers 409) says "Another country with this code already exists!". A
     foreign key to a text key parent is a <select> of codes (string ids, a blank first choice). The
     generated test opens the form for a new and for an existing row and checks the key box is open and
     then read-only (jsdom has no showModal, so the test gives the dialog one that only opens it).

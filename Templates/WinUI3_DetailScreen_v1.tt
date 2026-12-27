@@ -632,7 +632,7 @@ public partial class <#= table #>DetailViewModel : ViewModelBase
 #>
         if (_editing is null && await _repo.ExistsAsync(entity.<#= keyProp #>))
         {
-            ErrorMessage = "A <#= title.ToLowerInvariant() #> with this <#= Labels.Column(keyColumn.Name).ToLowerInvariant() #> already exists.";
+            ErrorMessage = "Another <#= title.ToLowerInvariant() #> with this <#= Labels.Column(keyColumn.Name).ToLowerInvariant() #> already exists.";
             return false;
         }
 
@@ -649,14 +649,14 @@ public partial class <#= table #>DetailViewModel : ViewModelBase
         {
             if (!await _repo.AddAsync(entity))
             {
-                ErrorMessage = "A <#= title.ToLowerInvariant() #> with this name already exists.";
+                ErrorMessage = "Another <#= title.ToLowerInvariant() #> with this name already exists.";
                 return false;
             }
         }
         else if (await _repo.UpdateAsync(entity.<#= keyProp #>, entity) is null)
         {
             await _context.Entry(entity).ReloadAsync();   // the refused values are not kept in the tracked row
-            ErrorMessage = "A <#= title.ToLowerInvariant() #> with this name already exists.";
+            ErrorMessage = "Another <#= title.ToLowerInvariant() #> with this name already exists.";
             return false;
         }
         return true;
