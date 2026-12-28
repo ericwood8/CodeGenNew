@@ -59,7 +59,7 @@ public static class PythonCartWriter
         // the status words: text, or the key of the word in the lookup table (status_id reads it)
         string StatusIs(string word) => statusLookup is null ? $"\"{word}\"" : $"status_id(session, \"{word}\")";
         string StatusText(string row, bool lower) => statusLookup is null ? $"({row}.{C(s.Status)} or \"\").strip(){(lower ? ".lower()" : "")}" : $"status_word(session, {row}.{C(s.Status)})";
-        string Today(ColumnModel column) => column.CSharpBase() == "DateOnly" ? "date.today()" : "datetime.now()";
+        string Today(ColumnModel column) => column.CSharpBase() == "DateOnly" ? "date.today()" : StampTime.Python(column);
 
         var models = new List<PythonTable> { cart, item, product, buyer };
         var order = o is null ? null : PythonTable.Of(o.Table, project);

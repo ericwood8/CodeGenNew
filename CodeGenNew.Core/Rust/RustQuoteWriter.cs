@@ -316,11 +316,12 @@ async fn check_quote_line(pool: &Pool, id: Option<§LKEYT>, quote: Option<§KEYT
     Ok(Json(serde_json::json!({ "expired": expired })))
 """;
 
+        string placedNow = s.Order.PlacedOn?.IsUtcMoment == true ? "chrono::Utc::now().naive_utc()" : "chrono::Local::now().naive_local()";
         return Fill(n, $$""""
 /// Turns a draft or submitted quote that has not expired into an order and its lines, in one transaction.
 async fn accept_quote(State(pool): State<Pool>, Path(id): Path<§KEYT>) -> ApiResult<Json<serde_json::Value>> {
     let today = chrono::Local::now().date_naive();
-    let now = chrono::Local::now().naive_local();
+    let now = {{placedNow}};
     let mut tx = pool.begin().await?;
     let mut builder = sqlx::QueryBuilder::<Db>::new(r#"SELECT CAST(§Q_STATUS AS §TXT), CAST(§Q_PARTY AS §BIG), CAST({{(s.Currency is null ? "NULL" : C(s.Currency))}} AS §TXT){{validSelect}}{{requestSelect}} FROM §QUOTE WHERE §Q_KEY = "#);
     builder.push_bind(id);

@@ -838,7 +838,7 @@ export class ShoppingCartComponent implements OnInit {
     <label>§ORDER
       <select [(ngModel)]="order">
         <option [ngValue]="null"></option>
-        <option *ngFor="let o of choices.orders" [ngValue]="o.id">{{ o.number ?? o.id }} {{ o.placedOn | date: 'yyyy-MM-dd' }} {{ o.total | number: '1.2-2' }}</option>
+        <option *ngFor="let o of choices.orders" [ngValue]="o.id">{{ o.number ?? o.id }} {{ (o.placedOn && !o.placedOn.includes('T00:00:00') ? o.placedOn.replace('Z', '') + 'Z' : o.placedOn) | date: 'yyyy-MM-dd' }} {{ o.total | number: '1.2-2' }}</option>
       </select>
     </label>
     <button type="button" [disabled]="!order" (click)="reorder()">§REORDER</button>

@@ -82,6 +82,16 @@ public static class ColumnRules
                 rule = new ColumnRule { Min = -180, Max = 180 };
         }
 
+        // a decimal holds only what its precision and scale allow: a larger number is refused here, not by the database
+        if (column.IsDecimalColumn && NumericClassifier.TypeLimitToCheck(column) is { } most)
+        {
+            rule ??= new ColumnRule();
+            if (rule.Min is not { } low || low < -most)
+                rule = rule with { Min = -most, MinStrict = false };
+            if (rule.Max is not { } high || high > most)
+                rule = rule with { Max = most, MaxStrict = false };
+        }
+
         // A column the project says is never negative keeps to 0 or more, whatever the schema says about its upper limit.
         if ((column.IsIntegerColumn || column.IsNumericColumn || column.IsMoneyColumn) && project.IsNonNegative(table ?? "", column.Name) && !(rule?.Min >= 0))
             rule = (rule ?? new ColumnRule()) with { Min = 0, MinStrict = false };

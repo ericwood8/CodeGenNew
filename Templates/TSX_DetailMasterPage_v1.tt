@@ -801,8 +801,9 @@
             foreach (var c in dateColumns)
             {
                 string prop = $"row.{JsonNames.Camel(c.Name)}";
-                if (c.IsNullable) T($"    if ({prop}) {{ {prop} = {prop}.substring(0, 10); }}");
-                else T($"    {prop} = {prop}.substring(0, 10);");
+                string day = c.IsUtcMoment ? LocalStamp.ScriptDay(prop, false) : $"{prop}.substring(0, 10)";
+                if (c.IsNullable) T($"    if ({prop}) {{ {prop} = {day}; }}");
+                else T($"    {prop} = {day};");
             }
         }
         T("    storedValues.current = null;");
@@ -954,7 +955,7 @@
             if (child.IsExtension)
                 T($"    set{child.Name}Read(false);");
             T($"    request<any[]>('{apiPrefix}/{child.ApiRoute}').then((rows) => {{");
-            T($"      set{child.Name}Rows(rows.filter((r) => r['{child.ForeignKeyJson}'] === parentId).map((r) => ({{ ...r{string.Concat(childDates.Select(c => $", {JsonNames.Camel(c.Name)}: r['{JsonNames.Camel(c.Name)}']?.substring(0, 10) ?? null"))} }})));");
+            T($"      set{child.Name}Rows(rows.filter((r) => r['{child.ForeignKeyJson}'] === parentId).map((r) => ({{ ...r{string.Concat(childDates.Select(c => $", {JsonNames.Camel(c.Name)}: {(c.IsUtcMoment ? LocalStamp.ScriptDay($"r['{JsonNames.Camel(c.Name)}']", true) : $"r['{JsonNames.Camel(c.Name)}']?.substring(0, 10)")} ?? null"))} }})));");
             if (child.IsExtension)
                 T($"      set{child.Name}Read(true);");
             T("    }).catch(() => {});");
@@ -1233,7 +1234,7 @@
             // A nullable column's value may be undefined: optional chaining keeps a strict (noUncheckedIndexedAccess/strictNullChecks) build compiling.
             if (formColumn.IsLookupCell) cell = $"{{{form.ParentOf(c)!.NameMethod}({prop})}}";
             else if (formColumn.IsBooleanCell) cell = c.Name.EqualsIgnoreCase("IsActive") ? $"<span className={{{prop} ? 'badge badge-on' : 'badge badge-off'}}>{{{prop} ? 'Active' : 'Inactive'}}</span>" : $"{{{prop} ? 'Yes' : 'No'}}";
-            else if (formColumn.IsDateCell) cell = $"{{{prop}{(c.IsNullable ? "?" : "")}.substring(0, 10)}}";
+            else if (formColumn.IsDateCell) cell = c.IsUtcMoment ? $"{{{LocalStamp.ScriptDay(prop, c.IsNullable)}}}" : $"{{{prop}{(c.IsNullable ? "?" : "")}.substring(0, 10)}}";
             else if (formColumn.IsDateTimeCell) cell = c.IsUtcStamp ? $"{{{LocalStamp.ReactCell(prop)}}}" : $"{{{prop}{(c.IsNullable ? "?" : "")}.substring(0, 16).replace('T', ' ')}}";
             else if (formColumn.IsMoneyCell) { int d = NumericClassifier.CurrencyDigits(c); cell = $"{{{prop}{(c.IsNullable ? "?" : "")}.toLocaleString(undefined, {{ style: 'currency', currency: '{Project.CurrencyCode}', minimumFractionDigits: {Math.Min(2, d)}, maximumFractionDigits: {d} }})}}"; }
             else if (formColumn.IsRateCell) cell = c.IsNullable ? $"{{{prop} == null ? '' : +({prop} * 100).toFixed({formColumn.RatePercentDecimals}) + '%'}}" : $"{{+({prop} * 100).toFixed({formColumn.RatePercentDecimals})}}%";

@@ -468,6 +468,12 @@ public class ColumnModel
     /// <summary> A creation or change date with a time of day: stored in UTC, shown in local time (<see cref="LocalStamp"/>). </summary>
     public bool IsUtcStamp => IsAuditDateColumn && IsDateTimeColumn;
 
+    /// <summary> When a cart line was added, an order placed or a cart converted: stored in UTC, though a person may also type it as a plain day. Shown as the local day,
+    /// unless it is exactly midnight, which is a typed day (<see cref="LocalStamp"/>). </summary>
+    public bool IsUtcMoment => IsDateTimeColumn && !IsAuditDateColumn && UtcMomentNames.Contains(Name, StringComparer.OrdinalIgnoreCase);
+
+    private static readonly string[] UtcMomentNames = ["AddedOn", "AddedAt", "PlacedOn", "PlacedAt", "OrderedOn", "OrderDate", "ConvertedOn", "ConvertedAt"];
+
     /// <summary> A stamp column an update never takes from the caller: the creation date and user are kept, the modified and last-changed dates are set by the routine. (The modified-by user is the caller's.) </summary>
     public bool IsLeftOutOfUpdate => IsStampColumn && !IsModifiedUserColumn;
 

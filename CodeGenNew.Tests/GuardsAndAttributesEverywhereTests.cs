@@ -149,7 +149,7 @@ public class GuardsAndAttributesEverywhereTests
     {
         string metadata = await Rendered("CS_Validation_v1.tt", Stock(), Project(Rules));
 
-        Expect.Contains(metadata, "[Range(0, double.MaxValue)]\n    public decimal? Weight { get; set; }");
+        Expect.Contains(metadata, "[Range(0, 9999999.99)]\n    public decimal? Weight { get; set; }");
         Expect.Contains(metadata, "[RegularExpression(@\"^(?:" + ColumnRules.PostalPattern + ")$\", ErrorMessage = \"Billing Zip is not a postal code.\")]");
     }
 
@@ -163,7 +163,7 @@ public class GuardsAndAttributesEverywhereTests
         Expect.Contains(input, "using System.ComponentModel.DataAnnotations;");
         Expect.Contains(input, "    [Required]\n    [Display(Name = \"Cube\", Description = \"Cube\")]\n    [StringLength(40)]\n    public string Cube { get; set; } = \"\";");
         Expect.Contains(input, "[EmailAddress]\n    public string? ContactEmail { get; set; }");
-        Expect.Contains(input, "[Range(0, double.MaxValue)]\n    public decimal? Weight { get; set; }");
+        Expect.Contains(input, "[Range(0, 9999999.99)]\n    public decimal? Weight { get; set; }");
         Expect.DoesNotContain(await Rendered("CS_DtoInput_v1.tt", Stock(), Project(Rules.Append(("Dtos", "true")).ToArray())), "[Required]");
     }
 
@@ -175,7 +175,7 @@ public class GuardsAndAttributesEverywhereTests
         string model = await Rendered("BLZ_Model_v1.tt", Stock(), project);
         Expect.Contains(model, "using System.ComponentModel.DataAnnotations;");
         Expect.Contains(model, "[Required]\n    [Display(Name = \"Cube\", Description = \"Cube\")]\n    [StringLength(40)]\n    public string Cube { get; set; } = \"\";");
-        Expect.Contains(model, "[Range(0, double.MaxValue)]\n    public decimal? Weight { get; set; }");
+        Expect.Contains(model, "[Range(0, 9999999.99)]\n    public decimal? Weight { get; set; }");
         Expect.DoesNotContain(model, "[Display(Name = \"Stock Id\"");
 
         string page = await Rendered("BLZ_Page_v1.tt", Stock(), project);

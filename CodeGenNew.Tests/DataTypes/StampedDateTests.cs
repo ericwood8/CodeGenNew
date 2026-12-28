@@ -130,6 +130,9 @@ public class StampedDateTests
         Assert.AreEqual("DateTimeOffset.UtcNow", StampTime.CSharp(created));
         Assert.AreEqual("DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified)", StampTime.CSharp(day));
         Assert.AreEqual("DateTime.Now", StampTime.CSharp(shipped));
+        var ordered = Sample.Column("OrderedOn", SqlDbType.DateTime2);
+        Assert.AreEqual("DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified)", StampTime.CSharp(ordered), "when an order was placed is UTC");
+        Assert.AreEqual("DateTime.Now", StampTime.CSharp(Sample.Column("OrderDate", SqlDbType.Date)), "a date with no time keeps the local day");
         Assert.AreEqual("datetime.now(timezone.utc).date()", StampTime.Python(day));
         Assert.AreEqual("datetime.now()", StampTime.Python(shipped));
         Assert.AreEqual("now()", StampTime.Postgres(created));

@@ -1531,6 +1531,11 @@ public partial class ProjectSettings
     public (double? Min, double? Max) MoneyLimits(string table, ColumnModel column)
     {
         double? min = column.Check?.Min, max = column.Check?.Max;
+        if (NumericClassifier.TypeLimitToCheck(column) is { } most)
+        {
+            min = min is null ? -most : Math.Max(min.Value, -most);
+            max = max is null ? most : Math.Min(max.Value, most);
+        }
         if (IsNonNegative(table, column.Name))
             min = min is null ? 0 : Math.Max(min.Value, 0);
         return (min, max);

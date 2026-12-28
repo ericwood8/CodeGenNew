@@ -73,7 +73,7 @@ public static class Quoting
         string orderStatusSet = s.Order.Status is null || s.Order.PlacedStatus is null ? "" : $", {N(s.Order.Status)} = {Quoted(s.Order.PlacedStatus)}";
         string orderCurrencySet = s.Order.Currency is null || s.Currency is null ? "" : $", {N(s.Order.Currency)} = head.Currency{(s.Order.Currency.IsNullable ? "" : " ?? \"\"")}";
         string orderTotalSet = s.Order.Total is null ? "" : $", {N(s.Order.Total)} = ({s.Order.Total.CSharpBase()})total";
-        string orderPlacedSet = s.Order.PlacedOn is null ? "" : $", {N(s.Order.PlacedOn)} = DateTime.Now";
+        string orderPlacedSet = s.Order.PlacedOn is null ? "" : $", {N(s.Order.PlacedOn)} = {StampTime.CSharp(s.Order.PlacedOn)}";
         string lineTotalSet = s.Order.LineTotal is null ? "" : $", {N(s.Order.LineTotal)} = ({s.Order.LineTotal.CSharpBase()})(line.Quantity * line.Price)";
         string acceptedStamp = s.AcceptedOn is null ? "" : $".SetProperty(x => x.{N(s.AcceptedOn)}, DateTime.Today)";
         string linkOrder = s.OrderLink is null ? "" : $$"""

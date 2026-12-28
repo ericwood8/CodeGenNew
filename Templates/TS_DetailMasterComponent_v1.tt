@@ -352,7 +352,7 @@
             if (formColumn.IsLookupCell) cell = $"{{{{ {form.ParentOf(c)!.NameMethod}({prop}) }}}}";
             else if (formColumn.IsBooleanCell && c.IsStatusColumn) cell = $"<span class=\"badge\" [class.badge-on]=\"{prop}\" [class.badge-off]=\"!{prop}\">{{{{ {prop} ? 'Active' : 'Inactive' }}}}</span>";
             else if (formColumn.IsBooleanCell) cell = $"{{{{ {prop} ? \"Yes\" : \"No\" }}}}";
-            else if (formColumn.IsDateCell) cell = $"{{{{ {prop} | date:'MM/dd/yyyy'{dateZone} }}}}";
+            else if (formColumn.IsDateCell) cell = c.IsUtcMoment ? $"{{{{ {LocalStamp.AngularMoment(prop)} | date:'MM/dd/yyyy' }}}}" : $"{{{{ {prop} | date:'MM/dd/yyyy'{dateZone} }}}}";
             else if (formColumn.IsDateTimeCell) cell = c.IsUtcStamp ? $"{{{{ {LocalStamp.AngularValue(prop)} | date:'MM/dd/yyyy HH:mm' }}}}" : $"{{{{ {prop} | date:'MM/dd/yyyy HH:mm'{dateZone} }}}}";
             else if (formColumn.IsMoneyCell) { int d = NumericClassifier.CurrencyDigits(c); cell = $"{{{{ {prop} | currency:'{Project.CurrencyCode}':'symbol':'1.{Math.Min(2, d)}-{d}' }}}}"; }
             else if (formColumn.IsRateCell) cell = $"{{{{ {prop} == null ? '' : ({prop} * 100 | number:'1.0-{formColumn.RatePercentDecimals}') + '%' }}}}";
@@ -1247,8 +1247,9 @@
             foreach (var c in dateColumns)
             {
                 string prop = $"copy.{JsonNames.Camel(c.Name)}";
-                if (c.IsNullable) T($"    if ({prop}) {{ {prop} = {prop}.substring(0, 10); }}");
-                else T($"    {prop} = {prop}.substring(0, 10);");
+                string day = c.IsUtcMoment ? LocalStamp.ScriptDay(prop, false) : $"{prop}.substring(0, 10)";
+                if (c.IsNullable) T($"    if ({prop}) {{ {prop} = {day}; }}");
+                else T($"    {prop} = {day};");
             }
             T("    return copy;");
             T("  }");
@@ -1362,7 +1363,7 @@
                 T($"    this.{child.Variable}Read = false;");
             T($"    this.http.get<any[]>('{apiPrefix}/{child.ApiRoute}').subscribe({{");
             T("      next: (rows) => {");
-            T($"        this.{child.Variable}Rows = rows.filter((r: any) => r['{child.ForeignKeyJson}'] === parentId).map((r: any) => ({{ ...r{string.Concat(childDates.Select(c => $", {JsonNames.Camel(c.Name)}: r['{JsonNames.Camel(c.Name)}']?.substring(0, 10) ?? null"))} }}));");
+            T($"        this.{child.Variable}Rows = rows.filter((r: any) => r['{child.ForeignKeyJson}'] === parentId).map((r: any) => ({{ ...r{string.Concat(childDates.Select(c => $", {JsonNames.Camel(c.Name)}: {(c.IsUtcMoment ? LocalStamp.ScriptDay($"r['{JsonNames.Camel(c.Name)}']", true) : $"r['{JsonNames.Camel(c.Name)}']?.substring(0, 10)")} ?? null"))} }}));");
             if (child.IsExtension)
                 T($"        this.{child.Variable}Read = true;");
             T("      },");

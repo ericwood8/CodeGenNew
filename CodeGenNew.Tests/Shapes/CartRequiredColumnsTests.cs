@@ -113,7 +113,7 @@ public class CartRequiredColumnsTests
         Expect.Contains(cs, "The cart has no Ship Method yet: set it before checking out.");
         Expect.Contains(cs, "ShipMethodId = cart.ShipMethodId.Value");
         Expect.Contains(cs, "SiteId = cart.SiteId");
-        Expect.Contains(cs, "SetProperty(x => x.ConvertedOn, DateTime.Now)");   // the cart says when it was converted
+        Expect.Contains(cs, "SetProperty(x => x.ConvertedOn, DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified))");   // the cart says when it was converted
         Expect.Contains(cs, "int lineNumber = 0;");
         Expect.Contains(cs, "LineNumber = (short)lineNumber");
         // the entity writes 0 for a whole-number column, so a default of the database is written by the cart (never 0, which is what the entity writes anyway)

@@ -172,20 +172,20 @@ public class CheckConstraintTests
         string validation = await Render("CS_Validation_v1.tt", table);
         Expect.Contains(validation, "[Range(1, 5)]");
         Expect.Contains(validation, "[Range(0, 5000)]");
-        Expect.Contains(validation, "[Range(0, double.MaxValue)]");
+        Expect.Contains(validation, "[Range(0, 999999.99)]");
 
         string viewModel = string.Join("\n", GeneratedFiles.Split(await Render("WinUI3_DetailScreen_v1.tt", table)).Where(f => f.RelativePath.EndsWith("ViewModel.cs")).Select(f => f.Content));
         Expect.Contains(viewModel, "Rating must be between 1 and 5.");
     }
 
     [TestMethod]
-    public async Task A_column_without_a_check_is_written_as_before()
+    public async Task A_column_without_a_check_keeps_only_to_what_its_type_holds()
     {
         var table = Product(null, null, null);
 
         string xaml = string.Join("\n", GeneratedFiles.Split(await Render("WinUI3_DetailScreen_v1.tt", table)).Where(f => f.RelativePath.EndsWith(".xaml")).Select(f => f.Content));
         Expect.DoesNotContain(xaml.Split("x:Name=\"CreditLimitBox\"")[1].Split("/>")[0], "Minimum");
-        Expect.DoesNotContain(await Render("CS_Validation_v1.tt", table), "[Range(");
+        Expect.Contains(await Render("CS_Validation_v1.tt", table), "[Range(-999999.99, 999999.99)]");
     }
 
     // ------------------------------------------------------------------ a live read of each database (a scratch table, dropped again)

@@ -124,6 +124,6 @@ public class CheckTextTests
         var inside = narrow.RuleOf(Project())!;
         Assert.AreEqual((0.0, 500.0, true, false), (inside.Min, inside.Max, inside.MinStrict, inside.MaxStrict), "a limit inside the decimal is kept as it is, strict or not");
         var open = openEnded.RuleOf(Project())!;
-        Assert.AreEqual((0.0, null), (open.Min, open.Max), "no upper limit stays none");
+        Assert.AreEqual((0.0, 999.99), (open.Min, open.Max), "no upper limit is the decimal's own");
     }
 }

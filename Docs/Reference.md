@@ -104,7 +104,7 @@ The rules of section 2 are read once, when the model is built, and become proper
 2. **Start / end date pair** (`HasStartEndDatePair`). Generated logic checks start before end.
 3. **Soft delete pair** (`HasSoftDelete`): an `IsDeleted` flag and a deleted date.
 4. **Dependency check on delete** is not a column rule. The delete routine relies on the database's own foreign key enforcement (section 6).
-5. **Audit columns**, per column, never taken as caller parameters except where noted. The create, modified and last-changed dates are stamped in UTC by every stack, over any database default; screens show those with a time of day in local time.
+5. **Audit columns**, per column, never taken as caller parameters except where noted. The create, modified and last-changed dates are stamped in UTC by every stack, over any database default; screens show those with a time of day in local time. When a cart line was added, an order placed and a cart converted (AddedOn, PlacedOn, OrderedOn, OrderDate, ConvertedOn) are stamped in UTC too and shown as the local day.
    - `CreateDateColumn`: set by insert only, never touched by update.
    - `CreateUserColumn` (`CreateUser*`): a parameter of insert and save, left out of update so the creator is never overwritten.
    - `ModifiedDateColumn`: set to the current time by every update, not by insert.

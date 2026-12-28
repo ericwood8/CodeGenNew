@@ -54,7 +54,8 @@ public static class DesktopGridCode
         else if (formColumn.IsBooleanCell)
             text = nullable ? $"e.{prop} switch {{ true => \"Yes\", false => \"No\", null => \"\" }}," : $"e.{prop} ? \"Yes\" : \"No\",";
         else if (formColumn.IsDateCell)
-            text = $"e.{prop}" + (nullable ? "?.ToString(\"MM/dd/yyyy\") ?? \"\"" : ".ToString(\"MM/dd/yyyy\")") + ",";
+            text = (column.IsUtcMoment ? LocalStamp.CSharpMoment(nullable, $"e.{prop}") : $"e.{prop}")
+                + (nullable ? "?.ToString(\"MM/dd/yyyy\") ?? \"\"" : ".ToString(\"MM/dd/yyyy\")") + ",";
         else if (formColumn.IsDateTimeCell && column.IsUtcStamp)
             text = LocalStamp.CSharp(column, $"e.{prop}") + (nullable ? "?.ToString(\"MM/dd/yyyy HH:mm\") ?? \"\"" : ".ToString(\"MM/dd/yyyy HH:mm\")") + ",";
         else if (formColumn.IsDateTimeCell)

@@ -161,7 +161,7 @@ def quote_lines(session, id):
         if (s.Order.Total is not null)
             orderValues += $", {O(s.Order.Total)}={Num(s.Order.Total, "total")}";
         if (s.Order.PlacedOn is not null)
-            orderValues += $", {O(s.Order.PlacedOn)}=QuoteDateTime.now()";
+            orderValues += $", {O(s.Order.PlacedOn)}={(s.Order.PlacedOn.IsUtcMoment ? StampTime.Python(s.Order.PlacedOn) : "QuoteDateTime.now()")}";
         string lineValues = $"{OL(s.Order.LineOrder)}=order.§O_KEY, {OL(s.Order.LineItem)}=item, {OL(s.Order.LineQuantity)}={Num(s.Order.LineQuantity, "quantity")}, {OL(s.Order.LinePrice)}={Num(s.Order.LinePrice, "price")}";
         if (s.Order.LineTotal is not null)
             lineValues += $", {OL(s.Order.LineTotal)}={Num(s.Order.LineTotal, "quantity * price")}";

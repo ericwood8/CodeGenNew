@@ -159,7 +159,7 @@ public class SharedFrontEndCodeTests
             ColumnModel Column(string name) => customer.Columns.First(c => c.Name == name);
             Assert.AreEqual("                e.AccountNumber,\n", DesktopGridCode.CellLines(form, project, Column("AccountNumber")));
             Assert.AreEqual("                e.IsTaxable ? \"Yes\" : \"No\",\n", DesktopGridCode.CellLines(form, project, Column("IsTaxable")));
-            Assert.AreEqual("                e.AddedOn.ToString(\"MM/dd/yyyy\"),\n", DesktopGridCode.CellLines(form, project, Column("AddedOn")));
+            Assert.AreEqual("                (e.AddedOn.TimeOfDay != TimeSpan.Zero ? DateTime.SpecifyKind(e.AddedOn, DateTimeKind.Utc).ToLocalTime() : e.AddedOn).ToString(\"MM/dd/yyyy\"),\n", DesktopGridCode.CellLines(form, project, Column("AddedOn")));
             StringAssert.Contains(DesktopGridCode.CellLines(form, project, Column("RegionId")), "regionNames.TryGetValue(e.RegionId, out var regionIdName)");
             Assert.AreEqual(1, form.ParentsOf(form.GridColumns).Count);
             return 0;

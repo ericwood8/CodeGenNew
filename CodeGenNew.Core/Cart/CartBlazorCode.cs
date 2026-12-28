@@ -657,7 +657,7 @@ public class ShoppingCartClient(HttpClient http)
                 <option value=""></option>
                 @foreach (var o in choices.Orders)
                 {
-                    <option value="@o.Id">@(o.Number ?? o.Id.ToString()) @o.PlacedOn?.ToString("yyyy-MM-dd") @o.Total?.ToString("N2")</option>
+                    <option value="@o.Id">@(o.Number ?? o.Id.ToString()) @(o.PlacedOn is { } on && on.TimeOfDay != TimeSpan.Zero ? DateTime.SpecifyKind(on, DateTimeKind.Utc).ToLocalTime().ToString("yyyy-MM-dd") : o.PlacedOn?.ToString("yyyy-MM-dd")) @o.Total?.ToString("N2")</option>
                 }
             </select>
         </label>

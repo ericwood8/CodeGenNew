@@ -84,7 +84,7 @@ export function {{ReactPageName}}() {
         <div>
           <h2>#{order.number}</h2>
           <p>{{StatusLabel}}: {order.status}</p>
-          {order.placedOn && <p>{{PlacedLabel}}: {order.placedOn.slice(0, 10)}</p>}
+          {order.placedOn && <p>{{PlacedLabel}}: {order.placedOn.includes('T00:00:00') ? order.placedOn.slice(0, 10) : new Date(order.placedOn.replace('Z', '') + 'Z').toLocaleDateString('en-CA')}</p>}
           <h3>{{LinesLabel}}</h3>
           <ul>
             {order.lines.map((line, index) => <li key={index}>{line.description} x {line.quantity} @ {line.unitPrice.toFixed(2)}</li>)}
@@ -158,7 +158,7 @@ type TrackedOrder = {{{Answer}}};
   <div *ngIf="order">
     <h2>#{{ order.number }}</h2>
     <p>{{{StatusLabel}}}: {{ order.status }}</p>
-    <p *ngIf="order.placedOn">{{{PlacedLabel}}}: {{ order.placedOn.slice(0, 10) }}</p>
+    <p *ngIf="order.placedOn">{{{PlacedLabel}}}: {{ (order.placedOn && !order.placedOn.includes('T00:00:00') ? order.placedOn.replace('Z', '') + 'Z' : order.placedOn) | date: 'yyyy-MM-dd' }}</p>
     <h3>{{{LinesLabel}}}</h3>
     <ul><li *ngFor="let line of order.lines">{{ line.description }} x {{ line.quantity }} @ {{ line.unitPrice.toFixed(2) }}</li></ul>
     <h3 *ngIf="order.shipments.length > 0">{{{ShipmentsLabel}}}</h3>
@@ -304,7 +304,11 @@ public class {{BlazorClient}}(HttpClient http)
     private JsonElement? Order;
     private string? Message;
 
-    private static string Text(JsonElement row, string name) => row.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? (name == "placedOn" ? value.GetString()![..Math.Min(10, value.GetString()!.Length)] : value.GetString() ?? "") : "";
+    // a time of day means the moment was stamped in UTC; midnight is a typed day
+    private static string Day(string text) => DateTime.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var at)
+        ? (at.TimeOfDay == TimeSpan.Zero ? at : at.ToLocalTime()).ToString("yyyy-MM-dd") : text;
+
+    private static string Text(JsonElement row, string name) => row.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? (name == "placedOn" ? Day(value.GetString()!) : value.GetString() ?? "") : "";
 
     private async Task TrackAsync()
     {

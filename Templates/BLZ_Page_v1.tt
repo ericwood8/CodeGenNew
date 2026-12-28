@@ -256,7 +256,7 @@
             if (lookupCall is not null) return "@" + lookupCall;
             if (c.IsBooleanCell && c.IsStatusColumn) return $"<span class=\"badge @({prop} == true ? \"badge-on\" : \"badge-off\")\">@({prop} == true ? \"Active\" : \"Inactive\")</span>";
             if (c.IsBooleanCell) return c.IsNullable ? $"@({prop} is null ? \"\" : {prop} == true ? \"Yes\" : \"No\")" : $"@({prop} ? \"Yes\" : \"No\")";
-            if (c.IsDateCell) return $"@{prop}{(c.IsNullable ? "?" : "")}.ToString(\"yyyy-MM-dd\")";
+            if (c.IsDateCell) return c.IsUtcMoment ? $"@({LocalStamp.CSharpMoment(c.IsNullable, prop)}{(c.IsNullable ? "?" : "")}.ToString(\"yyyy-MM-dd\"))" : $"@{prop}{(c.IsNullable ? "?" : "")}.ToString(\"yyyy-MM-dd\")";
             if (c.IsDateTimeCell && c.IsUtcStamp) return $"@({LocalStamp.CSharp(c, prop)}{(c.IsNullable ? "?" : "")}.ToString(\"yyyy-MM-dd HH:mm\"))";
             if (c.IsDateTimeCell) return $"@{prop}{(c.IsNullable ? "?" : "")}.ToString(\"yyyy-MM-dd HH:mm\")";
             if (c.IsMoneyCell) return $"@Money({prop}, {NumericClassifier.CurrencyDigits(c)})";

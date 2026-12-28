@@ -122,7 +122,7 @@
             if (formColumn.IsLookupCell) return $"{{{{ {form.ParentOf(c)!.NameMethod}({prop}) }}}}";
             if (formColumn.IsBooleanCell && c.IsStatusColumn) return $"<span class=\"badge\" [class.badge-on]=\"{prop}\" [class.badge-off]=\"!{prop}\">{{{{ {prop} ? 'Active' : 'Inactive' }}}}</span>";
             if (formColumn.IsBooleanCell) return $"{{{{ {prop} ? \"Yes\" : \"No\" }}}}";
-            if (formColumn.IsDateCell) return $"{{{{ {prop} | date:'MM/dd/yyyy'{dateZone} }}}}";
+            if (formColumn.IsDateCell) return c.IsUtcMoment ? $"{{{{ {LocalStamp.AngularMoment(prop)} | date:'MM/dd/yyyy' }}}}" : $"{{{{ {prop} | date:'MM/dd/yyyy'{dateZone} }}}}";
             if (formColumn.IsDateTimeCell) return c.IsUtcStamp ? $"{{{{ {LocalStamp.AngularValue(prop)} | date:'MM/dd/yyyy HH:mm' }}}}" : $"{{{{ {prop} | date:'MM/dd/yyyy HH:mm'{dateZone} }}}}";
             if (formColumn.IsMoneyCell) { int d = NumericClassifier.CurrencyDigits(c); return $"{{{{ {prop} | currency:'{Project.CurrencyCode}':'symbol':'1.{Math.Min(2, d)}-{d}' }}}}"; }
             if (formColumn.IsRateCell) return $"{{{{ {prop} == null ? '' : ({prop} * 100 | number:'1.0-{formColumn.RatePercentDecimals}') + '%' }}}}";
@@ -1165,8 +1165,9 @@
             foreach (var c in dateColumns)
             {
                 string prop = $"copy.{JsonNames.Camel(c.Name)}";
-                if (c.IsNullable) T($"    if ({prop}) {{ {prop} = {prop}.substring(0, 10); }}");
-                else T($"    {prop} = {prop}.substring(0, 10);");
+                string day = c.IsUtcMoment ? LocalStamp.ScriptDay(prop, false) : $"{prop}.substring(0, 10)";
+                if (c.IsNullable) T($"    if ({prop}) {{ {prop} = {day}; }}");
+                else T($"    {prop} = {day};");
             }
             T("    return copy;");
             T("  }");

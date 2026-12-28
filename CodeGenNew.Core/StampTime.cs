@@ -1,12 +1,14 @@
 namespace CodeGenNew.Core;
 
-/// <summary> "Now" for a column the generated code fills. A creation or change date (<see cref="ColumnModel.IsAuditDateColumn"/>) is UTC in every stack, so the two always compare;
-/// any other date keeps the local time of the machine that writes it. </summary>
+/// <summary> "Now" for a column the generated code fills. A creation or change date (<see cref="ColumnModel.IsAuditDateColumn"/>) and a cart or order moment
+/// (<see cref="ColumnModel.IsUtcMoment"/>) are UTC in every stack, so they always compare; any other date keeps the local time of the machine that writes it. </summary>
 public static class StampTime
 {
+    private static bool IsUtc(ColumnModel c) => c.IsAuditDateColumn || c.IsUtcMoment;
+
     public static string CSharp(ColumnModel c)
     {
-        bool utc = c.IsAuditDateColumn;
+        bool utc = IsUtc(c);
         return c.CSharpBase() switch
         {
             "DateTimeOffset" => utc ? "DateTimeOffset.UtcNow" : "DateTimeOffset.Now",
@@ -18,7 +20,7 @@ public static class StampTime
 
     public static string Python(ColumnModel c)
     {
-        if (!c.IsAuditDateColumn)
+        if (!IsUtc(c))
             return c.IsDateOnlyColumn ? "date.today()" : "datetime.now()";
         return c.IsDateOnlyColumn ? "datetime.now(timezone.utc).date()" : "datetime.now(timezone.utc).replace(tzinfo=None)";
     }

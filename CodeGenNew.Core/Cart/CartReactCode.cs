@@ -626,7 +626,7 @@ export function ShoppingCartPage() {
             <label>§ORDER{' '}
               <select value={order} onChange={(e) => setOrder(e.target.value)}>
                 <option value="" />
-                {choices.orders.map((o) => <option key={o.id} value={o.id}>{o.number ?? o.id}{o.placedOn ? ` (${o.placedOn.slice(0, 10)})` : ''}{o.total != null ? `: ${money(o.total)}` : ''}</option>)}
+                {choices.orders.map((o) => <option key={o.id} value={o.id}>{o.number ?? o.id}{o.placedOn ? ` (${o.placedOn.includes('T00:00:00') ? o.placedOn.slice(0, 10) : new Date(o.placedOn.replace('Z', '') + 'Z').toLocaleDateString('en-CA')})` : ''}{o.total != null ? `: ${money(o.total)}` : ''}</option>)}
               </select>
             </label>{' '}
             <button type="button" disabled={!order} onClick={() => act(async () => filled(await shoppingCartApi.reorder(cart.id, Number(order))))}>§REORDER</button>

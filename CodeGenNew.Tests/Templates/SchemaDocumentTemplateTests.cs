@@ -255,7 +255,7 @@ public class SchemaDocumentTemplateTests
         Expect.Contains(cs, "RuleFor(x => x.BillingEmail).MaximumLength(100).EmailAddress();");
         Expect.Contains(cs, "RuleFor(x => x.CreditLimit).GreaterThanOrEqualTo(0m).LessThanOrEqualTo(5000m);");
         Expect.Contains(cs, "RuleFor(x => x.Rating).InclusiveBetween(1, 5);");
-        Expect.Contains(cs, "RuleFor(x => x.Weight).GreaterThan(0m);");   // strict stays strict
+        Expect.Contains(cs, "RuleFor(x => x.Weight).GreaterThan(0m).LessThanOrEqualTo(999999.99m);");   // strict stays strict
         Expect.Contains(cs, "private static readonly string[] TierValues = [\"Gold\", \"Silver\", \"Bronze\"];");
         Expect.Contains(cs, "RuleFor(x => x.Tier).NotEmpty().MaximumLength(10).Must(value => value is null || TierValues.Contains(value)).WithMessage(\"Tier must be one of: Gold, Silver, Bronze.\");");
         Expect.Contains(cs, "RuleFor(x => x.Latitude).InclusiveBetween(-90m, 90m);");

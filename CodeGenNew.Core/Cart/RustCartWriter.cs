@@ -93,8 +93,10 @@ async fn status_id(pool: &Pool, word: &str) -> ApiResult<i64> {
             "chrono::NaiveDate" or "NaiveDate" => "chrono::Local::now().date_naive()",
             var t when t.Contains("Utc") => "chrono::Utc::now()",
             var t when t.Contains("FixedOffset") => "chrono::Local::now().fixed_offset()",
-            _ => "chrono::Local::now().naive_local()"
+            _ => column.IsUtcMoment || column.IsAuditDateColumn && column.IsDateTimeColumn ? "chrono::Utc::now().naive_utc()" : "chrono::Local::now().naive_local()"
         };
+        // a stock hold's times stay local: the stock screens compare them with the local time
+        string HoldNow(RustTable table, ColumnModel column) => Now(table, column).Replace("chrono::Utc::now().naive_utc()", "chrono::Local::now().naive_local()");
         // the value of a quantity as the column holds it
         string Amount(ColumnModel column, string value) => column.IsIntegerColumn ? $"{value} as i64" : value;
 
@@ -244,8 +246,8 @@ async fn status_id(pool: &Pool, word: &str) -> ApiResult<i64> {
                 L($"{indent}values.push_bind(location);");
             L($"{indent}values.push_bind({take});");
             L($"{indent}values.push_bind(\"{Stock.StockPlan.Held}\");");
-            L($"{indent}values.push_bind({Now(hold, h.Created)});");
-            L($"{indent}values.push_bind({Now(hold, h.Expires)} + chrono::Duration::days({project.CartHoldDays}));");
+            L($"{indent}values.push_bind({HoldNow(hold, h.Created)});");
+            L($"{indent}values.push_bind({HoldNow(hold, h.Expires)} + chrono::Duration::days({project.CartHoldDays}));");
             if (h.Reference is not null)
                 L($"{indent}values.push_bind(reference.clone());");
             L($"{indent}values.push_unseparated(\")\");");
@@ -262,11 +264,11 @@ async fn status_id(pool: &Pool, word: &str) -> ApiResult<i64> {
                 L($"{indent}values.push_bind(location);");
             L($"{indent}values.push_bind(\"{Stock.StockPlan.Reservation}\");");
             L($"{indent}values.push_bind({take});");
-            L($"{indent}values.push_bind({Now(ledger, l.Stamp)});");
+            L($"{indent}values.push_bind({HoldNow(ledger, l.Stamp)});");
             if (l.Reference is not null)
                 L($"{indent}values.push_bind(reference.clone());");
             if (l.Expires is not null)
-                L($"{indent}values.push_bind({Now(ledger, l.Expires)} + chrono::Duration::days({project.CartHoldDays}));");
+                L($"{indent}values.push_bind({HoldNow(ledger, l.Expires)} + chrono::Duration::days({project.CartHoldDays}));");
             L($"{indent}values.push_unseparated(\")\");");
             L($"{indent}builder.build().execute(&mut *transaction).await?;");
             if (place is not null)

@@ -66,7 +66,7 @@ public class SmallTemplatesTests
         var weight = Sample.Column("Weight", SqlDbType.Decimal, precision: 8, scale: 2, check: new CheckRange(0, true, null, false)).RuleOf(project)!;
         Assert.AreEqual(0, weight.Min);
         Assert.IsTrue(weight.MinStrict);
-        Assert.IsNull(weight.Max);
+        Assert.AreEqual(999999.99, weight.Max, "no CHECK limit above: the decimal's own");
 
         var degrees = Sample.Column("Longitude", SqlDbType.Decimal, nullable: true, precision: 9, scale: 6).RuleOf(project)!;
         Assert.AreEqual(-180, degrees.Min);
@@ -91,7 +91,7 @@ public class SmallTemplatesTests
         Expect.Contains(ts, "    creditLimit: z.number().min(0, \"Credit Limit must be at least 0.\").max(5000, \"Credit Limit must be at most 5000.\").nullable(),");
         Expect.Contains(ts, "    rating: z.number().int().min(1, \"Rating must be at least 1.\").max(5, \"Rating must be at most 5.\").nullable(),");
         Expect.Contains(ts, "    tier: z.enum([\"Gold\", \"Silver\", \"Bronze\"]),");
-        Expect.Contains(ts, "    weight: z.number().gt(0, \"Weight must be more than 0.\"),");
+        Expect.Contains(ts, "    weight: z.number().gt(0, \"Weight must be more than 0.\").max(999999.99, \"Weight must be at most 999999.99.\"),");
         Expect.Contains(ts, "    latitude: z.number().min(-90, ");
         Expect.Contains(ts, @"    phone: z.string().max(20, ""Phone is longer than 20 characters."").regex(/^[0-9+()\-.\s]{3,25}$/, ""Phone is not a phone number."").nullable(),");
         Expect.Contains(ts, "    website: z.string().max(100, \"Website is longer than 100 characters.\").url(\"Website is not a URL.\").nullable(),");
@@ -126,7 +126,7 @@ public class SmallTemplatesTests
         Expect.Contains(ts, "    creditLimit: [Validators.min(0), Validators.max(5000)],");
         Expect.Contains(ts, "    rating: [Validators.min(1), Validators.max(5)],");
         Expect.Contains(ts, "    tier: [Validators.required, Validators.pattern(/^(Gold|Silver|Bronze)$/)],");
-        Expect.Contains(ts, "    weight: [greaterThan(0)],");
+        Expect.Contains(ts, "    weight: [greaterThan(0), Validators.max(999999.99)],");
         Expect.Contains(ts, "    website: [Validators.maxLength(100), Validators.pattern(/^https?:\\/\\/\\S+$/i)]");
         Expect.DoesNotContain(ts, "customerStatusId");   // a plain foreign key number states no rule
         Expect.DoesNotContain(ts, "taxable:");

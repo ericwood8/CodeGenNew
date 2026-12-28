@@ -455,7 +455,7 @@ public sealed class ShoppingCartPage : UserControl
 »STRIPS
             var choices = await _service.ChoicesAsync(customer);
 «ORDERS
-            ShoppingControls.Fill(_order, choices.Orders.Select(o => (o.Id, (o.Number ?? o.Id.ToString()) + (o.PlacedOn is { } on ? " " + on.ToString("d", CultureInfo.CurrentCulture) : "") + (o.Total is { } total ? " " + ShoppingControls.Money(total) : ""))));
+            ShoppingControls.Fill(_order, choices.Orders.Select(o => (o.Id, (o.Number ?? o.Id.ToString()) + (o.PlacedOn is { } on ? " " + (on.TimeOfDay != TimeSpan.Zero ? DateTime.SpecifyKind(on, DateTimeKind.Utc).ToLocalTime() : on).ToString("d", CultureInfo.CurrentCulture) : "") + (o.Total is { } total ? " " + ShoppingControls.Money(total) : ""))));
 »ORDERS
 «LISTS
             ShoppingControls.Fill(_list, choices.Lists.Select(l => (l.Id, l.Name + " (" + l.Lines + ")")));
