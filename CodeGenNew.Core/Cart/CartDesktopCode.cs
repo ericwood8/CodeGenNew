@@ -1528,8 +1528,11 @@ public class ShoppingCartClient(HttpClient http) : IShoppingCart
         L($"        var found = await {products}.AsNoTracking().Where(x => {Equals(main, "x")}).Select(x => x.{N(s.ProductKey)}).Take({take}).ToListAsync();");
         if (others.Count > 0)
             L($"        if (found.Count == 0)\n            found = await {products}.AsNoTracking().Where(x => {string.Join(" || ", others.Select(c => Equals(c, "x")))}).Select(x => x.{N(s.ProductKey)}).Take({take}).ToListAsync();");
-        if (s.Makers is { Numbers: not null } numbers)
-            L($"        if (found.Count == 0)\n            found = await _context.Set<{numbers.Numbers.TableName}>().AsNoTracking().Where(x => x.{N(numbers.Value!)}.ToLower() == wanted && {products}.Any(p => p.{N(s.ProductKey)} == x.{N(numbers.Link!)})).Select(x => x.{N(numbers.Link!)}).Distinct().Take({take}).ToListAsync();");
+        if (s.Numbers is { } numbers)
+        {
+            string searched = numbers.Type is null ? "" : $" && _context.Set<{numbers.TypeTable!.TableName}>().Any(t => t.{N(numbers.TypeKey!)} == x.{N(numbers.Type)} && t.{N(numbers.Searched!)} == true)";
+            L($"        if (found.Count == 0)\n            found = await _context.Set<{numbers.Table.TableName}>().AsNoTracking().Where(x => x.{N(numbers.Value)}.ToLower() == wanted{searched} && {products}.Any(p => p.{N(s.ProductKey)} == x.{N(numbers.Link)})).Select(x => x.{N(numbers.Link)}).Distinct().Take({take}).ToListAsync();");
+        }
         L("        return found;");
         L("    }");
         L();

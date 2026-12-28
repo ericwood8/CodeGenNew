@@ -68,7 +68,8 @@ public static class PythonCartWriter
         var listItem = lists is null ? null : PythonTable.Of(lists.Item, project);
         var level = s.Stock is null ? null : PythonTable.Of(s.Stock.Level, project);
         var priceTable = s.Prices is null ? null : PythonTable.Of(s.Prices.Table, project);
-        var numbers = s.Makers?.Numbers is null ? null : PythonTable.Of(s.Makers.Numbers, project);
+        var numbers = s.Numbers is null ? null : PythonTable.Of(s.Numbers.Table, project);
+        var numberTypes = s.Numbers?.TypeTable is null ? null : PythonTable.Of(s.Numbers.TypeTable, project);
         // UnitLineTables names the cart item table: a product is put in the cart in one of its units
         var units = s.Units;
         var packTable = units is null ? null : PythonTable.Of(units.Pack.Table, project);
@@ -76,7 +77,7 @@ public static class PythonCartWriter
         var orderUnits = o?.Units;
         if (s.ProductThrough is { } productVia)
             models.Add(PythonTable.Of(productVia.Parent, project));
-        models.AddRange(new[] { order, orderLine, list, listItem, level, numbers, packTable, unitTable, userTable, statusLookup, archiveCart, archiveItem, holdTable, ledgerTable, prices_ is null || !(prices_.IsLimited || prices_.Owner is not null || prices_.ListOwner is not null) ? null : priceTable, prices_?.ListOwner is null ? null : priceList }.OfType<PythonTable>());
+        models.AddRange(new[] { order, orderLine, list, listItem, level, numbers, numberTypes, packTable, unitTable, userTable, statusLookup, archiveCart, archiveItem, holdTable, ledgerTable, prices_ is null || !(prices_.IsLimited || prices_.Owner is not null || prices_.ListOwner is not null) ? null : priceTable, prices_?.ListOwner is null ? null : priceList }.OfType<PythonTable>());
 
         if (track is not null)
             models.AddRange(PythonOrderTrack.Models(track, project));
@@ -673,10 +674,11 @@ public static class PythonCartWriter
             L("    if not found:");
             L($"        found = session.scalars(products_of(select({product.Class}.{P(s.ProductKey)}).where({string.Join(" | ", others.Select(c => $"(func.lower({product.Class}.{P(c)}) == wanted)"))}){userArg}).limit({take})).all()");
         }
-        if (s.Makers is { Numbers: not null } maker)
+        if (s.Numbers is { } known)
         {
+            string searched = known.Type is null ? "" : $", {numbers!.Class}.{F(numbers, known.Type)}.in_(select({numberTypes!.Class}.{F(numberTypes, known.TypeKey!)}).where({numberTypes.Class}.{F(numberTypes, known.Searched!)} == True))";
             L("    if not found:");
-            L($"        found = session.scalars(select({numbers!.Class}.{F(numbers, maker.Link!)}).where(func.lower({numbers.Class}.{F(numbers, maker.Value!)}) == wanted, {numbers.Class}.{F(numbers, maker.Link!)}.in_(products_of(select({product.Class}.{P(s.ProductKey)}){userArg}))).distinct().limit({take})).all()");
+            L($"        found = session.scalars(select({numbers!.Class}.{F(numbers, known.Link)}).where(func.lower({numbers.Class}.{F(numbers, known.Value)}) == wanted{searched}, {numbers.Class}.{F(numbers, known.Link)}.in_(products_of(select({product.Class}.{P(s.ProductKey)}){userArg}))).distinct().limit({take})).all()");
         }
         L("    return list(found)");
         L();

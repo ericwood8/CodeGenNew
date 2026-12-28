@@ -1000,15 +1000,21 @@ async fn status_id(pool: &Pool, word: &str) -> ApiResult<i64> {
             L("        found = builder.build_query_scalar::<i64>().fetch_all(pool).await?;");
             L("    }");
         }
-        if (s.Makers is { Numbers: not null } maker)
+        if (s.Numbers is { } known)
         {
-            var numbers = RustTable.Of(maker.Numbers, project);
+            var numbers = RustTable.Of(known.Table, project);
             L("    if found.is_empty() {");
-            L($"        let mut builder = {Start($"SELECT DISTINCT CAST({Q(maker.Link!)} AS {big}) FROM {numbers.Table} WHERE LOWER({Q(maker.Value!)}) = ")};");
+            L($"        let mut builder = {Start($"SELECT DISTINCT CAST({Q(known.Link)} AS {big}) FROM {numbers.Table} WHERE LOWER({Q(known.Value)}) = ")};");
             L("        builder.push_bind(wanted);");
+            if (known.Type is not null)
+            {
+                L($"        builder{Push($" AND {Q(known.Type)} IN (SELECT {Q(known.TypeKey!)} FROM {RustTable.Of(known.TypeTable!, project).Table} WHERE {Q(known.Searched!)} = ")};");
+                L("        builder.push_bind(true);");
+                L("        builder.push(\")\");");
+            }
             if (productsLimited)
             {
-                L($"        builder{Push($" AND {Q(maker.Link!)} IN (SELECT {Q(s.ProductKey)} FROM {product.Table} WHERE 1 = 1")};");
+                L($"        builder{Push($" AND {Q(known.Link)} IN (SELECT {Q(s.ProductKey)} FROM {product.Table} WHERE 1 = 1")};");
                 b.Append(Narrow(s.ProductOwner, s.ProductTenant, "        ", s.ProductThrough));
                 L("        builder.push(\")\");");
             }

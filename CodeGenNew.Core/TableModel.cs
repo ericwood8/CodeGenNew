@@ -135,7 +135,19 @@ public class TableModel
     /// <summary> A NOT NULL text column called exactly "Name" plus a NOT NULL bit column called exactly "IsActive" (<see cref="RequiredNameColumn"/> and <see cref="IsActiveColumn"/>): the one shape test the
     /// API, entity and repository templates and the WinUI3 CRUD-screen family share. Such a table's repository is a NameActiveRepo, not a GenericRepo -- see
     /// TemplateConfig.RequiresNotNameActiveTable (Docs/Reference.md) for which templates that rules out and why. Exact-name match, not a SpecialLogicColumns.config pattern rule. </summary>
-    public bool IsNameActiveTable => _isNameActiveTable ??= HasNameActiveShape(Columns);
+    public bool IsNameActiveTable => _isNameActiveTable ??= HasNameActiveShape(Columns) && !IsNameUniquePerParent;
+
+    /// <summary> The name is unique only together with a parent (a unique index of a foreign key and <c>Name</c>, none on <c>Name</c> alone): two rows of different parents may share it, which the name / active rules would refuse. </summary>
+    private bool IsNameUniquePerParent
+    {
+        get
+        {
+            if (FindRequiredName(Columns) is not { } name)
+                return false;
+            var named = Indexes.Where(i => i.IsUnique && i.Columns.Any(c => c.EqualsIgnoreCase(name.DbName))).ToList();
+            return named.Count > 0 && named.All(i => i.Columns.Any(c => ForeignKeys.Any(f => f.ReferencingColumns.Any(k => FindColumn(k) is { } key && key != name && key.DbName.EqualsIgnoreCase(c)))));
+        }
+    }
 
     /// <summary> The columns whose properties the entity gets from its base class (a name / active table's Name and IsActive). The entity class cannot put <c>[Column]</c> on them, so the context maps them. </summary>
     public IReadOnlyList<ColumnModel> BaseClassColumns => IsNameActiveTable ? [RequiredNameColumn!, IsActiveColumn!] : [];

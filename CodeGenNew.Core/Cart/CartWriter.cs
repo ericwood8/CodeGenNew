@@ -1080,8 +1080,11 @@ public static class CartRoutes
         var other = new System.Text.StringBuilder();
         if (others.Count > 0)
             other.Append($"        if (found.Count == 0)\n            found = await products.Where(x => {string.Join(" || ", others.Select(c => NullSafe(c, "x")))}).Select(x => x.{N(s.ProductKey)}).Take({take}).ToListAsync();\n");
-        if (s.Makers is { Numbers: not null } numbers)
-            other.Append($"        if (found.Count == 0)\n            found = await context.Set<{numbers.Numbers.TableName}>().AsNoTracking().Where(x => x.{N(numbers.Value!)}.ToLower() == wanted && products.Any(p => p.{N(s.ProductKey)} == x.{N(numbers.Link!)})).Select(x => x.{N(numbers.Link!)}).Distinct().Take({take}).ToListAsync();\n");
+        if (s.Numbers is { } numbers)
+        {
+            string searched = numbers.Type is null ? "" : $" && context.Set<{numbers.TypeTable!.TableName}>().Any(t => t.{N(numbers.TypeKey!)} == x.{N(numbers.Type)} && t.{N(numbers.Searched!)} == true)";
+            other.Append($"        if (found.Count == 0)\n            found = await context.Set<{numbers.Table.TableName}>().AsNoTracking().Where(x => x.{N(numbers.Value)}.ToLower() == wanted{searched} && products.Any(p => p.{N(s.ProductKey)} == x.{N(numbers.Link)})).Select(x => x.{N(numbers.Link)}).Distinct().Take({take}).ToListAsync();\n");
+        }
         b.Append($$"""
     // the products a number names: its own number first, then the other numbers a product is known by
     private static async Task<List<{{productType}}>> MatchAsync({{contextType}} context, HttpContext http, string number)

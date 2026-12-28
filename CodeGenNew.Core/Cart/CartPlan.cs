@@ -80,6 +80,9 @@ public sealed record CartCustomColumns(ColumnModel Name, ColumnModel? Maker, Col
     public static int Limit(ColumnModel? column) => column is { CharacterLength: > 0 } ? column.CharacterLength : 0;
 }
 
+/// <summary> The other numbers of a product, a row each: <c>Link</c> points at the product and <c>Value</c> holds the number. With a type table that has <c>IsSearched</c>, only the numbers of a searched type count. </summary>
+public sealed record CartNumberList(TableModel Table, ColumnModel Link, ColumnModel Value, ColumnModel? Type = null, TableModel? TypeTable = null, ColumnModel? TypeKey = null, ColumnModel? Searched = null);
+
 /// <summary> A cart, its lines and the products they name. <c>MatchColumns</c> are the product columns a pasted number is matched against. </summary>
 public sealed record CartShape(TableModel Cart, ColumnModel Key, ColumnModel Buyer, TableModel BuyerTable, ColumnModel BuyerKey, ColumnModel? BuyerName,
     ColumnModel Status, ColumnModel? Currency, ColumnModel? Created, ColumnModel? Touched, ColumnModel? Order,
@@ -87,6 +90,9 @@ public sealed record CartShape(TableModel Cart, ColumnModel Key, ColumnModel Buy
     TableModel Product, ColumnModel ProductKey, ColumnModel? Number, ColumnModel? Description, ColumnModel? Price, IReadOnlyList<ColumnModel> MatchColumns,
     CartOrderShape? Orders, SavedListShape? Lists, PriceListShape? Prices, StockShape? Stock, ManufacturerNumberShape? Makers, ColumnModel? Owner)
 {
+    /// <summary> Where a pasted number is looked for after the product's own columns, or null. </summary>
+    public CartNumberList? Numbers { get; init; }
+
     /// <summary> Whether quantities are whole numbers. </summary>
     public bool WholeQuantities => Quantity.IsIntegerColumn;
 
@@ -520,6 +526,13 @@ public static class CartPlan
             number = makers.Number;
             matches = [makers.Number, .. makers.Others];
         }
+        var numberList = makers is { Numbers: { } old, Link: { } oldLink, Value: { } oldValue } ? new CartNumberList(old, oldLink, oldValue) : null;
+        if (project.CartNumberTable.Length > 0)
+        {
+            numberList = NumberList(project.CartNumberTable, product, database);
+            if (numberList is null)
+                return Fail($"CartNumberTable: {project.CartNumberTable} needs to be a table with a key to {product.TableName} and a text column named {string.Join(" or ", NumberValueNames)}.", out problem);
+        }
         if (matches.Count == 0)
             return Fail($"CartTable: {product.TableName} needs a number column (ItemNumber, Sku, CatalogNumber) a pasted line can name.", out problem);
 
@@ -689,6 +702,7 @@ public static class CartPlan
         return new CartShape(cart, key, buyer, buyerTable, buyerKey, Named(buyerTable, BuyerNames, c => c.IsStringColumn), status, currency, created, touched, order,
             item, itemKey, itemCart, itemProduct, quantity, unitPrice, added, product, productKey, number, description, price, matches, orders, lists, prices, stock, makers, cartOwner)
         {
+            Numbers = numberList,
             Session = session,
             Availability = project.AvailabilityBadges && Catalog.CatalogPlan.ForProduct(product, project, database) is { Availability: true },
             Picks = Catalog.CatalogPlan.ForProduct(product, project, database) is { Home: { Picks: true } },
@@ -774,6 +788,27 @@ public static class CartPlan
     // a line table of UnitLineTables whose item is the cart's product, with the unit on the line itself
     private static Units.UnitLineShape? UnitsOf(TableModel line, TableModel product, ProjectSettings project, DatabaseModel database) =>
         Units.UnitPlan.ForLine(line, project, database) is { Via: null } shape && shape.Pack.ItemTable.TableName.EqualsIgnoreCase(product.TableName) ? shape : null;
+
+    private static readonly string[] NumberValueNames = ["Value", "NumberValue", "Number", "AlternateNumber"];
+
+    private static CartNumberList? NumberList(string name, TableModel product, DatabaseModel database)
+    {
+        var table = database.Tables.FirstOrDefault(t => t.TableName.EqualsIgnoreCase(name));
+        if (table is null)
+            return null;
+        var link = table.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && f.ReferencedTable.EqualsIgnoreCase(product.TableName)).Select(f => table.FindColumn(f.ReferencingColumns[0])).FirstOrDefault(c => c is { IsNullable: false });
+        var value = NumberValueNames.Select(table.FindColumn).FirstOrDefault(c => c is { IsStringColumn: true });
+        if (link is null || value is null)
+            return null;
+        foreach (var fk in table.ForeignKeys.Where(f => f.ReferencingColumns.Count == 1 && f.ReferencedColumns.Count == 1))
+        {
+            var types = database.Tables.FirstOrDefault(t => t.TableName.EqualsIgnoreCase(fk.ReferencedTable));
+            var searched = types?.FindColumn("IsSearched");
+            if (searched is { IsBooleanColumn: true } && types!.FindColumn(fk.ReferencedColumns[0]) is { } typeKey && table.FindColumn(fk.ReferencingColumns[0]) is { } type)
+                return new CartNumberList(table, link, value, type, types, typeKey, searched);
+        }
+        return new CartNumberList(table, link, value);
+    }
 
     private static CartShape? Fail(string text, out string? problem)
     {

@@ -30,7 +30,7 @@ public sealed class FormModel
         TextKey = KeyType?.Kind == KeyKind.Text;
         TypedKey = KeyType.IsTyped(table, project);
 
-        _foreignKeyByColumn = WithCompositeKeys(table);
+        _foreignKeyByColumn = WithCompositeKeys(table, RatePlan.Remembered(project));
 
         // A typed key is the first field of a new row. Otherwise: not the key, not computed or identity, not a password hash, a type a box can edit, and not a foreign key to a parent the project hides.
         // A column called Name comes first, so the field a person looks for is at the top.
@@ -209,7 +209,7 @@ public sealed class FormModel
     /// <summary> The date columns a person edits; a stamp the system writes keeps the timestamp the API sent. </summary>
     /// <summary> The single-column foreign keys, and for a composite foreign key that keeps a child row with its owner (<c>(CustomerId, ShipToCustomerAddressId)</c> to <c>CustomerAddress (CustomerId, Id)</c>) the one column that holds the
     /// parent's key: it is a drop-down of the parent too, as if the key were on that column alone. The other column keeps its own key to its own parent. </summary>
-    private static Dictionary<string, ForeignKeyModel> WithCompositeKeys(TableModel table)
+    private static Dictionary<string, ForeignKeyModel> WithCompositeKeys(TableModel table, DatabaseModel? database)
     {
         var merged = new Dictionary<string, ForeignKeyModel>(table.ForeignKeyByColumn, StringComparer.OrdinalIgnoreCase);
         foreach (var fk in table.ForeignKeys.Where(f => f.ReferencingColumns.Count > 1 && f.ReferencingColumns.Count == f.ReferencedColumns.Count && f.ReferencedDisplayColumns.Count > 0))
@@ -217,8 +217,14 @@ public sealed class FormModel
             for (int i = 0; i < fk.ReferencingColumns.Count; i++)
             {
                 string referenced = fk.ReferencedColumns[i], own = fk.ReferencingColumns[i];
-                if (merged.ContainsKey(own) || !(referenced.EqualsIgnoreCase("Id") || referenced.EqualsIgnoreCase(fk.ReferencedTable + "Id")))
+                if (merged.ContainsKey(own))
                     continue;
+                if (!IsKeyOf(fk, referenced))
+                {
+                    if (OwnerKey(fk, referenced, own, database) is { } owner)
+                        merged[own] = owner;
+                    continue;
+                }
                 merged[own] = new ForeignKeyModel
                 {
                     ConstraintName = fk.ConstraintName,
@@ -235,6 +241,32 @@ public sealed class FormModel
             }
         }
         return merged;
+    }
+
+    private static bool IsKeyOf(ForeignKeyModel fk, string column) => column.EqualsIgnoreCase("Id") || column.EqualsIgnoreCase(fk.ReferencedTable + "Id");
+
+    /// <summary> The other column of a composite key that keeps a row with its owner (the <c>CustomerId</c> beside an address) when it has no key of its own: the parent's own key on that column says which table it holds. </summary>
+    private static ForeignKeyModel? OwnerKey(ForeignKeyModel composite, string referenced, string own, DatabaseModel? database)
+    {
+        if (!composite.ReferencedColumns.Any(c => IsKeyOf(composite, c)))
+            return null;
+        var owner = database?.Tables.FirstOrDefault(t => t.TableName.EqualsIgnoreCase(composite.ReferencedTable))?.ForeignKeys
+            .FirstOrDefault(f => f.ReferencingColumns.Count == 1 && f.ReferencingColumns[0].EqualsIgnoreCase(referenced) && f.ReferencesPrimaryKey);
+        // the remembered database has no display columns on its keys, so the owner's table says what names it
+        var names = owner is null ? [] : database!.Tables.FirstOrDefault(t => t.TableName.EqualsIgnoreCase(owner.ReferencedTable))?.DisplayColumns.ToList() ?? [];
+        return owner is null || names.Count == 0 ? null : new ForeignKeyModel
+        {
+            ConstraintName = composite.ConstraintName,
+            ReferencingColumns = [own],
+            ReferencedSchema = owner.ReferencedSchema,
+            ReferencedTable = owner.ReferencedTable,
+            ReferencedColumns = owner.ReferencedColumns,
+            DeleteRule = composite.DeleteRule,
+            ReferencedDatabaseTable = owner.ReferencedDatabaseTable,
+            ReferencedDisplayColumns = names.Select(c => c.Name).ToList(),
+            ReferencedDisplayDatabaseColumns = names.Select(c => c.DbName).ToList(),
+            ReferencedLookupShape = owner.ReferencedLookupShape,
+        };
     }
 
     public IReadOnlyList<ColumnModel> DateColumns { get; }
