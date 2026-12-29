@@ -312,7 +312,21 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { request } from '../<#= Project.ApiFolder #>/client';
 
 export type MenuScreen = { path: string; label: string; part?: boolean };
-export type MenuRow = { menuId: number; parent_MenuId?: number | null; menuCaption: string; sortOrder?: number | null; route?: string | null; isActive?: boolean | null; isAdminOnly?: boolean; isManagerOnly?: boolean };
+export type MenuRow = { menuId: number; parent_MenuId?: number | null; menuCaption: string; sortOrder?: number | null; route?: string | null; isActive?: boolean | null; isAdminOnly?: boolean; isManagerOnly?: boolean<# if (Project.MenuPortalType.Length > 0) { #>; portalTypeId?: number | null<# } #> };
+
+// the rows of the menu table<# if (Project.MenuPortalType.Length > 0) { #> that belong to this portal (MenuPortalType)<# } #>.
+async function menuRows(): Promise<MenuRow[]> {
+<# if (Project.MenuPortalType.Length > 0) { #>
+  const [rows, portals] = await Promise.all([
+    request<MenuRow[]>('/api/<#= CodeGenNew.Core.Naming.ScreenNames.ApiRoute(Project.MenuTable) #>'),
+    request<{ id: number; name: string }[]>('/api/<#= CodeGenNew.Core.Naming.ScreenNames.ApiRoute("PortalType") #>/lookup'),
+  ]);
+  const portal = portals.find((p) => p.name === <#= CodeGenNew.Core.CSharpText.Quote(Project.MenuPortalType) #>);
+  return portal ? rows.filter((row) => row.portalTypeId === portal.id) : [];
+<# } else { #>
+  return request<MenuRow[]>('/api/<#= CodeGenNew.Core.Naming.ScreenNames.ApiRoute(Project.MenuTable) #>');
+<# } #>
+}
 
 // The menu of the <#= Project.MenuTable #> table (MenuTable): a row with children is a group, rows with one parent are in SortOrder (then MenuId) order, a row whose Route is a screen's path (or whose caption is a screen's title) is a link, and a row with
 // IsActive off is hidden. A screen no row names stays above the groups (unless it is a part, reached from its parent), and the screens show as one list when the table cannot be read or is empty.
@@ -320,7 +334,7 @@ export function TableMenu({ screens, allows, onReach, search = '' }: { screens: 
   const [rows, setRows] = useState<MenuRow[] | null>(null);
   const { pathname } = useLocation();
   useEffect(() => {
-    request<MenuRow[]>('/api/<#= CodeGenNew.Core.Naming.ScreenNames.ApiRoute(Project.MenuTable) #>').then(setRows).catch(() => setRows([]));
+    menuRows().then(setRows).catch(() => setRows([]));
   }, []);
   if (rows === null) return null;
 
@@ -381,10 +395,17 @@ vi.mock('../../<#= Project.ApiFolder #>/client', () => ({ request: vi.fn() }));
 
 const screens = [{ path: 'dashboard', label: 'Dashboard' }, { path: 'customer', label: 'Customer' }, { path: 'job', label: 'Job' }];
 const show = () => render(<MemoryRouter><TableMenu screens={screens} /></MemoryRouter>);
+<# if (Project.MenuPortalType.Length > 0) { #>
+// the menu rows of this portal, and the portal types they are filtered by
+const answer = (rows: object[]) => vi.mocked(request).mockImplementation(async (url: string) =>
+  (url.endsWith('/lookup') ? [{ id: 1, name: <#= CodeGenNew.Core.CSharpText.Quote(Project.MenuPortalType) #> }] : rows.map((row) => ({ ...row, portalTypeId: 1 }))) as never);
+<# } else { #>
+const answer = (rows: object[]) => vi.mocked(request).mockResolvedValue(rows);
+<# } #>
 
 describe('TableMenu', () => {
   it('groups the screens under their parent rows and hides an inactive one', async () => {
-    vi.mocked(request).mockResolvedValue([
+    answer([
       { menuId: 1, parent_MenuId: null, menuCaption: 'Sales group' },
       { menuId: 2, parent_MenuId: 1, menuCaption: 'Buyers', route: 'customer' },
       { menuId: 3, parent_MenuId: 1, menuCaption: 'Job', route: 'job', isActive: false },
@@ -397,7 +418,7 @@ describe('TableMenu', () => {
   });
 
   it('orders the rows that share a parent by SortOrder', async () => {
-    vi.mocked(request).mockResolvedValue([
+    answer([
       { menuId: 1, parent_MenuId: null, menuCaption: 'Later', route: 'customer', sortOrder: 20 },
       { menuId: 2, parent_MenuId: null, menuCaption: 'Sooner', route: 'job', sortOrder: 10 },
     ]);
@@ -407,7 +428,7 @@ describe('TableMenu', () => {
   });
 
   it('lists only what the search finds, with its group open', async () => {
-    vi.mocked(request).mockResolvedValue([
+    answer([
       { menuId: 1, parent_MenuId: null, menuCaption: 'Group' },
       { menuId: 2, parent_MenuId: 1, menuCaption: 'Job', route: 'job' },
       { menuId: 3, parent_MenuId: 1, menuCaption: 'Customer', route: 'customer' },
@@ -418,6 +439,20 @@ describe('TableMenu', () => {
     expect(screen.getByText('Group').closest('details')).toHaveAttribute('open');
   });
 
+<# if (Project.MenuPortalType.Length > 0) { #>
+  it('shows only the rows of this portal', async () => {
+    vi.mocked(request).mockImplementation(async (url: string) => (url.endsWith('/lookup')
+      ? [{ id: 1, name: <#= CodeGenNew.Core.CSharpText.Quote(Project.MenuPortalType) #> }, { id: 2, name: 'Another portal' }]
+      : [
+          { menuId: 1, menuCaption: 'Ours', route: 'customer', portalTypeId: 1 },
+          { menuId: 2, menuCaption: 'Theirs', route: 'job', portalTypeId: 2 },
+        ]) as never);
+    show();
+    expect(await screen.findByText('Ours')).toBeInTheDocument();
+    expect(screen.queryByText('Theirs')).toBeNull();
+  });
+
+<# } #>
   it('lists every screen when the menu table cannot be read', async () => {
     vi.mocked(request).mockRejectedValue(new Error('down'));
     show();

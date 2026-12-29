@@ -14,7 +14,7 @@ public static class ProjectSettingGroups
     public static readonly IReadOnlyList<ProjectSettingGroup> All =
     [
         new(General, "This tab has the context name, currency, the most grid columns, years, naming style, acronyms, title, app namespace, usings, the red * on required fields, when a parent is found by typing and the tables to generate for.",
-            ["ContextName", "CurrencyCode", "MaxGridColumns", "MaxChildGrids", "MenuTable", "MinYear", "MaxYear", "NamingStyle", "Acronyms", "ProjectTitle", "AppNamespace", "Usings", "RequiredMarks", "TypeAheadRows", "TypeAheadParents", "OnlyTables"]),
+            ["ContextName", "CurrencyCode", "MaxGridColumns", "MaxChildGrids", "MenuTable", "MenuPortalType", "MinYear", "MaxYear", "NamingStyle", "Acronyms", "ProjectTitle", "AppNamespace", "Usings", "RequiredMarks", "TypeAheadRows", "TypeAheadParents", "OnlyTables"]),
         new("Namespaces", "This tab has the context, API, enum, repo, entity, validator, application, faker, DTO and F# namespaces.",
             ["ContextNamespace", "ApiNamespace", "EnumNamespace", "RepoNamespace", "EntityNamespace", "ValidatorNamespace", "ApplicationNamespace", "FakerNamespace", "DtoNamespace", "FSharpNamespace"]),
         new("Tables", "This tab has screens, enum rules, the \"No...\" lists, base entity, DbSet names, ignored columns, key columns, editable child tables, seed tables and ERD tables.",
@@ -45,7 +45,7 @@ public static class ProjectSettingGroups
         new("Plans", "This tab has the subscription, plan and plan limit tables of a multi-tenant API, the limits it counts, the statuses that may write, whether a subscription is required, and the usage ledger with its limits and monthly roll-up.",
             ["SubscriptionTable", "PlanTable", "PlanLimitTable", "PlanLimits", "SubscriptionActiveStatuses", "SubscriptionRequired", "SubscriptionWebhookSecret", "SubscriptionPlanChoice", "SubscriptionPeriodDays", "UsageTables", "UsageLimits", "UsageRollup", "UsageRollupDays", "UsageRollupHours", "UsageRefuse"]),
         new("Tests", "This tab has the generated test projects: the API integration tests, the Blazor page tests, the Rust crate tests and the Python API tests.",
-            ["ApiTests", "ApiTestContainers", "ApiTestSchema", "BlazorTests", "DesktopTests", "RustTests", "PythonTests"]),
+            ["ApiTests", "ApiTestFramework", "ApiTestContainers", "ApiTestSchema", "BlazorTests", "DesktopTests", "RustTests", "PythonTests"]),
         new("Sign-in", "This tab has the API sign-in, the owned tables and claim names, and the user table the people sign in against.",
             ["ApiAuth", "OwnedTables", "OwnerColumn", "OwnedChildren", "AuthRoleClaim", "AuthOwnerClaim", "AuthAdminRole", "UserTable", "UserNameColumn", "PasswordHashColumn", "UserOwnerColumn", "UserRoleColumn", "UserAdminColumn", "UserRoleWhenTrue", "UserRoleWhenFalse", "ChangeGates", "GuardedColumns", "FlagStamps", "RowApprovals", "ApproverTable"]),
         new("Form helpers", "This tab has the places of rows in a group, the Browse button on web address boxes, the columns no screen shows, the row a drop-down starts on, the columns that are not credentials and the text drop-downs show for a table with no name.",

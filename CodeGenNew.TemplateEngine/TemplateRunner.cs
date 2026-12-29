@@ -39,6 +39,13 @@ public static class TemplateRunner
     public static Task<TemplateResult> RunAsync(string templateFilePath, ProjectSettings project, CancellationToken cancellationToken = default) =>
         RunCoreAsync(templateFilePath, null, null, project, cancellationToken);
 
+    /// <summary> What every template's output goes through, here and in TemplateCache. </summary>
+    internal static string Finish(string text, string templatePath, ProjectSettings? project)
+    {
+        text = PythonUtcImports.Add(text);
+        return XunitTestCode.AppliesTo(templatePath, project) ? XunitTestCode.Convert(text) : text;
+    }
+
     private static async Task<TemplateResult> RunCoreAsync(string templateFilePath, string? parameterName, object? model, ProjectSettings? project, CancellationToken cancellationToken)
     {
         var generator = new TemplateGenerator();
@@ -74,8 +81,7 @@ public static class TemplateRunner
                 return new TemplateResult { Success = false, Errors = errors };
 
             string generatedText = await File.ReadAllTextAsync(tempOutputFile, cancellationToken);
-            // TemplateCache does the same
-            return new TemplateResult { Success = true, GeneratedText = PythonUtcImports.Add(generatedText), Errors = errors };
+            return new TemplateResult { Success = true, GeneratedText = Finish(generatedText, templateFilePath, project), Errors = errors };
         }
         finally
         {

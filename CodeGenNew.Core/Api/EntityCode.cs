@@ -179,8 +179,9 @@ public static class EntityCode
                 B(columnAttribute);
             bool needsRequired = !c.IsNullable && !c.IsComputed && !c.IsIdentity && !c.IsRowVersionColumn;
             // the constructor of the class says the required members are set, which the nullable analysis does not believe for a string or a byte array
-            if (initializer.Length == 0 && !sequenced)
-                initializer = CSharpText.NotNullInitializer(c);
+            // a number from a sequence starts as null, not "", so that the database fills it in
+            if (initializer.Length == 0)
+                initializer = sequenced && !c.IsNullable ? " = null!;" : CSharpText.NotNullInitializer(c);
             string setter = Manufacturer.ManufacturerNumberPlan.IsTrimmed(model, c, project) ? $"set => field = value{(c.IsNullable ? "?.Trim()" : "?.Trim()!")};"
                 // a blank sent by a form counts as none given
                 : sequenced ? "set => field = string.IsNullOrWhiteSpace(value) ? null! : value;"

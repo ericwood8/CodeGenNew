@@ -74,6 +74,7 @@ public static class ProjectSettingChoices
             ["ListProtocol"] = (SettingKind.RadioSetting, [NotSet("Columns"), new("Columns", "Columns"), new("Search", "Search")]),
             ["PageBase"] = (SettingKind.RadioSetting, [NotSet("0 for Search"), new("0", "0, a page index"), new("1", "1, a page number")]),
             ["WinUI3Grid"] = (SettingKind.RadioSetting, [NotSet("ListView"), new("ListView", "ListView"), new("TableView", "TableView")]),
+            ["ApiTestFramework"] = (SettingKind.RadioSetting, [NotSet("MSTest"), new("MSTest", "MSTest"), new("xUnit", "xUnit")]),
             ["AuthProvider"] = (SettingKind.RadioSetting, [NotSet("Auth0"), new("Auth0", "Auth0"), new("Local", "Local")]),
             ["Toasts"] =(SettingKind.RadioSetting, [NotSet("browser dialogs"), new("ngx-toastr", "ngx-toastr")]),
         };
