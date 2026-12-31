@@ -77,7 +77,7 @@ public partial class GlobalVariablesViewModel : StatusMessageViewModel
         }
         try
         {
-            SignInOverrides.WriteInto(_path, [new(GlobalVariable.Setting, GlobalVariable.Format(variables))]);
+            SignInOverrides.WriteInto(_path, (KeyValuePair<string, string>[])[new(GlobalVariable.Setting, GlobalVariable.Format(variables))]);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -122,7 +122,7 @@ public partial class GlobalVariableDetailViewModel : StatusMessageViewModel
     {
         var variable = new GlobalVariable(Name.Trim(), Columns.Split([',', '+'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
             (GlobalVariableKind)Math.Max(0, KindIndex), Value.Trim());
-        if (GlobalVariable.Problems([variable]) is [var problem, ..])
+        if (GlobalVariable.Problems((GlobalVariable[])[variable]) is [var problem, ..])
         {
             StatusMessage = problem;
             return false;
