@@ -9,6 +9,7 @@
 <#@ import namespace="CodeGenNew.Core.Totals" #>
 <#@ import namespace="CodeGenNew.Core.References" #>
 <#@ import namespace="CodeGenNew.Core" #>
+<#@ import namespace="CodeGenNew.Core.Globals" #>
 <#
     // ==========================================================================================
     // PROJECT SETTINGS - the lines to change to use this template in your own project (namespaces, names).
@@ -132,10 +133,18 @@
     // a role table with a nullable tenant column that is listed in NoTenantTables: a tenant reads its own roles and the shared ones
     var sharedRoles = tenancy ? PermissionTables.SharedRoleTenant(Database, Project) : null;
     var sharedRoleTenant = sharedRoles?.Column;
+    // GlobalVariables: a Scope column limits the rows read and every new row is given the values (StampGlobals). The user table is not limited, so that anyone can sign in.
+    var globals = GlobalVariableWriter.For(Project, contextTables);
+    foreach (string problem in globals.Problems(Project.AccessModeFor(Database.Dialect)))
+        Error(problem);
+    var signInTable = Project.Auth && Project.ApiAuth ? UserTable.Resolve(Database, Project).Item1?.Table : null;
     var filterLines = new List<string>();
+    var globalScopes = GlobalVariablePlan.Scopes(Project, contextTables);
     foreach (var table in contextTables)
     {
         var conditions = new List<string>();
+        if (table != signInTable)
+            conditions.AddRange(GlobalVariablePlan.ScopeConditions(Project, globalScopes, table, "e", ""));
         if (TableShapes.For(table, Project).SoftDelete is { } soft)
             conditions.Add($"!e.{soft.Flag.CSharpName()}");
         if (tenancy && tenantOwned.TryGetValue(table.TableName, out var tenantColumn))
@@ -173,6 +182,8 @@
     string foreignRows = ForeignRowWords.Applies(Project) ? ForeignRowContext.Members(contextTables, Project, Database, tenancy) : "";
     Line($"    public {contextType}()");
     Line("    {");
+    if (globals.Stamps)
+        Line(GlobalVariableWriter.Subscribe);
     if (ForeignRowContext.Checks(foreignRows))
         Line(ForeignRowContext.Subscribe);
     if (tenancy && TenantPlan.HasDesktopSignIn(Project))
@@ -190,6 +201,8 @@
     Line();
     Line($"    public {contextType}(DbContextOptions<{contextType}> options) : base(options)");
     Line("    {");
+    if (globals.Stamps)
+        Line(GlobalVariableWriter.Subscribe);
     if (ForeignRowContext.Checks(foreignRows))
         Line(ForeignRowContext.Subscribe);
     if (commitEachSave)
@@ -510,7 +523,16 @@
     Line("    }");
     if (foreignRows.Length > 0)
         Line(foreignRows.TrimEnd('\n'));
+    if (globals.Enabled)
+        sb.Append(globals.ContextMembers());
+    if (globals.Enabled)
+        sb.Append(globals.SoftDeleteMembers());
     Line("}");
+    if (globals.Enabled)
+    {
+        Line();
+        sb.Append(globals.ValuesClass());
+    }
     if (ForeignRowWords.Applies(Project))
         Line(ForeignRowContext.Exception.ReplaceLineEndings("\n"));
     if (tenancy)

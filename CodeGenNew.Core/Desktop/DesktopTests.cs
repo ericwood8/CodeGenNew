@@ -74,7 +74,11 @@ public sealed class DesktopTestPlan
                 if (c.RuleOf(project, table.TableName) is { NotFuture: true })
                     refusals.Add(new($"Refuses_a_{Name(c)}_later_than_today", $"model.{c.Name} = DateTimeOffset.Now.AddYears(5);", $"{label} must not be later than today."));
                 if (DatePairs.EndingAt(table, project, c) is { } pair && form.Columns.Contains(pair.Start) && form.Field(pair.Start).IsDateValue)
-                    refusals.Add(new($"Refuses_a_{Name(c)}_before_the_{Name(pair.Start)}", $"model.{c.Name} = model.{pair.Start.Name}!.Value.AddDays(-1);", pair.Message));
+                {
+                    // the sample row leaves out a column that may be NULL, so such a start is given a date first
+                    string start = pair.Start.IsNullable ? $"model.{pair.Start.Name} ??= new DateTimeOffset(2020, 1, 15, 0, 0, 0, TimeSpan.Zero); " : "";
+                    refusals.Add(new($"Refuses_a_{Name(c)}_before_the_{Name(pair.Start)}", $"{start}model.{c.Name} = model.{pair.Start.Name}!.Value.AddDays(-1);", pair.Message));
+                }
             }
             if (formColumn.IsWholeNumberValue && !wholeDone && project.RangeFor(c) is not null)
             {

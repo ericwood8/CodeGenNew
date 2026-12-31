@@ -1,4 +1,5 @@
 using CodeGenNew.Core;
+using CodeGenNew.Core.Globals;
 using CodeGenNew.Core.Manufacturer;
 using CodeGenNew.SchemaIntrospection;
 using CodeGenNew.TemplateEngine;
@@ -226,6 +227,12 @@ public static class ProjectGenerator
         }
 
         await UpdateManifestAsync(report, options, partial);
+        if (GlobalVariablePlan.IsEnabled(project))
+        {
+            // the file sits beside whatever reads it: the WinUI3 app, or the API
+            foreach (string stack in new[] { "winui3", "api" }.Where(t => options.Stacks.Contains(t, StringComparer.OrdinalIgnoreCase)))
+                await WriteGlobalVariablesFileAsync(options, project, stack, report, cancellationToken);
+        }
 
         if (options.Essentials && options.Tables is not { Count: > 0 })
         {
@@ -240,6 +247,21 @@ public static class ProjectGenerator
         if (options.DeleteStale && !options.DryRun && !project.ApiAuth && options.Stacks.Contains("Api", StringComparer.OrdinalIgnoreCase))
             DeleteSignInFiles(options, project, report);
         return report;
+    }
+
+    // globals.config holds what a person typed, so it is neither in the manifest nor written over: only the variables it lacks are added
+    private static async Task WriteGlobalVariablesFileAsync(GenerateOptions options, ProjectSettings project, string stack, GenerateReport report, CancellationToken cancellationToken)
+    {
+        string full = Path.GetFullPath(Path.Combine(options.OutputDirectory, project.OutputFolderOf(stack), GlobalVariablePlan.FileName));
+        string? existing = File.Exists(full) ? await File.ReadAllTextAsync(full, cancellationToken) : null;
+        string content = GlobalVariablePlan.ConfigText(project, existing);
+        var kind = content == existing ? FileOutcomeKind.Unchanged : options.DryRun ? FileOutcomeKind.WouldWrite : existing is null ? FileOutcomeKind.Created : FileOutcomeKind.Updated;
+        if (kind is FileOutcomeKind.Created or FileOutcomeKind.Updated)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            await File.WriteAllTextAsync(full, content, cancellationToken);
+        }
+        report.Steps.Add(new StepOutcome(GlobalVariable.Setting, null, [new FileOutcome(full, kind, "WinUI3", null, content)]));
     }
 
     private static readonly (string File, string Marker)[] SignInFiles = [("Auth.cs", "JwtBearer"), ("OwnerScope.cs", "OwnedTables")];

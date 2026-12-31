@@ -19,6 +19,18 @@
 @@@FILE <#= Project.ProjectName ?? "MyApp" #>.WinUI3.Tests.csproj@@@
 <#= DesktopTestCode.Csproj(DesktopTestStack.WinUI3, Project, appFolder, testNamespace) #>@@@FILE TestDb.cs@@@
 <#= DesktopTestCode.TestDb(testNamespace, contextNamespace, contextType) #>
+<# if (CodeGenNew.Core.Globals.GlobalVariablePlan.IsEnabled(Project)) { #>
+@@@FILE GlobalValuesOff.cs@@@
+namespace <#= testNamespace #>;
+
+/// <summary> The tests make their own rows for any owner, so the global variables are off while they run. </summary>
+internal static class GlobalValuesOff
+{
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void Run() => <#= contextNamespace #>.GlobalValues.Off = true;
+}
+
+<# } #>
 @@@FILE TestJson.cs@@@
 <#= DesktopTestCode.JsonSupport(testNamespace) #>
 @@@FILE PlatformShims.cs@@@

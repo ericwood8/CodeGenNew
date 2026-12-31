@@ -63,6 +63,11 @@
     <None Update="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+<# if (Project.GlobalVariables.Count > 0) { #>
+    <None Update="globals.config">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+<# } #>
   </ItemGroup>
 
 </Project>

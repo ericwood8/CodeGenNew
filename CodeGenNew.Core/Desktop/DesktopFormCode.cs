@@ -2,6 +2,7 @@ using System.Data;
 using System.Text;
 using CodeGenNew.Core.Api;
 using CodeGenNew.Core.Content;
+using CodeGenNew.Core.Globals;
 using CodeGenNew.Core.Rate;
 using CodeGenNew.Core.Tax;
 using CodeGenNew.Core.Totals;
@@ -105,12 +106,50 @@ public static class DesktopFormCode
             lines.RemoveAll(l => l.StartsWith(column.Name + " = ", StringComparison.Ordinal));
             lines.Add($"{column.Name} = \"{Web.AddressBlocks.DefaultCountry}\";");
         }
+        // a column a Default global variable stands for starts on its value; a drop-down does once its rows are there (GlobalPickLines)
+        foreach (var column in shown.Where(c => !form.Field(c).IsLookupValue))
+        {
+            if (GlobalDefault(form, column) is not { } value)
+                continue;
+            lines.RemoveAll(l => l.StartsWith(column.Name + " = ", StringComparison.Ordinal) && value.Always);
+            lines.Add(value.Always ? $"{column.Name} = {value.Expression};" : $"if (GlobalValues.Text(\"{value.Name}\") is not null) {column.Name} = {value.Expression};");
+        }
         if (lines.Count == 0)
             return "";
         var o = new StringBuilder("        else\n        {\n");
         foreach (string line in lines)
             o.Append("            ").Append(line).Append('\n');
         return o.Append("        }\n").ToString();
+    }
+
+    // What a Default global variable puts in a new row's field: null for a column without one, or a date or time field. Always: the value stands even when it is blank (a number box's NaN).
+    private static (string Name, string Expression, bool Always)? GlobalDefault(FormModel form, ColumnModel column)
+    {
+        if (GlobalVariablePlan.Of(form.Project, form.Table, column) is not { Kind: GlobalVariableKind.Default } variable)
+            return null;
+        string name = variable.Name;
+        return FieldType(form, column) switch
+        {
+            "double" => (name, $"GlobalValues.Number(\"{name}\")", false),
+            "string?" => (name, $"GlobalValues.Text(\"{name}\")", false),
+            "bool" => (name, $"GlobalValues.Get<bool>(\"{name}\") ?? false", false),
+            "bool?" => (name, $"GlobalValues.Get<bool>(\"{name}\")", false),
+            _ => null
+        };
+    }
+
+    /// <summary> The lines after a drop-down's options are filled that start a new row on the key a Default global variable holds (eight spaces in). </summary>
+    public static string GlobalPickLines(FormModel form, IReadOnlyList<ColumnModel> columns)
+    {
+        var o = new StringBuilder();
+        foreach (var column in columns.Where(c => form.Field(c).IsLookupValue))
+        {
+            if (GlobalVariablePlan.Of(form.Project, form.Table, column) is not { Kind: GlobalVariableKind.Default } variable)
+                continue;
+            string read = GlobalVariablePlan.Read(variable.Name, form.ParentOf(column)!.KeyCs);
+            o.Append($"        if (_editing is null && {read} is not null)\n            {column.Name} = {read};\n");
+        }
+        return o.ToString();
     }
 
     /// <summary> The line that fills the view-model property from <c>editing</c>, the row being edited (twelve spaces in). A foreign key is not set here: its drop-down is filled first. Empty for it. </summary>

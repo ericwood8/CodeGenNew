@@ -980,6 +980,7 @@ public partial class <#= table #>DetailMasterViewModel : ViewModelBase
 <#
             }
             Write(DesktopContact.PickLines(form, lookupColumnsForThisParent, WinUI3Names.OptionsProperty(p)));
+            Write(DesktopFormCode.GlobalPickLines(form, lookupColumnsForThisParent));
         }
         Write(DesktopFormCode.GuardContextLoadLines(form, "_context"));
         foreach (var child in children)

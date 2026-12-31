@@ -6,6 +6,7 @@
 <#@ import namespace="System.Collections.Generic" #>
 <#@ import namespace="CodeGenNew.Core" #>
 <#@ import namespace="CodeGenNew.Core.Approval" #>
+<#@ import namespace="CodeGenNew.Core.Globals" #>
 <#@ import namespace="CodeGenNew.Core.Junction" #>
 <#
     // ==========================================================================================
@@ -62,6 +63,8 @@
         ? "        {\n            var cartEntry = new NavigationViewItem { Content = \"Shopping Cart\", Tag = \"ShoppingCart\" };\n            NavView.MenuItems.Add(cartEntry);\n            ShoppingRows.WatchCart(cartEntry);\n        }"
         : "        NavView.MenuItems.Add(new NavigationViewItem { Content = \"Shopping Cart\", Tag = \"ShoppingCart\" });";
     bool roleMenu = TenantPlan.HasDesktopRoles(Project) || features || tokenPages.Count > 0 || usagePages.Count > 0;
+    bool globalsCheck = GlobalVariableWriter.For(Project, Database.ContextTables).Stamps;
+    string globalsNamespace = Project.ContextNamespace ?? "MyApp.Common.Data";
     var sb = new StringBuilder();
     void Line(string text = "") => sb.Append(text).Append('\n');
     Line("@@@FILE MainWindow.Screens.cs@@@");
@@ -201,6 +204,15 @@
     }
     Line("    private void ShowPage(string tag)");
     Line("    {");
+    // GlobalVariables: without their values a screen would show nothing and save wrong rows, so it says what to set instead
+    if (globalsCheck)
+    {
+        Line($"        if ({globalsNamespace}.GlobalValues.Problem is {{ }} problem)");
+        Line("        {");
+        Line("            MainContent.Content = new TextBlock { Text = problem, TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap, Margin = new Microsoft.UI.Xaml.Thickness(24) };");
+        Line("            return;");
+        Line("        }");
+    }
     if (cart is { Shape.Settles: true })
         Line("        ShoppingCartService.Watch(_context);   // CartCommitStatus, CartReleaseStatus: holds are settled after an order is saved");
     Line("        MainContent.Content = tag switch");

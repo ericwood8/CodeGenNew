@@ -862,12 +862,18 @@ public abstract class CrudApi<TEntity, TRepo, TKey<#= dtos ? ", TInput, TOutput"
 #>
         var newRow = ToEntity(newInput);
         Stamp(newRow, true);
+<# if (CodeGenNew.Core.Globals.GlobalVariablePlan.IsEnabled(Project)) { #>
+        GlobalValues.Apply(newRow);
+<# } #>
 <#
     }
     else
     {
 #>
         Stamp(newRow, true);
+<# if (CodeGenNew.Core.Globals.GlobalVariablePlan.IsEnabled(Project)) { #>
+        GlobalValues.Apply(newRow);
+<# } #>
 <#
     }
     if (Project.ApiAnnotations)
@@ -995,6 +1001,9 @@ public abstract class CrudApi<TEntity, TRepo, TKey<#= dtos ? ", TInput, TOutput"
     }
 #>
         Stamp(updatedRow, false);
+<# if (CodeGenNew.Core.Globals.GlobalVariablePlan.IsEnabled(Project)) { #>
+        GlobalValues.Apply(updatedRow);
+<# } #>
 <#
     if (Project.ApiAnnotations)
     {

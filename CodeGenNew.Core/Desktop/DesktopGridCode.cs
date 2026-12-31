@@ -12,7 +12,7 @@ public sealed record GridKeyFilter(FormParent Parent, string Label, string Type,
 public static class DesktopGridCode
 {
     /// <summary> One box per searchable column and per typed key, in column order. The API's search takes them by name, so the order only sets the boxes' layout. </summary>
-    public static List<GridSearchBox> SearchBoxes(FormModel form) => form.Table.SearchableColumns.Concat(form.TextKeyBoxes).OrderBy(c => c.OrdinalPosition)
+    public static List<GridSearchBox> SearchBoxes(FormModel form) => form.Table.SearchableColumns.Where(c => !Globals.GlobalVariablePlan.IsFixed(form.Project, form.Table, c)).Concat(form.TextKeyBoxes).OrderBy(c => c.OrdinalPosition)
         .Select(c => new GridSearchBox(TemplateHelpers.LowerFirst(c.Name) + "Filter", c.Name + "Filter", TemplateHelpers.LowerFirst(c.Name), GridCaption.For(c, Labels.Column(c.Name))))
         .Concat(form.DateRange.Select(d => new GridSearchBox(d.ParamName + "Filter", TemplateHelpers.UpperFirst(d.ParamName) + "Filter", d.ParamName, d.Label + " (yyyy-MM-dd)", true)))   // a log table's first and last day
         .ToList();

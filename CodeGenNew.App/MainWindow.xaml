@@ -32,6 +32,11 @@
                     <FontIcon Glyph="&#xE713;" />
                 </AppBarButton.Icon>
             </AppBarButton>
+            <AppBarButton Label="Globals" FontSize="24" AccessKey="B" Click="OnGlobalVariablesClick" Loaded="OnAppBarButtonLoaded" ToolTipService.ToolTip="Values a generated app knows without asking: customer, profit center, default state (Alt+B)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE774;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
             <AppBarButton Label="Templates" FontSize="24" AccessKey="T" Click="OnManageTemplatesClick" Loaded="OnAppBarButtonLoaded" ToolTipService.ToolTip="Add, rename, delete, or edit .tt templates (Alt+T)">
                 <AppBarButton.Icon>
                     <ImageIcon Source="{x:Bind ViewModel.Icons.ManageTemplates, Mode=OneWay}" />

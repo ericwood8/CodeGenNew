@@ -131,6 +131,12 @@
     <NoWarn>$(NoWarn);CS8618;CS8601;CS8602;CS8603;CS8604;CS8619;CS8625;ASPDEPR002</NoWarn>
   </PropertyGroup>
 
+<# if (CodeGenNew.Core.Globals.GlobalVariablePlan.IsEnabled(Project)) { #>
+  <ItemGroup>
+    <None Update="globals.config" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+<# } #>
   <ItemGroup>
     <PackageReference Include="<#= providerPackage #>" />
 <#
@@ -684,6 +690,9 @@ public class ValidationFilter<T> : IEndpointFilter where T : class
         if (validator is null || context.Arguments.OfType<T>().FirstOrDefault() is not { } body)
             return await next(context);
 
+<# if (CodeGenNew.Core.Globals.GlobalVariablePlan.IsEnabled(Project)) { #>
+        GlobalValues.Apply(body);   // the columns the screens do not send are filled in before they are checked
+<# } #>
         var result = await validator.ValidateAsync(body, context.HttpContext.RequestAborted);
         if (result.IsValid)
             return await next(context);

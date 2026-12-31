@@ -58,6 +58,7 @@ public sealed partial class ChildGrid
         Lookups = link.ReferencingTableForeignKeys
             .Where(o => o.ReferencingColumns.Count == 1 && !o.ReferencingColumns[0].Equals(link.ReferencingColumns[0], StringComparison.OrdinalIgnoreCase)
                         && !o.ReferencedTable.Equals(link.ReferencingTable, StringComparison.OrdinalIgnoreCase)
+                        && !link.ReferencingTableColumns.Any(c => c.Name.EqualsIgnoreCase(o.ReferencingColumns[0]) && IsFilledByApp(c))
                         && (o.ReferencedDisplayColumns.Count > 0 || project.LookupLabelParts(o.ReferencedTable) is not null) && !project.NoApiFor(o.ReferencedTable, default) && !project.NoLookupFor(o.ReferencedTable, o.ReferencedLookupShape))
             .GroupBy(o => o.ReferencingColumns[0], StringComparer.OrdinalIgnoreCase).Select(g => g.First())
             .Select(o =>
@@ -74,11 +75,16 @@ public sealed partial class ChildGrid
             .Concat(link.ReferencingTableForeignKeys.SelectMany(o => o.ReferencingColumns).Except(resolved, StringComparer.OrdinalIgnoreCase))
             .Concat(link.ReferencingTableColumns.Where(c => c.IsRowVersionColumn).Select(c => c.Name))   // a row version is a number for the database, nothing a person reads
             .Concat(link.ReferencingTableColumns.Where(IsSecret).Select(c => c.Name))
+            .Concat(link.ReferencingTableColumns.Where(IsFilledByApp).Select(c => c.Name))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
         IsExtension = EditableChild.IsExtension(parent, link, project);
         IsEditable = IsExtension || EditableChild.IsEditable(parent, link, project);
     }
+
+    // a column a global variable fills is on no screen
+    private bool IsFilledByApp(ColumnModel column) => Globals.GlobalVariablePlan.IsFixed(_project, Link.ReferencingTable, column,
+        Link.ReferencingPrimaryKeyColumns is [var key] && key.EqualsIgnoreCase(column.Name));
 
     // a credential of the child: by its name, or the password hash of the user table, which is marked only on the table a template runs for
     private bool IsSecret(ColumnModel column) => column.IsCredentialColumn

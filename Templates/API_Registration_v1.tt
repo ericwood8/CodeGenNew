@@ -74,6 +74,8 @@
     Line();
     Line("    public static void RegisterGeneratedApis(this WebApplication app)");
     Line("    {");
+    if (CodeGenNew.Core.Globals.GlobalVariableWriter.HasDefaults(Project))
+        Line($"        app.MapGet(\"{CodeGenNew.Core.Globals.GlobalVariableWriter.DefaultsRoute}\", () => GlobalValues.NewRowDefaults());");
     bool hidesColumns = CodeGenNew.Core.Price.PriceColumnPlan.For(Database, Project).Count > 0;
     if (hidesColumns)
         Line("        app.Use(HiddenPriceColumns.InvokeAsync);");

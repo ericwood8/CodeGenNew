@@ -82,6 +82,13 @@
         Line("        string tenant = context.CurrentTenantId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? \"NULL\";");
         Line("        key = tenant + \"|\" + key;");
     }
+    // GlobalVariables: the values go into the statements when they run, and into the key of the kept answer
+    bool globals = CodeGenNew.Core.Globals.GlobalVariablePlan.HasScope(Project);
+    if (globals)
+    {
+        string tokens = string.Join("|", widgets.SelectMany(w => System.Text.RegularExpressions.Regex.Matches(w.Sql, @"\{global[^}]*\}").Select(m => m.Value)).Append(CodeGenNew.Core.Globals.GlobalVariablePlan.OffToken).Distinct());
+        Line($"        key = GlobalValues.Fill(\"{tokens}\") + \"|\" + key;");
+    }
     Line("        if (useCache && Cache.TryGetValue(key, out var cached) && cached.Expires > DateTime.UtcNow)");
     Line("            return cached.Result;");
     Line();
@@ -94,6 +101,8 @@
     Line("            var data = new DashboardWidgetData { Id = d.Id, Kind = d.Kind, Title = d.Title, Table = d.Table, Route = d.Route, IsMoney = d.IsMoney };");
     Line("            if (d.IsRows)");
     string sqlText = tenanted ? $"d.Sql.Replace(\"{TenantPlan.DashboardToken}\", tenant)" : "d.Sql";
+    if (globals)
+        sqlText = $"GlobalValues.Fill({sqlText})";
     Line($"                data.Rows = await context.Database.SqlQueryRaw<DashboardRow>({sqlText}).ToListAsync(cancellationToken);");
     Line("            else");
     Line($"                data.Points = await context.Database.SqlQueryRaw<DashboardPoint>({sqlText}).ToListAsync(cancellationToken);");

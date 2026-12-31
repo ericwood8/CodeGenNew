@@ -9,6 +9,9 @@ public sealed record ReactLookupFilter(ColumnModel Reference, ColumnModel Shared
     /// <summary> The most rows one owner's list holds: the largest page the API serves. </summary>
     private const int MostRows = 1000;
 
+    /// <summary> The most keys one <c>lookup?ids=</c> call reads (the API's limit). </summary>
+    private const int MostIds = 200;
+
     /// <summary> The filters of the form's table. An entry whose columns the form does not show is left out. </summary>
     public static IReadOnlyList<ReactLookupFilter> For(FormModel form, ProjectSettings project) =>
         SettingParts.Items(project.LookupFilters)
@@ -45,6 +48,10 @@ public sealed record ReactLookupFilter(ColumnModel Reference, ColumnModel Shared
     /// <summary> The options of the drop-down: the owner's rows, and the one the form already holds so a saved row still shows it. </summary>
     public string Options(string list, string key) =>
         $"{list}.filter((p) => {Keys}.includes(p.{key}) || p.{key} === selectedRow.{JsonNames.Camel(Reference.Name)})";
+
+    /// <summary> The search of a type-ahead box over the same rows: the owner's rows are asked for by key and narrowed here by what was typed, and there are none until an owner is chosen. </summary>
+    public string Find(string parentApi, string keyTs) =>
+        $"(query) => {Keys}.length ? {parentApi}.getLookup({{ ids: {Keys}.slice(0, {MostIds}) as {keyTs}[] }}).then((rows) => rows.filter((row) => row.name.toLowerCase().includes((query.search ?? '').toLowerCase())).slice(0, query.take)) : Promise.resolve([])";
 
     /// <summary> What a change of <paramref name="column"/> also sets: the picks that belonged to the previous owner are cleared. </summary>
     public static string Cleared(IReadOnlyList<ReactLookupFilter> filters, ColumnModel column) =>

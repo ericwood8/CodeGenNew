@@ -1,0 +1,28 @@
+<ContentDialog
+    x:Class="CodeGenNew.App.Views.GlobalVariableDetailDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    PrimaryButtonText="OK"
+    CloseButtonText="Cancel"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnOkClick"
+    RequestedTheme="Dark">
+
+    <ContentDialog.Title>
+        <TextBlock Text="Global Variable" FontFamily="{ThemeResource NocturneDisplayFontFamily}" FontWeight="SemiBold" />
+    </ContentDialog.Title>
+
+    <StackPanel Spacing="10" MinWidth="460">
+        <TextBox Header="Name" PlaceholderText="CustomerId" Text="{x:Bind ViewModel.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBox Header="Columns (blank: every column of this name; end with ? to share rows with no value)" PlaceholderText="CustomerId, SalesOrder.BuyerId"
+                 Text="{x:Bind ViewModel.Columns, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" />
+        <RadioButtons Header="In the generated app" SelectedIndex="{x:Bind ViewModel.KindIndex, Mode=TwoWay}">
+            <x:String>Hide it, set it on new rows, and show only its rows</x:String>
+            <x:String>Hide it and set it on new rows</x:String>
+            <x:String>Show it, and start new rows on it</x:String>
+        </RadioButtons>
+        <TextBox Header="Starting value in globals.config (optional)" Text="{x:Bind ViewModel.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <InfoBar IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=OneWay}" IsClosable="False" Severity="Error"
+                 Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
+    </StackPanel>
+</ContentDialog>

@@ -141,6 +141,36 @@ public sealed partial class MainWindow : Window
             : $"Generating with project '{chosen}'.");
     }
 
+    private async void OnGlobalVariablesClick(object sender, RoutedEventArgs e)
+    {
+        if (_toolbarDialogOpen)
+            return;
+
+        string? project = _settingsService.Current.LastProject;
+        if (string.IsNullOrEmpty(project) || !File.Exists(CodeGenNew.Core.ProjectSettings.FilePathFor(_settingsService.ProjectsDirectory, project)))
+        {
+            ViewModel.StatusMessage = "Choose or create a project first (Project button): global variables belong to a project.";
+            return;
+        }
+
+        var dialogViewModel = new GlobalVariablesViewModel(_settingsService.ProjectsDirectory, project);
+        while (true)
+        {
+            var list = new GlobalVariablesDialog(dialogViewModel) { XamlRoot = Content.XamlRoot };
+            var result = await ShowToolbarDialogAsync(list);
+            if (!list.EditRequested)
+            {
+                if (result == ContentDialogResult.Primary)
+                    ViewModel.StatusMessage = $"Saved the global variables of '{project}'. Generate the project again to apply them.";
+                return;
+            }
+            var detail = new GlobalVariableDetailViewModel(list.Editing?.Variable, dialogViewModel.NamesBesides(list.Editing));
+            await ShowToolbarDialogAsync(new GlobalVariableDetailDialog(detail) { XamlRoot = Content.XamlRoot });
+            if (detail.Result is { } variable)
+                dialogViewModel.Put(variable, list.Editing);
+        }
+    }
+
     private async void OnEssentialsClick(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuFlyoutItem { Tag: string stack } || _toolbarDialogOpen)

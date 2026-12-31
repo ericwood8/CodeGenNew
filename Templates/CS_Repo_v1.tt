@@ -272,6 +272,10 @@
             var tenant = TableShapes.For(Model, Project).Tenant;
             string tenantWhere = tenant is null ? "" : $".Where(x => x.{tenant.Column.CSharpName()} == _context.CurrentTenantId)";
             string tenantAnd = tenant is null ? "" : $" && x.{tenant.Column.CSharpName()} == _context.CurrentTenantId";
+            // and the filter of a Scope global variable, which goes the same way (the context's WithinGlobals puts it back)
+            string rows = $"_context.Set<{entity}>().IgnoreQueryFilters()";
+            if (CodeGenNew.Core.Globals.GlobalVariablePlan.HasScope(Project))
+                rows = $"_context.WithinGlobals({rows})";
             methods.Add(new[]
             {
                 "    /// <summary> SoftDeleteTables: the row is flagged (and stamped) instead of removed. 0 = deleted, -1 = no such row (a flagged row is hidden by the context's filter).</summary>",
@@ -287,13 +291,13 @@
             {
                 "    /// <summary> The rows that were soft deleted, the last deleted first. </summary>",
                 $"    public async Task<List<{entity}>> GetDeletedAsync() =>",
-                $"        await _context.Set<{entity}>().IgnoreQueryFilters().AsNoTracking().Where(x => x.{flag}){tenantWhere}{order}.Take(500).ToListAsync();"
+                $"        await {rows}.AsNoTracking().Where(x => x.{flag}){tenantWhere}{order}.Take(500).ToListAsync();"
             });
             methods.Add(new[]
             {
                 "    /// <summary> Brings a deleted row back; false when there is no such deleted row. </summary>",
                 $"    public async Task<bool> RestoreAsync({keyCSharp} id) =>",
-                $"        await _context.Set<{entity}>().IgnoreQueryFilters().Where(x => x.{key} == id && x.{flag}{tenantAnd})",
+                $"        await {rows}.Where(x => x.{key} == id && x.{flag}{tenantAnd})",
                 $"            .ExecuteUpdateAsync(s => s\n                .SetProperty(x => x.{flag}, false){clear}) > 0;"
             });
         }

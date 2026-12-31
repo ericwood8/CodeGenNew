@@ -21,6 +21,7 @@ public static class AccessModes
     {
         if (!DialectInfo.For(dialect).SupportsRoutines)
             return DbAccessMode.LinqOverEf;
-        return project.AccessModeSetting ?? DbAccessMode.SPsOrFunctions;
+        // a global variable that limits the rows is a query filter of the context, which a routine cannot use
+        return project.AccessModeSetting ?? (Globals.GlobalVariablePlan.HasScope(project) ? DbAccessMode.LinqOverEf : DbAccessMode.SPsOrFunctions);
     }
 }

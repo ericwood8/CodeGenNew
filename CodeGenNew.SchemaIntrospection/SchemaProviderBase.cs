@@ -289,7 +289,7 @@ public abstract class SchemaProviderBase : ISchemaProvider
             KeyAdvice = keyChoice.Advice,
             DisplayColumns = columns.SelectDisplayColumns(foreignKeys.SelectMany(fk => fk.ReferencingColumns).ToList()),
             HasReferencedDisplayColumns = includeReferencedDisplayColumns,
-            LookupShape = new LookupShape(LookupShape.Looks(columns, foreignKeys.Count), await ReadRowCountAsync(connection, schemaName, tableName, cancellationToken), LookupShape.HasKeyAndText(columns)),
+            LookupShape = new LookupShape(LookupShape.Looks(columns, foreignKeys.Count), await ReadRowCountAsync(connection, schemaName, tableName, cancellationToken), LookupShape.HasKeyAndText(columns), RowsCounted: true),
             HasRowData = includeRowData,
             Rows = rows,
             ForeignKeys = foreignKeys,
@@ -359,7 +359,7 @@ public abstract class SchemaProviderBase : ISchemaProvider
                 lookupShapeByTable[referencedName] = new LookupShape(
                     LookupShape.Looks(referencedColumns, referencedForeignKeys.Count),
                     await ReadRowCountAsync(connection, fk.ReferencedSchema, fk.ReferencedDbTable, cancellationToken),
-                    LookupShape.HasKeyAndText(referencedColumns));
+                    LookupShape.HasKeyAndText(referencedColumns), RowsCounted: true);
             }
 
             result.Add(new ForeignKeyModel

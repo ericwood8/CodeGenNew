@@ -146,6 +146,17 @@ export function lookupQuery(query: { search?: string; ids?: (number | string)[];
   const text = params.toString();
   return text ? `?${text}` : '';
 }
+<# if (CodeGenNew.Core.Globals.GlobalVariableWriter.HasDefaults(Project)) { #>
+@@@FILE src/<#= apiFolder #>/globalDefaults.ts@@@
+import { request } from './client';
+
+// What a new row starts on: the Default global variables of the API (globals.config there), read once when the app loads.
+export const globalDefaults: Record<string, Record<string, unknown>> = {};
+
+request<Record<string, Record<string, unknown>>>('<#= CodeGenNew.Core.Globals.GlobalVariableWriter.DefaultsRoute #>')
+  .then((rows) => Object.assign(globalDefaults, rows))
+  .catch(() => {});
+<# } #>
 @@@FILE src/<#= componentsFolder #>/BrowseFile.tsx@@@
 import { useRef, useState } from 'react';
 import { ApiError, uploadFile } from '../<#= apiFolder #>/client';
@@ -677,6 +688,7 @@ export async function namesOf<K extends number | string = number>(find: LookupFi
 
 /**
  * A box that finds the row of a big parent by what is typed in it: after a short pause it asks the parent's lookup list for the rows whose text contains it and lists a few; picking one sets the key.
+ * A click or the down arrow lists the first rows without typing; the arrows move through the list, Enter picks and Escape closes it.
  * Typing clears the key, so text that was not picked leaves nothing chosen, and leaving the box without a pick empties it.
  */
 export function TypeAheadBox<K extends number | string = number>({ id, label, placeholder, value, names, find, onChange, required, disabled }: {
@@ -693,6 +705,7 @@ export function TypeAheadBox<K extends number | string = number>({ id, label, pl
   const [typed, setTyped] = useState<string | null>(null);
   const [options, setOptions] = useState<LookupRow<K>[]>([]);
   const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1); // the option the arrows are on
   const turn = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const box = useRef<HTMLInputElement>(null);
@@ -701,6 +714,21 @@ export function TypeAheadBox<K extends number | string = number>({ id, label, pl
   useEffect(() => {
     box.current?.setCustomValidity(required && typed !== null && typed.trim() !== '' && !value ? 'Pick one of the matches.' : '');
   });
+
+  const list = (query: { search?: string; take: number }) => {
+    const mine = ++turn.current;
+    find(query).then((rows) => {
+      if (mine !== turn.current) return; // a later keystroke asked again: this answer is old
+      setOptions(rows);
+      setActive(-1);
+      setOpen(true);
+    }).catch(() => {});
+  };
+
+  // the first rows, for a person who does not know what to type
+  const browse = () => {
+    if (!open && !disabled && !typed?.trim()) list({ take: 25 });
+  };
 
   const type = (text: string) => {
     setTyped(text);
@@ -712,14 +740,7 @@ export function TypeAheadBox<K extends number | string = number>({ id, label, pl
       setOpen(false);
       return;
     }
-    timer.current = setTimeout(() => {
-      const mine = ++turn.current;
-      find({ search: wanted, take: 10 }).then((rows) => {
-        if (mine !== turn.current) return; // a later keystroke asked again: this answer is old
-        setOptions(rows);
-        setOpen(true);
-      }).catch(() => {});
-    }, 250);
+    timer.current = setTimeout(() => list({ search: wanted, take: 10 }), 250);
   };
 
   const pick = (row: LookupRow<K>) => {
@@ -739,6 +760,24 @@ export function TypeAheadBox<K extends number | string = number>({ id, label, pl
     setOpen(false);
   };
 
+  const key = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!open) browse();
+      else if (options.length) {
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        setActive((at) => (at < 0 && step < 0 ? options.length - 1 : (at + step + options.length) % options.length));
+      }
+    } else if (event.key === 'Enter' && open && options[active]) {
+      event.preventDefault(); // picks the row instead of submitting the form
+      pick(options[active]);
+    } else if (event.key === 'Escape' && open) {
+      event.preventDefault(); // closes the list, not the dialog around it
+      turn.current++;
+      setOpen(false);
+    }
+  };
+
   return (
     <div className="type-ahead">
       <input
@@ -756,11 +795,13 @@ export function TypeAheadBox<K extends number | string = number>({ id, label, pl
         value={typed ?? names.name(value)}
         onChange={(event) => type(event.target.value)}
         onBlur={leave}
+        onClick={browse}
+        onKeyDown={key}
       />
       {open && (
-        <ul className="type-ahead-list" role="listbox">
-          {options.map((option) => (
-            <li key={String(option.id)} role="option" aria-selected={false} onMouseDown={() => pick(option)}>{option.name}</li>
+        <ul className="type-ahead-list" role="listbox" onMouseDown={(event) => event.preventDefault()}>
+          {options.map((option, at) => (
+            <li key={String(option.id)} role="option" aria-selected={at === active} ref={at === active ? (item) => item?.scrollIntoView?.({ block: 'nearest' }) : undefined} onMouseDown={() => pick(option)}>{option.name}</li>
           ))}
         </ul>
       )}
@@ -851,6 +892,32 @@ describe('TypeAheadBox', () => {
     fireEvent.mouseDown(screen.getByRole('option', { name: 'Acme' }));
 
     expect(box.validity.customError).toBe(false);
+  });
+
+  it('lists the first rows on a click and picks one with the keyboard', async () => {
+    const find = vi.fn<LookupFinder>().mockResolvedValue(rows);
+    render(<Harness find={find} />);
+    const box = screen.getByRole('combobox') as HTMLInputElement;
+
+    await act(async () => { fireEvent.click(box); });
+    expect(find).toHaveBeenCalledWith({ take: 25 });
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    fireEvent.keyDown(box, { key: 'Enter' });
+
+    expect(screen.getByTestId('key').textContent).toBe('9');
+    expect(box.value).toBe('Acorn');
+  });
+
+  it('closes the list with Escape', async () => {
+    const find = vi.fn<LookupFinder>().mockResolvedValue(rows);
+    render(<Harness find={find} />);
+    const box = screen.getByRole('combobox');
+
+    await act(async () => { fireEvent.click(box); });
+    fireEvent.keyDown(box, { key: 'Escape' });
+
+    expect(screen.queryByRole('option')).toBeNull();
   });
 
   it('asks nothing for blank text', async () => {

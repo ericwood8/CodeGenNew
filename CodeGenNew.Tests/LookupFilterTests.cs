@@ -26,4 +26,15 @@ public class LookupFilterTests
         Expect.Contains(result.GeneratedText!, "salesOrders.filter((p) => salesOrderIdChoices.includes(p.id) || p.id === selectedRow.salesOrderId)");
         Expect.Contains(result.GeneratedText!, "customerId: Number(event.target.value), salesOrderId: undefined");
     }
+
+    [TestMethod]
+    public async Task The_order_type_ahead_offers_only_the_customers_orders()
+    {
+        var project = ProjectSettings.FromValues([new("ProjectName", "Acme"), new("LookupFilters", "Payment:SalesOrderId:CustomerId"), new("TypeAheadParents", "SalesOrder")]);
+
+        var result = await Repo.Cache.RunAsync(Repo.Template("TSX_Page_v1.tt"), Payments(), project);
+
+        Assert.IsTrue(result.Success, string.Join(" | ", result.Errors));
+        Expect.Contains(result.GeneratedText!, "find={(query) => salesOrderIdChoices.length ? salesOrderApi.getLookup({ ids: salesOrderIdChoices.slice(0, 200) as number[] })");
+    }
 }

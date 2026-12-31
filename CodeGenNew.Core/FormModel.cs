@@ -1,4 +1,5 @@
 using CodeGenNew.Core.Content;
+using CodeGenNew.Core.Globals;
 using CodeGenNew.Core.Naming;
 using CodeGenNew.Core.Rate;
 using CodeGenNew.Core.Tax;
@@ -37,7 +38,8 @@ public sealed class FormModel
         Columns = PostalCode.PostalCodePlan.Arrange(table, project, table.Columns
             .Where(c => (TypedKey && c.IsPrimaryKey)
                         || (!c.IsPrimaryKey && !c.IsComputed && !c.IsIdentity && !c.IsCredentialColumn && TemplateHelpers.IsEditableType(c)
-                            && !(_foreignKeyByColumn.TryGetValue(c.Name, out var hidden) && IsHiddenParent(hidden.ReferencedTable))))
+                            && !(_foreignKeyByColumn.TryGetValue(c.Name, out var hidden) && IsHiddenParent(hidden.ReferencedTable))
+                            && !GlobalVariablePlan.IsFixed(project, table, c)))
             .OrderBy(c => TypedKey && c.IsPrimaryKey ? 0 : c.Name == "Name" ? 1 : 2).ThenBy(c => c.OrdinalPosition)
             .ToList());
 
@@ -56,13 +58,14 @@ public sealed class FormModel
         GridColumns = Core.GridColumns.For(Columns, project.MaxGridColumns, table.DisplayColumns.FirstOrDefault());
         SortableColumns = GridColumns.Where(SearchSort.IsSortable).ToList();
         SearchKeys = _project.ListSearchProtocol ? [] : table.SearchKeyColumns
+            .Where(c => !GlobalVariablePlan.IsFixed(project, table, c))
             .Select(c => (Column: c, Parent: ParentOf(c)))
             .Where(k => k.Parent is not null)
             .Select(k => new SearchKeyField(k.Column, k.Parent!, TemplateHelpers.LowerFirst(k.Column.Name), GridCaption.For(k.Column, k.Column.Label)))
             .ToList();
         // a text key the screen has no drop-down for is a search box again: it sends the key's own parameter, which matches exactly
-        TextKeyBoxes = table.SearchKeyColumns.Where(c => c.IsStringColumn && SearchKeys.All(k => k.Column != c)).ToList();
-        SearchFields = table.SearchableColumns.Concat(TextKeyBoxes).OrderBy(c => c.OrdinalPosition)
+        TextKeyBoxes = table.SearchKeyColumns.Where(c => c.IsStringColumn && !GlobalVariablePlan.IsFixed(project, table, c) && SearchKeys.All(k => k.Column != c)).ToList();
+        SearchFields = table.SearchableColumns.Where(c => !GlobalVariablePlan.IsFixed(project, table, c)).Concat(TextKeyBoxes).OrderBy(c => c.OrdinalPosition)
             .Select(c => new SearchField(c, c.Name, TemplateHelpers.LowerFirst(c.Name), GridCaption.For(c, c.Label))).ToList();
         Log = TableShapes.For(table, project).Log;
         DateRange = Log is null ? [] : [new SearchField(Log.Timestamp, "From", LogShape.FromParameter, "From", true), new SearchField(Log.Timestamp, "To", LogShape.ToParameter, "To", true)];
@@ -122,6 +125,9 @@ public sealed class FormModel
 
     /// <summary> The place of a flag in <see cref="FeatureFlags"/>, for the name of the variable that holds its value. </summary>
     public int FeatureIndex(string flag) => FeatureFlags.ToList().IndexOf(flag);
+
+    /// <summary> The project the form is built for. </summary>
+    internal ProjectSettings Project => _project;
 
     /// <summary> The parent a column's drop-down reads, or null when the column is a plain box (see <see cref="LookupOf"/>). </summary>
     public FormParent? ParentOf(ColumnModel column) =>

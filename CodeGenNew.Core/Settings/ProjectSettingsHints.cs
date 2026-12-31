@@ -238,6 +238,7 @@ public static class ProjectSettingsHints
         ["SortedTables"] = "comma-separated Table:SortOrder:GroupColumn+GroupColumn entries (ProductImage:SortOrder:ProductId): a row's place in its group is at least 1, never past the end, and a taken place pushes the others down; a fourth part hidden keeps the column off the form (a line number)",
         ["LookupFilters"] = "comma-separated Table:ForeignKeyColumn:SharedColumn entries (Payment:SalesOrderId:CustomerId): the React order drop-down of a payment lists only the chosen customer's orders",
         ["UploadUrlColumns"] = "comma-separated Table.Column web address columns that also get a Browse button in React (ProfitCenterCarouselSlide.ImageUrl): the file is kept by the API and the box gets its address",
+        ["GlobalVariables"] = "values a generated WinUI3 app, or API with React screens, knows without asking, edited with the Globals button: Name:Column+Table.Column:Scope|Stamp|Default:StartingValue",
         ["HiddenColumns"] = "comma-separated Table.Column columns no screen shows or edits (RecentlyViewedProduct.SessionKey); a saved row keeps its value",
         ["DefaultChoices"] = "comma-separated Table.KeyColumn=Name entries (CustomerAddress.CountryId=United States): the row a drop-down starts on in an add form",
         ["NotCredentialColumns"] = "comma-separated columns whose name says Token or Secret but that people enter and see (CustomerPaymentCard.GatewayToken)",

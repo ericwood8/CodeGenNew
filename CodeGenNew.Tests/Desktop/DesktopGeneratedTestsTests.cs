@@ -68,6 +68,23 @@ public class DesktopGeneratedTestsTests
     }
 
     [TestMethod]
+    public void A_start_date_the_sample_row_leaves_out_is_given_one_before_the_end_is_put_before_it()
+    {
+        var table = Sample.Table("Person",
+        [
+            Sample.Column("PersonId", SqlDbType.Int, primaryKey: true, identity: true, ordinal: 1),
+            Sample.Column("StartDate", SqlDbType.Date, nullable: true, ordinal: 2),
+            Sample.Column("EndDate", SqlDbType.Date, nullable: true, ordinal: 3)
+        ]);
+
+        var plan = DesktopTestPlan.For(table, Project(), DesktopTestStack.WinUI3)!;
+
+        Expect.DoesNotContain(plan.RowJson, "startDate");
+        Assert.AreEqual("model.StartDate ??= new DateTimeOffset(2020, 1, 15, 0, 0, 0, TimeSpan.Zero); model.EndDate = model.StartDate!.Value.AddDays(-1);",
+            plan.Refusals.Single(r => r.Name == "Refuses_a_End_Date_before_the_Start_Date").Statement);
+    }
+
+    [TestMethod]
     public void A_table_with_child_tables_is_tested_through_its_master_detail_view_model()
     {
         var child = new ChildForeignKeyModel

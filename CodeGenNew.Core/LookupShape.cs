@@ -6,8 +6,9 @@ namespace CodeGenNew.Core;
 /// a C# enum (so it has no entity, repository or API of its own): <see cref="LooksLikeLookup"/> is the structural
 /// test and <see cref="RowCount"/> the approximate number of rows. Whether that makes it an enum is the project's call
 /// (ProjectSettings.EnumMaxRows, EnumTables); this only reports what was read. The default value (false, 0) means
-/// "not known", which is never an enum. </summary>
-public readonly record struct LookupShape(bool LooksLikeLookup, long RowCount, bool HasIntKeyAndText = false)
+/// "not known", which is never an enum;
+/// <see cref="RowsCounted"/> tells a table the database was asked about and holds nothing from one nobody counted. </summary>
+public readonly record struct LookupShape(bool LooksLikeLookup, long RowCount, bool HasIntKeyAndText = false, bool RowsCounted = false)
 {
     /// <summary> The loose test used together with a table NAME that says "lookup" (MeterTypeCodes, LeaveType): just a
     /// single integer primary key and at least one text column. Real enum tables often fail the strict test above -- a

@@ -97,6 +97,20 @@ public class TypeAheadTests
     }
 
     [TestMethod]
+    public void A_business_table_counted_as_empty_is_picked_by_typing_and_a_lookup_is_not()
+    {
+        var empty = new LookupShape(LooksLikeLookup: false, RowCount: 0, RowsCounted: true);
+        var project = Project(("ActiveChoiceTables", "ShipMethod"));
+
+        Assert.IsTrue(project.TypeAheadFor("Customer", empty), "a schema-only database says nothing about its size where the app runs");
+        Assert.IsFalse(project.TypeAheadFor("ShipMethod", empty), "a listed lookup");
+        Assert.IsFalse(project.TypeAheadFor("Color", empty with { LooksLikeLookup = true }));
+        Assert.IsFalse(project.TypeAheadFor("Customer", empty with { RowCount = 3 }), "a count that was read is trusted");
+        Assert.IsFalse(project.TypeAheadFor("Customer", new LookupShape(false, 0)), "never counted");
+        Assert.IsFalse(Project(("TypeAheadRows", "0")).TypeAheadFor("Customer", empty));
+    }
+
+    [TestMethod]
     public async Task The_lookup_endpoint_narrows_the_rows_before_it_projects_them()
     {
         string cs = await CrudApiTests.Essential();

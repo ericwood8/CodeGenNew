@@ -110,16 +110,16 @@ public sealed class DashboardPlan
     public static DashboardPlan Build(DatabaseModel database, ProjectSettings project) => Build(database, project, database.Dialect);
 
     /// <summary> The plan with its statements written for <paramref name="dialect"/>, for a document that lists them for every database. </summary>
-    public static DashboardPlan Build(DatabaseModel database, ProjectSettings project, SqlDialect dialect, string? tenantToken = null)
+    public static DashboardPlan Build(DatabaseModel database, ProjectSettings project, SqlDialect dialect, string? tenantToken = null, bool globals = false)
     {
-        var builder = new Builder(database, project, DialectInfo.For(dialect), tenantToken);
+        var builder = new Builder(database, project, DialectInfo.For(dialect), tenantToken, globals);
         return builder.Build();
     }
 
     /// <summary> The plan for a multi-tenant API: every statement reads a tenant-owned table through a derived table that keeps only the rows of <see cref="TenantPlan.DashboardToken"/>, which the
     /// API replaces with the caller's tenant (NULL for a caller in no tenant, who sees no row) before it runs the statement. Without a tenant API this is the plain plan. </summary>
     public static DashboardPlan BuildFor(DatabaseModel database, ProjectSettings project) =>
-        Build(database, project, database.Dialect, TenantPlan.HasApiTenancy(project) ? TenantPlan.DashboardToken : null);
+        Build(database, project, database.Dialect, TenantPlan.HasApiTenancy(project) ? TenantPlan.DashboardToken : null, Globals.GlobalVariablePlan.HasScope(project));
 
     /// <summary> Reads <c>Table.Column:aggregate</c> or <c>Table.Column:aggregate:DateColumn:month</c>; the bucket is day, month or year. </summary>
     public static DashboardMeasure? ParseMeasure(string text)
@@ -137,7 +137,7 @@ public sealed class DashboardPlan
         return bucket is null || parts[2].Length == 0 ? null : new DashboardMeasure(target[0], target[1], aggregate, parts[2], bucket);
     }
 
-    private sealed class Builder(DatabaseModel database, ProjectSettings project, DialectInfo di, string? tenantToken)
+    private sealed class Builder(DatabaseModel database, ProjectSettings project, DialectInfo di, string? tenantToken, bool globals)
     {
         private readonly List<DashboardWidget> _candidates = [];
         private readonly List<string> _problems = [];
@@ -226,9 +226,29 @@ public sealed class DashboardPlan
         private string T(TableModel table, string? alias = null)
         {
             string name = di.QuoteTable(table.SchemaName, table.DbTableName);
-            if (TenantFilter(table) is not { } filter)
+            string?[] filters = [TenantFilter(table), GlobalFilter(table)];
+            if (string.Join(" AND ", filters.OfType<string>()) is not { Length: > 0 } filter)
                 return alias is null ? name : name + " " + alias;
             return $"(SELECT * FROM {name} WHERE {filter}) AS {alias ?? di.Quote(table.DbTableName)}";
+        }
+
+        private IReadOnlyDictionary<TableModel, List<Globals.GlobalScope>>? _scopes;
+
+        // the Scope global variables, as the API's context filters them; the values are put in at run time
+        private string? GlobalFilter(TableModel table)
+        {
+            if (!globals)
+                return null;
+            _scopes ??= Globals.GlobalVariablePlan.Scopes(project, database.ContextTables);
+            var conditions = (_scopes.GetValueOrDefault(table) ?? []).Select(scope =>
+            {
+                string column = di.Quote(scope.Column.DbName);
+                if (scope.Parent is { } parent)
+                    return $"{column} IN (SELECT {di.Quote(scope.ParentKey!.DbName)} FROM {di.QuoteTable(parent.SchemaName, parent.DbTableName)} WHERE {GlobalFilter(parent)})";
+                string token = Globals.GlobalVariablePlan.ValueToken(scope.Variable!.Name, Globals.GlobalVariablePlan.ValueType(scope.Column)!);
+                return $"({Globals.GlobalVariablePlan.OffToken} = 1 OR {(scope.Shared ? column + " IS NULL OR " : "")}{column} = {token})";
+            }).ToList();
+            return conditions.Count == 0 ? null : string.Join(" AND ", conditions);
         }
 
         /// <summary> The condition that keeps the caller's tenant's rows of a table, or null for a table every tenant shares: the tenant table by its key, a tenant-owned table by its tenant column, the user table by the membership rows of the tenant (see <see cref="TenantPlan.PeopleOf"/>) and a table with no

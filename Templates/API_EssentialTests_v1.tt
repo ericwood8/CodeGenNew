@@ -74,6 +74,18 @@
   </ItemGroup>
 
 </Project>
+<# if (CodeGenNew.Core.Globals.GlobalVariablePlan.IsEnabled(Project)) { #>
+@@@FILE GlobalValuesOff.cs@@@
+namespace <#= projectName #>.Api.Tests;
+
+/// <summary> The tests make their own rows for any owner, so the global variables are off while they run. </summary>
+internal static class GlobalValuesOff
+{
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void Run() => <#= Project.ContextNamespace ?? "MyApp.ApiService.Data" #>.GlobalValues.Off = true;
+}
+
+<# } #>
 @@@FILE GlobalUsings.cs@@@
 global using System.Net;
 global using System.Net.Http.Json;

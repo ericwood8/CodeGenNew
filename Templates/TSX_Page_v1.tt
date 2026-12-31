@@ -113,7 +113,7 @@
         bool Ahead(FormParent p) => p.TypeAhead;
         bool FilterAhead(ODataFilterField? f) => f is { Kind: ODataFilterKind.Parent } && Ahead(f.Parent!);
         string NamesOf(FormParent p) => p.Variable + "NameCache";
-        bool anyBox = shown.Any(c => form.Field(c).IsLookupField && Ahead(form.ParentOf(c)!)) || searchKeys.Any(k => Ahead(k.Parent)) || (odataFilters?.Any(FilterAhead) ?? false);
+        bool anyBox = shown.Any(c => form.Field(c).IsLookupField && Ahead(form.ParentOf(c)!) && CodeGenNew.Core.PostalCode.PostalCodeScreens.KeyBoxOf(CodeGenNew.Core.PostalCode.PostalCodePlan.AddressesOf(Model, Project), c) is null) || searchKeys.Any(k => Ahead(k.Parent)) || (odataFilters?.Any(FilterAhead) ?? false);
 
         var gridColumns = form.GridColumns;
         IReadOnlyList<ColumnModel> sortableColumns = nameActive ? [] : columnList.Where(c => c.Sortable).Select(c => c.Column).ToList();
@@ -140,6 +140,7 @@
         T(ManufacturerNumberScreens.HasBox(Model, Project) ? "import { useNavigate, useParams, useSearchParams } from 'react-router-dom';" : "import { useNavigate, useSearchParams } from 'react-router-dom';");
         T($"import type {{ {baseName} }} from '../{modelsFolder}/{stem}';");
         T($"import {{ {apiVar} }} from '../{apiFolder}/{apiFile}';");
+        if (CodeGenNew.Core.Globals.GlobalVariableWriter.ReactNewRowLine(Project, Model, baseName) is not null) T($"import {{ globalDefaults }} from '../{apiFolder}/globalDefaults';");
         if (gated || userScreen is not null) T($"import {{ useAuth }} from '../{apiFolder}/auth';");
         if (userScreen is not null) T($"import {{ changePassword }} from '../{apiFolder}/people';");
         if (form.FeatureFlags.Count > 0) T($"import {{ useFeature }} from '../{apiFolder}/features';");   // FeatureFields: a field shows only while its flag is on
@@ -739,6 +740,7 @@
         T("    storedValues.current = {};");
         T(form.AddRowTypeScript.Count == 0 ? "    setSelectedRow({});" : $"    setSelectedRow({{ {string.Join(", ", form.AddRowTypeScript)} }}{(form.AddRowTypeScript.Count < form.NewRowTypeScript.Count ? $" as {baseName}" : "")});");
         foreach (string choice in form.AddChoicesTypeScript) T(choice);
+        if (CodeGenNew.Core.Globals.GlobalVariableWriter.ReactNewRowLine(Project, Model, baseName) is { } globalRow) T(globalRow);
         T("  };");
         T();
         if (treeScreen is not null) foreach (string line in CodeGenNew.Core.Trees.TreeScreens.ReactHandlers(treeScreen)) T(line);
@@ -1289,7 +1291,10 @@
                     T($"              label=\"{c.Label}\"");
                     T($"              value={{selectedRow.{prop}}}");
                     T($"              names={{{NamesOf(p)}}}");
-                    T($"              find={{{(Project.IsActiveChoice(p.Table) ? CodeGenNew.Core.Web.ActiveChoices.Find(Project, p.Table, ReactNames.ApiVar(p.Table) + ".getLookup") : $"(query) => {ReactNames.ApiVar(p.Table)}.getLookup(query)")}}}");
+                    var ownRows = lookupFilters.FirstOrDefault(f => f.Reference == c);   // LookupFilters: the box offers only the chosen owner's rows
+                    string find = ownRows is not null ? ownRows.Find(ReactNames.ApiVar(p.Table), p.KeyTs) : $"(query) => {ReactNames.ApiVar(p.Table)}.getLookup(query)";
+                    if (Project.IsActiveChoice(p.Table)) find = ownRows is not null ? CodeGenNew.Core.Web.ActiveChoices.Then(find) : CodeGenNew.Core.Web.ActiveChoices.Find(Project, p.Table, ReactNames.ApiVar(p.Table) + ".getLookup");
+                    T($"              find={{{find}}}");
                     T($"              onChange={{(key) => setSelectedRow({{ ...selectedRow, {prop}: {(c.IsNullable ? "key ?? undefined" : (p.KeyTs == "number" ? "key ?? 0" : "key ?? ''"))} }})}}");
                     if (form.Field(c).IsRequired) T("              required");
                     if (formColumn.IsKeyLookupField) T("              disabled={!adding}");   // the key of a saved row is not changed

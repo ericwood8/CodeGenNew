@@ -17,6 +17,9 @@ public static class DesktopSaveChecks
     public static string Lines(ProjectSettings project, TableModel table, string context, IEnumerable<(string Table, string Rows)>? partyRows = null)
     {
         var text = new System.Text.StringBuilder();
+        // a new row holds its global values before the rules below read it (the context fills them again on the save)
+        if (table.Columns.Any(c => Globals.GlobalVariablePlan.IsFixed(project, table, c)))
+            text.Append("        if (_editing is null)\n            GlobalValues.Apply(entity);\n");
         text.Append(DesktopSubscriptionCode.CheckLines(project, table, context));
         text.Append(Trees.TreeDesktop.CheckLines(project, table));
         text.Append(DesktopFormCode.GateCheckLines(project, table, context));

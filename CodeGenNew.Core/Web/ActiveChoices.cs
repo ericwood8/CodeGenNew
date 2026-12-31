@@ -14,6 +14,9 @@ public static class ActiveChoices
     public static string Find(ProjectSettings project, string table, string find) =>
         project.IsActiveChoice(table) ? $"(query) => {find}(query).then((rows) => {Call}rows, () => false))" : find;
 
+    /// <summary> A search that is already an arrow function, its rows narrowed the same way. </summary>
+    public static string Then(string find) => $"{find}.then((rows) => {Call}rows, () => false))";
+
     /// <summary> The page with the import of the helper, when the page uses it. </summary>
     public static string WithImport(string page, string componentsFolder)
     {

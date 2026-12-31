@@ -595,6 +595,7 @@ public partial class <#= table #>DetailViewModel : ViewModelBase
 <#
             }
             Write(DesktopContact.PickLines(form, lookupColumnsForThisParent, WinUI3Names.OptionsProperty(p)));
+            Write(DesktopFormCode.GlobalPickLines(form, lookupColumnsForThisParent));
         }
         Write(DesktopFormCode.GuardContextLoadLines(form, "_context"));
 #>
