@@ -102,6 +102,7 @@ def generate(stack, build_cli=False, schema="master_detail"):
     extra = ["--set", "AngularVersion=22"] if stack == "angular" else []
     # OData and Dtos exclude each other; the owner-scoped sample is served as OData screens
     settings = [x for pair in (("--set", s) for s in OWNER_SETTINGS) for x in pair] if schema == "owner_scoped" else ["--set", "Dtos=true"]
+    settings += ["--set", "TypeAheadRows=0"]   # the database is empty when it is generated, which would turn the drop-downs the walks use into type-ahead boxes
     suffix = {"junction": "Junction", "owner_scoped": "Owner"}.get(schema, "")
     result = subprocess.run([sys.executable, str(HERE / "Tools" / "new_scratch_project.py"), "PwShop" + stack.title() + suffix, "--schema", schema,
                              "--stack", "api," + stack, *settings, *extra, *(["--build-cli"] if build_cli else [])], capture_output=True, text=True, cwd=HERE / "Tools")

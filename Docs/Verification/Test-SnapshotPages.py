@@ -25,7 +25,7 @@ pages = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pages)
 
 SNAPSHOT = "SnapshotColumns=OrderItem:ProductName<-Product.Name+UnitPrice<-Product.Price+TaxRate<-TaxCategory.Rate:LineTotal=Quantity*UnitPrice"
-SETTINGS = [SNAPSHOT, "Screens=Product,TaxCategory,SalesOrder,OrderItem"]
+SETTINGS = [SNAPSHOT, "Screens=Product,TaxCategory,SalesOrder,OrderItem", "TypeAheadRows=0"]   # the database is generated empty, and the walk picks from drop-downs
 
 
 def drive(page):
